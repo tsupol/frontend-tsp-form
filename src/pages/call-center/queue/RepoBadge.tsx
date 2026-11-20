@@ -20,8 +20,8 @@ export function RepoLabel({ state }: { state: RepoState }) {
   if (state === 'NONE') return null;
   const { color, Icon } = REPO_LOOK[state];
   return (
-    <span className="dq-repo-label" style={{ color }}>
-      <i className="dq-tag-repo" style={{ background: color }}><Icon size={9} strokeWidth={2.6} /></i>
+    <span className="dq-repo-label">
+      <i className="dq-tag-repo" style={{ background: color }}><Icon size={10} strokeWidth={2.6} /></i>
       {t(`dunningQueue.repoState.${state}`)}
     </span>
   );

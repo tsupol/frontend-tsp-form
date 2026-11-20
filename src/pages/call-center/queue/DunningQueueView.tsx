@@ -9,13 +9,11 @@ import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button, DataTable, PopOver, Select, Tooltip } from 'tsp-form';
 import { AlertTriangle, CircleHelp, Hourglass, Maximize2, Minimize2, Play, Star, X, Zap } from 'lucide-react';
-import { RELIEF_COLOR } from '../../../lib/relief';
 import { useAuth } from '../../../contexts/AuthContext';
-import { situationColor, situationText } from '../../../lib/situation';
+import { situationText } from '../../../lib/situation';
 import { formatDateTime } from '../../../lib/format';
 import { QueueScene, type Counter, type SceneHandle } from './QueueScene';
 import { honk, PAID_MS, SHOUT_MS, type Fx } from './queueGeom';
-import { SHIRT } from './queueWorld';
 import { QueuePanel, PanelTitle } from './QueuePanel';
 import { QueueSheet } from './QueueSheet';
 import { SimWindow } from '../../simulation/SimWindow';
@@ -28,8 +26,8 @@ import {
 import { LaneIcon } from './LaneIcon';
 import { UpdatedStatus } from './UpdatedStatus';
 import { EnergyBoard } from './EnergyBoard';
+import { QueueLegend } from './QueueLegend';
 import { addDays, bkkDay, useDunningEnergy } from './energyApi';
-import { RepoLabel } from './RepoBadge';
 import './queue.css';
 
 const LANE_ORDER: QueueLane[] = LANES.map(L => L.lane);
@@ -297,7 +295,9 @@ export function DunningQueueView({ isMobile }: { isMobile: boolean }) {
         >
           {t('dunningQueue.start')}
         </Button>
-        {/* Toggle filters: the project's chip pattern (PaymentMethodChips) — solid primary when on. */}
+        {/* Filters: focus + flag levels, one group. Toggle chips: the project's chip pattern
+            (PaymentMethodChips) — solid primary when on. */}
+        <div className="dq-bar-group" role="group" aria-label={t('dunningQueue.flagFilter')}>
         <Button
           size="sm"
           variant={focusOnly ? 'solid' : 'outline'}
@@ -308,7 +308,6 @@ export function DunningQueueView({ isMobile }: { isMobile: boolean }) {
         >
           {t('dunningQueue.focusOnly')} {focusN}
         </Button>
-        <div className="flex flex-wrap gap-1.5" role="group" aria-label={t('dunningQueue.flagFilter')}>
           {FLAG_LEVELS.map(f => {
             const on = flags.has(f);
             return (
@@ -326,6 +325,9 @@ export function DunningQueueView({ isMobile }: { isMobile: boolean }) {
             );
           })}
         </div>
+        {/* View tools (not filters): energy board, full screen, legend — their own group at the
+            row's end; on a narrow bar it wraps as one piece. */}
+        <div className="dq-bar-group dq-bar-group--end">
         <Button
           size="sm"
           variant={boardOpen ? 'solid' : 'outline'}
@@ -356,25 +358,14 @@ export function DunningQueueView({ isMobile }: { isMobile: boolean }) {
           onClose={() => setLegendOpen(false)}
           placement="bottom"
           align="end"
+          maxWidth="440px"
+          maxHeight="720px"
           trigger={<Button size="sm" variant="ghost" startIcon={<CircleHelp size={14} />} onClick={() => setLegendOpen(v => !v)}>{t('dunningQueue.legend')}</Button>}
         >
-          <div className="dq-legend">
-            <div><i style={{ background: SHIRT.M }} />{t('dunningQueue.gender.M')}<i style={{ background: SHIRT.F }} />{t('dunningQueue.gender.F')}<i style={{ background: SHIRT[''] }} />{t('dunningQueue.genderNone')}</div>
-            <div>{t('dunningQueue.legendRing')}:
-              {(['OVERDUE', 'IN_GRACE', 'DUE_TODAY', 'CURRENT'] as const).map(k => (
-                <span key={k}><b className="dq-ring" style={{ borderColor: situationColor(k) }} />{t(`situation.${k}`)}</span>
-              ))}
-            </div>
-            <div>{t('dunningQueue.legendHead')}</div>
-            <div>{t('dunningQueue.legendFaded')}</div>
-            <div>{t('dunningQueue.legendEnergy')}</div>
-            <div>{t('dunningQueue.legendFocus')}</div>
-            <div>{t('dunningQueue.legendFlag')}</div>
-            <div>{(['WITH_REPO', 'RETURNED', 'WITH_LEGAL'] as const).map(k => <RepoLabel key={k} state={k} />)}</div>
-            <div><i style={{ background: RELIEF_COLOR, borderRadius: '50%' }} />{t('dunningQueue.legendRelief')}</div>
-          </div>
+          <QueueLegend />
         </PopOver>
         <UpdatedStatus error={!!error} fetching={isFetching} updatedAt={dataUpdatedAt} />
+        </div>
       </div>
 
       {/* ── Lane chips: counts of what is on screen; tap = pan to that line ── */}

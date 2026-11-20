@@ -22,11 +22,23 @@
 
 .dq-total { margin-right: 6px; font-variant-numeric: tabular-nums; }
 
-.dq-legend { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; font-size: 12.5px; max-width: 420px; }
-.dq-legend > div { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; }
-.dq-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-left: 4px; }
-.dq-legend span { display: inline-flex; align-items: center; gap: 4px; }
-.dq-ring { display: inline-block; width: 14px; height: 7px; border: 2px solid; border-radius: 50%; }
+.dq-legend { --tag-h: 16px; display: flex; flex-direction: column; padding: 4px 14px 12px; font-size: 12.5px; width: 100%; box-sizing: border-box; }
+.dq-legend h4 { margin: 10px 0 4px; font-size: 11px; font-weight: 600; color: var(--color-subtle); }
+.dq-legend h4:not(:first-child) { padding-top: 8px; border-top: 1px solid var(--color-line); }
+/* Left: what it looks like · right: what it means. One grid per group, so the meanings line up. */
+.dq-lg-grid { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 6px 10px; align-items: center; }
+.dq-lg-sample { display: flex; align-items: center; gap: 4px; min-height: 18px; }
+.dq-lg-meaning { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; line-height: 1.4; }
+.dq-lg-meaning > span { display: inline-flex; align-items: center; gap: 5px; }
+.dq-lg-word { font-size: 11.5px; color: var(--color-subtle); }
+.dq-lg-tag { display: inline-flex; align-items: center; height: 16px; padding: 0 6px; border-radius: 999px; background: rgba(255, 255, 255, .92); color: #1f2d3a; font-size: 10.5px; font-weight: 700; box-shadow: 0 1px 3px rgba(20, 40, 50, .25); }
+.dq-lg-headword { font-size: 11px; font-weight: 700; color: #b8322f; padding: 0 4px; border-radius: 4px; background: rgba(255, 255, 255, .85); }
+.dq-lg-faded { color: var(--color-fg); opacity: .4; }
+/* A ring as it reads in the legend: a circle (the floor ring is one seen at an angle). */
+.dq-ring { display: inline-block; flex: none; width: 12px; height: 12px; border: 2px solid; border-radius: 50%; }
+.dq-ring--focus { border-color: #f5b301; }
+/* The popover is portalled outside .dq, so the chips get their size from --tag-h set above. */
+.dq-legend .dq-tag-repo, .dq-legend .dq-tag-relief { width: 18px; height: 18px; }
 
 /* ── Stage ── */
 .dq-stage { position: relative; flex: 1; min-height: 0; overflow: hidden; background: #65b779; }
@@ -72,8 +84,7 @@
 /* Repo team (mig 1681): a round chip in the row over the head — with the repo team · sent
    back by them · with legal. Same size as the relief hourglass. */
 .dq-tag-repo { display: inline-flex; align-items: center; justify-content: center; width: var(--tag-h); height: var(--tag-h); border-radius: 50%; color: #fff; font-style: normal; flex-shrink: 0; }
-.dq-legend .dq-tag-repo { width: 15px; height: 15px; border-radius: 50%; margin-left: 0; }
-.dq-repo-label { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; }
+.dq-repo-label { display: inline-flex; align-items: center; gap: 5px; }
 
 
 /* Shout: speech bubble + sound rings over the customer's head. */
@@ -230,5 +241,9 @@
 .dq-energy-fill--low { background: #ef4444; }
 .dq-energy-fill--mid { background: #f59e0b; }
 .dq-energy-fill--high { background: #22c55e; }
-.dq-energy-fill--full { background: #facc15; }
+.dq-energy-fill--full { background: #22c55e; }
 .dq-energy-axis { display: flex; justify-content: space-between; font-size: 11px; color: var(--color-subtle); }
+
+/* Toolbar groups: filters, then the view tools pushed to the row's end. */
+.dq-bar-group { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.dq-bar-group--end { margin-left: auto; }

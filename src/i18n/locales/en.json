@@ -11965,10 +11965,6 @@
     },
     "legend": "Legend",
     "legendRing": "Ring under feet",
-    "legendHead": "Number over the head = time since last contact; the head of each line is the longest without contact.",
-    "legendFaded": "Faded = already contacted today.",
-    "legendFocus": "Pulsing yellow ring under the feet + ★ = in your focus list.",
-    "legendFlag": "Small square in the tag over the head = contract flag colour; a white dot = set by the collector.",
     "refreshFailed": "Could not update — retrying…",
     "updatedAt": "Updated",
     "chatUnread": "Unread chats",
@@ -11994,7 +11990,21 @@
     "repoPicked": "Picked by the repo team",
     "repoNotPicked": "Not picked yet",
     "repoAttempts": "{{n}} attempts",
-    "legendEnergy": "⚡ Energy bar = customers dealt with today out of those in hand · gold = paid."
+    "lg": {
+      "person": "The person",
+      "tag": "Tag over the head",
+      "line": "Lines",
+      "counter": "Counter sign",
+      "shirt": "Shirt",
+      "focus": "In your focus list (pulsing yellow ring under the feet)",
+      "faded": "Faded = already contacted today",
+      "lastContact": "Time since last contact (red = never contacted)",
+      "flag": "Contract flag colour · white dot = set by the collector",
+      "chat": "Unread chats",
+      "repo": "Repo team",
+      "head": "The one without contact the longest in that line",
+      "energy": "Energy bar = dealt with today out of the customers in hand · 1 block = 1 customer (many customers: 1 block stands for several; solid = the part done, faded = the part being filled) · coin = paid"
+    }
   },
   "silentWatch": {
     "title": "Silent devices",
@@ -12433,7 +12443,6 @@
   },
   "energy": {
     "aria": "Done {{done}} of {{total}} today, {{paid}} paid",
-    "full": "All done!",
     "team": "Whole team",
     "backToToday": "Today",
     "noDataBefore": "No data yet — recording started {{date}}",
