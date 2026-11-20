@@ -1,37 +1,46 @@
 /* หลอดพลัง (EnergyBar.tsx). Level colours are the game screens' own, set once here. */
 .eb {
-  --eb-low: #ef4444; --eb-mid: #f59e0b; --eb-high: #22c55e; --eb-gold: #facc15;
+  --eb-low: #ef4444; --eb-mid: #f59e0b; --eb-high: #22c55e; --eb-coin: #d4a106;
   --eb-track: var(--color-surface-hover); --eb-edge: var(--color-line); --eb-text: var(--color-fg);
   display: inline-flex; align-items: center; gap: 6px; min-width: 0; width: 100%;
   font-size: 12px; line-height: 1; color: var(--eb-text); font-variant-numeric: tabular-nums;
 }
-.eb--dark { --eb-track: #334252; --eb-edge: #4a5b6c; --eb-text: #fff; }
+.eb--dark { --eb-track: #334252; --eb-edge: #4a5b6c; --eb-text: #fff; --eb-coin: #facc15; }
 .eb--low { --eb-on: var(--eb-low); }
 .eb--mid { --eb-on: var(--eb-mid); }
-.eb--high { --eb-on: var(--eb-high); }
-.eb--full { --eb-on: var(--eb-gold); }
+.eb--high, .eb--full { --eb-on: var(--eb-high); }
 
 .eb-icon { flex: none; color: var(--eb-on); }
 .eb-track {
-  position: relative; flex: 1; min-width: 40px; height: 12px; border-radius: 6px; overflow: hidden;
-  background: var(--eb-track); box-shadow: inset 0 0 0 1px var(--eb-edge);
+  position: relative; flex: 1; min-width: 40px; display: flex; gap: 2px; padding: 2px;
+  border-radius: 3px; overflow: hidden; background: var(--eb-track); box-shadow: inset 0 0 0 1px var(--eb-edge);
 }
-.eb-track > i { position: absolute; top: 0; bottom: 0; transition: left .6s ease, width .6s ease; }
-.eb-track > .eb-done { background: var(--eb-on); }
-.eb-track > .eb-paid { left: 0; background: var(--eb-gold); }
+/* Many blocks in a narrow slot (a branch row is ~126 px): thinner gaps so the blocks stay readable. */
+.eb-track--dense { gap: 1px; }
+/* One block, a size container so its fill can switch from halves to quarters by its own width.
+   Solid up to --eb-solid (parts done), faded up to --eb-reach (the part being worked on), grey after. */
+.eb-b { flex: 1 1 0; min-width: 0; height: 6px; container-type: inline-size; }
+.eb-b > b {
+  --eb-solid: var(--eb-solid2); --eb-reach: var(--eb-reach2);
+  display: block; height: 100%; border-radius: 1px;
+  background: linear-gradient(90deg,
+    var(--eb-on) var(--eb-solid),
+    color-mix(in srgb, var(--eb-on) 35%, var(--eb-edge)) var(--eb-solid) var(--eb-reach),
+    var(--eb-edge) var(--eb-reach));
+}
+@container (min-width: 8px) { .eb-b > b { --eb-solid: var(--eb-solid4); --eb-reach: var(--eb-reach4); } }
 
-/* Few customers: one cell each, a thin gap between, the filled ones lit. */
-.eb-track--cells { display: flex; gap: 2px; padding: 2px; background: var(--eb-track); }
-.eb-track--cells > i { position: static; flex: 1; border-radius: 3px; background: var(--eb-edge); opacity: .55; transition: background-color .4s ease; }
-.eb-track--cells > i.eb-done { background: var(--eb-on); opacity: 1; }
-.eb-track--cells > i.eb-paid { background: var(--eb-gold); opacity: 1; }
+/* Fixed widths so every bar in a list starts and ends at the same x, whatever the figures (1729 §2). */
+.eb-num { flex: none; min-width: 46px; text-align: right; opacity: .85; }
+.eb-num b { font-size: 14px; font-weight: 700; }
+.eb-coin { flex: none; display: inline-flex; align-items: center; gap: 2px; min-width: 30px; font-weight: 700; color: var(--eb-coin); }
+.eb-coin--none { visibility: hidden; }
 
-/* Fixed width so every bar in a list starts and ends at the same x, whatever the figures (1729 §2). */
-.eb-num { flex: none; min-width: 52px; text-align: right; font-size: 12px; opacity: .85; }
-.eb-num b { font-size: 14px; font-weight: 700; opacity: 1; }
-.eb-track > .eb-full { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 800; line-height: 1; color: #3d2e00; letter-spacing: .02em; }
-
-/* Full: the bar glows gold. */
-.eb--full .eb-track { box-shadow: inset 0 0 0 1px var(--eb-gold), 0 0 8px 1px color-mix(in srgb, var(--eb-gold) 70%, transparent); animation: eb-glow 1.6s ease-in-out infinite; }
-@keyframes eb-glow { 50% { box-shadow: inset 0 0 0 1px var(--eb-gold), 0 0 14px 3px color-mix(in srgb, var(--eb-gold) 85%, transparent); } }
-@media (prefers-reduced-motion: reduce) { .eb--full .eb-track { animation: none; } .eb-track > i { transition: none; } }
+/* Full: a light sweeps across once every ~7 s, still the rest of the time. */
+.eb--full .eb-track::after {
+  content: ''; position: absolute; top: 0; bottom: 0; left: -40%; width: 30%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .75), transparent);
+  animation: eb-glint 7s ease-in-out infinite;
+}
+@keyframes eb-glint { 0%, 88% { left: -40%; } 100% { left: 110%; } }
+@media (prefers-reduced-motion: reduce) { .eb--full .eb-track::after { display: none; } }
