@@ -329,3 +329,8 @@ div.sim__panel-toggle:hover, div.sim__legend-toggle:hover { color: var(--color-s
 .sim__legend-flight { display: inline-flex; flex: none; }
 .sim__legend-flight svg { width: 20px; height: auto; }
 
+
+/* หลอดพลังทีมทวง (IMPLEMENT 2026-11-20 simulation_dunning_energy_1729) */
+.sim__kpi-energy { margin-top: 4px; }
+.sim__row-energy { margin-top: 1px; }
+.sim__kpi--wide { grid-column: 1 / -1; }

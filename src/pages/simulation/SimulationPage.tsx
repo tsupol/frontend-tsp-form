@@ -3,10 +3,11 @@ import { useTranslation } from 'react-i18next';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button, DataTable, MobileHeader, PageNav, PageNavPanel, Skeleton, useSnackbarContext } from 'tsp-form';
-import { ArrowRightFromLine, Bike, CarFront, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, House, Minus, PersonStanding, Plus, XCircle } from 'lucide-react';
+import { ArrowRightFromLine, Bike, CarFront, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, House, Minus, PersonStanding, Plus, XCircle, Zap } from 'lucide-react';
 import { ApiError } from '../../lib/api';
 import { translateApiError } from '../../lib/apiErrors';
 import { DateTime } from '../../components/DateTime';
+import { EnergyBar } from '../../components/EnergyBar';
 import { useMyPermissions } from '../../hooks/useMyPermissions';
 import { useSimulationLive } from './useSimulationLive';
 import type { Focus, PersonPick, SceneHandle } from './SimulationScene';
@@ -101,9 +102,9 @@ function useClock() {
   return now;
 }
 
-function Kpi({ label, value, unit, sub, sub2, icon, extra }: { label: string; value: ReactNode; unit?: string; sub?: string; sub2?: string; icon?: ReactNode; extra?: ReactNode }) {
+function Kpi({ label, value, unit, sub, sub2, icon, extra, className }: { label: string; value: ReactNode; unit?: string; sub?: string; sub2?: string; icon?: ReactNode; extra?: ReactNode; className?: string }) {
   return (
-    <div className="sim__kpi">
+    <div className={`sim__kpi${className ? ` ${className}` : ''}`}>
       <label>{icon}{label}</label>
       <strong>{value}{unit && <span> {unit}</span>}</strong>
       {sub && <small>{sub}</small>}
@@ -328,6 +329,11 @@ function SimulationFloor({ ready, isMobile }: { ready: boolean; isMobile: boolea
   const openedToday = openedRows.length;
   // Motorcycles / people on the footpath: the scene draws exactly these (NOTICE 1635 §2).
   const traffic = trafficCounts(branches);
+  // ⚡ ทีมทวงวันนี้ — the sum of the branches' own figures (IMPLEMENT 2026-11-20 1729 §2);
+  // no card when every branch is 0/null (deal partner shops get null).
+  const dunIn = sum(b => b.dunning_in_hand);
+  const dunDone = sum(b => b.dunning_done);
+  const dunPaid = sum(b => b.dunning_paid);
   const newCount = openedRows.filter(o => o.grade === 'NEW').length;
   const standing = branches.reduce((s, b) => s + inRoom(b.id).length, 0);
   const longest = Math.max(0, ...branches.flatMap(b => inRoom(b.id).map(c => c.age)));
@@ -452,6 +458,12 @@ function SimulationFloor({ ready, isMobile }: { ready: boolean; isMobile: boolea
                       ))}</small>
                     )} />
                 )}
+                {dunIn > 0 && (
+                  <Kpi className="sim__kpi--wide" icon={<Zap size={12} className="sim__icon text-warning-fg" />} label={t('simulation.kpi.dunning')}
+                    value={`${dunDone}/${dunIn}`} unit={t('simulation.unit.people', { count: dunIn })}
+                    sub={dunPaid > 0 ? t('energy.paidLine', { n: dunPaid }) : undefined}
+                    extra={<EnergyBar done={dunDone} paid={dunPaid} total={dunIn} hideCount className="sim__kpi-energy" />} />
+                )}
                 <Kpi label={t('simulation.kpi.contracts')} value={openedRows.length} unit={t('simulation.unit.contracts', { count: openedRows.length })} sub={grades} />
                 {isFund ? (
                   <>
@@ -523,6 +535,11 @@ function SimulationFloor({ ready, isMobile }: { ready: boolean; isMobile: boolea
                         {staleIn(b.id).length > 0 && <SimTile kind="stale" n={staleIn(b.id).length} label={v => t('simulation.staleChip', { n: v })} />}
                         {chatIn(b.id).length > 0 && <SimTile kind="chat" n={chatIn(b.id).length} label={v => t('simulation.chatChip', { n: v })} />}
                       </span>
+                      {/* The team's energy for this branch, under the name: same start, same length in
+                          every row, so a short one shows at a glance (1729 §0.2). None when 0/null. */}
+                      {(b.dunning_in_hand ?? 0) > 0 && (
+                        <EnergyBar done={b.dunning_done ?? 0} paid={b.dunning_paid ?? 0} total={b.dunning_in_hand ?? 0} className="sim__row-energy" />
+                      )}
                       {isFund ? (
                         <>
                           {canProfit && <span className="sim__row-sub">{t('simulation.profitShort')} {baht(b.profit)}</span>}

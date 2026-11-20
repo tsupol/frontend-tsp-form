@@ -10,8 +10,10 @@ import { Button } from 'tsp-form';
 import { Hourglass, House, Minus, Plus, Star } from 'lucide-react';
 import { situationColor } from '../../../lib/situation';
 import { DEPTH, FIGURE_H, HEIGHT_PX, LANE_MIN, PX, SIGN_Y, QueueWorld, layoutQueue, project } from './queueWorld';
-import { LANES, baht, contactShort, isPromiseLane, promiseShort, type QueueLane, type QueuePerson } from './queueApi';
+import { LANES, baht, contactShort, promiseShort, type QueueLane, type QueuePerson } from './queueApi';
 import { LaneIcon } from './LaneIcon';
+import { EnergyBar } from '../../../components/EnergyBar';
+import type { EnergyCount } from './energyApi';
 import { RepoBadge } from './RepoBadge';
 import { RELIEF_COLOR, reliefUntilText } from '../../../lib/relief';
 import { REPO_LOOK } from './repoLook';
@@ -43,6 +45,8 @@ export interface Counter {
   clerks: number;
   people: QueuePerson[];
   amount: number;
+  /** Today's energy of this counter (fn_dunning_day_energy) · null = no bar (waiting to be handed out, nobody in hand). */
+  energy: EnergyCount | null;
 }
 
 export interface SceneHandle {
@@ -128,7 +132,7 @@ export const QueueScene = forwardRef<SceneHandle, {
       ...staff,
       ...spots.map(s => ({
         id: s.p.id, x: s.x, z: s.z, gender: s.p.gender, ring: situationColor(s.p.situation_code), focused: s.p.focused,
-        wash: match && !match.has(s.p.id) ? 0.78 : s.p.recent && !isPromiseLane(s.p.lane) && s.p.id !== picked ? 0.45 : 0,
+        wash: match && !match.has(s.p.id) ? 0.78 : s.p.contacted_today && s.p.id !== picked ? 0.45 : 0,
       })),
     ]);
   }, [spots, c.clerks, w, match, picked]);
@@ -371,7 +375,9 @@ export const QueueScene = forwardRef<SceneHandle, {
         {spots.map(s => {
           const p = s.p;
           const dim = !!match && !match.has(p.id);
-          const faded = p.recent && !isPromiseLane(p.lane) && p.id !== picked;
+          // Faded = contacted today (who ever did it), every line including the promise lines —
+          // the same people the energy bar counts (IMPLEMENT 2026-11-20 1728 §3b; `recent` no longer used).
+          const faded = p.contacted_today && p.id !== picked;
           const [px, py] = project(s.x, 0, s.z);
           return (
             <div key={p.id} data-lid={p.id} className="dq-tag"
@@ -420,6 +426,7 @@ export const QueueScene = forwardRef<SceneHandle, {
           {t('dunningQueue.counterLine', { n: c.people.length, amount: baht(c.amount) })}
           {c.id === -1 ? ` · ${t('dunningQueue.collectorsN', { n: c.clerks })}` : ''}
         </span>
+        {c.energy && <EnergyBar done={c.energy.done} paid={c.energy.paid} total={c.energy.in_hand} dark />}
       </div>
       {more.map((m, i) => (
         <div key={i} className="dq-more" style={{ ...screen(m.x, 0, m.z) }}>

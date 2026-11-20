@@ -170,6 +170,13 @@ export interface SimBranch {
   pending_ready: number;
   payout_days: SimPayoutDay[];
   opened: SimOpened[];
+  /** Contracts of this branch in a collector's hand today (held at day open + handed out
+   *  since; paid ones still count) · null = the viewer is a deal partner shop (mig 1729). */
+  dunning_in_hand: number | null;
+  /** Contacted today (anyone, any way) OR paid today — the bar's filled part. */
+  dunning_done: number | null;
+  /** Paid today (≤ done) — the bar's gold part. */
+  dunning_paid: number | null;
 }
 
 export interface SimWaiting {

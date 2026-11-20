@@ -8,7 +8,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button, DataTable, PopOver, Select, Tooltip } from 'tsp-form';
-import { AlertTriangle, CircleHelp, Hourglass, Maximize2, Minimize2, Play, Star, X } from 'lucide-react';
+import { AlertTriangle, CircleHelp, Hourglass, Maximize2, Minimize2, Play, Star, X, Zap } from 'lucide-react';
 import { RELIEF_COLOR } from '../../../lib/relief';
 import { useAuth } from '../../../contexts/AuthContext';
 import { situationColor, situationText } from '../../../lib/situation';
@@ -27,6 +27,8 @@ import {
 } from './queueApi';
 import { LaneIcon } from './LaneIcon';
 import { UpdatedStatus } from './UpdatedStatus';
+import { EnergyBoard } from './EnergyBoard';
+import { addDays, bkkDay, useDunningEnergy } from './energyApi';
 import { RepoLabel } from './RepoBadge';
 import './queue.css';
 
@@ -107,6 +109,14 @@ export function DunningQueueView({ isMobile }: { isMobile: boolean }) {
   };
 
   const people = useMemo(() => data?.people ?? [], [data]);
+
+  // หลอดพลัง: the last 30 days in one call (today's bar, the board, the chart), refreshed with
+  // the queue. Same branch scope as the queue; the backend narrows a collector to themselves.
+  const today = bkkDay();
+  const { data: energy } = useDunningEnergy(branchId, addDays(today, -29), today, data?.refresh_sec ?? 15);
+  const energyToday = energy?.days.find(d => d.day === energy.today) ?? null;
+  const [boardOpen, setBoardOpen] = useState(false);
+  const [boardDay, setBoardDay] = useState(today);
   const isOverseer = !!data?.is_overseer;
 
   // Collectors present in the data — the counter picker (supervisor only).
@@ -136,10 +146,15 @@ export function DunningQueueView({ isMobile }: { isMobile: boolean }) {
         : isOverseer ? branchName : (shown[0]?.collector_name || user?.username || ''),
       clerks: collectorId != null ? (collectorId === 0 ? 0 : 1) : new Set(shown.filter(p => p.collector_id !== 0).map(p => p.collector_id)).size,
       people: shown, amount: 0,
+      // Everyone together → the team's total; one collector → theirs; waiting to be handed out → none.
+      energy: (() => {
+        const e = collectorId == null ? energyToday?.total : collectorId === 0 ? null : energyToday?.collectors.find(x => x.collector_id === collectorId);
+        return e && e.in_hand > 0 ? e : null;
+      })(),
     };
     for (const p of shown) c.amount += p.overdue_amount;
     return c;
-  }, [shown, collectorId, collectors, branchId, data?.branches, isOverseer, user, t]);
+  }, [shown, collectorId, collectors, branchId, data?.branches, isOverseer, user, t, energyToday]);
 
   // Filters dim, never remove — lines keep their shape.
   const match = useMemo(() => {
@@ -203,6 +218,7 @@ export function DunningQueueView({ isMobile }: { isMobile: boolean }) {
   const pick = (id: number | null) => {
     setPicked(id);
     if (id != null) {
+      if (!wide) setBoardOpen(false); // one sheet at a time on a narrow screen
       opened.current.add(id);
       setList(null);
       requestAnimationFrame(() => sceneRef.current?.showPerson(id));
@@ -310,6 +326,19 @@ export function DunningQueueView({ isMobile }: { isMobile: boolean }) {
             );
           })}
         </div>
+        <Button
+          size="sm"
+          variant={boardOpen ? 'solid' : 'outline'}
+          color={boardOpen ? 'primary' : 'default'}
+          aria-pressed={boardOpen}
+          startIcon={<Zap size={14} className={boardOpen ? '' : 'text-warning-fg'} />}
+          onClick={() => {
+            if (!boardOpen) { setBoardDay(today); setList(null); if (!wide) setPicked(null); }
+            setBoardOpen(v => !v);
+          }}
+        >
+          {t('energy.boardTitle')}
+        </Button>
         <Tooltip content={full ? t('dunningQueue.exitFullHint') : t('dunningQueue.fullHint')}>
           <Button
             size="sm"
@@ -338,6 +367,7 @@ export function DunningQueueView({ isMobile }: { isMobile: boolean }) {
             </div>
             <div>{t('dunningQueue.legendHead')}</div>
             <div>{t('dunningQueue.legendFaded')}</div>
+            <div>{t('dunningQueue.legendEnergy')}</div>
             <div>{t('dunningQueue.legendFocus')}</div>
             <div>{t('dunningQueue.legendFlag')}</div>
             <div>{(['WITH_REPO', 'RETURNED', 'WITH_LEGAL'] as const).map(k => <RepoLabel key={k} state={k} />)}</div>
@@ -425,6 +455,35 @@ export function DunningQueueView({ isMobile }: { isMobile: boolean }) {
             />
           </div>
         )}
+
+        {/* กระดาน "พลังวันนี้": wide → a window to drag, narrow → a sheet (never with the work panel's). */}
+        {boardOpen && (() => {
+          const head = (
+            <h3 className="dq-title"><Zap size={14} className="text-warning-fg" />
+              {boardDay === today ? t('energy.boardTitle') : t('energy.boardTitleDay', { date: formatDateTime(boardDay, i18n.language, false) })}
+            </h3>
+          );
+          const body = (
+            <EnergyBoard
+              range={energy}
+              today={today}
+              day={boardDay}
+              onDay={setBoardDay}
+              branchId={branchId}
+              isOverseer={isOverseer}
+              collectorId={collectorId}
+              onPickCollector={(id) => { setCollectorSel(String(id)); setPicked(null); }}
+              isMobile={isMobile}
+            />
+          );
+          return wide ? (
+            <SimWindow id="dunning-energy" stack={stack} head={head} headClassName="dq-win-head" onClose={() => setBoardOpen(false)} className="dq-win dq-energy">
+              {body}
+            </SimWindow>
+          ) : (
+            <QueueSheet head={head} onClose={() => setBoardOpen(false)}>{body}</QueueSheet>
+          );
+        })()}
 
         {/* Work panel: one title bar (contract · line · name · next) and one scroll area under it. */}
         {person && (() => {

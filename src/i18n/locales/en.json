@@ -11511,7 +11511,8 @@
       "annualSub": "If fully collected",
       "annualRate": "Annual at 90% collection",
       "retail": "Retail sales",
-      "service": "Service fees"
+      "service": "Service fees",
+      "dunning": "Collectors today"
     },
     "state": {
       "DRAFT": "Drafting",
@@ -11965,7 +11966,7 @@
     "legend": "Legend",
     "legendRing": "Ring under feet",
     "legendHead": "Number over the head = time since last contact; the head of each line is the longest without contact.",
-    "legendFaded": "Faded = contacted in the last 24 hours.",
+    "legendFaded": "Faded = already contacted today.",
     "legendFocus": "Pulsing yellow ring under the feet + ★ = in your focus list.",
     "legendFlag": "Small square in the tag over the head = contract flag colour; a white dot = set by the collector.",
     "refreshFailed": "Could not update — retrying…",
@@ -11992,7 +11993,8 @@
     "repoSince": "Since",
     "repoPicked": "Picked by the repo team",
     "repoNotPicked": "Not picked yet",
-    "repoAttempts": "{{n}} attempts"
+    "repoAttempts": "{{n}} attempts",
+    "legendEnergy": "⚡ Energy bar = customers dealt with today out of those in hand · gold = paid."
   },
   "silentWatch": {
     "title": "Silent devices",
@@ -12428,5 +12430,19 @@
       "shopPhone": "Phone number on the lock screen: the shop's number",
       "go": "Start tracking"
     }
+  },
+  "energy": {
+    "aria": "Done {{done}} of {{total}} today, {{paid}} paid",
+    "full": "All done!",
+    "team": "Whole team",
+    "backToToday": "Today",
+    "noDataBefore": "No data yet — recording started {{date}}",
+    "noData": "No data yet",
+    "countLine": "Contacted {{contacted}} · paid {{paid}}",
+    "paidLine": "Paid {{n}}",
+    "chartTitle": "Last 30 days · {{name}}",
+    "barTip": "Done {{done}}/{{total}} · paid {{paid}}",
+    "boardTitle": "Energy today",
+    "boardTitleDay": "Energy · {{date}}"
   }
 }

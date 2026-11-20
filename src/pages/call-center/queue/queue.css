@@ -201,3 +201,34 @@
    both themes, so these read like the lane signs — white, dark text, dark edge. */
 .dq-scene-btn.btn { background: #fff; color: #1f2d3a; border-color: #3a444d; box-shadow: 0 2px 5px rgba(20, 40, 50, .2); font-weight: 700; }
 .dq-scene-btn.btn:hover { background: #eef3ee; color: #1f2d3a; }
+
+/* ── หลอดพลัง (IMPLEMENT 2026-11-20 dunning_energy_bar_1728) ── */
+/* In the counter sign: under the name line, the sign's full width. */
+.dq-countersign .eb { margin-top: 5px; min-width: 210px; }
+/* The "พลังวันนี้" window: top-left, beside the zoom buttons (where the "+N" list opens). */
+.dq-energy { left: 64px; right: auto; top: 12px; width: 360px; height: auto; max-height: calc(100% - 24px); }
+.dq-energy-body { display: flex; flex-direction: column; gap: 10px; }
+.dq-energy-team, .dq-energy-row {
+  display: grid; grid-template-columns: 96px minmax(0, 1fr); column-gap: 8px; row-gap: 2px; align-items: center;
+}
+.dq-energy-team { padding: 0 4px 8px; border-bottom: 1px solid var(--color-line); }
+.dq-energy-row { width: 100%; padding: 7px 4px; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; }
+.dq-energy-team small, .dq-energy-row small { grid-column: 2; font-size: 11px; color: var(--color-subtle); }
+.dq-energy-name { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dq-energy-table { flex: none; }
+.dq-energy-chart { display: flex; flex-direction: column; gap: 6px; padding-bottom: 10px; border-bottom: 1px solid var(--color-line); }
+.dq-energy-bars { display: flex; align-items: stretch; gap: 2px; height: 72px; }
+/* Each day sits in the Tooltip's trigger span: it takes the column, the button fills it. */
+.dq-energy-bars > .tooltip-trigger { flex: 1; min-width: 0; display: flex; }
+.dq-energy-col {
+  position: relative; flex: 1; height: 100%; padding: 0; border: 0; border-radius: 3px 3px 0 0; cursor: pointer;
+  background: var(--color-surface-hover); display: flex; align-items: flex-end; overflow: hidden;
+}
+.dq-energy-col--none { background: repeating-linear-gradient(135deg, var(--color-surface-hover) 0 3px, transparent 3px 6px); }
+.dq-energy-col--on { box-shadow: 0 0 0 2px var(--color-primary); }
+.dq-energy-fill { display: block; width: 100%; border-radius: 3px 3px 0 0; }
+.dq-energy-fill--low { background: #ef4444; }
+.dq-energy-fill--mid { background: #f59e0b; }
+.dq-energy-fill--high { background: #22c55e; }
+.dq-energy-fill--full { background: #facc15; }
+.dq-energy-axis { display: flex; justify-content: space-between; font-size: 11px; color: var(--color-subtle); }

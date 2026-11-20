@@ -28,8 +28,12 @@ export interface QueuePerson {
   /** Hours since last contact · null = never contacted. */
   contact_hours: number | null;
   last_touch_at: string | null;
-  /** Contacted within 24 h — drawn faded. */
+  /** Contacted within 24 h. Still sent; no longer drawn — see contacted_today. */
   recent: boolean;
+  /** Contacted today (anyone, any way) → drawn faded; matches the energy bar (mig 1728). */
+  contacted_today: boolean;
+  /** Paid today but still overdue, so still in line (mig 1728). */
+  paid_today: boolean;
   focused: boolean;
   flag_level: string;
   flag_color: string;
@@ -113,7 +117,7 @@ export const LANES: { lane: QueueLane; tone: string; floor: string; mark?: LaneM
   { lane: 'BROKEN', tone: '#c0392b', floor: '#f6d5cf', mark: 'broken' },
 ];
 
-/** Lanes of people holding a promise — never drawn faded for a recent contact. */
+/** Lanes of people holding a promise. */
 export const isPromiseLane = (l: QueueLane) => l === 'PROMISED' || l === 'PROMISED_TODAY';
 
 /** The RPC row: `lane`/`pos` and `lane_v2`/`pos_v2` are the older splits (with the LONG bin)
