@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react';
 import { NavLink } from 'react-router-dom';
-import { FlaskConical, PenLine, Image, Bell, AlertTriangle, KeyRound, Scissors, Stamp, Receipt, Trash2, QrCode } from 'lucide-react';
+import { FlaskConical, PenLine, Image, Bell, AlertTriangle, KeyRound, Scissors, Stamp, Receipt, Trash2, QrCode, Zap } from 'lucide-react';
 import { isLocalDev } from '../../lib/devEnv';
 
 const navItems = [
+  { path: '/dev/energy-bar', label: 'หลอดพลัง (อธิบาย)', icon: Zap },
   { path: '/dev/signature', label: 'Signature Pad', icon: PenLine },
   { path: '/dev/media', label: 'Media Viewer', icon: Image },
   { path: '/dev/crop', label: 'ID / Card Crop', icon: Scissors },

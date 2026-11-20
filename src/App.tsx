@@ -178,6 +178,7 @@ import { DevWatermarkPage } from './pages/dev/DevWatermarkPage';
 import { DevBillPrintPage } from './pages/dev/DevBillPrintPage';
 import { DevNotificationsPage } from './pages/dev/DevNotificationsPage';
 import { DevTokensPage } from './pages/dev/DevTokensPage';
+import { DevEnergyBarPage } from './pages/dev/DevEnergyBarPage';
 import { DevRemoveButtonsPage } from './pages/dev/DevRemoveButtonsPage';
 import { DevModalBackdropPage } from './pages/dev/DevModalBackdropPage';
 import { DevLoginPage } from './pages/dev/DevLoginPage';
@@ -1050,6 +1051,16 @@ function App() {
               <ProtectedRoute>
                 <AdminLayout>
                   <DevLayout><DevModalBackdropPage /></DevLayout>
+                </AdminLayout>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/dev/energy-bar"
+            element={
+              <ProtectedRoute>
+                <AdminLayout>
+                  <DevLayout><DevEnergyBarPage /></DevLayout>
                 </AdminLayout>
               </ProtectedRoute>
             }

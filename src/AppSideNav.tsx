@@ -52,7 +52,7 @@ import {
   // NNF Extra (NNF App console + NNF MDM)
   Smartphone, Sparkles, MonitorSmartphone, MonitorX, LockKeyhole, ScanEye,
   // Dev sandbox
-  FlaskConical, PenLine, Image as ImageIcon, Bell,
+  FlaskConical, PenLine, Image as ImageIcon, Bell, Zap,
   // Signatories (v2)
   Stamp,
   Wallet,
@@ -942,6 +942,7 @@ export const AppSideNav = () => {
       key: 'dev', icon: <FlaskConical size="1rem" />, label: 'Dev',
       path: '/dev/signature',
       children: [
+        { key: 'dev-energy-bar', icon: <Zap size="1rem" />, label: 'หลอดพลัง (อธิบาย)', path: '/dev/energy-bar' },
         { key: 'dev-signature', icon: <PenLine size="1rem" />, label: 'Signature Pad', path: '/dev/signature' },
         { key: 'dev-media', icon: <ImageIcon size="1rem" />, label: 'Media Viewer', path: '/dev/media' },
         { key: 'dev-notifications', icon: <Bell size="1rem" />, label: 'Notifications', path: '/dev/notifications' },
