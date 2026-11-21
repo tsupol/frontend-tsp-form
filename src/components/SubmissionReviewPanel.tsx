@@ -28,6 +28,7 @@ import { SlipReopenModal } from './SlipReopenModal';
 import { SlipRejectModal } from './SlipRejectModal';
 import { BankAccountSelect } from './BankAccountSelect';
 import { SlipSentDayBand } from './SlipSentDay';
+import { ErrorWayOutLink } from './ApiErrorAlert';
 
 export type SubmissionStatus = 'PENDING_REVIEW' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
 
@@ -235,6 +236,8 @@ export function useSubmissionReview({
   const [bankAccountId, setBankAccountId] = useState<string>('');
   const [busy, setBusy] = useState<ReviewAction | null>(null);
   const [errorMessage, setErrorMessage] = useState('');
+  // The caught approve error — its way out (the open payoff bill) is a link.
+  const [errorCause, setErrorCause] = useState<unknown>(null);
   const [zoomedKey, setZoomedKey] = useState<string | null>(null);
   // Set when the customer cancels this slip while it is open — the `row` prop
   // is a snapshot, so we track the live cancel locally to disable any review
@@ -245,6 +248,7 @@ export function useSubmissionReview({
     if (active) {
       setBankAccountId('');
       setErrorMessage('');
+      setErrorCause(null);
       setLiveCancelled(false);
     }
   }, [active, row?.id]);
@@ -328,6 +332,7 @@ export function useSubmissionReview({
       <SlipPayoffWithdrawModal
         open={withdrawOpen}
         row={row}
+        preview={payoffPreview}
         onClose={() => setWithdrawOpen(false)}
         onFinished={onChanged}
       />
@@ -372,6 +377,7 @@ export function useSubmissionReview({
     && (hasPermission('BILL.CANCEL') || user?.role_code === 'COMPANY_ADMIN');
   const payoffBlocked = payoffPreview?.verdict === 'BLOCKED';
   const payoffReason = payoffBlocked ? payoffBlockedText(payoffPreview, t) : '';
+  const payoffExcludedByDup = (payoffPreview?.excluded ?? []).filter(e => e.reason === 'CURRENT_IS_DUPLICATE').length;
 
   const selectedBank = bankAccounts.find(b => String(b.id) === bankAccountId) ?? null;
   const receiverMismatch = !!(
@@ -387,6 +393,7 @@ export function useSubmissionReview({
     if (!bankAccountId) return;
     setBusy('approve');
     setErrorMessage('');
+    setErrorCause(null);
     const start = Date.now();
     try {
       const res = await apiClient.rpc<{ bill_day?: BillDay | null } | null>('fn_payment_submission_review', {
@@ -403,7 +410,7 @@ export function useSubmissionReview({
       if (err instanceof ApiError) {
         const translated = translateApiError(err, t);
         if (err.code === 'CORE.CONFLICT.ALREADY_REVIEWED') onStale(translated || err.message);
-        else setErrorMessage(translated || err.message);
+        else { setErrorMessage(translated || err.message); setErrorCause(err); }
       } else {
         setErrorMessage(t('common.error'));
       }
@@ -618,7 +625,15 @@ export function useSubmissionReview({
             {errorMessage && (
               <div className="alert alert-danger animate-pop-in">
                 <XCircle size={16} />
-                <div><div className="alert-description text-xs">{errorMessage}</div></div>
+                <div className="flex flex-col gap-1 min-w-0">
+                  <div className="alert-description text-xs">{errorMessage}</div>
+                  {/* mig 1736: an open payoff bill blocks a normal approve. This
+                      slip can pay that bill itself — ปิดจบ is right here. */}
+                  {errorCause instanceof ApiError && errorCause.code === 'SALE.STATE.PAYOFF_BILL_OPEN' && canPayoff && (
+                    <div className="alert-description text-xs">{t('paymentSubmissions.payoffBillOpenSlipHint')}</div>
+                  )}
+                  <ErrorWayOutLink error={errorCause} onNavigate={() => onNavigate?.()} />
+                </div>
               </div>
             )}
 
@@ -703,6 +718,11 @@ export function useSubmissionReview({
             )}
             {isPending && canPayoff && payoffBlocked && payoffReason && (
               <div className="text-xs text-subtle">{payoffReason}</div>
+            )}
+            {/* The window can't open while blocked, so say here why the contract's
+                other slips are not counted (mig 1736: this slip is flagged duplicate). */}
+            {isPending && canPayoff && payoffBlocked && payoffExcludedByDup > 0 && (
+              <div className="text-xs text-subtle">{t('paymentSubmissions.payoffCurrentIsDuplicateHint', { count: payoffExcludedByDup })}</div>
             )}
           </div>
         </div>

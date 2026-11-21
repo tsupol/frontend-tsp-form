@@ -908,7 +908,11 @@
     "scopeAddOnly": "เพิ่มเงินดาวน์ได้ · ถ้าจะลดเงินดาวน์หรือลดราคารวม ให้แจ้งผู้ดูแลบริษัท (company admin) เป็นผู้ทำรายการ",
     "scopeCanReduce": "ลดเงินดาวน์จะคืนเงินให้ลูกค้าจากงบบริษัท · ต้องใช้ PIN ของร้านเจ้าของสัญญา",
     "methodLabel": "รับเงินเพิ่มทาง",
-    "method": { "CASH": "เงินสด", "TRANSFER": "เงินโอน", "HOLDING_BUDGET": "งบบริษัท" },
+    "method": {
+      "CASH": "เงินสด",
+      "TRANSFER": "เงินโอน",
+      "HOLDING_BUDGET": "งบบริษัท"
+    },
     "reduceFromBudget": "ลดเงินดาวน์ = คืนเงินลูกค้าจากงบบริษัท (ไม่ต้องเลือกช่องทาง)",
     "totalLabel": "ราคารวม",
     "headAdd": "รับเงินเพิ่ม ฿{{amount}}",
@@ -977,8 +981,17 @@
     "title": "ที่มาของเงินดาวน์",
     "net": "เงินดาวน์สุทธิ",
     "mismatch": "ผลรวมรายการไม่เท่าเงินดาวน์บนสัญญา — แจ้งทีม DB",
-    "kind": { "OPENING": "เปิดสัญญา", "ADD": "เพิ่ม", "REFUND": "คืน", "OPENING_REVERSAL": "ยกเลิกบิลเปิดสัญญา" },
-    "method": { "CASH": "เงินสด", "TRANSFER": "เงินโอน", "HOLDING_BUDGET": "งบบริษัท" }
+    "kind": {
+      "OPENING": "เปิดสัญญา",
+      "ADD": "เพิ่ม",
+      "REFUND": "คืน",
+      "OPENING_REVERSAL": "ยกเลิกบิลเปิดสัญญา"
+    },
+    "method": {
+      "CASH": "เงินสด",
+      "TRANSFER": "เงินโอน",
+      "HOLDING_BUDGET": "งบบริษัท"
+    }
   },
   "amendTerms": {
     "title": "แก้ค่างวด / จำนวนงวด",
@@ -7889,7 +7902,24 @@
     "sentToday": "วันนี้",
     "sentYesterday": "เมื่อวาน",
     "sentDaysAgo": "{{n}} วันก่อน",
-    "sentBy": "ลูกค้าส่งมา"
+    "sentBy": "ลูกค้าส่งมา",
+    "payoffSlipsLine": "{{count}} สลิปรวมกัน",
+    "payoffSlipThisOne": "ใบที่เปิดอยู่",
+    "payoffSlipsTotal": "ยอดสลิปรวม ({{count}} ใบ)",
+    "payoffExcluded_DUPLICATE": "ไม่นับ — สลิปซ้ำ",
+    "payoffExcluded_CURRENT_IS_DUPLICATE": "ไม่นับรวม — สลิปที่เปิดอยู่ติดธงซ้ำ",
+    "payoffRejectOthersHint": "นับทุกสลิปที่รอตรวจของสัญญานี้รวมกัน — ถ้าใบไหนไม่ใช่เงินก้อนนี้ ให้ปฏิเสธใบนั้นก่อน แล้วเปิดหน้านี้ใหม่",
+    "payoffAccountAllSlips": "บัญชีนี้ใช้กับสลิปทั้ง {{count}} ใบ",
+    "payoffAdoptTitle": "จะจ่ายบิลปิดยอดที่เปิดไว้แล้ว",
+    "payoffAdoptHint": "ยอดบิล {{total}} · ไม่เปิดบิลใหม่",
+    "payoffBillOpenSlipHint": "สลิปนี้จ่ายบิลนั้นได้ — กด \"ปิดจบ…\"",
+    "openPayoffBill": "เปิดบิลปิดยอด {{code}}",
+    "payoffWithdrawExplainSlips": "ยกเลิกบิลปิดยอด {{bill}} และคำขอส่วนลด สลิปทั้ง {{count}} ใบกลับเป็นรอตรวจ อนุมัติหรือปฏิเสธแบบปกติได้",
+    "payoffReleasedSlips": "สลิปที่กลับเป็นรอตรวจ",
+    "payoffSlipCountValue": "{{count}} ใบ",
+    "payoffCurrentIsDuplicateHint": "สลิปนี้ติดธงซ้ำ — ระบบนับเฉพาะใบนี้ ไม่รวมสลิปอื่นของสัญญานี้ {{count}} ใบ · ถ้าใบนี้ซ้ำจริง ให้ปฏิเสธใบนี้ แล้วปิดจบจากใบอื่น",
+    "payoffReasonRequired": "กรุณาใส่เหตุผลที่ขอส่วนลด",
+    "rejectReasonRequired": "กรุณาใส่เหตุผลที่ปฏิเสธ"
   },
   "permissionGrants": {
     "title": "สิทธิ์พิเศษรายคน",

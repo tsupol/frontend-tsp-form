@@ -1526,5 +1526,13 @@
   "SALE.STATE.SIGNING_CLEAR_NOT_SIGNED": "The customer has not signed this slot (or it was already cleared) — they can sign now",
   "SALE.STATE.SIGNING_CLEAR_NOT_SAME_DAY": "Only a contract opened and signed today can have its signature cleared — contact admin",
   "SALE.STATE.SIGNING_CLEAR_PARTNER_LOCKED": "The shop has submitted its close-out — withdraw the submission first",
-  "SALE.VALIDATION.NOTE_REQUIRED": "Please enter a note"
+  "SALE.VALIDATION.NOTE_REQUIRED": "Please enter a note",
+  "SALE.VALIDATION.PAYOFF_SLIP_EXCEEDS_REMAINING_slips": "The {{slip_count}} slips total {{slips_total}}, {{excess}} more than the payoff amount (a payoff takes slips totalling at most {{max_slip}}). Approve them normally instead — the extra goes to credit.",
+  "SALE.VALIDATION.PAYOFF_SLIP_DISCOUNT_EXCEEDS_CAP_slips": "The {{slip_count}} slips total {{slips_total}}, which needs a discount of {{implied_discount}} — above the ceiling of {{max_amount}} ({{max_pct}}%). A payoff needs slips totalling at least {{min_slip}} — approve normally or wait for the customer to transfer more.",
+  "SALE.VALIDATION.PAYOFF_SLIP_FIN1_MISMATCH_slips": "A FIN1 contract can be paid off only with slips totalling exactly {{expected_slip}} (now {{slip_count}} slips, {{slips_total}}). Approve them normally.",
+  "SALE.STATE.PAYOFF_SLIP_AMOUNT_DRIFT_slips": "The payoff bill ({{bill_total}}) no longer equals wallets + the slips' total {{slips_total}} — something changed meanwhile. Withdraw the payoff and start again.",
+  "BILL.CONFLICT.EARLY_PAYOFF_EXISTS_slips": "This contract has payoff bill {{bill_code_display}} ({{bill_total}}) open — slips can pay it when they total {{expected_slips}} (now {{slips_total}}). If other slips are already tied to that bill, finish that payoff or withdraw it and start again.",
+  "SALE.STATE.PAYOFF_BILL_OPEN": "This contract has payoff bill {{payoff_bill_code_display}} open — pay that bill or cancel it before taking a normal installment payment.",
+  "SALE.STATE.PAYOFF_BILL_OPEN_basic": "This contract has a payoff bill open — pay that bill or cancel it before taking a normal installment payment.",
+  "sale.state.payoff_bill_open": "This contract has payoff bill {{payoff_bill_code_display}} open — pay that bill or cancel it before taking a normal installment payment."
 }

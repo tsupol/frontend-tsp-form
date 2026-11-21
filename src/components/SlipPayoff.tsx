@@ -6,11 +6,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { Badge, Button, Modal, TextArea } from 'tsp-form';
+import { useQueryClient } from '@tanstack/react-query';
+import { Badge, Button, FormErrorMessage, Modal, TextArea } from 'tsp-form';
 import { AlertTriangle, ExternalLink } from 'lucide-react';
 import { apiClient, ApiError } from '../lib/api';
 import { fmtCurrency } from '../lib/format';
-import { prepareErrorParams, translateApiError, translateErrorCode } from '../lib/apiErrors';
+import { prepareErrorParams, slipGroupKey, translateApiError, translateErrorCode } from '../lib/apiErrors';
 import { useAuth } from '../contexts/AuthContext';
 import { ActionDoneView, type ActionDoneDetailRow } from '../pages/contracts/ActionDoneView';
 import { BranchPinInput } from './BranchPinInput';
@@ -33,7 +34,18 @@ export interface PayoffPreview {
   payoff: { gross_remaining: number; count_unpaid: number; net: number; fin1_discount: number };
   wallets: { insurance: number; credit: number; saving: number; total: number };
   cap: { enabled: boolean; max_pct: number; max_amount: number; base?: number; commercial_model?: string } | null;
+  /** The opened slip alone — kept for old screens; the payoff counts `slips_total`. */
   slip_amount: number;
+  /** mig 1736: every pending slip of the contract counted together (one entry
+   *  when the slip is alone), the opened one marked `is_current`. */
+  slips?: PayoffSlip[];
+  slips_total?: number;
+  slip_count?: number;
+  /** Pending slips of the contract that are NOT counted, with why. */
+  excluded?: PayoffExcludedSlip[];
+  /** Set = pressing ปิดจบ pays this payoff bill, already opened at the counter
+   *  (= payoff_bill.bill_id) — no new bill, no discount reason asked. */
+  adopt_bill_id?: number | null;
   implied_discount: number;
   needs_approval: boolean;
   payoff_bill: {
@@ -54,6 +66,24 @@ export interface PayoffPreview {
   after_payoff: { contract_stays_active: boolean; late_fee_balance: number; contract_complete_blocked_by: string[] };
 }
 
+export interface PayoffSlip {
+  id: number;
+  code_display: string;
+  amount: number;
+  status: string;
+  transfer_at: string | null;
+  transaction_ref: string | null;
+  is_current: boolean;
+}
+
+export interface PayoffExcludedSlip {
+  id: number;
+  code_display: string;
+  amount: number;
+  dup_of_submission_id: number | null;
+  reason: 'DUPLICATE' | 'CURRENT_IS_DUPLICATE';
+}
+
 interface PayoffResult {
   status: string;
   phase: string;
@@ -67,12 +97,16 @@ interface PayoffResult {
     discount_amount: number | null;
     installments_count?: number;
   } | null;
-  payments?: { method: string; amount: number }[];
+  payments?: { method: string; amount: number; submission_code_display?: string }[];
+  slips?: { code_display: string; amount: number; status: string }[];
+  slips_total?: number;
   contract?: { id: number; code_display: string; paid_installment_count: number; total_installments: number; late_fee_balance: number };
 }
 
 interface WithdrawResult {
   cancelled_bill: { bill_id: number; code_display: string; status: string } | null;
+  /** mig 1736: every slip of the group, back to an ordinary pending slip. */
+  released_submission_ids?: number[];
 }
 
 /** The words a person reads for a blocked payoff — the same sentence the review
@@ -80,10 +114,27 @@ interface WithdrawResult {
 export function payoffBlockedText(preview: PayoffPreview | undefined, t: ReturnType<typeof useTranslation>['t']): string {
   if (!preview?.reason_code) return '';
   const params = prepareErrorParams(preview.reason_params, t);
-  return translateErrorCode(preview.reason_code, params, t)
+  const text = translateErrorCode(slipGroupKey(preview.reason_code, preview.reason_params), params, t)
+    || translateErrorCode(preview.reason_code, params, t)
     || translateErrorCode(preview.reason_code.toLowerCase(), params, t)
     || translateErrorCode(`${preview.reason_code}_basic`, params, t)
     || preview.reason_code;
+  // An open payoff bill the slips can't pay: whether its discount stands is part
+  // of why (mig 1736 §5.1 example C).
+  const discountStatus = preview.reason_params?.discount_approval_status;
+  return typeof discountStatus === 'string' && preview.reason_code === 'BILL.CONFLICT.EARLY_PAYOFF_EXISTS'
+    ? `${text} · ${t('contract.payoffDiscount_amount')}: ${t(`paymentSubmissions.payoffDiscountStatus_${discountStatus}`, { defaultValue: discountStatus })}`
+    : text;
+}
+
+/** A slip payoff or its withdrawal changed every slip of the group, not only
+ *  the opened one — refresh them all (lists and each slip's payoff preview). */
+function useRefreshSlipGroup() {
+  const queryClient = useQueryClient();
+  return () => {
+    queryClient.invalidateQueries({ queryKey: ['payment-submissions'] });
+    queryClient.invalidateQueries({ queryKey: ['slip-payoff-preview'] });
+  };
 }
 
 const PHASE_COLOR: Record<PayoffPhase, 'info' | 'success' | 'danger'> = {
@@ -178,10 +229,12 @@ export function SlipPayoffStatusBox({ row, preview, onNavigate }: {
   );
 }
 
-function Line({ label, value, emphasis, sub }: { label: string; value: string; emphasis?: boolean; sub?: string }) {
+function Line({ label, value, emphasis, sub, muted }: {
+  label: React.ReactNode; value: string; emphasis?: boolean; sub?: string; muted?: boolean;
+}) {
   return (
-    <div className="flex items-start justify-between gap-4 px-3 py-2">
-      <span className="text-subtle">
+    <div className={`flex items-start justify-between gap-4 px-3 py-2 ${muted ? 'text-subtler' : ''}`}>
+      <span className={muted ? '' : 'text-subtle'}>
         {label}
         {sub && <span className="block text-xs text-subtler">{sub}</span>}
       </span>
@@ -208,10 +261,13 @@ export function SlipPayoffConfirmModal({
   onFinished: () => void;
 }) {
   const { t } = useTranslation();
+  const refreshGroup = useRefreshSlipGroup();
   const row = useLast(rowProp);
   const preview = useLast(previewProp);
   const [view, setView] = useState<'form' | 'done'>('form');
   const [reason, setReason] = useState('');
+  const [reasonMissing, setReasonMissing] = useState(false);
+  const reasonRef = useRef<HTMLTextAreaElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<PayoffResult | null>(null);
@@ -223,7 +279,7 @@ export function SlipPayoffConfirmModal({
 
   const [stale, setStale] = useState(false);
   useEffect(() => {
-    if (open) { setStale(false); setView('form'); setReason(''); setError(null); setResult(null); setBusy(false); }
+    if (open) { setStale(false); setView('form'); setReason(''); setReasonMissing(false); setError(null); setResult(null); setBusy(false); }
   }, [open, rowProp?.id]);
 
   // The first press of a FIN2 slip below the payoff figure asks for a discount and
@@ -236,7 +292,7 @@ export function SlipPayoffConfirmModal({
     setConfirmClose(false);
     const finished = view === 'done' || stale;
     onClose();
-    if (finished) onFinished();
+    if (finished) { refreshGroup(); onFinished(); }
   };
   const handleClose = () => {
     if (busy) return;
@@ -246,7 +302,14 @@ export function SlipPayoffConfirmModal({
 
   const submit = async () => {
     if (!row || !preview || accountId == null) return;
-    if (asksDiscount && !reason.trim()) return;
+    // The button stays pressable: a greyed button never said a reason was missing.
+    // Pressing without one shows it at the field and takes the user there.
+    if (asksDiscount && !reason.trim()) {
+      setReasonMissing(true);
+      reasonRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      reasonRef.current?.focus({ preventScroll: true });
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
@@ -272,6 +335,14 @@ export function SlipPayoffConfirmModal({
     : [];
   const lateFeeAfter = preview?.after_payoff?.late_fee_balance ?? preview?.late_fee_balance ?? 0;
   const capBase = preview?.cap?.base ?? preview?.payoff.gross_remaining ?? 0;
+  // mig 1736: the payoff counts every pending slip of the contract together.
+  const slips = preview?.slips ?? [];
+  const slipCount = preview?.slip_count ?? 1;
+  const multi = slipCount > 1;
+  const slipsTotal = preview?.slips_total ?? preview?.slip_amount ?? 0;
+  const excluded = preview?.excluded ?? [];
+  // Paying a payoff bill already opened at the counter (not yet tied to slips).
+  const adoptBill = preview?.adopt_bill_id != null ? preview.payoff_bill : null;
 
   const doneRows: ActionDoneDetailRow[] = [];
   if (result?.payoff_bill) {
@@ -281,8 +352,17 @@ export function SlipPayoffConfirmModal({
     }
     doneRows.push({ label: t('paymentSubmissions.payoffBillTotal'), value: fmtCurrency(result.payoff_bill.total_amount), emphasis: true });
   }
+  // Waiting for the discount: name the slips now tied to the bill. Once done,
+  // the payment lines below name them (one transfer per slip).
+  if (result && result.phase !== 'DONE' && (result.slips?.length ?? 0) > 1) {
+    for (const sl of result.slips ?? []) doneRows.push({ label: sl.code_display, value: fmtCurrency(sl.amount) });
+  }
   for (const p of result?.payments ?? []) {
-    doneRows.push({ label: t(`paymentMethod.${p.method}`, { defaultValue: p.method }), value: fmtCurrency(p.amount) });
+    const method = t(`paymentMethod.${p.method}`, { defaultValue: p.method });
+    doneRows.push({
+      label: p.submission_code_display ? `${method} · ${p.submission_code_display}` : method,
+      value: fmtCurrency(p.amount),
+    });
   }
   if (result?.contract) {
     doneRows.push({
@@ -331,14 +411,55 @@ export function SlipPayoffConfirmModal({
                 {row && (
                   <div className="mb-4 px-3 py-2.5 rounded-md bg-surface border border-line">
                     <div className="font-medium text-sm">{preview?.contract.code_display ?? row.contract_code_display}</div>
-                    <div className="text-xs text-subtle">{t('paymentSubmissions.payoffSlipLine', { code: row.code_display ?? row.id })}</div>
+                    <div className="text-xs text-subtle">
+                      {multi
+                        ? t('paymentSubmissions.payoffSlipsLine', { count: slipCount })
+                        : t('paymentSubmissions.payoffSlipLine', { code: row.code_display ?? row.id })}
+                    </div>
                   </div>
                 )}
 
                 {preview && (
                   <>
+                    {adoptBill && (
+                      <div className="mb-4 px-3 py-2.5 rounded-md bg-info-soft border border-info-border">
+                        <div className="text-sm font-medium text-info-fg inline-flex items-center gap-1.5 flex-wrap">
+                          <span>{t('paymentSubmissions.payoffAdoptTitle')}</span>
+                          <Link
+                            to={`/admin/accounting/bills/${adoptBill.bill_id}`}
+                            className="text-primary-fg inline-flex items-center gap-1 no-underline hover:underline tabular-nums"
+                            onClick={(e) => { if (e.button === 0 && !e.ctrlKey && !e.metaKey) forceClose(); }}
+                          >
+                            {adoptBill.code_display}
+                            <ExternalLink size={12} />
+                          </Link>
+                        </div>
+                        <div className="text-xs text-subtle mt-1">
+                          {t('paymentSubmissions.payoffAdoptHint', { total: fmtCurrency(adoptBill.total_amount) })}
+                          {(adoptBill.discount_amount ?? 0) > 0 && adoptBill.discount_approval_status && (
+                            <> · {t('contract.payoffDiscount_amount')} {fmtCurrency(adoptBill.discount_amount ?? 0)} ({t(`paymentSubmissions.payoffDiscountStatus_${adoptBill.discount_approval_status}`, { defaultValue: adoptBill.discount_approval_status })})</>
+                          )}
+                        </div>
+                      </div>
+                    )}
+
                     <div className="mb-4 rounded-md border border-line divide-y divide-line text-sm">
-                      <Line label={t('paymentSubmissions.payoffSlipAmount')} value={fmtCurrency(preview.slip_amount)} />
+                      {multi && slips.map(sl => (
+                        <Line
+                          key={sl.id}
+                          label={
+                            <span className="inline-flex items-center gap-1.5 flex-wrap">
+                              <span className="tabular-nums">{sl.code_display}</span>
+                              {sl.is_current && <Badge size="xs" color="default">{t('paymentSubmissions.payoffSlipThisOne')}</Badge>}
+                            </span>
+                          }
+                          value={fmtCurrency(sl.amount)}
+                        />
+                      ))}
+                      <Line
+                        label={multi ? t('paymentSubmissions.payoffSlipsTotal', { count: slipCount }) : t('paymentSubmissions.payoffSlipAmount')}
+                        value={fmtCurrency(slipsTotal)}
+                      />
                       {walletLines.map(k => (
                         <Line
                           key={k}
@@ -366,21 +487,49 @@ export function SlipPayoffConfirmModal({
                       )}
                     </div>
 
+                    {/* Pending slips of this contract the payoff does NOT count —
+                        apart from the sums above, so they never read as part of them. */}
+                    {excluded.length > 0 && (
+                      <div className="mb-4 rounded-md border border-line divide-y divide-line text-sm">
+                        {excluded.map(ex => (
+                          <Line
+                            key={ex.id}
+                            muted
+                            label={
+                              <span className="inline-flex items-center gap-1.5 flex-wrap">
+                                <span className="tabular-nums line-through">{ex.code_display}</span>
+                                <span className="text-xs">{t(`paymentSubmissions.payoffExcluded_${ex.reason}`, { defaultValue: ex.reason })}</span>
+                              </span>
+                            }
+                            value={fmtCurrency(ex.amount)}
+                          />
+                        ))}
+                      </div>
+                    )}
+
+                    {multi && (
+                      <div className="mb-4 -mt-2 text-xs text-subtle">{t('paymentSubmissions.payoffRejectOthersHint')}</div>
+                    )}
+
                     {asksDiscount && (
                       <div className="mb-4 flex flex-col gap-2">
                         <div className="px-3 py-2.5 rounded-md bg-info-soft border border-info-border">
                           <div className="text-sm font-medium text-info-fg">{t('paymentSubmissions.payoffNeedsApprovalTitle')}</div>
                           <div className="text-xs text-subtle mt-1">{t('paymentSubmissions.payoffNeedsApprovalHint')}</div>
                         </div>
-                        <div className="flex flex-col">
-                          <label className="form-label">{t('contract.payoffDiscount_reason')} *</label>
+                        {/* pb-5: room for the error line, which takes no space of its own */}
+                        <div className="flex flex-col pb-5">
+                          <label className="form-label">{t('contract.payoffDiscount_reason')} <span className="text-danger-fg">*</span></label>
                           <TextArea
+                            ref={reasonRef}
                             value={reason}
-                            onChange={(e) => setReason(e.target.value)}
+                            onChange={(e) => { setReason(e.target.value); if (e.target.value.trim()) setReasonMissing(false); }}
                             placeholder={t('paymentSubmissions.payoffReasonPlaceholder')}
                             rows={2}
                             disabled={busy}
+                            error={reasonMissing}
                           />
+                          {reasonMissing && <FormErrorMessage error={{ message: t('paymentSubmissions.payoffReasonRequired') }} />}
                         </div>
                       </div>
                     )}
@@ -407,6 +556,9 @@ export function SlipPayoffConfirmModal({
                       recommendChannel="INSTALLMENT"
                       onResolve={setAccountId}
                     />
+                    {multi && (
+                      <div className="mt-1 text-xs text-subtle">{t('paymentSubmissions.payoffAccountAllSlips', { count: slipCount })}</div>
+                    )}
                   </>
                 )}
               </div>
@@ -417,7 +569,7 @@ export function SlipPayoffConfirmModal({
                   variant="primary"
                   size="sm"
                   onClick={() => void submit()}
-                  disabled={busy || !preview || accountId == null || (asksDiscount && !reason.trim())}
+                  disabled={busy || !preview || accountId == null}
                 >
                   {busy
                     ? t('common.loading')
@@ -441,15 +593,20 @@ export function SlipPayoffConfirmModal({
   );
 }
 
-export function SlipPayoffWithdrawModal({ open, row: rowProp, onClose, onFinished }: {
+export function SlipPayoffWithdrawModal({ open, row: rowProp, preview: previewProp, onClose, onFinished }: {
   open: boolean;
   row: SubmissionRow | null;
+  /** The slip's payoff preview — says how many slips the withdrawal releases. */
+  preview?: PayoffPreview;
   onClose: () => void;
   onFinished: () => void;
 }) {
   const { t } = useTranslation();
   const { user } = useAuth();
+  const refreshGroup = useRefreshSlipGroup();
   const row = useLast(rowProp);
+  const preview = useLast(previewProp);
+  const groupCount = preview?.slip_count ?? 1;
   // Company admin withdraws without a branch PIN (DELIVERY §4) — UI visibility only.
   const needsPin = user?.role_code !== 'COMPANY_ADMIN';
   const [view, setView] = useState<'form' | 'done'>('form');
@@ -470,7 +627,7 @@ export function SlipPayoffWithdrawModal({ open, row: rowProp, onClose, onFinishe
     setConfirmClose(false);
     const finished = view === 'done' || stale;
     onClose();
-    if (finished) onFinished();
+    if (finished) { refreshGroup(); onFinished(); }
   };
   const handleClose = () => {
     if (busy) return;
@@ -516,9 +673,14 @@ export function SlipPayoffWithdrawModal({ open, row: rowProp, onClose, onFinishe
               contractCode={row?.contract_code_display ?? ''}
               contractLink={row ? { to: `/admin/contracts/search/${row.contract_id}`, onNavigate: forceClose } : undefined}
               tone="neutral"
-              detailRows={result.cancelled_bill
-                ? [{ label: t('paymentSubmissions.payoffBillCancelled'), value: result.cancelled_bill.code_display }]
-                : []}
+              detailRows={[
+                ...(result.cancelled_bill
+                  ? [{ label: t('paymentSubmissions.payoffBillCancelled'), value: result.cancelled_bill.code_display }]
+                  : []),
+                ...((result.released_submission_ids?.length ?? 0) > 1
+                  ? [{ label: t('paymentSubmissions.payoffReleasedSlips'), value: t('paymentSubmissions.payoffSlipCountValue', { count: result.released_submission_ids?.length ?? 0 }) }]
+                  : []),
+              ]}
               extras={<div className="text-xs text-subtle">{t('paymentSubmissions.payoffWithdrawDoneHint')}</div>}
               onClose={forceClose}
             />
@@ -528,12 +690,18 @@ export function SlipPayoffWithdrawModal({ open, row: rowProp, onClose, onFinishe
                 {row && (
                   <div className="mb-4 px-3 py-2.5 rounded-md bg-surface border border-line">
                     <div className="font-medium text-sm">{row.contract_code_display}</div>
-                    <div className="text-xs text-subtle">{t('paymentSubmissions.payoffSlipLine', { code: row.code_display ?? row.id })}</div>
+                    <div className="text-xs text-subtle">
+                      {groupCount > 1
+                        ? t('paymentSubmissions.payoffSlipsLine', { count: groupCount })
+                        : t('paymentSubmissions.payoffSlipLine', { code: row.code_display ?? row.id })}
+                    </div>
                   </div>
                 )}
                 <div className="form-grid gap-3">
                   <div className="text-sm">
-                    {t('paymentSubmissions.payoffWithdrawExplain', { bill: row?.payoff_bill_code_display ?? '—' })}
+                    {groupCount > 1
+                      ? t('paymentSubmissions.payoffWithdrawExplainSlips', { bill: row?.payoff_bill_code_display ?? '—', count: groupCount })
+                      : t('paymentSubmissions.payoffWithdrawExplain', { bill: row?.payoff_bill_code_display ?? '—' })}
                   </div>
                   <div className="flex flex-col">
                     <label className="form-label">{t('paymentSubmissions.payoffWithdrawNote')}</label>

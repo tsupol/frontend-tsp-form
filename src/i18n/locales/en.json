@@ -908,7 +908,11 @@
     "scopeAddOnly": "You can raise the down payment · to lower it or lower the total price, ask a company admin to do it",
     "scopeCanReduce": "Lowering the down payment refunds the customer from the company budget · needs the owning shop's PIN",
     "methodLabel": "Received by",
-    "method": { "CASH": "Cash", "TRANSFER": "Transfer", "HOLDING_BUDGET": "Company budget" },
+    "method": {
+      "CASH": "Cash",
+      "TRANSFER": "Transfer",
+      "HOLDING_BUDGET": "Company budget"
+    },
     "reduceFromBudget": "Lowering the down payment = refund from the company budget (no channel to choose)",
     "totalLabel": "Total price",
     "headAdd": "Receive ฿{{amount}} more",
@@ -977,8 +981,17 @@
     "title": "Where the down payment came from",
     "net": "Net down payment",
     "mismatch": "The items do not add up to the contract's down payment — tell the DB team",
-    "kind": { "OPENING": "Opening", "ADD": "Added", "REFUND": "Refunded", "OPENING_REVERSAL": "Opening bill reversed" },
-    "method": { "CASH": "Cash", "TRANSFER": "Transfer", "HOLDING_BUDGET": "Company budget" }
+    "kind": {
+      "OPENING": "Opening",
+      "ADD": "Added",
+      "REFUND": "Refunded",
+      "OPENING_REVERSAL": "Opening bill reversed"
+    },
+    "method": {
+      "CASH": "Cash",
+      "TRANSFER": "Transfer",
+      "HOLDING_BUDGET": "Company budget"
+    }
   },
   "amendTerms": {
     "title": "Correct instalment terms",
@@ -7901,7 +7914,24 @@
     "sentToday": "Today",
     "sentYesterday": "Yesterday",
     "sentDaysAgo": "{{n}} days ago",
-    "sentBy": "Sent"
+    "sentBy": "Sent",
+    "payoffSlipsLine": "{{count}} slips together",
+    "payoffSlipThisOne": "This one",
+    "payoffSlipsTotal": "Slips total ({{count}})",
+    "payoffExcluded_DUPLICATE": "Not counted — duplicate slip",
+    "payoffExcluded_CURRENT_IS_DUPLICATE": "Not counted — the open slip is flagged duplicate",
+    "payoffRejectOthersHint": "Every pending slip of this contract is counted together — if one is not part of this money, reject it first, then open this again.",
+    "payoffAccountAllSlips": "This account is used for all {{count}} slips",
+    "payoffAdoptTitle": "Pays the payoff bill already open",
+    "payoffAdoptHint": "Bill total {{total}} · no new bill",
+    "payoffBillOpenSlipHint": "This slip can pay that bill — press \"Early payoff…\"",
+    "openPayoffBill": "Open payoff bill {{code}}",
+    "payoffWithdrawExplainSlips": "Cancels payoff bill {{bill}} and the discount request. All {{count}} slips go back to pending and can be approved or rejected normally.",
+    "payoffReleasedSlips": "Slips back to pending",
+    "payoffSlipCountValue": "{{count}} slips",
+    "payoffCurrentIsDuplicateHint": "This slip is flagged duplicate — only it is counted, not the contract's other {{count}} slip(s). If it really is a duplicate, reject it and pay off from another slip.",
+    "payoffReasonRequired": "Enter the reason for the discount",
+    "rejectReasonRequired": "Enter the reason for rejecting"
   },
   "permissionGrants": {
     "title": "Permission grants",

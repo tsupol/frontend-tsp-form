@@ -80,6 +80,8 @@ export function prepareErrorParams(
   // staff must act on (overpaid by, cap, minimum slip …). Same formatting rule.
   for (const k of ['excess', 'max_slip', 'implied_discount', 'max_amount', 'over_by', 'min_slip',
     'expected_slip', 'bill_total', 'discount_amount',
+    // mig 1736 multi-slip payoff: the group's figures.
+    'slips_total', 'expected_slips', 'slip_amount', 'wallets',
     // mig 1492c FIN1 down errors (BELOW_MIN / ABOVE_MAX / NOT_ROUNDED).
     'min_down_amount', 'max_down_amount', 'rounded_down', 'rounded_up',
     'used_retail_min', 'used_retail_max',
@@ -167,12 +169,27 @@ export function translateErrorCode(
   return value.includes('{{') ? '' : value;
 }
 
+/**
+ * mig 1736: a slip payoff counts every pending slip of the contract together,
+ * and its blocked reasons then speak of the slips' TOTAL. Those sentences live
+ * under `<code>_slips` and are tried first when the params describe a group
+ * (more than one slip, or the figure the slips must reach for an open payoff
+ * bill). One slip keeps the original wording.
+ */
+export function slipGroupKey(code: string | undefined, raw: Record<string, unknown> | undefined): string | undefined {
+  if (!code || !raw) return undefined;
+  const multi = typeof raw.slip_count === 'number' && raw.slip_count > 1;
+  return multi || typeof raw.expected_slips === 'number' ? `${code}_slips` : undefined;
+}
+
 export function translateApiError(err: unknown, t: TranslateFn): string {
   if (!(err instanceof ApiError)) {
     return t('common.error');
   }
   const params = prepareErrorParams(err.messageParams, t);
   const tryKey = (key: string | undefined): string => translateErrorCode(key, params, t);
+  const group = tryKey(slipGroupKey(err.code, err.messageParams));
+  if (group) return group;
   // Skip the "unexpected" sentinel — it has no useful translation and
   // would short-circuit better candidates below.
   const messageKey = err.messageKey && err.messageKey !== 'unexpected' ? err.messageKey : undefined;

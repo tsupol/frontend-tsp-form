@@ -38,7 +38,7 @@ export function ApiErrorAlert({
       <XCircle size={16} />
       <div className="flex flex-col gap-1 min-w-0">
         <span>{message}</span>
-        <ConflictAssetLink error={error} />
+        <ErrorWayOutLink error={error} />
       </div>
     </div>
   );
@@ -60,7 +60,33 @@ export function ApiErrorBand({ error, onDismiss, onNavigate }: {
   const { t } = useTranslation();
   if (!error) return null;
   const message = typeof error === 'string' ? error : translateApiError(error, t);
-  return <ModalErrorBand message={message} onDismiss={onDismiss} action={<ConflictAssetLink error={error} onNavigate={onNavigate} />} />;
+  return <ModalErrorBand message={message} onDismiss={onDismiss} action={<ErrorWayOutLink error={error} onNavigate={onNavigate} />} />;
+}
+
+/**
+ * The page that clears the blocker an error names, as a link — or nothing when
+ * the error names none. Two cases: an identifier conflict (the asset holding
+ * the value) and SALE.STATE.PAYOFF_BILL_OPEN (mig 1736: the contract's open
+ * payoff bill, which must be paid or cancelled before a normal installment).
+ */
+export function ErrorWayOutLink({ error, onNavigate }: { error: unknown; onNavigate?: () => void }) {
+  const { t } = useTranslation();
+  if (error instanceof ApiError && error.code === 'SALE.STATE.PAYOFF_BILL_OPEN') {
+    const billId = error.messageParams?.payoff_bill_id;
+    const billCode = error.messageParams?.payoff_bill_code_display;
+    if (typeof billId !== 'number') return null;
+    return (
+      <Link
+        to={`/admin/accounting/bills/${billId}`}
+        onClick={(e) => { if (e.button === 0 && !e.ctrlKey && !e.metaKey && !e.shiftKey) onNavigate?.(); }}
+        className="text-sm font-medium text-primary-fg hover:underline inline-flex items-center gap-1 self-start"
+      >
+        {t('paymentSubmissions.openPayoffBill', { code: typeof billCode === 'string' ? billCode : '' })}
+        <ExternalLink size={12} />
+      </Link>
+    );
+  }
+  return <ConflictAssetLink error={error} onNavigate={onNavigate} />;
 }
 
 function ConflictAssetLink({ error, onNavigate }: { error: unknown; onNavigate?: () => void }) {

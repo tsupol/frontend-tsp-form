@@ -47,6 +47,7 @@ import { VoidStepsList } from './VoidSteps';
 import { getBucketLabel } from '../inventory/inventoryUtils';
 import { voidStepsOf, type VoidStep } from './voidStepData';
 import { ModalErrorBand } from '../../components/ModalErrorBand';
+import { ErrorWayOutLink } from '../../components/ApiErrorAlert';
 import { BillDayBlockedNotice } from '../../components/BillDayPreview';
 import { useBillDatePreview, useBillDayConfirm } from '../../hooks/useBillDay';
 import { billDayDoneRow, type BillDay } from '../../lib/billDay';
@@ -3395,6 +3396,10 @@ function PayInstallmentModal({ open, contract, onClose }: {
   const [reference, setReference] = useState('');
   const [note, setNote] = useState('');
   const [error, setError] = useState('');
+  // The caught error behind `error`, kept with the message it produced so the
+  // band's way-out link (the open payoff bill, mig 1736) only shows while that
+  // same message is on screen.
+  const [errorCause, setErrorCause] = useState<{ err: unknown; message: string } | null>(null);
   const [result, setResult] = useState<PayInstallmentResult | null>(null);
   // slipReview done-view payload (the submission that was queued for review)
   const [submissionResult, setSubmissionResult] = useState<{
@@ -3463,6 +3468,7 @@ function PayInstallmentModal({ open, contract, onClose }: {
       }
       const translated = translateApiError(err, t);
       setError(translated || err.message);
+      setErrorCause({ err, message: translated || err.message });
     } else {
       setError(err instanceof Error ? err.message : String(err));
     }
@@ -4159,7 +4165,15 @@ function PayInstallmentModal({ open, contract, onClose }: {
             />
           )}
 
-          {view === 'form' && <ModalErrorBand message={error} onDismiss={() => setError('')} />}
+          {view === 'form' && (
+            <ModalErrorBand
+              message={error}
+              onDismiss={() => setError('')}
+              action={errorCause && errorCause.message === error
+                ? <ErrorWayOutLink error={errorCause.err} onNavigate={handleCloseWithCleanup} />
+                : undefined}
+            />
+          )}
 
           {view === 'form' && (
             <div className="modal-footer">

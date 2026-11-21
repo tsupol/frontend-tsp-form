@@ -1527,5 +1527,13 @@
   "SALE.STATE.SIGNING_CLEAR_NOT_SIGNED": "ลูกค้ายังไม่ได้เซ็นช่องนี้ (หรือล้างไปแล้ว) — ให้ลูกค้าเซ็นได้เลย",
   "SALE.STATE.SIGNING_CLEAR_NOT_SAME_DAY": "ล้างลายเซ็นได้เฉพาะสัญญาที่เปิดและเซ็นวันนี้ — ติดต่อ admin",
   "SALE.STATE.SIGNING_CLEAR_PARTNER_LOCKED": "ร้านยื่นปิดงานแล้ว — กด \"ถอนการยื่นปิดงาน\" ก่อน",
-  "SALE.VALIDATION.NOTE_REQUIRED": "กรุณาใส่หมายเหตุ"
+  "SALE.VALIDATION.NOTE_REQUIRED": "กรุณาใส่หมายเหตุ",
+  "SALE.VALIDATION.PAYOFF_SLIP_EXCEEDS_REMAINING_slips": "สลิป {{slip_count}} ใบรวม {{slips_total}} เกินยอดปิด {{excess}} (ปิดจบได้เมื่อยอดสลิปรวมไม่เกิน {{max_slip}}) — ใช้อนุมัติแบบปกติ เศษจะเข้าเครดิต",
+  "SALE.VALIDATION.PAYOFF_SLIP_DISCOUNT_EXCEEDS_CAP_slips": "สลิป {{slip_count}} ใบรวม {{slips_total}} ต้องให้ส่วนลด {{implied_discount}} เกินเพดาน {{max_amount}} ({{max_pct}}%) — ปิดจบได้เมื่อยอดสลิปรวมอย่างน้อย {{min_slip}} อนุมัติแบบปกติ หรือรอลูกค้าโอนเพิ่ม",
+  "SALE.VALIDATION.PAYOFF_SLIP_FIN1_MISMATCH_slips": "สัญญา FIN1 ปิดจบได้เมื่อยอดสลิปรวมเท่ากับ {{expected_slip}} พอดี (ตอนนี้ {{slip_count}} ใบรวม {{slips_total}}) — อนุมัติแบบปกติ",
+  "SALE.STATE.PAYOFF_SLIP_AMOUNT_DRIFT_slips": "ยอดบิลปิดยอด {{bill_total}} ไม่ตรงกับกระเป๋า + สลิปรวม {{slips_total}} แล้ว (มีรายการเปลี่ยนระหว่างรอ) — ถอนปิดจบแล้วเริ่มใหม่",
+  "BILL.CONFLICT.EARLY_PAYOFF_EXISTS_slips": "สัญญานี้มีบิลปิดยอด {{bill_code_display}} ยอด {{bill_total}} ค้างอยู่ — สลิปจ่ายบิลนี้ได้เมื่อยอดสลิปรวม {{expected_slips}} (ตอนนี้ {{slips_total}}) · ถ้าบิลนี้ผูกสลิปชุดอื่นอยู่ ให้ปิดจบชุดนั้นให้เสร็จ หรือถอนปิดจบแล้วเริ่มใหม่",
+  "SALE.STATE.PAYOFF_BILL_OPEN": "สัญญานี้มีบิลปิดยอด {{payoff_bill_code_display}} ค้างอยู่ — จ่ายบิลปิดยอดนั้น หรือยกเลิกบิลก่อน จึงจะรับค่างวดปกติได้",
+  "SALE.STATE.PAYOFF_BILL_OPEN_basic": "สัญญานี้มีบิลปิดยอดค้างอยู่ — จ่ายบิลปิดยอดนั้น หรือยกเลิกบิลก่อน จึงจะรับค่างวดปกติได้",
+  "sale.state.payoff_bill_open": "สัญญานี้มีบิลปิดยอด {{payoff_bill_code_display}} ค้างอยู่ — จ่ายบิลปิดยอดนั้น หรือยกเลิกบิลก่อน จึงจะรับค่างวดปกติได้"
 }
