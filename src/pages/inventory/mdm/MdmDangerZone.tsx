@@ -66,6 +66,12 @@ export function MdmDangerZone({ status, onChanged }: {
   const [pageError, setPageError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [reconcilerNote, setReconcilerNote] = useState<string | null>(null);
+  /** From the remove preview (mig 504): how many profiles come off, and whether
+   *  this press also lifts the NNF app's delete protection (contract fully paid).
+   *  Both pick the dialog body — a paid device can have 0 profiles left and
+   *  still get a challenge, and the old body would claim a profile comes off. */
+  const [removeCount, setRemoveCount] = useState(0);
+  const [unprotectsApp, setUnprotectsApp] = useState(false);
   const [revealOpen, setRevealOpen] = useState(false);
 
   const actorId = user?.user_id ?? null;
@@ -84,6 +90,8 @@ export function MdmDangerZone({ status, onChanged }: {
       if (next === 'remove') {
         const res = await removeEnforcementPreview(serial!, actorId!);
         setReconcilerNote(res.reconciler_note ?? null);
+        setRemoveCount(res.would_remove?.length ?? 0);
+        setUnprotectsApp(res.would_unprotect_nnf_app === true);
         // Nothing on the device to strip → say so and stop. No challenge exists.
         if (res.nothing_to_remove || !res.challenge) {
           setNotice(t('asset.mdm.danger.nothingToRemove'));
@@ -120,7 +128,12 @@ export function MdmDangerZone({ status, onChanged }: {
       if (flow === 'remove') {
         const res = await removeEnforcementCommit(serial!, actorId!, challenge.challenge_id, code);
         setReconcilerNote(res.reconciler_note ?? reconcilerNote);
-        setNotice(t('asset.mdm.danger.removeDone'));
+        const appSent = res.nnf_app_unprotect?.action?.toUpperCase() === 'SENT';
+        setNotice(
+          removeCount > 0
+            ? t(appSent ? 'asset.mdm.danger.removeDoneAndAppUnprotect' : 'asset.mdm.danger.removeDone')
+            : t(appSent ? 'asset.mdm.danger.appUnprotectSent' : 'asset.mdm.danger.removeDone'),
+        );
       } else {
         await eraseCommit(serial!, actorId!, challenge.challenge_id, code);
         setNotice(t('asset.mdm.danger.eraseQueued'));
@@ -139,7 +152,11 @@ export function MdmDangerZone({ status, onChanged }: {
   const dialogCopy: Record<Flow, { title: string; body: string; confirm: string; tone: 'warning' | 'danger' }> = {
     remove: {
       title: t('asset.mdm.danger.removeTitle'),
-      body: t('asset.mdm.danger.removeBody'),
+      body: removeCount === 0 && unprotectsApp
+        ? t('asset.mdm.danger.appUnprotectOnlyBody')
+        : unprotectsApp
+          ? t('asset.mdm.danger.removeBodyWithApp')
+          : t('asset.mdm.danger.removeBody'),
       confirm: t('asset.mdm.danger.removeConfirm'),
       tone: 'warning',
     },

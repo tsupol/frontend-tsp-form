@@ -1346,6 +1346,11 @@ export interface MdmRemoveEnforcementPreview {
   /** Dunning re-locks a still-overdue device on the next reconciler pass. Always
    *  show this — the operator must know the unlock may not stick. */
   reconciler_note?: string | null;
+  /** nnf-mdm mig 504: the contract is fully paid and the NNF app is still
+   *  delete-protected → this press also lifts that protection. Can be true with
+   *  `would_remove = []` (no profile left, but still a challenge). Always false
+   *  while the contract is being paid off. */
+  would_unprotect_nnf_app?: boolean;
 }
 
 export interface MdmRemoveEnforcementResult {
@@ -1353,6 +1358,8 @@ export interface MdmRemoveEnforcementResult {
   serial: string;
   result?: unknown;
   reconciler_note?: string | null;
+  /** mig 504: set when the unprotect command was queued; null otherwise. */
+  nnf_app_unprotect?: { action: string; intent_id: number } | null;
 }
 
 export function removeEnforcementPreview(
