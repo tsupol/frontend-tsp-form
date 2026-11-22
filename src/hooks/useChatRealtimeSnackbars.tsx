@@ -87,12 +87,29 @@ export function useChatRealtimeSnackbars() {
     staleTime: 30_000,
   });
 
-  useEffect(() => {
-    if (!isAuthenticated || !data?.length) return;
+  // The roster changes on every new message (order, preview text), so the
+  // channel set is diffed: subscribe only rooms that joined, unsubscribe only
+  // rooms that left. Tearing down and re-adding the whole set on each change
+  // cost the server one permission check per channel per message — 60% of all
+  // DB calls on 2026-11-22 (UI_FEEDBACK/2026-11-22_ASK_chat_list_ws_subscribe_pattern.md).
+  // Handlers read the row and the helpers through refs, so they never need
+  // re-binding.
+  const rowsRef = useRef(new Map<number, ChatInboxRow>());
+  rowsRef.current = new Map((data ?? []).map(r => [r.contract_id, r]));
+  const tRef = useRef(t);
+  tRef.current = t;
+  const addSnackbarRef = useRef(addSnackbar);
+  addSnackbarRef.current = addSnackbar;
+  const subsRef = useRef(new Map<number, () => void>());
 
-    const unsubs: Array<() => void> = [];
-    for (const row of data) {
-      const contractId = row.contract_id;
+  useEffect(() => {
+    const subs = subsRef.current;
+    const wanted = new Set(isAuthenticated ? (data ?? []).map(r => r.contract_id) : []);
+    for (const [id, unsub] of subs) {
+      if (!wanted.has(id)) { unsub(); subs.delete(id); }
+    }
+    for (const contractId of wanted) {
+      if (subs.has(contractId)) continue;
       const unsub = wsClient.subscribe(`chat:contract:${contractId}`, (raw) => {
         const payload = raw as ChatWsPayload;
         if (payload?.type !== 'chat_message') return;
@@ -117,17 +134,19 @@ export function useChatRealtimeSnackbars() {
           if (age > RECENT_MS) return;
         }
 
+        const t = tRef.current;
+        const row = rowsRef.current.get(contractId);
         const isImage = payload.message_type === 'IMAGE';
-        const sender = row.customer_name?.trim() || t('chat.customer');
+        const sender = row?.customer_name?.trim() || t('chat.customer');
         const body = isImage
           ? t('chat.newImage')
-          : (row.last_message_text?.trim() || t('chat.newMessage'));
+          : (row?.last_message_text?.trim() || t('chat.newMessage'));
 
         // Refresh inbox so badge counts + preview update
         queryClient.invalidateQueries({ queryKey: ['chat-inbox'] });
         queryClient.invalidateQueries({ queryKey: ['nav', 'counters'] });
 
-        addSnackbar({
+        addSnackbarRef.current({
           duration: 6000,
           message: (
             <ChatSnackbar
@@ -147,8 +166,13 @@ export function useChatRealtimeSnackbars() {
           ),
         });
       });
-      unsubs.push(unsub);
+      subs.set(contractId, unsub);
     }
-    return () => { unsubs.forEach(u => u()); };
-  }, [isAuthenticated, data, addSnackbar, queryClient, t]);
+  }, [isAuthenticated, data, queryClient]);
+
+  // Leaving the app shell drops every channel this hook holds.
+  useEffect(() => () => {
+    subsRef.current.forEach(unsub => unsub());
+    subsRef.current.clear();
+  }, []);
 }
