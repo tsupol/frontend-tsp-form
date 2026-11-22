@@ -63,6 +63,15 @@ export interface PartnerCase {
 
   customer_id: number;
   customer_name: string | null;
+  /** mig 1742, staff views only: the customer's age when the shop submitted
+   *  (today if not submitted yet). Null = no birth date on file. Show as is —
+   *  never work an age out on screen. */
+  customer_age?: number | null;
+  /** mig 1742: under 20 and no co-lessee aged 20+. The DB's rule — the warning
+   *  shows on this flag alone. A warning, never a block. */
+  minor_without_adult?: boolean;
+  /** mig 1742: the contract's co-lessees with their age at submit. `[]` when none. */
+  co_lessees?: PartnerCaseCoLessee[];
   target_asset_id: number | null;
   asset_code: string | null;
   /** The phone's code as staff read it (AT-2610-000613-4). */
@@ -150,6 +159,13 @@ export interface PartnerCase {
   /** Approved with adjustments and the shop has not acknowledged yet — billing and signing wait on it. */
   awaiting_ack: boolean;
   acknowledged_at: string | null;
+}
+
+/** One entry of `co_lessees` (mig 1742). */
+export interface PartnerCaseCoLessee {
+  customer_id: number;
+  customer_name: string | null;
+  age: number | null;
 }
 
 /** The four inputs credit may change when approving (`p_adjustments` keys). */

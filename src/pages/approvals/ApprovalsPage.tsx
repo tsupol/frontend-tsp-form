@@ -15,7 +15,7 @@ import { normalizeKey } from '../../lib/mediaPath';
 import { fmtCurrency } from '../../lib/format';
 import { translateApiError } from '../../lib/apiErrors';
 import { PartnerCaseDetailPanel } from '../partner-cases/PartnerCaseDetailPanel';
-import { usePartnerCaseDetail } from '../partner-cases/usePartnerCases';
+import { usePartnerCaseDetail, usePartnerCaseMinorFlags } from '../partner-cases/usePartnerCases';
 import { useAuth } from '../../contexts/AuthContext';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { approvalPath } from '../../lib/approvalLinks';
@@ -153,6 +153,10 @@ export function ApprovalsPage() {
 
   const rows = data?.data ?? [];
   const totalCount = data?.totalCount ?? 0;
+
+  // Shop partner cases carry the minor warning (UI_SUMMARY 171) on
+  // v_partner_cases only, so this page's partner-case ids are looked up there.
+  const minorFlags = usePartnerCaseMinorFlags(rows.filter(r => r.type === 'DEAL_PARTNER').map(r => r.id));
 
   // A linked request that isn't on the list's current page or filter is read on
   // its own: the pending view first, then the decided history.
@@ -313,6 +317,7 @@ export function ApprovalsPage() {
                   })}
                   renderRow={row => {
                     const r = row.original;
+                    const minor = r.type === 'DEAL_PARTNER' ? minorFlags.data?.get(r.id) : undefined;
                     return (
                       <Link
                         key={rowKey(r)}
@@ -325,6 +330,13 @@ export function ApprovalsPage() {
                           <span className="text-sm font-medium truncate">{r.display_label}</span>
                           <Badge size="xs" color={typeColor(r.type)}>{t(`approvals.type_${r.type}`)}</Badge>
                           <Badge size="xs" color={statusColor(r.status)}>{t(`approvals.status_${r.status}`)}</Badge>
+                          {minor?.minor_without_adult === true && (
+                            <Badge size="xs" color="warning" className="shrink-0" data-testid="approvals-minor-badge">
+                              {minor.customer_age != null
+                                ? t('partnerCase.minorBadgeAge', { age: minor.customer_age })
+                                : t('partnerCase.minorBadge')}
+                            </Badge>
+                          )}
                           <span className="ml-auto text-sm font-medium tabular-nums shrink-0">{formatNumber(r.amount)}</span>
                         </div>
                         {/* Line 2: branch · customer ........... date */}

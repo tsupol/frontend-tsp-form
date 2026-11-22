@@ -41,7 +41,6 @@ import { TelLink, ValidMark } from '../../components/TelLink';
 import { ContactValue } from '../../components/ContactValue';
 import { PaymentRecordList } from '../../components/PaymentRecord';
 import { usePaymentRecord } from '../../hooks/usePaymentRecord';
-import { ageFrom } from './customerRisk';
 import { usePartnerCaseActions, usePartnerCaseReturnReasons, useAssetEvidence } from './usePartnerCases';
 import { outcomeBadgeColor, type PartnerCaseDetail } from './partnerCaseTypes';
 import { PartnerCaseApproveModal } from './PartnerCaseApproveModal';
@@ -247,7 +246,13 @@ export function PartnerCaseDetailPanel({
   const parties = snapshot?.parties ?? [];
   const lessee = parties.find(p => p.role === 'LESSEE') ?? parties[0];
   const otherParties = parties.filter(p => p !== lessee);
-  const age = ageFrom(lessee?.date_of_birth);
+  // Age at submit, from the DB (mig 1742) — never worked out here. The minor
+  // warning reads only the DB's own flag; it warns, the buttons stay as they are.
+  const age = detail.customer_age ?? null;
+  const minor = detail.minor_without_adult === true;
+  const coLessees = detail.co_lessees ?? [];
+  const coLesseeAge = (customerId: number | undefined) =>
+    coLessees.find(c => c.customer_id === customerId)?.age ?? null;
 
   const approveAction = actions?.actions.find(a => a.action_code === 'APPROVE');
   const returnAction = actions?.actions.find(a => a.action_code === 'RETURN');
@@ -428,6 +433,28 @@ export function PartnerCaseDetailPanel({
               detail={customer.is_blacklisted
                 ? (blacklist[0]?.reason || t('partnerCase.chkBlacklisted'))
                 : t('partnerCase.chkNotBlacklisted')}
+            />
+          )}
+          {age != null && (
+            <CheckRow
+              status={minor ? 'warn' : 'ok'}
+              label={t('partnerCase.chkAge')}
+              detail={
+                <span data-testid="case-age-check">
+                  {minor
+                    ? t('partnerCase.chkAgeMinor', { age })
+                    : t('partnerCase.ageYears', { age })}
+                  {coLessees.map(c => (
+                    <span key={c.customer_id} className="text-subtle">
+                      {' · '}{t('partnerCase.chkAgeCoLessee', {
+                        name: c.customer_name ?? '—',
+                        age: c.age ?? '—',
+                      })}
+                    </span>
+                  ))}
+                </span>
+              }
+              onJump={() => jumpTo(identityRef)}
             />
           )}
           <CheckRow
@@ -625,6 +652,9 @@ export function PartnerCaseDetailPanel({
                 : detail.customer_name}
               className="text-sm font-medium min-w-0 truncate"
             />
+            {minor && (
+              <Badge color="warning" size="sm" className="shrink-0">{t('partnerCase.minorBadge')}</Badge>
+            )}
           </div>
           <div className="grid grid-cols-2 gap-3 mt-3">
             {lessee?.id_number && (
@@ -661,6 +691,9 @@ export function PartnerCaseDetailPanel({
               <div className="grid grid-cols-2 gap-3 mt-2">
                 {p.id_number && <Field label={t('partnerCase.idNumber')} value={formatCid(p.id_number)} />}
                 {p.tel && <Field label={t('partnerCase.tel')} value={formatTel(p.tel)} />}
+                {coLesseeAge(p.customer_id) != null && (
+                  <Field label={t('partnerCase.age')} value={t('partnerCase.ageYears', { age: coLesseeAge(p.customer_id) })} />
+                )}
               </div>
             </div>
           ))}

@@ -116,6 +116,27 @@ export function usePartnerCaseQueue({ onlyMyPool, pageIndex, pageSize }: Partner
 }
 
 /**
+ * The minor flag (mig 1742) for the queue's rows. The flag lives on
+ * `v_partner_cases` / `v_partner_case_detail` only — the queue view has no such
+ * column — so the queue's page of case ids is looked up there. Same DB value,
+ * nothing worked out on screen.
+ */
+export function usePartnerCaseMinorFlags(caseIds: number[], enabled = true) {
+  const ids = [...new Set(caseIds)].sort((a, b) => a - b);
+  return useQuery({
+    queryKey: ['partner-cases', 'minor-flags', ids],
+    queryFn: async () => {
+      const rows = await apiClient.get<Array<{ case_id: number; minor_without_adult: boolean | null; customer_age: number | null }>>(
+        `/v_partner_cases?case_id=in.(${ids.join(',')})&select=case_id,minor_without_adult,customer_age`,
+      );
+      return new Map(rows.map(r => [r.case_id, r]));
+    },
+    enabled: enabled && ids.length > 0,
+    staleTime: 15 * 1000,
+  });
+}
+
+/**
  * Decided requests — the reviewer's history.
  *
  * The queue view only holds what is still waiting, so once a request is decided

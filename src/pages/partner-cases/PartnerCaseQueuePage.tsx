@@ -23,6 +23,7 @@ import {
   usePartnerCaseHistory,
   usePartnerBranches,
   usePartnerCaseStatusRef,
+  usePartnerCaseMinorFlags,
 } from './usePartnerCases';
 import { PartnerCaseDetailPanel } from './PartnerCaseDetailPanel';
 import { useCustomerRisk } from './customerRisk';
@@ -75,6 +76,9 @@ interface RailRow {
   /** Queue only. */
   age_hours?: number;
   in_my_pool?: boolean;
+  /** mig 1742 — under 20 with no adult co-lessee, and the age the DB gives. */
+  minor?: boolean;
+  customer_age?: number | null;
   /** History only. */
   status?: PartnerCaseStatus;
   outcome?: PartnerCaseOutcome;
@@ -116,6 +120,8 @@ const fromHistory = (r: PartnerCase): RailRow => ({
   is_used_asset: r.is_used_asset,
   submitted_by_name: r.submitted_by_name,
   timestamp: r.updated_at,
+  minor: r.minor_without_adult === true,
+  customer_age: r.customer_age,
   status: r.status,
   outcome: r.outcome,
 });
@@ -158,9 +164,15 @@ export function PartnerCaseQueuePage() {
     pageSize,
   });
 
+  const minorFlags = usePartnerCaseMinorFlags(queue.rows.map(r => r.case_id), isQueue);
   const rows: RailRow[] = useMemo(
-    () => (isQueue ? queue.rows.map(fromQueue) : history.rows.map(fromHistory)),
-    [isQueue, queue.rows, history.rows],
+    () => (isQueue
+      ? queue.rows.map(r => {
+        const flag = minorFlags.data?.get(r.case_id);
+        return { ...fromQueue(r), minor: flag?.minor_without_adult === true, customer_age: flag?.customer_age ?? null };
+      })
+      : history.rows.map(fromHistory)),
+    [isQueue, queue.rows, history.rows, minorFlags.data],
   );
   const totalCount = isQueue ? queue.totalCount : history.totalCount;
 
@@ -357,6 +369,13 @@ export function PartnerCaseQueuePage() {
                         <div className="flex items-center gap-2 mt-0.5 min-w-0">
                           <span className="text-sm truncate">{r.customer_name ?? '—'}</span>
                           <CustomerRiskBadge risk={risk?.get(r.customer_id)} />
+                          {r.minor && (
+                            <Badge color="warning" size="sm" className="shrink-0" data-testid="rail-minor-badge">
+                              {r.customer_age != null
+                                ? t('partnerCase.minorBadgeAge', { age: r.customer_age })
+                                : t('partnerCase.minorBadge')}
+                            </Badge>
+                          )}
                         </div>
                         <div className="flex items-center gap-2 mt-0.5">
                           <span className="text-xs text-subtle truncate flex-1 min-w-0">
