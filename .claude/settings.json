@@ -6,6 +6,11 @@
         "hooks": [
           {
             "type": "command",
+            "command": "git -C D:/dev/nnf pull --ff-only -q >/dev/null 2>&1 && echo \"nnf repo pulled.\" || echo \"WARNING: nnf pull failed - say so before reading nnf files.\"",
+            "timeout": 30
+          },
+          {
+            "type": "command",
             "command": "cat \"$CLAUDE_PROJECT_DIR/.claude/session-start-drill.md\"",
             "timeout": 10
           }
