@@ -7,7 +7,12 @@
 //   preview — the notice as a SAMPLE PDF (nothing saved, no number) and the
 //             chat message the customer will get. Issuing is only reachable
 //             from here: the work order forbids issuing without a preview.
-//   done    — the TN number. Issuing already sent the chat to the customer;
+//   confirm — (§9, a second window over the preview) the contract number,
+//             lessees, breaches, chat text and return date as the preview RPC
+//             answered them, a warning that the chat cannot be taken back, and
+//             the issue button locked until the contract number's last 4
+//             digits are typed. Guards against the wrong contract or person.
+//   done   — the TN number. Issuing already sent the chat to the customer;
 //             the paper still has to be printed and sent by EMS.
 //
 // Issuing takes a real TN number the moment it is pressed, so the button is
@@ -16,8 +21,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
-import { Modal, Button, LabeledCheckbox, TextArea } from 'tsp-form';
-import { Loader2, Eye, ArrowLeft, Send, Printer, Copy, Check } from 'lucide-react';
+import { Modal, Button, LabeledCheckbox, TextArea, Input } from 'tsp-form';
+import { Loader2, Eye, ArrowLeft, Send, Printer, Copy, Check, AlertTriangle } from 'lucide-react';
 import { apiClient, ApiError } from '../../lib/api';
 import { translateApiError } from '../../lib/apiErrors';
 import { toLocalDateStr, formatDateTime } from '../../lib/format';
@@ -36,6 +41,21 @@ export const TERMINATION_REASONS = [
 export type TerminationReason = (typeof TERMINATION_REASONS)[number];
 const NO_DATE: TerminationReason = 'OVERDUE';
 export const NOTE_MAX = 200;
+
+/** The part of `fn_contract_termination_notice_preview`'s answer the §9
+ *  confirm shows — what the system will actually issue, not the form's copy. */
+interface PreviewData {
+  chat_text: string | null;
+  snapshot?: {
+    contract?: { code_display?: string | null };
+    lessees?: Array<{ role?: string | null; full_name?: string | null }>;
+    reasons?: Array<{ code: string; occurred_on?: string | null }>;
+    return_by_chat?: string | null;
+  } | null;
+}
+
+/** §9: the last 4 of the digits in the contract number (CT-2611-000899-7 → 8997). */
+const lastFourDigits = (code: string | null | undefined) => (code ?? '').replace(/\D/g, '').slice(-4);
 
 interface IssueResult {
   notice_id: number;
@@ -66,7 +86,12 @@ export function IssueTerminationNoticeModal({
   const [error, setError] = useState<string | null>(null);
   const [loadingPreview, setLoadingPreview] = useState(false);
   const [pdfUrl, setPdfUrl] = useState<string | null>(null);
-  const [chatText, setChatText] = useState<string | null>(null);
+  const [preview, setPreview] = useState<PreviewData | null>(null);
+  const chatText = preview?.chat_text ?? null;
+  // §9: issuing goes through a confirm that asks for the contract's last 4 digits.
+  const [confirmIssue, setConfirmIssue] = useState(false);
+  const [typedDigits, setTypedDigits] = useState('');
+  const [confirmError, setConfirmError] = useState<string | null>(null);
   const [issuing, setIssuing] = useState(false);
   const [result, setResult] = useState<IssueResult | null>(null);
   const [confirmClose, setConfirmClose] = useState(false);
@@ -79,7 +104,10 @@ export function IssueTerminationNoticeModal({
     setNote('');
     setTried(false);
     setError(null);
-    setChatText(null);
+    setPreview(null);
+    setConfirmIssue(false);
+    setTypedDigits('');
+    setConfirmError(null);
     setResult(null);
     setConfirmClose(false);
     setCopied(false);
@@ -131,12 +159,12 @@ export function IssueTerminationNoticeModal({
       const reasons = reasonsPayload();
       const [blob, data] = await Promise.all([
         beMediaTerminationPreviewPdf(contractId, reasons, noteTrim || null),
-        apiClient.rpc<{ chat_text: string | null }>('fn_contract_termination_notice_preview', {
+        apiClient.rpc<PreviewData>('fn_contract_termination_notice_preview', {
           p_contract_id: contractId, p_reasons: reasons, p_note: noteTrim || null,
         }),
       ]);
       setPdfUrl(URL.createObjectURL(blob));
-      setChatText(data?.chat_text ?? null);
+      setPreview(data ?? null);
       setView('preview');
     } catch (err) {
       setError(errText(err));
@@ -145,20 +173,34 @@ export function IssueTerminationNoticeModal({
     }
   };
 
+  // Every value in the confirm comes from the preview's answer (§9) — the
+  // contract number to type is the one the system will issue against.
+  const previewCode = preview?.snapshot?.contract?.code_display ?? null;
+  const expectedDigits = lastFourDigits(previewCode);
+  const digitsMatch = expectedDigits.length === 4 && typedDigits === expectedDigits;
+
+  const openConfirm = () => {
+    setTypedDigits('');      // never carried over from an earlier try
+    setConfirmError(null);
+    setConfirmIssue(true);
+  };
+  const closeConfirm = () => { if (!issuing) setConfirmIssue(false); };
+
   const issue = async () => {
-    if (issuing) return;
+    if (issuing || !digitsMatch) return;
     setIssuing(true);
-    setError(null);
+    setConfirmError(null);
     try {
       const res = await apiClient.rpc<IssueResult>('fn_contract_termination_notice_issue', {
         p_contract_id: contractId, p_reasons: reasonsPayload(), p_note: noteTrim || null,
       });
       setResult(res);
+      setConfirmIssue(false);
       setView('done');
       qc.invalidateQueries({ queryKey: ['contract-termination-notices', contractId] });
       qc.invalidateQueries({ queryKey: ['contract-chat'] });
     } catch (err) {
-      setError(errText(err));
+      setConfirmError(errText(err));
     } finally {
       setIssuing(false);
     }
@@ -294,11 +336,11 @@ export function IssueTerminationNoticeModal({
               </Button>
               <Button
                 color="primary"
-                startIcon={issuing ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />}
-                onClick={issue}
-                disabled={issuing}
+                startIcon={<Send size={16} />}
+                onClick={openConfirm}
+                disabled={issuing || !preview}
               >
-                {issuing ? t('termination.issuing') : t('termination.issue')}
+                {t('termination.issue')}
               </Button>
             </div>
           </>
@@ -345,6 +387,92 @@ export function IssueTerminationNoticeModal({
             onClose={forceClose}
           />
         )}
+      </Modal>
+
+      {/* §9 — the last stop before a real TN number and a chat to the customer.
+          Everything shown is the preview's answer; the button waits for the
+          contract number's last 4 digits, typed fresh every time. */}
+      <Modal open={confirmIssue} onClose={closeConfirm} maxWidth="32rem" width="100%" maxHeight="92dvh" ariaLabel={t('termination.confirmTitle')}>
+        <div className="modal-header">
+          <h2 className="modal-title">{t('termination.confirmTitle')}</h2>
+          <button type="button" className="modal-close-btn" onClick={closeConfirm} aria-label={t('common.close')}>&times;</button>
+        </div>
+        <div className="modal-content flex flex-col gap-3 min-w-0" data-testid="termination-confirm">
+          <div className="rounded-md bg-surface border border-line px-3 py-2.5 flex flex-col gap-1">
+            <div className="font-semibold tabular-nums" data-testid="confirm-contract-code">{previewCode ?? '—'}</div>
+            {(preview?.snapshot?.lessees ?? []).map((l, i) => (
+              <div key={i} className="text-sm">
+                <span className="text-subtle">{t(`partnerCase.role_${l.role ?? 'LESSEE'}`, { defaultValue: t('termination.confirmLessee') })}: </span>
+                {l.full_name ?? '—'}
+              </div>
+            ))}
+          </div>
+
+          <div className="flex flex-col gap-1">
+            <span className="text-xs font-semibold text-subtle">{t('termination.confirmReasons')}</span>
+            <ul className="text-sm flex flex-col gap-0.5">
+              {(preview?.snapshot?.reasons ?? []).map(r => (
+                <li key={r.code} className="flex gap-2">
+                  <span className="flex-1 min-w-0">{reasonLabel(r.code)}</span>
+                  {r.occurred_on && <span className="text-subtle shrink-0">{fmtDay(r.occurred_on)}</span>}
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          {chatText && (
+            <div className="flex flex-col gap-1">
+              <span className="text-xs font-semibold text-subtle">{t('termination.chatWillSend')}</span>
+              <p className="text-sm whitespace-pre-line max-h-40 overflow-auto rounded-md border border-line px-3 py-2">{chatText}</p>
+            </div>
+          )}
+
+          {preview?.snapshot?.return_by_chat && (
+            <div className="text-sm">
+              <span className="text-subtle">{t('termination.returnBy')}: </span>
+              <span className="font-medium">{fmtDay(preview.snapshot.return_by_chat)}</span>
+            </div>
+          )}
+
+          <div className="alert alert-warning">
+            <AlertTriangle size={16} className="shrink-0" />
+            <div className="alert-description">{t('termination.confirmWarning')}</div>
+          </div>
+
+          <div className="flex flex-col gap-1">
+            <label className="form-label" htmlFor="termination-confirm-digits">{t('termination.confirmTypeDigits')}</label>
+            <div className="max-w-40">
+              <Input
+                id="termination-confirm-digits"
+                value={typedDigits}
+                onChange={e => setTypedDigits(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                inputMode="numeric"
+                autoComplete="off"
+                maxLength={4}
+                placeholder="####"
+                className="w-full tabular-nums tracking-widest"
+                disabled={issuing}
+                error={typedDigits.length === 4 && !digitsMatch}
+              />
+            </div>
+            {typedDigits.length === 4 && !digitsMatch && (
+              <span className="text-xs text-danger-fg">{t('termination.confirmDigitsWrong')}</span>
+            )}
+          </div>
+        </div>
+        <ModalErrorBand message={confirmError} onDismiss={() => setConfirmError(null)} />
+        <div className="modal-footer">
+          <Button variant="ghost" onClick={closeConfirm} disabled={issuing}>{t('common.cancel')}</Button>
+          <Button
+            color="danger"
+            startIcon={issuing ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />}
+            onClick={issue}
+            disabled={issuing || !digitsMatch}
+            data-testid="confirm-issue-btn"
+          >
+            {issuing ? t('termination.issuing') : t('termination.confirmIssue')}
+          </Button>
+        </div>
       </Modal>
 
       <Modal open={confirmClose} onClose={() => setConfirmClose(false)} maxWidth="24rem" width="100%" ariaLabel={t('common.unsavedChanges')}>
