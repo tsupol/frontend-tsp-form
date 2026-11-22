@@ -54,8 +54,8 @@ export function OverflowTabs<T extends string>({
     const container = containerRef.current;
     const widths = widthsRef.current;
     if (!container || widths.length === 0) return;
-    // The row has no side padding: tabs start at the panel edge and the More
-    // square sits flush against the other edge.
+    // The row's only side padding (pl-1) is on the outer strip, outside this
+    // box; the More square sits flush against the right edge.
     const inner = container.offsetWidth;
 
     // Everything fits → no More button.
@@ -122,8 +122,11 @@ export function OverflowTabs<T extends string>({
   // Inside PageNav that propagates up and gives the whole two-panel layout a
   // horizontal scrollbar (measured: rail 782px vs strip 445px). `clip` rather
   // than `hidden` so no scroll container is created for the sticky bits.
+  // `pl-1`: a tab's text sits 12px inside the tab (px-3), and the panels and
+  // modals under the strip pad their content 16px. The 4px makes the first
+  // tab's first letter start on the same line as the content below it.
   return (
-    <div className="flex-none relative border-b border-line overflow-clip">
+    <div className="flex-none relative border-b border-line overflow-clip pl-1">
       {/* Off-screen measurement rail — renders all tabs to learn their widths. */}
       <div ref={measureRef} className="absolute opacity-0 pointer-events-none flex" aria-hidden style={{ top: -9999, left: 0 }}>
         {tabs.map((tab) => (
