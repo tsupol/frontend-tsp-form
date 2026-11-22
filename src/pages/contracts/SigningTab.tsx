@@ -24,8 +24,10 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Badge, Button, Switch, Tooltip } from 'tsp-form';
 import {
   Bot, CheckCircle2, ChevronDown, ChevronRight, Circle, Eraser, Eye, FileSignature, Info, PenLine,
-  Printer, Smartphone, Trash2, XCircle,
+  Printer, Smartphone, Trash2, XCircle, FileImage,
 } from 'lucide-react';
+import { EvidenceDocsModal } from './EvidenceDocsModal';
+import { TerminationNotices } from './TerminationNotices';
 import { ContractSignQrModal } from './workspace/ContractSignQrModal';
 import { useAuth } from '../../contexts/AuthContext';
 import { WitnessSlotPicker } from './WitnessSlotPicker';
@@ -219,6 +221,7 @@ export function SigningTab({
     change_reason: string | null;
   } | null>(null);
   const [showAudit, setShowAudit] = useState(false);
+  const [evidenceOpen, setEvidenceOpen] = useState(false);
   const [expanded, setExpanded] = useState<Set<number>>(new Set());
   const [defaultedFor, setDefaultedFor] = useState<number | null>(null);
 
@@ -361,6 +364,26 @@ export function SigningTab({
   return (
     <div className="p-4 flex flex-col gap-3">
       {topSlot}
+      {/* เอกสารประกอบแจ้งความ (doc 169) — the two photo documents taken to the
+          police with the contract. Offered on every contract state; the PDF
+          refuses by itself while nothing is signed yet. */}
+      <div className="border border-line rounded-md px-4 py-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+        <div className="min-w-0 flex-1">
+          <h3 className="text-sm font-semibold text-fg">{t('evidenceDocs.title')}</h3>
+          <p className="text-xs text-subtle mt-0.5">{t('evidenceDocs.boxHint')}</p>
+        </div>
+        <Button size="sm" variant="outline" startIcon={<FileImage size={14} />} onClick={() => setEvidenceOpen(true)}>
+          {t('evidenceDocs.open')}
+        </Button>
+      </div>
+      <EvidenceDocsModal
+        open={evidenceOpen}
+        onClose={() => setEvidenceOpen(false)}
+        contractId={contractId}
+        contractCode={contractCode}
+      />
+      {/* หนังสือบอกเลิกสัญญา (doc 170) — used together with the box above. */}
+      <TerminationNotices contractId={contractId} contractCode={contractCode} />
       {/* Contract photo album (delivery/handover evidence) — contract-scoped,
           works before and after signing. */}
       <ContractAttachments

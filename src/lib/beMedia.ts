@@ -208,6 +208,31 @@ export async function beMediaContractPrintAll(contractId: number): Promise<Blob>
   return postContractPdf('/contract/pdf/print-all', { contract_id: contractId });
 }
 
+// เอกสารประกอบแจ้งความ (UI_SUMMARY/169): one photo document per call.
+// RENTAL = รูปภาพหลักฐานประกอบการเช่า · ASSET = รูปภาพหลักฐานลักษณะของทรัพย์.
+// media_ids come from fn_contract_evidence_media; their order is the PDF's.
+export type EvidenceKind = 'RENTAL' | 'ASSET';
+
+export async function beMediaEvidencePdf(contractId: number, kind: EvidenceKind, mediaIds: number[]): Promise<Blob> {
+  return postContractPdf('/contract/pdf/evidence', { contract_id: contractId, kind, media_ids: mediaIds });
+}
+
+// หนังสือบอกเลิกสัญญาและเรียกคืนทรัพย์ (UI_SUMMARY/170). One endpoint, two
+// uses: reasons + note → a SAMPLE preview (nothing saved, no number); a
+// notice_id → the issued notice, the same paper every time (voided ones carry
+// a "ยกเลิก" watermark).
+export interface TerminationReasonInput { code: string; occurred_on?: string }
+
+export async function beMediaTerminationPreviewPdf(
+  contractId: number, reasons: TerminationReasonInput[], note: string | null,
+): Promise<Blob> {
+  return postContractPdf('/contract/pdf/termination', { contract_id: contractId, reasons, note });
+}
+
+export async function beMediaTerminationPdf(noticeId: number): Promise<Blob> {
+  return postContractPdf('/contract/pdf/termination', { notice_id: noticeId });
+}
+
 // ── Repair PDF ────────────────────────────────────────────────────────
 // Server-rendered repair document (INTAKE / CHARGE_NOTICE / RETURN), raw
 // application/pdf. Rendered live from current state (be-media repair.go). INTAKE
