@@ -61,20 +61,29 @@ class WsClient {
   private intentionallyClosed = false;
 
   subscribe(channel: string, handler: WsEventHandler): () => void {
-    let subs = this.subscribers.get(channel);
-    const isNewChannel = !subs;
-    if (!subs) {
-      subs = new Set();
-      this.subscribers.set(channel, subs);
-    }
-    subs.add(handler);
+    return this.subscribeMany([channel], handler);
+  }
 
-    if (isNewChannel) {
-      this.sendIfOpen({ type: 'subscribe', channels: [channel] });
+  /**
+   * One handler on several channels. Channels this tab isn't holding yet go out
+   * in ONE `subscribe` frame, not one frame each; the returned function drops
+   * them the same way.
+   */
+  subscribeMany(channels: string[], handler: WsEventHandler): () => void {
+    const added: string[] = [];
+    for (const channel of channels) {
+      let subs = this.subscribers.get(channel);
+      if (!subs) {
+        subs = new Set();
+        this.subscribers.set(channel, subs);
+        added.push(channel);
+      }
+      subs.add(handler);
     }
+    if (added.length) this.sendIfOpen({ type: 'subscribe', channels: added });
     this.connect();
 
-    return () => this.unsubscribe(channel, handler);
+    return () => this.unsubscribeMany(channels, handler);
   }
 
   /**
@@ -87,14 +96,18 @@ class WsClient {
     return () => { this.helloHandlers.delete(handler); };
   }
 
-  private unsubscribe(channel: string, handler: WsEventHandler) {
-    const subs = this.subscribers.get(channel);
-    if (!subs) return;
-    subs.delete(handler);
-    if (subs.size === 0) {
-      this.subscribers.delete(channel);
-      this.sendIfOpen({ type: 'unsubscribe', channels: [channel] });
+  private unsubscribeMany(channels: string[], handler: WsEventHandler) {
+    const dropped: string[] = [];
+    for (const channel of channels) {
+      const subs = this.subscribers.get(channel);
+      if (!subs) continue;
+      subs.delete(handler);
+      if (subs.size === 0) {
+        this.subscribers.delete(channel);
+        dropped.push(channel);
+      }
     }
+    if (dropped.length) this.sendIfOpen({ type: 'unsubscribe', channels: dropped });
   }
 
   connect() {

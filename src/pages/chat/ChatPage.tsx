@@ -10,6 +10,7 @@ import { ArrowLeft, ArrowRightFromLine, ChevronDown, CheckCircle2, Circle, Pictu
 import { apiClient } from '../../lib/api';
 import { wsClient } from '../../lib/api/ws';
 import { useAuth } from '../../contexts/AuthContext';
+import { useChatListChannels } from '../../hooks/useChatListChannels';
 import { MediaLightbox } from '../../components/MediaLightbox';
 import { ChatThreadPanel } from './ChatThreadPanel';
 import { ChatListRow } from './ChatListRow';
@@ -27,6 +28,10 @@ type StatusFilter = ChatStatus | 'NONE' | null;
 /** This device's last branch pick on the chat list (company / holding users). */
 const BRANCH_FILTER_KEY = 'chat.branchFilter';
 const SEARCH_FETCH_LIMIT = 100;
+/** Realtime events that land within this window refresh the list once. */
+const LIST_REFRESH_DEBOUNCE_MS = 2_000;
+/** Backup poll for the room list while this page is open. */
+const LIST_BACKUP_POLL_MS = 60_000;
 
 /** The subset of fn_contract_search's contract shape this page needs. */
 interface ContractSearchHit {
@@ -101,25 +106,38 @@ export function ChatPage() {
   };
   const mineOnly = isFundCompany && scope === 'mine';
 
-  // Realtime: subscribe to branch channel so any new chat in the branch
-  // refreshes the inbox + unread badge. This is now the primary freshness
-  // mechanism for the inbox, not a supplement to a poll.
-  // ACL on the server filters this to the user's branch; CA/HA (no branch_id)
-  // get nothing and that matches the doc's fan-out rule.
-  //
-  // The `chat:branch:<id>` channel also carries `chat_status_changed` and
-  // `chat_note_changed` events from the 2026-06-09 backend ship — re-invalidate
-  // the inbox on every event so chips/pins stay live across staff.
+  // Realtime: the chat-list channels from fn_chat_list_channels (branch /
+  // company / holding — the same set the app-wide notifier holds, so the tab
+  // sends no extra frames). They carry every new message plus status and
+  // pinned-note changes for every room this user's list can show; any event
+  // refreshes the list. Events that land close together refresh it once.
+  // (UI_FEEDBACK/2026-11-23_IMPLEMENT_chat_list_channels.md §5)
+  const chatListChannels = useChatListChannels();
+  const chatListChannelsKey = chatListChannels.join(',');
+  useEffect(() => {
+    if (!chatListChannelsKey) return;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const refresh = (raw: unknown) => {
+      if ((raw as { type?: string } | null)?.type === 'chat_read') return;
+      if (timer) return;
+      timer = setTimeout(() => {
+        timer = null;
+        queryClient.invalidateQueries({ queryKey: ['chat-inbox'] });
+        queryClient.invalidateQueries({ queryKey: ['nav', 'counters'] });
+      }, LIST_REFRESH_DEBOUNCE_MS);
+    };
+    const unsub = wsClient.subscribeMany(chatListChannelsKey.split(','), refresh);
+    return () => { unsub(); if (timer) clearTimeout(timer); };
+  }, [chatListChannelsKey, queryClient]);
+
+  // `branch:<id>` is the branch's general channel (not chat), kept as it was.
   useEffect(() => {
     const branchId = user?.branch_id;
     if (!branchId) return;
-    const refresh = () => {
+    return wsClient.subscribe(`branch:${branchId}`, () => {
       queryClient.invalidateQueries({ queryKey: ['chat-inbox'] });
       queryClient.invalidateQueries({ queryKey: ['nav', 'counters'] });
-    };
-    const unsubBranch = wsClient.subscribe(`branch:${branchId}`, refresh);
-    const unsubChat = wsClient.subscribe(`chat:branch:${branchId}`, refresh);
-    return () => { unsubBranch(); unsubChat(); };
+    });
   }, [user?.branch_id, queryClient]);
 
   // Refetch the inbox when the tab regains focus or the page becomes visible.
@@ -214,11 +232,10 @@ export function ChatPage() {
     return `/v_branch_chat_list?${params.join('&')}`;
   }, [unreadOnly, statusFilter, mineOnly, branchId]);
 
-  // No refetchInterval: new messages arrive on `chat:contract:<id>` and status
-  // changes on `chat:branch:<id>`, both of which invalidate ['chat-inbox'], and
-  // the focus/visibility effect above covers events missed while the tab slept.
-  // A timer on top of that was a third poller on this same view (with ChatPage's
-  // own roster hook and the nav badge) — different query keys, so nothing deduped.
+  // Realtime (the chat-list channels above) keeps this fresh; the 60 s poll is
+  // the backup the backend requires — poll is the base that can be trusted,
+  // realtime only speeds it up (owner 2026-07-24). It stops while the tab is
+  // hidden; the focus/visibility effect above refreshes on return.
   const inbox = useQuery({
     queryKey: ['chat-inbox', mineOnly, unreadOnly, statusFilter, branchId, pageIndex, pageSize],
     queryFn: () => apiClient.getPaginated<ChatInboxRow>(
@@ -227,6 +244,7 @@ export function ChatPage() {
     ),
     enabled: !isSearchMode && !branchFilterPending,
     placeholderData: keepPreviousData,
+    refetchInterval: LIST_BACKUP_POLL_MS,
   });
 
   // ── Search mode ────────────────────────────────────────────────────────────
@@ -316,36 +334,6 @@ export function ChatPage() {
   }, [isSearchMode, allSearchRows, pageIndex, pageSize, inbox.data?.data]);
 
   const totalCount = isSearchMode ? allSearchRows.length : (inbox.data?.totalCount ?? 0);
-
-  // New chat messages fire on `chat:contract:<id>` only — `chat:branch:<id>`
-  // carries status / pinned-note events, not message events (see doc 66 §2).
-  // So the list must subscribe to every visible thread to catch incoming
-  // messages, otherwise unread badges + order lag behind the open thread until
-  // the 60s poll catches up.
-  //
-  // Key on a stable string of contract IDs so the subscription set doesn't
-  // churn on every refetch (which would issue WS subscribe/unsubscribe frames
-  // for unchanged channels).
-  const visibleContractIdsKey = useMemo(
-    () => rows.map(r => r.contract_id).sort((a, b) => a - b).join(','),
-    [rows],
-  );
-  useEffect(() => {
-    if (!visibleContractIdsKey) return;
-    const ids = visibleContractIdsKey.split(',').map(Number);
-    // `chat_read` (the customer opened a room and read our messages) changes
-    // nothing in this list: unread counts and the nav badge count what the
-    // CUSTOMER sent to us, not what they read. Ignore it rather than pay 2
-    // requests per read receipt — see
-    // UI_FEEDBACK/2026-09-15_NOTICE_chat_read_event_live.md.
-    const refresh = (raw: unknown) => {
-      if ((raw as { type?: string } | null)?.type === 'chat_read') return;
-      queryClient.invalidateQueries({ queryKey: ['chat-inbox'] });
-      queryClient.invalidateQueries({ queryKey: ['nav', 'counters'] });
-    };
-    const unsubs = ids.map(id => wsClient.subscribe(`chat:contract:${id}`, refresh));
-    return () => { unsubs.forEach(u => u()); };
-  }, [visibleContractIdsKey, queryClient]);
 
   const statusFilterOptions = useMemo(() => [
     ...CHAT_STATUS_VALUES.map(v => ({ value: v, label: t(`chat.status.${v}`) })),

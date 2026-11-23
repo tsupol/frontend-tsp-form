@@ -315,7 +315,7 @@ export function ChatThreadPanel({
   // thread is open. Either event reloads both queries — the timeline merge
   // re-runs and re-renders. Polling stays as fallback.
   //
-  // chat:branch:<id> is subscribed by ChatPage globally; status / pinned-note
+  // The chat-list channels (fn_chat_list_channels) are held by ChatPage; status / pinned-note
   // events flow through there and invalidate ['chat-inbox'], which the meta
   // query rides on. We still refetch the meta + audit log here so a status
   // flip from another tab updates the open thread's header instantly.
