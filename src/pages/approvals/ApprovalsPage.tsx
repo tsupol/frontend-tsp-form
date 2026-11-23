@@ -9,6 +9,7 @@ import {
 import { ArrowLeft, ArrowRightFromLine, CheckCircle, XCircle, Inbox, ImageOff } from 'lucide-react';
 import { apiClient, ApiError } from '../../lib/api';
 import { DateTime } from '../../components/DateTime';
+import { ConditionBadge } from '../../components/ConditionBadge';
 import { BuybackDetailPanel, type BuybackDetail } from '../inventory/BuybackPage';
 import { useMediaUrl } from '../../hooks/useMediaUrl';
 import { normalizeKey } from '../../lib/mediaPath';
@@ -972,6 +973,16 @@ function PoApprovalPanel({
   const lines = detail?.lines ?? [];
   const isPending = row.status === 'PENDING';
 
+  // Each line's condition (NEW / USED_A …) is on v_po_lines, not v_po_detail
+  // (mig 1746) — so the approver sees which lines are second-hand.
+  const { data: lineConditionRows } = useQuery({
+    queryKey: ['po-approval-detail', row.id, 'line-conditions'],
+    queryFn: () => apiClient.get<{ po_line_id: number; item_condition: string | null }[]>(
+      `/v_po_lines?po_id=eq.${row.id}&select=po_line_id,item_condition`,
+    ),
+  });
+  const conditionByLine = new Map((lineConditionRows ?? []).map(r => [r.po_line_id, r.item_condition]));
+
   const handleAction = async (action: 'approve' | 'reject') => {
     if (action === 'reject' && !reason.trim()) return;
     setBusy(action);
@@ -1049,8 +1060,11 @@ function PoApprovalPanel({
         {lines.map(line => (
           <div key={line.line_id} className="px-4 py-2.5 border-b border-line flex items-center gap-3">
             <div className="flex-1 min-w-0">
-              <div className="text-sm font-medium truncate">
-                {[line.brand_name, line.family_name].filter(Boolean).join(' ') || line.sku_code || '—'}
+              <div className="min-w-0 flex items-center gap-1.5" data-po-line={line.line_id}>
+                <span className="text-sm font-medium truncate">
+                  {[line.brand_name, line.family_name].filter(Boolean).join(' ') || line.sku_code || '—'}
+                </span>
+                <span className="shrink-0"><ConditionBadge code={conditionByLine.get(line.line_id)} /></span>
               </div>
               {line.variant_name && (
                 <div className="text-xs text-subtle font-semibold truncate mt-0.5">{line.variant_name}</div>

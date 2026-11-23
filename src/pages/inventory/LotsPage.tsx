@@ -26,6 +26,8 @@ import { SearchInput } from '../../components/SearchInput';
 import { OwnerBadge } from '../../components/OwnerBadge';
 import type { OwnerType } from '../../lib/ownerTypes';
 import { ModalErrorBand } from '../../components/ModalErrorBand';
+import { ConditionBadge } from '../../components/ConditionBadge';
+import { useConditionGrades } from '../../hooks/useConditionGrades';
 import { translateApiError, prepareErrorParams, translateErrorCode } from '../../lib/apiErrors';
 
 // ============================================================================
@@ -70,6 +72,8 @@ interface Lot {
   /** The PO's supplier (mig 1610). */
   supplier_name: string | null;
   source_lot_id: number | null;
+  /** Condition every device in the lot starts at when converted (mig 1746). */
+  item_condition: string | null;
   owner_type: string | null;
   owner_id: number | null;
   owner_name: string | null;
@@ -1034,8 +1038,6 @@ function LotActionBar({
 // lacks an IMEI identifier — the backend is authoritative; UI surfaces it.
 // ============================================================================
 
-const CONDITION_VALUES = ['NEW', 'REFURBISHED', 'USED_A', 'USED_B'] as const;
-
 interface DeviceRow {
   /** Local row id for keying — not sent to backend. */
   key: string;
@@ -1158,6 +1160,7 @@ function LotActionModal({
   const navigate = useNavigate();
   const translateBatchError = useTranslateBatchError();
   const config = action ? SIMPLE_ACTIONS[action.action_code] : null;
+  const grades = useConditionGrades();
 
   const lotSource = useLotSource(lot);
   const isConvert = action?.action_code === 'LOT_CONVERT_TO_ASSET';
@@ -1172,7 +1175,8 @@ function LotActionModal({
     key: `dev-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
     serial: '',
     imei: '',
-    condition_grade: 'NEW',
+    // Starts at the lot's condition, never a fixed NEW (mig 1746 §5).
+    condition_grade: lot.item_condition ?? '',
     physical_color: '',
     external_ref: '',
   });
@@ -1262,7 +1266,8 @@ function LotActionModal({
     if (d.imei.trim()) ids.push({ type: 'IMEI', value: d.imei.trim() });
     return {
       identifiers: ids,
-      condition_grade: d.condition_grade || 'NEW',
+      // Blank = let the backend use the lot's condition.
+      ...(d.condition_grade ? { condition_grade: d.condition_grade } : {}),
       physical_color: d.physical_color.trim() || null,
       external_ref: d.external_ref.trim() || null,
     };
@@ -1502,7 +1507,10 @@ function LotActionModal({
           <>
           <div className="modal-content">
             <div className="mb-4 px-3 py-2.5 rounded-md bg-surface border border-line">
-              <div className="font-medium text-sm">{codeDisplay(lot.lot_code_display, lot.lot_code)}</div>
+              <div className="flex items-center gap-1.5">
+                <span className="font-medium text-sm">{codeDisplay(lot.lot_code_display, lot.lot_code)}</span>
+                <ConditionBadge code={lot.item_condition} />
+              </div>
               <div className="text-xs text-subtle truncate">
                 {[lot.brand_name, lot.family_name, lot.model_name].filter(Boolean).join(' ')} · {lot.variant_name}
               </div>
@@ -1595,12 +1603,16 @@ function LotActionModal({
                             <div className="flex-1 min-w-0 flex flex-col">
                               <label className="form-label">{t('convert.conditionGrade', { ns: 'lotActions', defaultValue: 'Condition' })}</label>
                               <Select
-                                options={CONDITION_VALUES.map(v => ({ value: v, label: t(`inventory.condition${v}`) }))}
-                                value="NEW"
-                                onChange={() => {}}
+                                options={grades.options}
+                                value={row.condition_grade || null}
+                                onChange={(v) => setDevices(devices.map((r, i) => i === idx ? { ...r, condition_grade: (v as string) || (lot.item_condition ?? '') } : r))}
                                 showChevron
-                                disabled
                               />
+                              {lot.item_condition && row.condition_grade && row.condition_grade !== lot.item_condition && (
+                                <div className="text-xs text-warning-fg mt-1" data-condition-differs>
+                                  {t('convert.conditionDiffersFromLot', { ns: 'lotActions', lot: grades.label(lot.item_condition) })}
+                                </div>
+                              )}
                             </div>
                             <div className="flex-1 min-w-0 flex flex-col">
                               <div className="flex items-center justify-between gap-2">

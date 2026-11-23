@@ -8,6 +8,7 @@
   "success.transfer_create": "Transfer created — added this lot as line 1",
   "success.transfer_add_line": "Lot added to transfer",
   "convert.conditionGrade": "Condition",
+  "convert.conditionDiffersFromLot": "Differs from the lot's condition ({{lot}})",
   "convert.physicalColor": "Physical color",
   "convert.physicalColorPlaceholder": "Optional",
   "convert.note": "Note",

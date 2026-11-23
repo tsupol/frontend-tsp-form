@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useQuery, useQueryClient, useMutation, keepPreviousData } from '@tanstack/react-query';
 import {
   PageNav, PageNavPanel, MobileHeader, Badge, Select, Button, Modal, TextArea, Input,
-  DataTable, useSnackbarContext, FormErrorMessage,
+  DataTable, useSnackbarContext, FormErrorMessage, MaskedInput,
 } from 'tsp-form';
 import {
   ArrowLeft, ArrowRightFromLine, ClipboardList, CheckCircle, XCircle, Plus, Trash2, Search, ScanBarcode, PackagePlus, ExternalLink, ChevronsRight, Pencil,
@@ -26,6 +26,8 @@ import { OwnerBadge } from '../../components/OwnerBadge';
 import type { OwnerType } from '../../lib/ownerTypes';
 import { translateApiError } from '../../lib/apiErrors';
 import { SearchInput } from '../../components/SearchInput';
+import { ConditionBadge } from '../../components/ConditionBadge';
+import { useConditionGrades } from '../../hooks/useConditionGrades';
 
 // ============================================================================
 // Types — verified against live API 2026-05-02
@@ -74,6 +76,24 @@ interface PoDetailLine {
   qty: number;
   unit_cost: number;
   line_total: number;
+}
+
+/**
+ * Which of these models can go on a contract (`is_contractable`). Only those
+ * may be ordered in a condition other than NEW (mig 1746); the picker is hidden
+ * for the rest. Read by model id because the variant search has no such field.
+ */
+function useContractableModels(modelIds: number[], enabled = true) {
+  const key = [...new Set(modelIds)].sort((a, b) => a - b).join(',');
+  const { data } = useQuery({
+    queryKey: ['model-contractable', key],
+    queryFn: () => apiClient.get<{ model_id: number; is_contractable: boolean }[]>(
+      `/v_product_model_list?model_id=in.(${key})&select=model_id,is_contractable`,
+    ),
+    enabled: enabled && !!key,
+    staleTime: 10 * 60_000,
+  });
+  return useMemo(() => new Map((data ?? []).map(r => [r.model_id, r.is_contractable])), [data]);
 }
 
 interface PoDetail {
@@ -620,6 +640,21 @@ function PoDetailPanel({
 
   const canEdit = isDraft && canWrite;
   const canSubmit = isDraft && canWrite;
+
+  // Each line's condition (NEW / USED_A …) lives on v_po_lines; v_po_detail's
+  // lines don't carry it. Under ['po-detail'] so every PO refresh reloads it.
+  const { data: lineConditionRows } = useQuery({
+    queryKey: ['po-detail', 'line-conditions', detail.po_id, lines.map(l => l.line_id).join(',')],
+    queryFn: () => apiClient.get<{ po_line_id: number; item_condition: string | null }[]>(
+      `/v_po_lines?po_id=eq.${detail.po_id}&select=po_line_id,item_condition`,
+    ),
+    enabled: lines.length > 0,
+  });
+  const conditionByLine = useMemo(
+    () => new Map((lineConditionRows ?? []).map(r => [r.po_line_id, r.item_condition])),
+    [lineConditionRows],
+  );
+  const contractableByModel = useContractableModels(lines.map(l => l.model_id), canEdit);
   const canCancel = (isDraft || isPending || isApproved) && canWrite;
   const canApprove = isPending && isCompanyPlus;
   const canReject = isPending && isCompanyPlus;
@@ -798,6 +833,9 @@ function PoDetailPanel({
           <PoLineRow
             key={line.line_id}
             line={line}
+            itemCondition={conditionByLine.get(line.line_id) ?? null}
+            isContractable={contractableByModel.get(line.model_id) === true}
+            poCode={codeDisplay(detail.code_display, detail.po_no)}
             canEdit={canEdit}
             onChanged={onRefresh}
           />
@@ -1103,26 +1141,36 @@ function PoHeaderEditModal({
 
 function PoLineRow({
   line,
+  itemCondition,
+  isContractable,
+  poCode,
   canEdit,
   onChanged,
 }: {
   line: PoDetailLine;
+  itemCondition: string | null;
+  isContractable: boolean;
+  poCode: string;
   canEdit: boolean;
   onChanged: () => void;
 }) {
   const { t } = useTranslation();
   const [confirmRemoveOpen, setConfirmRemoveOpen] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
   const removeMutation = useMutation({
     mutationFn: () => apiClient.rpc('fn_po_remove_line', { p_po_line_id: line.line_id }),
     onSuccess: onChanged,
   });
 
   return (
-    <div className="px-4 py-2.5 border-b border-line flex items-center gap-3">
+    <div className="px-4 py-2.5 border-b border-line flex items-center gap-3" data-po-line={line.line_id}>
       {/* One grid so each figure shares a row (and baseline) with its left-hand line */}
       <div className="flex-1 min-w-0 grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 items-baseline">
-        <div className="text-sm font-medium truncate">
-          {[line.brand_name, line.family_name].filter(Boolean).join(' ')}
+        <div className="min-w-0 flex items-center gap-1.5">
+          <span className="text-sm font-medium truncate">
+            {[line.brand_name, line.family_name].filter(Boolean).join(' ')}
+          </span>
+          <span className="shrink-0"><ConditionBadge code={itemCondition} /></span>
         </div>
         <div className="text-sm font-medium tabular-nums text-right">{fmtNum(line.qty)} pcs</div>
         <div className="text-xs text-subtle font-semibold truncate mt-1">
@@ -1135,13 +1183,23 @@ function PoLineRow({
         <div className="text-xs font-medium tabular-nums text-right">{fmtCurrency(line.line_total)}</div>
       </div>
       {canEdit && (
-        <Button
-          size="sm"
-          variant="ghost"
-          startIcon={<Trash2 size={14} />}
-          onClick={() => setConfirmRemoveOpen(true)}
-          disabled={removeMutation.isPending}
-        />
+        <div className="flex items-center shrink-0">
+          <Button
+            size="sm"
+            variant="ghost"
+            startIcon={<Pencil size={14} />}
+            onClick={() => setEditOpen(true)}
+            aria-label={t('po.editLine')}
+            data-action="po_update_line"
+          />
+          <Button
+            size="sm"
+            variant="ghost"
+            startIcon={<Trash2 size={14} />}
+            onClick={() => setConfirmRemoveOpen(true)}
+            disabled={removeMutation.isPending}
+          />
+        </div>
       )}
       <ConfirmDialog
         open={confirmRemoveOpen}
@@ -1151,7 +1209,200 @@ function PoLineRow({
         confirmLabel={t('common.delete')}
         pending={removeMutation.isPending}
       />
+      <EditPoLineModal
+        open={editOpen}
+        onClose={() => setEditOpen(false)}
+        line={line}
+        itemCondition={itemCondition}
+        isContractable={isContractable}
+        poCode={poCode}
+        onSaved={onChanged}
+      />
     </div>
+  );
+}
+
+// ============================================================================
+// Edit Line modal — fn_po_update_line (qty / unit cost / condition, mig 1746)
+// Fields left as they were are sent as null, which the RPC reads as "keep".
+// ============================================================================
+
+function EditPoLineModal({
+  open,
+  onClose,
+  line,
+  itemCondition,
+  isContractable,
+  poCode,
+  onSaved,
+}: {
+  open: boolean;
+  onClose: () => void;
+  line: PoDetailLine;
+  itemCondition: string | null;
+  isContractable: boolean;
+  poCode: string;
+  onSaved: () => void;
+}) {
+  const { t } = useTranslation();
+  const grades = useConditionGrades();
+  const [view, setView] = useState<'form' | 'done'>('form');
+  const [confirmClose, setConfirmClose] = useState(false);
+  const [qty, setQty] = useState('');
+  const [unitCost, setUnitCost] = useState('');
+  const [condition, setCondition] = useState('NEW');
+  const [error, setError] = useState('');
+  const [result, setResult] = useState<{ qty: number; unitCost: number; condition: string } | null>(null);
+
+  const snapshot = useFormSnapshot({ qty, unitCost, condition });
+
+  // Reset on open (not on line change) so the done view survives the refresh.
+  useEffect(() => {
+    if (!open) return;
+    setView('form');
+    setConfirmClose(false);
+    setError('');
+    setResult(null);
+    setQty(String(line.qty));
+    setUnitCost(String(line.unit_cost));
+    setCondition(itemCondition ?? 'NEW');
+    snapshot.resetNext();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+
+  const qtyNum = Number(qty);
+  const costNum = Number(unitCost);
+  const qtyValid = qty.trim() !== '' && Number.isInteger(qtyNum) && qtyNum > 0;
+  const costValid = unitCost.trim() !== '' && !Number.isNaN(costNum) && costNum >= 0;
+  const changed = {
+    qty: qtyValid && qtyNum !== line.qty,
+    cost: costValid && costNum !== Number(line.unit_cost),
+    condition: condition !== (itemCondition ?? 'NEW'),
+  };
+  const anyChange = changed.qty || changed.cost || changed.condition;
+
+  const mutation = useMutation({
+    mutationFn: () => apiClient.rpc<{ line_id: number; item_condition: string }>('fn_po_update_line', {
+      p_po_line_id: line.line_id,
+      p_qty: changed.qty ? qtyNum : null,
+      p_unit_cost: changed.cost ? costNum : null,
+      p_item_condition: changed.condition ? condition : null,
+    }),
+    onSuccess: (data) => {
+      setResult({ qty: qtyNum, unitCost: costNum, condition: data.item_condition });
+      setView('done');
+      onSaved();
+    },
+    onError: (err) => {
+      if (err instanceof ApiError) {
+        const translated = translateApiError(err, t);
+        setError(translated || (err.code ? t(err.code, { ns: 'apiErrors', defaultValue: '' }) : '') || err.message);
+      } else {
+        setError(String(err));
+      }
+    },
+  });
+
+  const handleClose = () => {
+    if (view === 'done') { onClose(); return; }
+    if (snapshot.isDirty) { setConfirmClose(true); return; }
+    onClose();
+  };
+  const forceClose = () => { setConfirmClose(false); onClose(); };
+
+  const productName = [line.brand_name, line.family_name].filter(Boolean).join(' ');
+
+  return (
+    <>
+      <Modal open={open} onClose={handleClose} maxWidth="32rem" width="100%">
+        <div className="flex flex-col overflow-hidden">
+          <div className="modal-header">
+            <h2 className="modal-title">{view === 'done' ? t('po.editLineDone') : t('po.editLine')}</h2>
+            <button type="button" className="modal-close-btn" onClick={handleClose} aria-label="Close">&times;</button>
+          </div>
+
+          {view === 'done' && result && (
+            <ActionDoneView
+              headline={t('po.editLineDone')}
+              contractCode={poCode}
+              detailRows={[
+                { label: t('po.product'), value: `${productName} · ${line.variant_name}` },
+                { label: t('po.qty'), value: `${fmtNum(result.qty)} ${t('lot.units')}` },
+                { label: t('po.unitCost'), value: fmtCurrency(result.unitCost) },
+                { label: t('po.itemCondition'), value: grades.label(result.condition), emphasis: true },
+              ]}
+              onClose={onClose}
+            />
+          )}
+
+          {view === 'form' && <>
+            <div className="modal-content">
+              <div className="mb-4 px-3 py-2.5 rounded-md bg-surface border border-line">
+                <div className="font-medium text-sm">{poCode}</div>
+                <div className="text-xs text-subtle truncate">{productName} · {line.variant_name}</div>
+              </div>
+              <div className="form-grid">
+                <div className="flex gap-3">
+                  <div className="flex flex-col flex-1 min-w-0">
+                    <label className="form-label">{t('po.qty')} *</label>
+                    <MaskedInput
+                      mask="number"
+                      decimalScale={0}
+                      value={qty}
+                      onChange={(raw) => setQty(raw)}
+                      className="w-full"
+                      error={!qtyValid}
+                    />
+                    <FormErrorMessage error={!qtyValid ? { message: t('po.qtyInvalid') } : undefined} />
+                  </div>
+                  <div className="flex flex-col flex-1 min-w-0">
+                    <label className="form-label">{t('po.unitCost')} *</label>
+                    <CurrencyInput
+                      value={unitCost}
+                      onChange={(raw) => setUnitCost(raw)}
+                      placeholder="0.00"
+                      className="w-full"
+                    />
+                    <FormErrorMessage error={!costValid ? { message: t('po.costInvalid') } : undefined} />
+                  </div>
+                </div>
+                {isContractable && (
+                  <div className="flex flex-col">
+                    <label className="form-label">{t('po.itemCondition')}</label>
+                    <Select
+                      options={grades.options}
+                      value={condition}
+                      onChange={(v) => setCondition((v as string) || 'NEW')}
+                      showChevron
+                    />
+                  </div>
+                )}
+              </div>
+            </div>
+            <ModalErrorBand message={error} onDismiss={() => setError('')} />
+            <div className="modal-footer">
+              <Button variant="outline" onClick={handleClose}>{t('common.cancel')}</Button>
+              <Button
+                color="primary"
+                onClick={() => mutation.mutate()}
+                disabled={!anyChange || !qtyValid || !costValid || mutation.isPending}
+              >
+                {mutation.isPending ? t('common.loading') : t('common.save')}
+              </Button>
+            </div>
+          </>}
+        </div>
+      </Modal>
+
+      <Modal open={confirmClose} onClose={() => setConfirmClose(false)} maxWidth="24rem" width="100%">
+        <div className="modal-header"><h2 className="modal-title">{t('common.unsavedChanges')}</h2></div>
+        <div className="modal-content"><p>{t('common.unsavedChangesMessage')}</p></div>
+        <div className="modal-footer">
+          <Button variant="ghost" onClick={() => setConfirmClose(false)}>{t('common.cancel')}</Button>
+          <Button color="danger" onClick={forceClose}>{t('common.discard')}</Button>
+        </div>
+      </Modal>
+    </>
   );
 }
 
@@ -1543,12 +1794,20 @@ function AddLineModal({
   const [picked, setPicked] = useState<VariantSearchRow | null>(null);
   const [qty, setQty] = useState('1');
   const [unitCost, setUnitCost] = useState('');
+  const [condition, setCondition] = useState('NEW');
   const [error, setError] = useState('');
   const [pickerOpen, setPickerOpen] = useState(false);
+  const grades = useConditionGrades();
 
   useEffect(() => {
-    if (open) { setPicked(null); setQty('1'); setUnitCost(''); setError(''); setPickerOpen(false); }
+    if (open) { setPicked(null); setQty('1'); setUnitCost(''); setCondition('NEW'); setError(''); setPickerOpen(false); }
   }, [open]);
+  // A different product starts back at NEW.
+  useEffect(() => { setCondition('NEW'); }, [picked?.variant_id]);
+
+  // Only a model that can go on a contract may be ordered second-hand (mig 1746).
+  const contractableByModel = useContractableModels(picked ? [picked.model_id] : [], open && !!picked);
+  const isContractable = !!picked && contractableByModel.get(picked.model_id) === true;
 
   // Catalog cost for the picked variant — used by the auto-fill end-icon and
   // shown as a hint on the picked-product card.
@@ -1585,6 +1844,7 @@ function AddLineModal({
         p_qty: qtyNum,
         p_unit_cost: costNum,
       };
+      if (isContractable) params.p_item_condition = condition;
       return apiClient.rpc('fn_po_add_line', params);
     },
     onSuccess: onAdded,
@@ -1606,12 +1866,6 @@ function AddLineModal({
           <button type="button" className="modal-close-btn" onClick={onClose} aria-label="Close">&times;</button>
         </div>
         <div className="modal-content">
-          {error && (
-            <div className="alert alert-danger mb-4 animate-pop-in">
-              <XCircle size={16} />
-              <span>{error}</span>
-            </div>
-          )}
           <div className="form-grid gap-4">
             <div className="flex flex-col">
               <label className="form-label">{t('po.product')} *</label>
@@ -1676,8 +1930,21 @@ function AddLineModal({
               </div>
             </div>
             <span className="text-xs text-subtle -mt-2">{t('po.unitCostFootnote')}</span>
+            {isContractable && (
+              <div className="flex flex-col">
+                <label className="form-label">{t('po.itemCondition')}</label>
+                <Select
+                  options={grades.options}
+                  value={condition}
+                  onChange={(v) => setCondition((v as string) || 'NEW')}
+                  showChevron
+                />
+                <span className="text-xs text-subtle mt-1">{t('po.itemConditionHint')}</span>
+              </div>
+            )}
           </div>
         </div>
+        <ModalErrorBand message={error} onDismiss={() => setError('')} />
         <div className="modal-footer">
           <Button variant="outline" onClick={onClose}>{t('common.cancel')}</Button>
           <Button

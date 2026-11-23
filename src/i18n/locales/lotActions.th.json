@@ -8,6 +8,7 @@
   "success.transfer_create": "สร้างใบโอนแล้ว — เพิ่ม lot นี้เป็นรายการแรก",
   "success.transfer_add_line": "เพิ่ม lot ในใบโอนแล้ว",
   "convert.conditionGrade": "เกรด",
+  "convert.conditionDiffersFromLot": "ไม่ตรงกับสภาพของ lot ({{lot}})",
   "convert.physicalColor": "สี",
   "convert.physicalColorPlaceholder": "ไม่บังคับ",
   "convert.note": "หมายเหตุ",

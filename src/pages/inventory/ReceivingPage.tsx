@@ -7,6 +7,8 @@ import { ArrowLeft, ArrowRightFromLine, PackagePlus, CheckCircle, XCircle, Plus,
 import { useBarcodeScanner } from '../../components/BarcodeScanner';
 import { CurrencyInput } from '../../components/CurrencyInput';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
+import { ConditionBadge } from '../../components/ConditionBadge';
+import { ModalErrorBand } from '../../components/ModalErrorBand';
 import { apiClient, ApiError } from '../../lib/api';
 import { DateTime } from '../../components/DateTime';
 import { CopyButton } from '../../components/CopyButton';
@@ -81,6 +83,8 @@ interface ReceiptLine {
   lot_code: string | null;
   product_display_name: string | null;
   is_unmatched: boolean;
+  /** Condition the lot will get: the PO line's, NEW for an unmatched line (mig 1746). */
+  item_condition: string | null;
 }
 
 interface Branch {
@@ -610,6 +614,7 @@ function ReceiptLineRow({
           <div className="text-xs text-subtler font-mono truncate">{line.sku_code}</div>
         )}
         <div className="flex items-center gap-2 mt-1">
+          <ConditionBadge code={line.item_condition} />
           {line.is_unmatched && (
             <Badge size="xs" color="warning">{t('receiving.unmatched')}</Badge>
           )}
@@ -670,6 +675,7 @@ interface ConfirmReceiptResult {
     owner_type: string;
     owner_id: number;
     branch_id: number;
+    item_condition?: string | null;
   }>;
   total_qty: number;
   total_amount: number;
@@ -820,10 +826,13 @@ function ConfirmReceiptModal({
                             }}
                           >
                             <div className="flex-1 min-w-0">
-                              <div className="text-sm font-medium truncate">
-                                {line
-                                  ? [line.brand_name, line.family_name, line.model_name].filter(Boolean).join(' ')
-                                  : `Lot #${lot.lot_id}`}
+                              <div className="min-w-0 flex items-center gap-1.5">
+                                <span className="text-sm font-medium truncate">
+                                  {line
+                                    ? [line.brand_name, line.family_name, line.model_name].filter(Boolean).join(' ')
+                                    : `Lot #${lot.lot_id}`}
+                                </span>
+                                <span className="shrink-0"><ConditionBadge code={lot.item_condition} /></span>
                               </div>
                               {line && (
                                 <div className="text-xs text-subtle truncate">
@@ -1289,6 +1298,7 @@ interface PoLineOption {
   family_name: string;
   qty: number;
   unit_cost: number;
+  item_condition: string | null;
 }
 
 interface VariantSearchRow {
@@ -1336,7 +1346,7 @@ function AddReceiptLineModal({
     queryFn: () =>
       apiClient.get<PoLineOption[]>(
         `/v_po_lines?po_id=eq.${detail.po_id}&order=po_line_id`
-        + '&select=po_line_id,model_id,model_name,variant_id,variant_name,sku_code,brand_name,family_name,qty,unit_cost',
+        + '&select=po_line_id,model_id,model_name,variant_id,variant_name,sku_code,brand_name,family_name,qty,unit_cost,item_condition',
       ),
     enabled: open,
     staleTime: 30 * 1000,
@@ -1418,13 +1428,6 @@ function AddReceiptLineModal({
           <button type="button" className="modal-close-btn" onClick={onClose} aria-label="Close">&times;</button>
         </div>
         <div className="modal-content">
-          {error && (
-            <div className="alert alert-danger mb-4 animate-pop-in">
-              <XCircle size={16} />
-              <span>{error}</span>
-            </div>
-          )}
-
           {/* Mode toggle */}
           <div className="btn-group mb-4 w-full">
             <Button
@@ -1466,8 +1469,12 @@ function AddReceiptLineModal({
                         }}
                       >
                         <div className="flex-1 min-w-0">
-                          <div className="text-sm font-medium truncate">
-                            {[line.brand_name, line.family_name, line.model_name].filter(Boolean).join(' ')}
+                          <div className="min-w-0 flex items-center gap-1.5">
+                            <span className="text-sm font-medium truncate">
+                              {[line.brand_name, line.family_name, line.model_name].filter(Boolean).join(' ')}
+                            </span>
+                            {/* The same model can be on the PO twice, new and used: the condition tells them apart */}
+                            <span className="shrink-0"><ConditionBadge code={line.item_condition} /></span>
                           </div>
                           <div className="text-xs text-subtle truncate">
                             {line.variant_name} · {line.sku_code}
@@ -1560,6 +1567,7 @@ function AddReceiptLineModal({
             )}
           </div>
         </div>
+        <ModalErrorBand message={error} onDismiss={() => setError('')} />
         <div className="modal-footer">
           <Button variant="outline" onClick={onClose} disabled={mutation.isPending}>
             {t('common.cancel')}
