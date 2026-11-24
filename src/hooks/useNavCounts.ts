@@ -188,6 +188,9 @@ export function useNavCounts() {
     pendingPaymentCount: n('contracts_pending_pay_sign'),
     depositOverdueCount: n('deposited'),
     pausedContractsCount: n('paused'),
+    // Fully paid, still ACTIVE (mig 1755). Same number as the list's rows; shops
+    // have no such key and read 0.
+    readyToCloseCount: n('ready_to_close'),
     unreadChatCount: n('chat_unread'),
     callCenterMineCount: n('my_book'),
     unassignedNoCollectorCount: unassignedCount ?? 0,

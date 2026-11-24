@@ -47,6 +47,7 @@ import { CustomerPickerModal } from './CustomerPickerModal';
 import { AddToBlacklistModal, LiftBlacklistModal } from '../customers/BlacklistModals';
 import { SetPrimaryCustomerModal, type SetPrimaryTarget } from './SetPrimaryCustomerModal';
 import { ModalErrorBand } from '../../components/ModalErrorBand';
+import { ActionDoneView } from './ActionDoneView';
 import { ContractPhoneSyncPanel } from './ContractPhoneSyncPanel';
 import { BranchPinInput } from '../../components/BranchPinInput';
 import { MediaLightbox, MediaThumbButton } from '../../components/MediaLightbox';
@@ -1793,6 +1794,22 @@ function CustomersTab({ contractId, customerId, customerName, contractCode, t, o
   // Until the capability answers, no detach button: the old state-only guess let
   // it show on ACTIVE and die with CONTRACT.STATE.DETACH_CUSTOMER_NOT_DRAFT.
   const canDetach = !!detachCap && detachCap.is_available && detachCap.is_permitted !== false;
+  // Co-lessee add/remove follow the capability once it answers; before that (or
+  // where the server does not list them) the buttons behave as before.
+  // mig 1756: one co-lessee addendum at a time on an ACTIVE contract — while one
+  // is unsigned, ADD_CO_LESSEE comes back blocked with that addendum's code.
+  // A user without the permission (is_permitted false — e.g. the fund's office on
+  // a shop contract) gets no button at all.
+  const addCoLesseeCap = capOf('ADD_CO_LESSEE');
+  const canAddCoLessee = !addCoLesseeCap || addCoLesseeCap.is_permitted !== false;
+  const addCoLesseeBlocked = canAddCoLessee && !!addCoLesseeCap && !addCoLesseeCap.is_available;
+  // mig 1757: a shop cannot release a co-lessee who has signed — the fund's
+  // office does it for them (REMOVE_CO_LESSEE_COMPANY: reason required, no PIN).
+  const removeCompanyCap = capOf('REMOVE_CO_LESSEE_COMPANY');
+  const removeAsCompany = !!removeCompanyCap && removeCompanyCap.is_available && removeCompanyCap.is_permitted !== false;
+  const removeCap = capOf('REMOVE_CO_LESSEE');
+  const canRemoveCoLessee = removeAsCompany || !removeCap || removeCap.is_permitted !== false;
+  const removeBlocked = canRemoveCoLessee && !removeAsCompany && !!removeCap && !removeCap.is_available;
   const [blacklistAdd, setBlacklistAdd] = useState<{ id: number; full_name: string } | null>(null);
   const [blacklistLift, setBlacklistLift] = useState<{ blacklistId: number; customerName: string } | null>(null);
 
@@ -1956,16 +1973,28 @@ function CustomersTab({ contractId, customerId, customerName, contractCode, t, o
                 </Tooltip>
               );
             })()}
-            <Tooltip content={t('contract.removeCoLessee', { defaultValue: 'Remove lessee' })} placement="top">
-              <Button
-                size="sm"
-                variant="outline"
-                color="danger"
-                className="btn-icon-sm"
-                startIcon={<Trash2 size={14} />}
-                onClick={() => setRemoveTarget(c)}
-              />
-            </Tooltip>
+            {canRemoveCoLessee && <Tooltip
+              content={removeBlocked
+                ? blockingReasonText(removeCap!, t)
+                : removeAsCompany
+                  ? t('REMOVE_CO_LESSEE_COMPANY', { ns: 'contractActions' })
+                  : t('contract.removeCoLessee', { defaultValue: 'Remove lessee' })}
+              placement="top"
+            >
+              <span className="inline-flex">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  color="danger"
+                  className="btn-icon-sm"
+                  startIcon={<Trash2 size={14} />}
+                  disabled={removeBlocked}
+                  data-action={removeAsCompany ? 'REMOVE_CO_LESSEE_COMPANY' : 'REMOVE_CO_LESSEE'}
+                  data-blocked-reason={removeBlocked ? (removeCap!.blocking_reason ?? undefined) : undefined}
+                  onClick={() => setRemoveTarget(c)}
+                />
+              </span>
+            </Tooltip>}
           </div>
         </div>
         {login && (
@@ -2080,15 +2109,38 @@ function CustomersTab({ contractId, customerId, customerName, contractCode, t, o
             {t('contract.coLessees', { defaultValue: 'Co-lessees' })}
             {coLesseeList.length > 0 && <span className="ml-1.5 text-fg/40">({coLesseeList.length})</span>}
           </div>
-          <Button
+          {canAddCoLessee && <Button
             size="sm"
             variant="outline"
             startIcon={<UserPlus size={14} />}
+            disabled={addCoLesseeBlocked}
+            data-action="ADD_CO_LESSEE"
+            data-blocked-reason={addCoLesseeBlocked ? (addCoLesseeCap!.blocking_reason ?? undefined) : undefined}
             onClick={() => setPickerMode('co_lessee')}
           >
             {t('contract.addCoLessee', { defaultValue: 'Add co-lessee' })}
-          </Button>
+          </Button>}
         </div>
+        {/* Why "add" is off, said where the button is — with the way out when
+            it is the unsigned addendum (sign it or void it on the signing tab). */}
+        {addCoLesseeBlocked && addCoLesseeCap!.blocking_reason && (
+          <div className="alert alert-warning" data-blocked-reason={addCoLesseeCap!.blocking_reason}>
+            <AlertTriangle size={16} />
+            <div className="flex flex-col gap-1.5 min-w-0">
+              <span>{blockingReasonText(addCoLesseeCap!, t)}</span>
+              {addCoLesseeCap!.blocking_reason === 'co_lessee_addendum_pending' && (
+                <Button size="sm" variant="outline" className="self-start" endIcon={<ExternalLink size={12} />} onClick={onGoToSigning}>
+                  {t('contract.goToSigning')}
+                </Button>
+              )}
+            </div>
+          </div>
+        )}
+        {coLesseeList.length > 0 && removeBlocked && removeCap!.blocking_reason && (
+          <div className="text-xs text-subtle" data-blocked-reason={removeCap!.blocking_reason}>
+            {blockingReasonText(removeCap!, t)}
+          </div>
+        )}
         {coLesseeList.length === 0 ? (
           <div className="text-xs text-subtler border border-dashed border-line rounded-md px-4 py-3">
             {t('contract.noCoLessees', { defaultValue: 'No co-lessees yet' })}
@@ -2143,16 +2195,17 @@ function CustomersTab({ contractId, customerId, customerName, contractCode, t, o
       <RemoveCoLesseeModal
         target={removeTarget}
         contractId={contractId}
+        contractCode={contractCode}
+        asCompany={removeAsCompany}
         onClose={() => setRemoveTarget(null)}
-        onSuccess={(name) => {
-          setRemoveTarget(null);
+        onSuccess={() => {
           queryClient.invalidateQueries({ queryKey: ['contract-customers', contractId] });
+          queryClient.invalidateQueries({ queryKey: ['contract-actions', contractId] });
           // remove_co_lessee auto-voids the matching COLLECTING ADDENDUM
           // (or blocks if it's already SEALED). Either way the signing tab
           // needs a refresh.
           queryClient.invalidateQueries({ queryKey: ['contract-signings', contractId] });
           queryClient.invalidateQueries({ queryKey: ['contract-signing-parties', contractId] });
-          successSnack(t('contract.removed_co_lessee', { defaultValue: `Removed ${name}`, customer: name }));
         }}
         t={t}
       />
@@ -2171,33 +2224,58 @@ function CustomersTab({ contractId, customerId, customerName, contractCode, t, o
 
 // ── Remove co-lessee confirm + PIN modal ─────────────────────────────────────
 
-function RemoveCoLesseeModal({ target, contractId, onClose, onSuccess, t }: {
+// Two callers of the same RPC (fn_contract_remove_co_lessee):
+//  - the branch/shop itself: branch PIN, reason optional;
+//  - the fund's office on a shop's ACTIVE contract (REMOVE_CO_LESSEE_COMPANY,
+//    mig 1757): no PIN (p_pin = null), the reason is required and says how and
+//    by whom the shop asked.
+function RemoveCoLesseeModal({ target, contractId, contractCode, asCompany, onClose, onSuccess, t }: {
   target: ContractCustomer | null;
   contractId: number;
+  contractCode: string;
+  asCompany: boolean;
   onClose: () => void;
-  onSuccess: (name: string) => void;
+  onSuccess: () => void;
   t: ReturnType<typeof useTranslation>['t'];
 }) {
   const [pin, setPin] = useState('');
   const [reason, setReason] = useState('');
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [view, setView] = useState<'form' | 'done'>('form');
+  const [confirmClose, setConfirmClose] = useState(false);
+  // The parent clears the target on close; keep the last one so the closing
+  // animation still shows the name.
+  const lastTarget = useRef(target);
+  if (target) lastTarget.current = target;
+  const shown = target ?? lastTarget.current;
 
   useEffect(() => {
-    if (target) { setPin(''); setReason(''); setError(''); setSubmitting(false); }
+    if (target) { setPin(''); setReason(''); setError(''); setSubmitting(false); setView('form'); setConfirmClose(false); }
   }, [target]);
 
+  const isDirty = view === 'form' && (pin !== '' || reason.trim() !== '');
+  const forceClose = () => { setConfirmClose(false); onClose(); };
+  const handleClose = () => {
+    if (submitting) return;
+    if (isDirty) { setConfirmClose(true); return; }
+    forceClose();
+  };
+
+  const canSubmit = !submitting && (asCompany ? reason.trim() !== '' : pin.length === 6);
+
   const handleConfirm = async () => {
-    if (!target) return;
+    if (!target || !canSubmit) return;
     setSubmitting(true); setError('');
     try {
       await apiClient.rpc('fn_contract_remove_co_lessee', {
         p_contract_id: contractId,
         p_customer_id: target.customer_id,
         p_reason: reason.trim() || null,
-        p_pin: pin || null,
+        p_pin: asCompany ? null : (pin || null),
       });
-      onSuccess(target.customer_name);
+      setView('done');
+      onSuccess();
     } catch (err) {
       if (err instanceof ApiError) {
         const tr = translateApiError(err, t);
@@ -2205,46 +2283,82 @@ function RemoveCoLesseeModal({ target, contractId, onClose, onSuccess, t }: {
       } else {
         setError(err instanceof Error ? err.message : String(err));
       }
+    } finally {
       setSubmitting(false);
     }
   };
 
+  const title = asCompany
+    ? t('REMOVE_CO_LESSEE_COMPANY', { ns: 'contractActions' })
+    : t('contract.removeCoLessee', { defaultValue: 'Remove co-lessee' });
+
   return (
-    <Modal open={!!target} onClose={onClose} maxWidth="28rem" width="100%">
+    <>
+    <Modal open={!!target} onClose={handleClose} maxWidth="28rem" width="100%" ariaLabel={title}>
       <div className="flex flex-col overflow-hidden">
         <div className="modal-header">
-          <h2 className="modal-title">{t('contract.removeCoLessee', { defaultValue: 'Remove co-lessee' })}</h2>
-          <button type="button" className="modal-close-btn" onClick={onClose} aria-label="Close">&times;</button>
+          <h2 className="modal-title">{title}</h2>
+          <button type="button" className="modal-close-btn" onClick={handleClose} aria-label={t('common.close')}>&times;</button>
         </div>
-        <div className="modal-content">
-          <p className="text-sm mb-4">
-            {t('contract.removeCoLesseeConfirm', {
-              defaultValue: 'Remove {{name}} from this contract?',
-              name: target?.customer_name ?? '',
-            })}
-          </p>
-          <div className="form-grid gap-3">
-            <div className="flex flex-col">
-              <label className="form-label">{t('contract.reason', { defaultValue: 'Reason (optional)' })}</label>
-              <Input value={reason} onChange={(e) => setReason(e.target.value)} className="w-full" />
+        {view === 'done' ? (
+          <ActionDoneView
+            headline={t('contract.removed_co_lessee', { customer: shown?.customer_name ?? '' })}
+            contractCode={contractCode}
+            detailRows={reason.trim() ? [{ label: t('contract.removeCoLesseeCompany_reasonShort'), value: reason.trim() }] : undefined}
+            onClose={forceClose}
+          />
+        ) : (
+          <>
+            <div className="modal-content">
+              <p className="text-sm mb-4">
+                {t('contract.removeCoLesseeConfirm', {
+                  defaultValue: 'Remove {{name}} from this contract?',
+                  name: shown?.customer_name ?? '',
+                })}
+              </p>
+              <div className="form-grid gap-3">
+                <div className="flex flex-col">
+                  <label className="form-label">
+                    {asCompany ? t('contract.removeCoLesseeCompany_reason') : t('contract.reason', { defaultValue: 'Reason (optional)' })}
+                    {asCompany && <span className="text-danger"> *</span>}
+                  </label>
+                  <Input
+                    value={reason}
+                    onChange={(e) => setReason(e.target.value)}
+                    placeholder={asCompany ? t('contract.removeCoLesseeCompany_reasonPlaceholder') : undefined}
+                    className="w-full"
+                  />
+                </div>
+                {!asCompany && <BranchPinInput value={pin} onChange={setPin} required />}
+              </div>
             </div>
-            <BranchPinInput value={pin} onChange={setPin} required />
-          </div>
-        </div>
-        <ModalErrorBand message={error} onDismiss={() => setError('')} />
-        <div className="modal-footer">
-          <Button onClick={onClose}>{t('common.cancel')}</Button>
-          <Button
-            color="danger"
-            onClick={handleConfirm}
-            disabled={submitting || pin.length !== 6}
-            startIcon={submitting ? <Loader2 size={14} className="animate-spin" /> : undefined}
-          >
-            {submitting ? t('common.saving') : t('common.remove')}
-          </Button>
-        </div>
+            <ModalErrorBand message={error} onDismiss={() => setError('')} />
+            <div className="modal-footer">
+              <Button variant="ghost" onClick={handleClose}>{t('common.cancel')}</Button>
+              <Button
+                color="danger"
+                onClick={handleConfirm}
+                disabled={!canSubmit}
+                data-action={asCompany ? 'REMOVE_CO_LESSEE_COMPANY' : 'REMOVE_CO_LESSEE'}
+                startIcon={submitting ? <Loader2 size={14} className="animate-spin" /> : undefined}
+              >
+                {submitting ? t('common.saving') : t('common.remove')}
+              </Button>
+            </div>
+          </>
+        )}
       </div>
     </Modal>
+
+    <Modal open={confirmClose} onClose={() => setConfirmClose(false)} maxWidth="24rem" width="100%" ariaLabel={t('common.unsavedChanges')}>
+      <div className="modal-header"><h2 className="modal-title">{t('common.unsavedChanges')}</h2></div>
+      <div className="modal-content"><p>{t('common.unsavedChangesMessage')}</p></div>
+      <div className="modal-footer">
+        <Button variant="ghost" onClick={() => setConfirmClose(false)}>{t('common.cancel')}</Button>
+        <Button color="danger" onClick={forceClose}>{t('common.discard')}</Button>
+      </div>
+    </Modal>
+    </>
   );
 }
 

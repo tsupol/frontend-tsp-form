@@ -4002,6 +4002,9 @@
       "documentsUnchanged": "เอกสารที่เซ็นไว้ไม่เปลี่ยน — PDF สัญญาฉบับเต็มยังพิมพ์ชื่อผู้เช่าเดิมพร้อมบันทึกแนบท้ายของคนใหม่ · หัวสัญญา จอ แอปลูกค้า และการแจ้งเตือนใช้ผู้เช่าหลักใหม่ทันที"
     },
     "removed_co_lessee": "ถอด {{customer}} แล้ว",
+    "removeCoLesseeCompany_reason": "เหตุผล (ร้านแจ้งทางไหน / ใครแจ้ง)",
+    "removeCoLesseeCompany_reasonPlaceholder": "เช่น ร้านโทรแจ้ง คุณ… วันที่…",
+    "removeCoLesseeCompany_reasonShort": "เหตุผล",
     "repairRequest_hint": "เครื่องจะเปลี่ยนสถานะเป็น IN_REPAIR — ถ้าจะให้เครื่องสำรอง ให้กด \"ผูกเครื่องสำรอง\" หลังจากนี้",
     "repairRequest_symptom": "อาการ / เหตุผล",
     "repairRequest_symptomPlaceholder": "อธิบายอาการเสีย (บังคับ)",
@@ -4139,6 +4142,7 @@
       "USE_WALLET_CASHOUT_SAVING": "ใช้ปุ่ม “ถอนเงินออม”",
       "USE_WALLET_CASHOUT_INSURANCE": "ใช้ปุ่ม “ถอนเงินประกัน”",
       "USE_WALLET_CASHOUT_CREDIT": "ใช้ปุ่ม “ถอนเงินเครดิต”",
+      "USE_WALLET_CASHOUT_OR_CONTRACT_FEE": "คืนเงิน หรือหักเป็นค่าธรรมเนียม",
       "ASK_SYSTEM_ADMIN": "แจ้งผู้ดูแลระบบ",
       "USE_VOID_CONTRACT": "ใช้ปุ่ม “ยกเลิกในวัน”"
     },
@@ -6640,6 +6644,7 @@
     "payments": "ชำระ (เก็บเงิน)",
     "pendingApproval": "รออนุมัติ",
     "pendingPairing": "รอผูกเครื่อง/เซ็นใบรับเครื่อง",
+    "readyToClose": "สัญญารอปิดจบ",
     "approvalReturned": "ส่งกลับ/หมดอายุ",
     "shopContractSearch": "ค้นหาสัญญา",
     "shopTodo": "งานรอทำ",
@@ -7758,6 +7763,28 @@
   "pauseReason": {
     "DEVICE_REPAIR": "เครื่องซ่อม",
     "OTHER": "อื่นๆ"
+  },
+  "readyToClose": {
+    "subtitle": "จ่ายค่างวดครบแล้ว แต่ยังไม่ได้ปิดสัญญา",
+    "searchPlaceholder": "ค้นหาเลขสัญญา ชื่อลูกค้า หรือเบอร์โทร",
+    "allSteps": "ทุกขั้นถัดไป",
+    "step_CLOSE": "พร้อมปิดสัญญา",
+    "step_NO_DEVICE": "ยังไม่ผูกเครื่อง",
+    "step_OUTSTANDING": "ยังมียอดค้าง",
+    "step_LATE_FEE": "ค่าปรับค้าง",
+    "step_SAVING_BALANCE": "มีเงินออมค้าง",
+    "step_CREDIT_BALANCE": "มีเครดิตค้าง",
+    "step_INSURANCE_BALANCE": "มีเงินประกันค้าง",
+    "moreSteps_one": "+อีก {{count}} ขั้น",
+    "moreSteps_other": "+อีก {{count}} ขั้น",
+    "earlyPayoff": "ปิดยอดก่อนกำหนด",
+    "earlyPayoffDiscount": "ปิดยอดก่อนกำหนด · ส่วนลด {{amount}}",
+    "waitingDays_one": "รอ {{count}} วัน",
+    "waitingDays_other": "รอ {{count}} วัน",
+    "longestWait_one": "รอนานสุด {{count}} วัน",
+    "longestWait_other": "รอนานสุด {{count}} วัน",
+    "empty": "ไม่มีสัญญารอปิด",
+    "emptyFiltered": "ไม่มีสัญญาที่ตรงกับคำค้นหรือตัวกรอง"
   },
   "pausedList": {
     "searchPlaceholder": "ค้นหาเลขสัญญา ชื่อลูกค้า หรือเบอร์โทร",

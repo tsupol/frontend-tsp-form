@@ -668,7 +668,7 @@ const FOOTER_ACTION_ALLOWLIST: ReadonlySet<string> = new Set([
   'CUSTOMER_DEPOSIT_DEVICE', 'RETURN_DEPOSIT',
   'REPOSSESS', 'LOAN_ASSIGN', 'LOAN_RETURN', 'DEVICE_REPAIR_REQUEST',
   // CUSTOMER (contract-scoped only)
-  'ADD_CO_LESSEE', 'REMOVE_CO_LESSEE',
+  'ADD_CO_LESSEE', 'REMOVE_CO_LESSEE', 'REMOVE_CO_LESSEE_COMPANY',
   'ATTACH_CUSTOMER', 'DETACH_CUSTOMER', 'SWAP_PRIMARY_CUSTOMER',
 ]);
 
@@ -708,6 +708,7 @@ const ELSEWHERE_TAB: Record<string, 'overview' | 'device' | 'notes' | 'customers
   SWAP_PRIMARY_CUSTOMER: 'customers',
   ADD_CO_LESSEE: 'customers',
   REMOVE_CO_LESSEE: 'customers',
+  REMOVE_CO_LESSEE_COMPANY: 'customers',
   BIND_DEVICE: 'device',
   UNBIND_DEVICE: 'device',
   SWAP_DEVICE: 'device',
@@ -756,6 +757,7 @@ const ACTION_PLACEMENT: Record<string, ActionPlacement> = {
   SWAP_PRIMARY_CUSTOMER: { kind: 'elsewhere', where: 'Customers tab' },
   ADD_CO_LESSEE:     { kind: 'elsewhere', where: 'Customers tab' },
   REMOVE_CO_LESSEE:  { kind: 'elsewhere', where: 'Customers tab' },
+  REMOVE_CO_LESSEE_COMPANY: { kind: 'elsewhere', where: 'Customers tab' },
   // Delivery edit lives in the Overview tab → Shipping section
   UPDATE_DELIVERY:       { kind: 'elsewhere', where: 'Overview tab → Shipping' },
   // Device ops live in the Device tab

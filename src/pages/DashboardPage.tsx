@@ -24,6 +24,7 @@ import {
   Store,
   LockKeyhole,
   MonitorX,
+  FileCheck2,
 } from 'lucide-react';
 import { apiClient, ApiError } from '../lib/api';
 import { fmtCurrency } from '../lib/format';
@@ -48,6 +49,7 @@ import { AccountQrModal, type AccountQr } from '../components/AccountQrModal';
 import { useBranchPaymentAccounts, type BranchPaymentAccount } from '../components/BranchPaymentAccountField';
 import { BankAccountLine } from '../components/BankAccountLine';
 import { useSilentWatchCan } from './nnf-extra/silentWatch/silentWatchApi';
+import { nextStepAmount, nextStepColor, type ReadyToCloseRow } from './contracts/readyToClose';
 import {
   defaultScopeFor,
   scopeQuery,
@@ -332,6 +334,23 @@ export function DashboardPage() {
   });
   const pendingSignCount = pendingSignQuery.data?.totalCount ?? 0;
   const pendingSignRows = pendingSignQuery.data?.data ?? [];
+
+  // ── Pending tasks: fully paid, still ACTIVE (ready to close) ──────────
+  // The number is the counters key, never a count of our own; the 5 longest-
+  // waiting rows are re-read when that number moves (the counters:* event pushes
+  // it on a last instalment or a close), instead of polling.
+  // UI_FEEDBACK 2026-11-24 IMPLEMENT ready_to_close_menu_dashboard §6.
+  const readyToCloseCount = countersQuery.data?.counters?.ready_to_close ?? 0;
+  const readyToCloseQuery = useQuery({
+    queryKey: ['dashboard', 'ready-to-close', sk, readyToCloseCount],
+    queryFn: () =>
+      apiClient.get<ReadyToCloseRow[]>(
+        `/v_contracts_ready_to_close?select=id,code,code_display,customer_name,next_step,waiting_days,recommended_close_reason,c_late_fee_balance,c_saving_balance,c_credit_balance,c_insurance_balance&order=waiting_days.desc.nullslast,id.asc&limit=5${sq}`,
+      ),
+    enabled: countersQuery.isSuccess && readyToCloseCount > 0,
+    placeholderData: (prev) => prev,
+  });
+  const readyToCloseRows = readyToCloseCount > 0 ? (readyToCloseQuery.data ?? []) : [];
 
   // ── Same-day-last-week comparison for the Income card delta ──────────
   // Sum expected_amount across whatever close rows fall under our scope on that day.
@@ -662,13 +681,15 @@ export function DashboardPage() {
             always-on action cards. Skip only on a hard query error, or for a
             user with no branch-money work (signing and device binding are
             branch jobs too). */}
-        {showMoneyWork && (!pendingSignQuery.isError || !deviceBindQuery.isError) && (
+        {/* The ready-to-close card is for every staff role that sees the list
+            (collectors and sales included), not only the money roles. */}
+        {((showMoneyWork && (!pendingSignQuery.isError || !deviceBindQuery.isError)) || !countersQuery.isError) && (
           <section className="mb-6">
             <h2 className="text-sm font-semibold text-subtle mb-3 uppercase tracking-wide">
               {t('dashboard.pendingTasks')}
             </h2>
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
-              {!pendingSignQuery.isError && (
+              {showMoneyWork && !pendingSignQuery.isError && (
                 <PendingSignCard
                   count={pendingSignCount}
                   rows={pendingSignRows}
@@ -676,12 +697,20 @@ export function DashboardPage() {
                   t={t}
                 />
               )}
-              {!deviceBindQuery.isError && (
+              {showMoneyWork && !deviceBindQuery.isError && (
                 <PendingDeviceBindCard
                   count={deviceBindCount}
                   maxDays={deviceBindMaxDays}
                   rows={deviceBindRows}
                   isLoading={deviceBindQuery.isLoading}
+                  t={t}
+                />
+              )}
+              {!countersQuery.isError && (
+                <ReadyToCloseCard
+                  count={readyToCloseCount}
+                  rows={readyToCloseRows}
+                  isLoading={countersQuery.isLoading}
                   t={t}
                 />
               )}
@@ -1141,6 +1170,88 @@ function PendingDeviceBindCard({
         </ul>
       )}
     </Link>
+  );
+}
+
+// Card for "fully paid, still ACTIVE". The headline links to the list page;
+// each row opens that contract in the same list, where the close button is.
+// Green when nothing waits, yellow otherwise — waiting here costs no money, it
+// is just a job nobody has done yet.
+function ReadyToCloseCard({
+  count,
+  rows,
+  isLoading,
+  t,
+}: {
+  count: number;
+  rows: ReadyToCloseRow[];
+  isLoading: boolean;
+  t: (k: string, opts?: Record<string, unknown>) => string;
+}) {
+  const isEmpty = !isLoading && count === 0;
+  const toneClass = isEmpty ? 'border-line bg-surface' : 'border-warning-border bg-warning-soft';
+  const iconColor = isEmpty ? 'text-success' : 'text-warning-fg';
+  const longestWait = rows[0]?.waiting_days ?? null;
+
+  return (
+    <div className={`border ${toneClass} rounded-lg p-4`}>
+      <Link
+        to="/admin/contracts/ready-to-close"
+        className="flex items-start justify-between gap-2 mb-2 no-underline text-current hover:text-primary-fg"
+      >
+        <div className="flex items-center gap-2">
+          <FileCheck2 size={20} className={iconColor} />
+          <h3 className="text-sm font-semibold">{t('nav.readyToClose')}</h3>
+        </div>
+        <ChevronRight size={16} className="text-subtle" />
+      </Link>
+      {isEmpty ? (
+        <div className="text-sm text-subtle flex items-center gap-1.5 min-h-9">
+          <CheckCircle2 size={16} className="text-success" />
+          {t('readyToClose.empty')}
+        </div>
+      ) : (
+        <div className="flex items-baseline gap-2 mb-3">
+          <span className="text-2xl font-semibold tabular-nums">{isLoading ? '—' : count > 99 ? '99+' : count}</span>
+          {!isLoading && longestWait != null && (
+            <span className="text-xs text-subtle tabular-nums">
+              {t('readyToClose.longestWait', { count: longestWait })}
+            </span>
+          )}
+        </div>
+      )}
+      {rows.length > 0 && (
+        <ul className="divide-y divide-line border-t border-line">
+          {rows.map((r) => {
+            const amount = nextStepAmount(r);
+            return (
+              <li key={r.id}>
+                <Link
+                  to={`/admin/contracts/ready-to-close/${r.id}`}
+                  className="py-1.5 flex items-center justify-between gap-3 text-sm no-underline text-current hover:text-primary-fg"
+                >
+                  <span className="truncate min-w-0">
+                    <span className="font-medium">{r.code_display ?? r.code}</span>
+                    {r.customer_name && <span className="text-subtle"> · {r.customer_name}</span>}
+                  </span>
+                  <span className="flex items-center gap-2 shrink-0">
+                    <Badge size="xs" color={nextStepColor(r.next_step)}>
+                      {t(`readyToClose.step_${r.next_step}`, { defaultValue: r.next_step })}
+                      {amount > 0 && ` ${fmtCurrency(amount)}`}
+                    </Badge>
+                    {r.waiting_days != null && (
+                      <span className="text-xs text-subtle tabular-nums whitespace-nowrap">
+                        {t('readyToClose.waitingDays', { count: r.waiting_days })}
+                      </span>
+                    )}
+                  </span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
   );
 }
 

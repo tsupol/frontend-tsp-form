@@ -98,6 +98,7 @@ import { ShopTodoPage } from './pages/contracts/ShopTodoPage';
 import { DepositedDevicesPage } from './pages/contracts/DepositedDevicesPage';
 import { LoanersOutPage } from './pages/contracts/LoanersOutPage';
 import { PausedContractsPage } from './pages/contracts/PausedContractsPage';
+import { ReadyToClosePage } from './pages/contracts/ReadyToClosePage';
 import { PendingPaymentPage } from './pages/contracts/PendingPaymentPage';
 import { ContractWizardPage } from './pages/contracts/ContractWizardPage';
 import { CompanyLayout } from './pages/company/CompanyLayout';
@@ -936,6 +937,16 @@ function App() {
           <ProtectedRoute>
             <AdminLayout>
               <ContractsLayout><PausedContractsPage /></ContractsLayout>
+            </AdminLayout>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/admin/contracts/ready-to-close/:contractId?"
+        element={
+          <ProtectedRoute>
+            <AdminLayout>
+              <ContractsLayout><ReadyToClosePage /></ContractsLayout>
             </AdminLayout>
           </ProtectedRoute>
         }

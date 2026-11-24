@@ -59,6 +59,7 @@
   "RETURN_FROM_VOID": "คืนเครื่อง (Void)",
   "ADD_CO_LESSEE": "เพิ่มผู้เช่าร่วม",
   "REMOVE_CO_LESSEE": "ถอดผู้เช่าออก",
+  "REMOVE_CO_LESSEE_COMPANY": "ถอดผู้เช่าออก (สำนักงานทำแทนร้าน)",
   "SET_PRIMARY_CUSTOMER": "ตั้งให้เป็นผู้เช่าหลัก",
   "ATTACH_CUSTOMER": "ผูกลูกค้า",
   "DETACH_CUSTOMER": "ปลดลูกค้า",

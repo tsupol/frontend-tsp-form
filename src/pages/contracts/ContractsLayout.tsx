@@ -16,7 +16,7 @@ export function ContractsLayout({ children }: { children: ReactNode }) {
   const location = useLocation();
   const navigate = useNavigate();
   const activePath = contractMenuActivePath(location.pathname, location.search);
-  const { savingContractsCount, draftContractsCount, pendingPairingCount, pendingPaymentCount, depositOverdueCount, pausedContractsCount, partnerCasesPendingCount, partnerActionRequiredCount, partnerCasesReturnedCount, partnerSettlementsAwaitingCloseCount } = useNavCounts();
+  const { savingContractsCount, draftContractsCount, pendingPairingCount, pendingPaymentCount, depositOverdueCount, pausedContractsCount, readyToCloseCount, partnerCasesPendingCount, partnerActionRequiredCount, partnerCasesReturnedCount, partnerSettlementsAwaitingCloseCount } = useNavCounts();
 
   type NavRow =
     | { group: string }
@@ -26,7 +26,7 @@ export function ContractsLayout({ children }: { children: ReactNode }) {
   // builds from the same list).
   const staffCounts = {
     saving: savingContractsCount, draft: draftContractsCount, pendingPayment: pendingPaymentCount,
-    pendingPairing: pendingPairingCount, deposited: depositOverdueCount, paused: pausedContractsCount,
+    pendingPairing: pendingPairingCount, deposited: depositOverdueCount, paused: pausedContractsCount, readyToClose: readyToCloseCount,
   };
   const staffItems: NavRow[] = [];
   let staffGroup: string | undefined;

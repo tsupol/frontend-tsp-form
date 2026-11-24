@@ -59,6 +59,7 @@
   "RETURN_FROM_VOID": "Return from void",
   "ADD_CO_LESSEE": "Add co-lessee",
   "REMOVE_CO_LESSEE": "Remove lessee",
+  "REMOVE_CO_LESSEE_COMPANY": "Remove lessee (office, for the shop)",
   "SET_PRIMARY_CUSTOMER": "Make primary lessee",
   "ATTACH_CUSTOMER": "Attach customer",
   "DETACH_CUSTOMER": "Detach customer",

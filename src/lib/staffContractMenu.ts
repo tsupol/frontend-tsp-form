@@ -1,6 +1,6 @@
 import {
   Search, FilePlus, FileEdit, PiggyBank, CreditCard, Link2,
-  Archive, Repeat2, PauseCircle, type LucideIcon,
+  Archive, Repeat2, PauseCircle, FileCheck2, type LucideIcon,
 } from 'lucide-react';
 
 // Staff's contract menu: search, then the stages of opening a contract in the
@@ -12,7 +12,7 @@ import {
 // Saving sits between Draft and Pending Pay & Sign: a saving contract opens by
 // paying from its savings (UI_SUMMARY 06 "SAVING → ACTIVE").
 export type StaffContractGroup = 'running';
-export type StaffContractCount = 'saving' | 'draft' | 'pendingPayment' | 'pendingPairing' | 'deposited' | 'paused';
+export type StaffContractCount = 'saving' | 'draft' | 'pendingPayment' | 'pendingPairing' | 'deposited' | 'paused' | 'readyToClose';
 
 export interface StaffContractEntry {
   key: string;
@@ -43,4 +43,7 @@ export const STAFF_CONTRACT_MENU: StaffContractEntry[] = [
   { key: 'deposited-devices', path: '/admin/contracts/deposited', labelKey: 'nav.depositedDevices', icon: Archive, group: 'running', count: 'deposited' },
   { key: 'loaners-out', path: '/admin/contracts/loaners', labelKey: 'nav.loanersOut', icon: Repeat2, group: 'running' },
   { key: 'paused-contracts', path: '/admin/contracts/paused', labelKey: 'nav.pausedContracts', icon: PauseCircle, group: 'running', count: 'paused' },
+  // Every instalment paid but still ACTIVE: nobody has pressed "paid up" yet
+  // (UI_FEEDBACK 2026-11-24 IMPLEMENT ready_to_close_menu_dashboard).
+  { key: 'ready-to-close', path: '/admin/contracts/ready-to-close', labelKey: 'nav.readyToClose', icon: FileCheck2, group: 'running', count: 'readyToClose' },
 ];
