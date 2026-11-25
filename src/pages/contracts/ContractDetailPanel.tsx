@@ -4,7 +4,7 @@ import { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
-import { Badge, Button, Input, Modal, TextArea, Tooltip, useSnackbarContext, resizeToVariants } from 'tsp-form';
+import { Badge, Button, IconText, Input, Modal, TextArea, Tooltip, useSnackbarContext, resizeToVariants } from 'tsp-form';
 import { Copy, Check, Pencil, Truck, CheckCircle, XCircle, Loader2, Camera, Smartphone, Plus, UserPlus, UserMinus, Phone, IdCard, Trash2, ExternalLink, Printer, Download, Pause, Play, Square, Ban, Settings2, AlertTriangle, CalendarClock, UserCheck, MessageSquare, ShieldAlert, Receipt } from 'lucide-react';
 import { InstallmentPaymentsModal } from '../../components/installmentPayments/InstallmentPaymentsModal';
 import { GenerateContractPdfModal } from './GenerateContractPdfModal';
@@ -438,16 +438,14 @@ export function ContractDetailPanel({ contractId, isMobile }: { contractId: numb
           {/* The contract number never breaks; on a narrow panel the badges
               beside it give way — whole, from the end: they wrap onto a second
               line that the fixed height hides, so nothing shows half-cut. */}
-          <span className="font-semibold whitespace-nowrap shrink-0">{contract.code_display ?? contract.code}</span>
-          <button
-            type="button"
-            onClick={() => handleCopyCode(contract.code_display ?? contract.code)}
-            className="shrink-0 p-1 rounded hover:bg-surface-hover transition-colors cursor-pointer text-subtle hover:text-fg"
-            aria-label={t('common.copy')}
-            title={copied ? t('common.copied') : t('common.copy')}
+          <IconText
+            className="font-semibold shrink-0"
+            endIcon={copied ? <Check className="text-success" /> : <Copy />}
+            onEndIconClick={() => handleCopyCode(contract.code_display ?? contract.code)}
+            endIconLabel={copied ? t('common.copied') : t('common.copy')}
           >
-            {copied ? <Check size={14} className="text-success" /> : <Copy size={14} />}
-          </button>
+            {contract.code_display ?? contract.code}
+          </IconText>
           <div className="flex flex-wrap items-center gap-x-2 gap-y-4 max-h-5 min-w-0 overflow-hidden">
             <Badge size="xs" color={approvalExpired ? 'danger' : getStateColor(contract.state)}>
               {approvalExpired ? t('partnerCase.outcome_EXPIRED') : getStateLabel(contract.state, t)}
@@ -1151,20 +1149,16 @@ function OverviewTab({ contract, t, queryClient, onRequestBindDevice, onNavigate
         <div className="grid grid-cols-2 gap-3">
           <div>
             <div className="text-xs text-subtle">{t('contract.customer')}</div>
-            <div className="font-semibold text-sm flex items-center gap-1">
-              <span>{contract.customer_name ?? '—'}</span>
-              {contract.customer_name && (
-                <button
-                  type="button"
-                  onClick={() => copyValue('customer', contract.customer_name!)}
-                  className="p-0.5 rounded hover:bg-surface-hover transition-colors cursor-pointer text-subtle hover:text-fg"
-                  aria-label={t('common.copy')}
-                  title={copiedField === 'customer' ? t('common.copied') : t('common.copy')}
-                >
-                  {copiedField === 'customer' ? <Check size={12} className="text-success" /> : <Copy size={12} />}
-                </button>
-              )}
-            </div>
+            <IconText
+              className="font-semibold text-sm"
+              endIcon={contract.customer_name
+                ? (copiedField === 'customer' ? <Check className="text-success" /> : <Copy />)
+                : undefined}
+              onEndIconClick={contract.customer_name ? () => copyValue('customer', contract.customer_name!) : undefined}
+              endIconLabel={copiedField === 'customer' ? t('common.copied') : t('common.copy')}
+            >
+              {contract.customer_name ?? '—'}
+            </IconText>
           </div>
           <div>
             <div className="text-xs text-subtle">{t('contract.branch')}</div>

@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo, useRef } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import { Trans, useTranslation } from 'react-i18next';
 import { useQuery, keepPreviousData } from '@tanstack/react-query';
-import { PageNav, PageNavPanel, MobileHeader, Badge, Select, Button, PopOver, DataTable } from 'tsp-form';
+import { PageNav, PageNavPanel, MobileHeader, Badge, IconText, Select, Button, PopOver, DataTable } from 'tsp-form';
 import { ArrowLeft, ArrowRightFromLine, Unlink, Phone, SlidersHorizontal, Smartphone, UserRound } from 'lucide-react';
 import { apiClient } from '../../lib/api';
 import { SearchInput } from '../../components/SearchInput';
@@ -264,15 +264,14 @@ function DeviceUnboundRowView({ r, showBranch, onClick }: { r: DeviceUnboundRow;
             <Badge size="xs" className="shrink-0">{t(`contract.state_${r.state}`, { defaultValue: r.state })}</Badge>
           )}
         </div>
-        {/* Name and number differ in size: line them up on the text baseline,
-            and centre the icon on the number it labels (not on the line). */}
-        <div className="flex items-baseline gap-2 min-w-0 mt-0.5">
+        {/* Icon + value pieces are IconText: it centres the icon and shifts
+            the Thai text (--text-shift-y), which hand-made icon spans got wrong. */}
+        <div className="flex items-center gap-2 min-w-0 mt-0.5">
           <span className="text-sm truncate">{r.customer_name ?? t('contract.noCustomer')}</span>
           {r.customer_tel && (
-            <span className="inline-flex items-baseline gap-1 shrink-0 tabular-nums text-xs text-subtle">
-              <Phone size={11} className="self-center" />
-              <span>{formatTel(r.customer_tel)}</span>
-            </span>
+            <IconText startIcon={<Phone />} className="shrink-0 tabular-nums text-xs text-subtle">
+              {formatTel(r.customer_tel)}
+            </IconText>
           )}
         </div>
         {/* The reason the staffer typed, as typed. */}
@@ -282,12 +281,12 @@ function DeviceUnboundRowView({ r, showBranch, onClick }: { r: DeviceUnboundRow;
         </div>
         <div className="flex items-center gap-3 mt-1 text-xs text-subtle min-w-0 flex-wrap">
           {showBranch && r.branch_name && <span className="truncate">{r.branch_name}</span>}
-          <span className="inline-flex items-center gap-1 shrink-0 text-info-fg">
-            <Smartphone size={11} />{r.old_device_code ?? '—'}
-          </span>
-          <span className="inline-flex items-center gap-1 shrink-0">
-            <UserRound size={11} />{r.unbound_by_name ?? '—'}
-          </span>
+          <IconText startIcon={<Smartphone />} className="shrink-0 text-info-fg">
+            {r.old_device_code ?? '—'}
+          </IconText>
+          <IconText startIcon={<UserRound />} className="shrink-0">
+            {r.unbound_by_name ?? '—'}
+          </IconText>
           {overdueCount > 0 && (
             <span className="shrink-0 tabular-nums">
               <Trans
