@@ -13,12 +13,12 @@
 //     role_code. sub-tab 2 is visible to everyone once enrolled.
 // ============================================================================
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { Loader2, RefreshCw } from 'lucide-react';
-import { Button } from 'tsp-form';
+import { Loader2, RefreshCw, Info } from 'lucide-react';
+import { Button, useSnackbarContext } from 'tsp-form';
 import { OverflowTabs } from '../../components/OverflowTabs';
 import { useMdmStatus } from './mdm/useMdmStatus';
 import { EnforcementPausedBar } from './mdm/MdmSharedBits';
@@ -31,11 +31,13 @@ import { SubTabAppControl } from './mdm/SubTabAppControl';
 import { SubTabLostMode } from './mdm/SubTabLostMode';
 import { SubTabPause } from './mdm/SubTabPause';
 import { MdmDangerZone } from './mdm/MdmDangerZone';
+import { SubTabLifeEnd } from './mdm/SubTabLifeEnd';
+import { useMdmLifeEnd } from './mdm/useMdmLifeEnd';
 import { useMyPermissions } from '../../hooks/useMyPermissions';
 import { DeviceLocationButton } from '../../components/deviceLocation/DeviceLocationDialog';
 import type { AssetMdmStatus } from './mdm/mdmApi';
 
-type MdmSubTab = 'enroll' | 'status' | 'dunning' | 'wallpaper' | 'appControl' | 'lostMode' | 'pause' | 'danger';
+type MdmSubTab = 'enroll' | 'status' | 'dunning' | 'wallpaper' | 'appControl' | 'lostMode' | 'pause' | 'lifeEnd' | 'danger';
 
 /** Which sub-tabs to show, given enrollment + per-device permissions (§12). */
 function visibleSubTabs(
@@ -43,6 +45,7 @@ function visibleSubTabs(
   mayRelief: boolean,
   mayFieldFind: boolean,
   danger: { reveal: boolean; deviceCommands: boolean },
+  lifeEnd: boolean,
 ): MdmSubTab[] {
   // Pause (§9) is DB-only and allowed even before enrollment (§12 exception).
   if (!status) return ['enroll'];
@@ -53,6 +56,7 @@ function visibleSubTabs(
   // commands, so off the MDM only the codes count.
   if (!status.in_mdm) {
     const tabs: MdmSubTab[] = status.may_pause ? ['enroll', 'pause'] : ['enroll'];
+    if (lifeEnd) tabs.push('lifeEnd');
     if (danger.reveal) tabs.push('danger');
     return tabs;
   }
@@ -66,6 +70,9 @@ function visibleSubTabs(
   if (status.may_app_control) tabs.push('appControl');
   if (status.may_lost_mode || status.may_location || mayFieldFind) tabs.push('lostMode');
   if (status.may_pause) tabs.push('pause');
+  // "ปลด/ล้าง MDM" (IMPLEMENT 2026-11-25 mdm_life_end_tab): only while
+  // fn_asset_mdm_life_end returns a direction — never decided from in_mdm/role.
+  if (lifeEnd) tabs.push('lifeEnd');
   if (danger.reveal || danger.deviceCommands) tabs.push('danger');
   return tabs;
 }
@@ -104,17 +111,50 @@ export function AssetMdmTab({ assetId, onRefresh, onAddSerial }: {
   const mayDeviceCommands = hasPermission('MDM.ERASE') || hasPermission('MDM.PROFILE_REMOVE');
   const mayRelief = hasPermission('MDM.RELIEF_24H');
   const mayFieldFind = hasPermission('MDM.FIELD_FIND');
-  const tabs = useMemo(
-    () => visibleSubTabs(status ?? null, mayRelief, mayFieldFind, { reveal: mayReveal, deviceCommands: mayDeviceCommands }),
-    [status, mayRelief, mayFieldFind, mayReveal, mayDeviceCommands],
-  );
-
   // Land on status when enrolled, enroll otherwise (§0). Kept in state so the
   // user can move between sub-tabs; clamped to the visible set below.
   const [active, setActive] = useState<MdmSubTab>('enroll');
+
+  // Read once on mount (it decides whether the sub-tab exists); polls only
+  // while that sub-tab is open, at the DB's poll_hint pace.
+  const lifeEndQuery = useMdmLifeEnd(assetId, active === 'lifeEnd');
+  const lifeEnd = lifeEndQuery.data ?? null;
+  const hasLifeEnd = lifeEnd?.direction != null;
+
+  const tabs = useMemo(
+    () => visibleSubTabs(status ?? null, mayRelief, mayFieldFind, { reveal: mayReveal, deviceCommands: mayDeviceCommands }, hasLifeEnd),
+    [status, mayRelief, mayFieldFind, mayReveal, mayDeviceCommands, hasLifeEnd],
+  );
   const effectiveActive = tabs.includes(active)
     ? active
     : (status?.in_mdm ? 'status' : 'enroll');
+
+  // Re-read on opening the sub-tab (poll_hint STOP still refreshes here).
+  const refetchLifeEnd = lifeEndQuery.refetch;
+  useEffect(() => {
+    if (active === 'lifeEnd') refetchLifeEnd();
+  }, [active, refetchLifeEnd]);
+
+  // direction turned null while the sub-tab was open (back in MDM, rebound,
+  // release voided — never guess which): close it, go to tab 1, say so.
+  const { addSnackbar } = useSnackbarContext();
+  const hadLifeEnd = useRef(false);
+  useEffect(() => {
+    if (lifeEndQuery.isFetching) return;
+    if (hasLifeEnd) { hadLifeEnd.current = true; return; }
+    if (hadLifeEnd.current && active === 'lifeEnd' && lifeEndQuery.data !== undefined) {
+      hadLifeEnd.current = false;
+      setActive('enroll');
+      addSnackbar({
+        message: (
+          <div className="alert alert-info">
+            <Info size={16} />
+            <span>{t('asset.mdm.lifeEnd.closed')}</span>
+          </div>
+        ),
+      });
+    }
+  }, [hasLifeEnd, active, lifeEndQuery.isFetching, lifeEndQuery.data, addSnackbar, t]);
 
   if (isLoading) {
     return (
@@ -228,6 +268,14 @@ export function AssetMdmTab({ assetId, onRefresh, onAddSerial }: {
             status={status}
             canIndefinite={status.may_pause_indefinite}
             onChanged={() => refetch()}
+          />
+        )}
+
+        {effectiveActive === 'lifeEnd' && lifeEnd && (
+          <SubTabLifeEnd
+            data={lifeEnd}
+            loadFailed={lifeEndQuery.isError}
+            onChanged={() => { lifeEndQuery.refetch(); refetch(); }}
           />
         )}
 

@@ -1558,5 +1558,8 @@
   "SALE.STATE.TERMINATION_CONTRACT_NOT_ACTIVE": "ออกหนังสือได้เฉพาะสัญญาที่ใช้งานอยู่",
   "SALE.NOT_FOUND.TERMINATION_NOTICE": "ไม่พบหนังสือนี้ หรือคุณไม่มีสิทธิ์",
   "SALE.STATE.TERMINATION_NOTICE_VOIDED": "หนังสือนี้ถูกยกเลิกแล้ว",
-  "SALE.VALIDATION.TERMINATION_EMS_OR_REASON_INVALID": "เลข EMS ต้องเป็นตัวอักษรและตัวเลข 8–30 ตัว หรือยังไม่ได้ใส่เหตุผลที่ยกเลิก"
+  "SALE.VALIDATION.TERMINATION_EMS_OR_REASON_INVALID": "เลข EMS ต้องเป็นตัวอักษรและตัวเลข 8–30 ตัว หรือยังไม่ได้ใส่เหตุผลที่ยกเลิก",
+  "MDM.STATE.ERASE_CONTRACT_BOUND": "เครื่องยังผูกกับสัญญา — ถอดเครื่องออกจากสัญญาก่อน",
+  "mdm.state.erase_contract_bound": "เครื่องยังผูกกับสัญญา — ถอดเครื่องออกจากสัญญาก่อน",
+  "mdm.not_found.asset": "ไม่พบเครื่อง"
 }

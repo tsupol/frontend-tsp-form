@@ -1442,6 +1442,75 @@ export function eraseCommit(
 }
 
 // ============================================================================
+// Device life end — sub-tab "ปลด/ล้าง MDM" (IMPLEMENT 2026-11-25
+// mdm_life_end_tab, migs 1758–1761). One read-only RPC decides EVERYTHING the
+// tab shows: direction, each row's state + reason, which row holds a button,
+// whether this viewer may press it, the current step and the poll pace. The
+// screen only draws — never derive a row or a button from in_mdm / in_abm /
+// org_lock_active / role_code / can().
+// ============================================================================
+
+export type MdmLifeEndDirection = 'RELEASE_TO_CUSTOMER' | 'RESELL_PREP';
+export type MdmLifeEndState =
+  | 'DONE' | 'WAITING_DEVICE' | 'NEEDS_PERSON' | 'NOT_ENABLED' | 'NOT_APPLICABLE' | 'TOO_LATE';
+export type MdmLifeEndAction = 'ERASE' | 'REVEAL_CODE';
+
+export interface MdmLifeEndRow {
+  row_code: string;
+  state: MdmLifeEndState;
+  reason: string | null;
+  at: string | null;
+  action_code: MdmLifeEndAction | null;
+  may_act: boolean;
+  /** Usernames in the device's company who may press this row's button.
+   *  null = no button; [] = nobody in the company ("contact the office"). */
+  actors: string[] | null;
+  unenroll_reason?: string | null;
+  code_revealed_at?: string | null;
+  code_revealed_by?: string | null;
+  last_erase_state?: string | null;
+}
+
+export interface MdmLifeEnd {
+  asset_id: number;
+  /** null = the device is not at a life end → no tab (other fields absent). */
+  direction: MdmLifeEndDirection | null;
+  serial_number?: string | null;
+  path_code?: string | null;
+  release_id?: number | null;
+  contract_code_display?: string | null;
+  ended_at?: string | null;
+  end_reason_code?: string | null;
+  contract_state?: string | null;
+  /** Free text the staffer typed when unbinding — shown as-is, never translated. */
+  end_note?: string | null;
+  in_mdm?: boolean;
+  in_abm?: boolean;
+  last_seen_at?: string | null;
+  org_lock_active?: boolean;
+  code_revealed_at?: string | null;
+  code_revealed_by?: string | null;
+  current_row_code?: string | null;
+  rows?: MdmLifeEndRow[];
+  backup_now_hint?: boolean;
+  poll_hint?: 'HOT' | 'NORMAL' | 'STOP';
+}
+
+/** 404 MDM.NOT_FOUND.ASSET (no device / not visible to this user) → null, so
+ *  the tab hides silently instead of surfacing an error (WO §3). */
+export async function fetchMdmLifeEnd(assetId: number): Promise<MdmLifeEnd | null> {
+  try {
+    return await apiClient.rpc<MdmLifeEnd>('fn_asset_mdm_life_end', { p_asset_id: assetId });
+  } catch (e) {
+    if (e instanceof ApiError) {
+      const code = (e.code || e.messageKey || '').toUpperCase();
+      if (code.startsWith('MDM.NOT_FOUND.ASSET')) return null;
+    }
+    throw e;
+  }
+}
+
+// ============================================================================
 // Error normalisation (§11.4) — the one place MDM errors get decoded.
 //
 // Type A: HTTP 200 {ok:false, error:{code}} → ApiError.code is already the bare

@@ -1557,5 +1557,8 @@
   "SALE.STATE.TERMINATION_CONTRACT_NOT_ACTIVE": "Notices can only be issued on an active contract",
   "SALE.NOT_FOUND.TERMINATION_NOTICE": "Notice not found, or you do not have access",
   "SALE.STATE.TERMINATION_NOTICE_VOIDED": "This notice has been voided",
-  "SALE.VALIDATION.TERMINATION_EMS_OR_REASON_INVALID": "The EMS number must be 8–30 letters and digits, or the void reason is empty"
+  "SALE.VALIDATION.TERMINATION_EMS_OR_REASON_INVALID": "The EMS number must be 8–30 letters and digits, or the void reason is empty",
+  "MDM.STATE.ERASE_CONTRACT_BOUND": "The device is still bound to a contract — unbind it from the contract first.",
+  "mdm.state.erase_contract_bound": "The device is still bound to a contract — unbind it from the contract first.",
+  "mdm.not_found.asset": "Device not found."
 }

@@ -1397,7 +1397,8 @@
         "appControl": "App control",
         "lostMode": "Lost mode & location",
         "pause": "Pause enforcement",
-        "danger": "Removal & unlock codes"
+        "danger": "Removal & unlock codes",
+        "lifeEnd": "Release / erase MDM"
       },
       "goToEnroll": "This device isn't in MDM yet — enroll it first",
       "ack": {
@@ -1855,6 +1856,107 @@
         "untilNote": "If still unpaid when it ends, the device restricts the apps again by itself",
         "notHardZero": "Usable once the bank apps are blocked (from {{from}} days overdue) — the bank apps are open now, the customer can transfer",
         "realOverdue": "really {{days}} days overdue"
+      },
+      "lifeEnd": {
+        "direction": {
+          "RELEASE_TO_CUSTOMER": "Release to customer (paid up)",
+          "RESELL_PREP": "Prepare for resale"
+        },
+        "endReason": {
+          "NORMAL": "Paid in full",
+          "EARLY_PAYOFF": "Early payoff"
+        },
+        "contract": "Contract",
+        "closedAt": "Closed",
+        "unboundAt": "Unbound from contract",
+        "serial": "Serial",
+        "releaseId": "Release #{{id}}",
+        "endNote": "Note when unbinding",
+        "inYes": "in",
+        "inNo": "not in",
+        "lastSeen": "Last online",
+        "path": {
+          "IN_ABM_NO_RESCAN": "No re-scan needed — erase the device and it rejoins MDM by itself",
+          "NOT_IN_ABM_RESCAN": "This device is not in ABM — erase it, then scan it into ABM again"
+        },
+        "backup": {
+          "title": "Have the customer open Settings → (account name) → iCloud → iCloud Backup → Back Up Now",
+          "why": "The old iCloud backup still carries the \"NNF app can't be deleted\" setting. Menu names may differ by iOS version."
+        },
+        "loadFailed": "Couldn't load — retrying",
+        "nothingToDo": "Nothing to do right now.",
+        "now": "Do this now",
+        "askActors": "Ask someone who can press it: {{names}}",
+        "contactOffice": "Nobody in this company can press it — contact the office",
+        "closed": "This device is no longer at the release / erase stage",
+        "state": {
+          "DONE": "Done",
+          "WAITING_DEVICE": "Waiting for device",
+          "NEEDS_PERSON": "Needs a person",
+          "NOT_ENABLED": "Not enabled yet",
+          "NOT_APPLICABLE": "Not needed",
+          "TOO_LATE": "Too late"
+        },
+        "row": {
+          "APP_UNPROTECT": "Lift NNF app delete-protection",
+          "PROFILES": "Remove all our profiles (restrictions · dunning wallpaper · Lost Mode)",
+          "ORG_LOCK": "Organisation Activation Lock",
+          "MDM": "Remove from MDM",
+          "ABM": "Leave ABM",
+          "ERASE": "Erase device",
+          "UNLOCK_SCREEN": "Get past the Activation Lock screen",
+          "ABM_MEMBER": "In ABM",
+          "BACK_IN_MDM": "Back in MDM"
+        },
+        "unenroll": {
+          "CHECKOUT": "MDM profile removed from the device",
+          "ERASED": "device erased"
+        },
+        "eraseState": {
+          "EXPIRED": "timed out, the device never received it",
+          "CANCELED": "cancelled",
+          "FAILED": "the device refused"
+        },
+        "reason": {
+          "NEVER_IN_MDM": "This device was never in our MDM",
+          "LEFT_MDM_BY_DEVICE": "The device left MDM on its own on {{at}}",
+          "LEFT_MDM_BY_DEVICE_why": "The device left MDM on its own ({{why}}) on {{at}}",
+          "NO_APP_LOCK": "The NNF app was not delete-protected",
+          "RETRY_CAP": "Retried the maximum number of times and it still hasn't come off — tell the office",
+          "QUEUED": "The system will start within 5 minutes",
+          "SENT": "Command sent, waiting for the device · last online {{seen}}",
+          "NO_LOCK_KEY": "We hold no lock / unlock code for it",
+          "LOCK_ON_ORG_LOCK": "The organisation lock is still on — if the customer erases the device they will need the unlock code (it can be requested any time)",
+          "LOCK_ON_UNLOCK_SCREEN": "An unlock code is on file — after erasing, if the device stops at the Activation Lock screen, use this code",
+          "REMOVED_BY_US": "We removed it from MDM",
+          "STILL_IN_MDM": "Still in MDM",
+          "NOT_IN_ABM": "Not in ABM",
+          "STILL_IN_ABM": "Still in ABM",
+          "ERASE_HERE": "You can erase the device from the system (button below)",
+          "ERASE_RETRY": "The last erase command did not succeed ({{state}} on {{at}}) — press erase again",
+          "ERASE_ON_DEVICE": "The device is not in MDM — erase it on the device: Settings → General → Transfer or Reset iPhone → Erase All Content and Settings · (the system can't see an erase done on the device — this row won't change until the device is back in MDM)",
+          "ERASED_SEEN": "The device has been erased",
+          "IN_ABM_NO_RESCAN": "Still in ABM — no re-scan needed",
+          "NOT_IN_ABM_RESCAN": "Not in ABM — scan it into ABM with Apple Configurator, then continue on tab 1 (prepare device) like a new device",
+          "AUTO_REENROLL": "It rejoins MDM by itself once powered on through the setup screens with internet · if set up right away, usually within 1 hour · an erased device kept in stock rejoins when it is taken out and set up (can be days — normal)",
+          "AUTO_REENROLL_at": "· erased {{at}}",
+          "AFTER_ABM_RESCAN": "It can rejoin after being scanned into ABM again"
+        },
+        "revealedBy": "last viewed {{at}} by {{by}}",
+        "notRevealed": "nobody has viewed the code yet",
+        "atLabel": {
+          "default": "At",
+          "DONE": "Done",
+          "NO_APP_LOCK": "First step finished",
+          "REMOVED_BY_US": "Removed",
+          "NOT_IN_ABM": "Left ABM",
+          "NOT_IN_ABM_RESCAN": "Left ABM",
+          "ERASED_SEEN": "Erase seen"
+        },
+        "err": {
+          "contractBound": "The device is still bound to contract {{contract_code}} — unbind it from the contract first",
+          "wouldBrick": "The device reports Activation Lock is on and the system holds no unlock code for its current set — erasing may leave it unusable · have the customer sign out of iCloud first, or tell the office"
+        }
       }
     },
     "icloud_appleOnly": "iCloud applies to Apple devices only.",
