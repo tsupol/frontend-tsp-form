@@ -57,7 +57,7 @@ export function HomePage() {
       <main className="relative flex-1 flex flex-col items-center justify-center px-4 py-6 gap-6">
         <section className="text-center max-w-2xl">
           <h2
-            className="text-2xl sm:text-3xl md:text-4xl font-bold leading-tight"
+            className="text-2xl sm:text-3xl md:text-4xl font-bold leading-tight whitespace-pre-line text-balance"
             style={{ letterSpacing: '0.01em' }}
           >
             {t('public.headline')}
