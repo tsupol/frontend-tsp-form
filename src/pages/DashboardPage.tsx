@@ -25,6 +25,7 @@ import {
   LockKeyhole,
   MonitorX,
   FileCheck2,
+  Unlink,
 } from 'lucide-react';
 import { apiClient, ApiError } from '../lib/api';
 import { fmtCurrency } from '../lib/format';
@@ -50,6 +51,7 @@ import { useBranchPaymentAccounts, type BranchPaymentAccount } from '../componen
 import { BankAccountLine } from '../components/BankAccountLine';
 import { useSilentWatchCan } from './nnf-extra/silentWatch/silentWatchApi';
 import { nextStepAmount, nextStepColor, type ReadyToCloseRow } from './contracts/readyToClose';
+import type { DeviceUnboundRow } from './contracts/deviceUnbound';
 import {
   defaultScopeFor,
   scopeQuery,
@@ -351,6 +353,22 @@ export function DashboardPage() {
     placeholderData: (prev) => prev,
   });
   const readyToCloseRows = readyToCloseCount > 0 ? (readyToCloseQuery.data ?? []) : [];
+
+  // ── Pending tasks: device unbound, no new device yet ──────────────────
+  // Same shape as ready-to-close: the counters key is the number; the 5
+  // longest-unbound rows re-read when it moves (counters:* fires on every
+  // bind / unbind / termination). UI_FEEDBACK 2026-11-25 IMPLEMENT device_unbound_menu §6.
+  const deviceUnboundCount = countersQuery.data?.counters?.device_unbound ?? 0;
+  const deviceUnboundQuery = useQuery({
+    queryKey: ['dashboard', 'device-unbound', sk, deviceUnboundCount],
+    queryFn: () =>
+      apiClient.get<DeviceUnboundRow[]>(
+        `/v_contracts_device_unbound?select=id,code,code_display,customer_name,unbound_days,unbind_reason&order=unbound_at.asc,id.asc&limit=5${sq}`,
+      ),
+    enabled: countersQuery.isSuccess && deviceUnboundCount > 0,
+    placeholderData: (prev) => prev,
+  });
+  const deviceUnboundRows = deviceUnboundCount > 0 ? (deviceUnboundQuery.data ?? []) : [];
 
   // ── Same-day-last-week comparison for the Income card delta ──────────
   // Sum expected_amount across whatever close rows fall under our scope on that day.
@@ -710,6 +728,14 @@ export function DashboardPage() {
                 <ReadyToCloseCard
                   count={readyToCloseCount}
                   rows={readyToCloseRows}
+                  isLoading={countersQuery.isLoading}
+                  t={t}
+                />
+              )}
+              {!countersQuery.isError && (
+                <DeviceUnboundCard
+                  count={deviceUnboundCount}
+                  rows={deviceUnboundRows}
                   isLoading={countersQuery.isLoading}
                   t={t}
                 />
@@ -1249,6 +1275,79 @@ function ReadyToCloseCard({
               </li>
             );
           })}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+// Card for "device unbound, no new device yet". Facts only — no "should
+// terminate": a swap or a return, only staff know. Yellow when any wait (the
+// instalments and late fees keep running), quiet when none.
+function DeviceUnboundCard({
+  count,
+  rows,
+  isLoading,
+  t,
+}: {
+  count: number;
+  rows: DeviceUnboundRow[];
+  isLoading: boolean;
+  t: (k: string, opts?: Record<string, unknown>) => string;
+}) {
+  const isEmpty = !isLoading && count === 0;
+  const toneClass = isEmpty ? 'border-line bg-surface' : 'border-warning-border bg-warning-soft';
+  const iconColor = isEmpty ? 'text-success' : 'text-warning-fg';
+  const longest = rows[0]?.unbound_days ?? null;
+
+  return (
+    <div className={`border ${toneClass} rounded-lg p-4`}>
+      <Link
+        to="/admin/contracts/device-unbound"
+        className="flex items-start justify-between gap-2 mb-2 no-underline text-current hover:text-primary-fg"
+      >
+        <div className="flex items-center gap-2">
+          <Unlink size={20} className={iconColor} />
+          <h3 className="text-sm font-semibold">{t('nav.deviceUnbound')}</h3>
+        </div>
+        <ChevronRight size={16} className="text-subtle" />
+      </Link>
+      {isEmpty ? (
+        <div className="text-sm text-subtle flex items-center gap-1.5 min-h-9">
+          <CheckCircle2 size={16} className="text-success" />
+          {t('deviceUnbound.empty')}
+        </div>
+      ) : (
+        <div className="flex items-baseline gap-2 mb-3">
+          <span className="text-2xl font-semibold tabular-nums">{isLoading ? '—' : count > 99 ? '99+' : count}</span>
+          {!isLoading && longest != null && (
+            <span className="text-xs text-subtle tabular-nums">
+              {t('deviceUnbound.longest', { count: longest })}
+            </span>
+          )}
+        </div>
+      )}
+      {rows.length > 0 && (
+        <ul className="divide-y divide-line border-t border-line">
+          {rows.map((r) => (
+            <li key={r.id}>
+              <Link
+                to={`/admin/contracts/device-unbound/${r.id}`}
+                className="py-1.5 flex items-center justify-between gap-3 text-sm no-underline text-current hover:text-primary-fg"
+              >
+                <span className="truncate min-w-0">
+                  <span className="font-medium">{r.code_display ?? r.code}</span>
+                  {r.customer_name && <span className="text-subtle"> · {r.customer_name}</span>}
+                  {r.unbind_reason?.trim() && <span className="text-subtle"> · {r.unbind_reason.trim()}</span>}
+                </span>
+                {r.unbound_days != null && (
+                  <span className="text-xs text-subtle tabular-nums whitespace-nowrap shrink-0">
+                    {t('deviceUnbound.unboundDays', { count: r.unbound_days })}
+                  </span>
+                )}
+              </Link>
+            </li>
+          ))}
         </ul>
       )}
     </div>

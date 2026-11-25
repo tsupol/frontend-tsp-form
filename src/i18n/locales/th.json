@@ -6813,7 +6813,8 @@
     "silentWatch": "Silent Watch",
     "lostModeStuck": "Lost Mode Stuck",
     "deviceWatch": "Device Watch",
-    "repoYard": "ลานงานยึด"
+    "repoYard": "ลานงานยึด",
+    "deviceUnbound": "ถอดเครื่องแล้ว"
   },
   "nnfApp": {
     "title": "แอป NNF",
@@ -12700,5 +12701,19 @@
     "voidReasonShown": "เหตุผลที่ยกเลิก",
     "voidConfirm": "ยกเลิกหนังสือ",
     "voidDone": "ยกเลิกหนังสือแล้ว"
+  },
+  "deviceUnbound": {
+    "subtitle": "สัญญาที่ถอดเครื่องออกหลังวันเปิดสัญญา และยังไม่มีเครื่องใหม่ — ผูกเครื่องใหม่ หรือ เลิกสัญญา ตามที่ตกลงกับลูกค้า",
+    "searchPlaceholder": "ค้นหาเลขสัญญา ชื่อลูกค้า เบอร์โทร หรือรหัสเครื่องเดิม",
+    "reason": "เหตุผลที่ระบุ",
+    "unboundDays_one": "ถอดมา {{count}} วัน",
+    "unboundDays_other": "ถอดมา {{count}} วัน",
+    "longest_one": "นานสุด {{count}} วัน",
+    "longest_other": "นานสุด {{count}} วัน",
+    "overdue_one": "ค้าง <n>{{count}}</n> งวด · <n>{{amount}}</n>",
+    "overdue_other": "ค้าง <n>{{count}}</n> งวด · <n>{{amount}}</n>",
+    "lateFee": "ค่าปรับ <n>{{amount}}</n>",
+    "empty": "ไม่มีสัญญาที่ถอดเครื่องค้างอยู่",
+    "emptyFiltered": "ไม่มีสัญญาที่ตรงกับคำค้นหรือตัวกรอง"
   }
 }

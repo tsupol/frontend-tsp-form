@@ -99,6 +99,7 @@ import { DepositedDevicesPage } from './pages/contracts/DepositedDevicesPage';
 import { LoanersOutPage } from './pages/contracts/LoanersOutPage';
 import { PausedContractsPage } from './pages/contracts/PausedContractsPage';
 import { ReadyToClosePage } from './pages/contracts/ReadyToClosePage';
+import { DeviceUnboundPage } from './pages/contracts/DeviceUnboundPage';
 import { PendingPaymentPage } from './pages/contracts/PendingPaymentPage';
 import { ContractWizardPage } from './pages/contracts/ContractWizardPage';
 import { CompanyLayout } from './pages/company/CompanyLayout';
@@ -947,6 +948,16 @@ function App() {
           <ProtectedRoute>
             <AdminLayout>
               <ContractsLayout><ReadyToClosePage /></ContractsLayout>
+            </AdminLayout>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/admin/contracts/device-unbound/:contractId?"
+        element={
+          <ProtectedRoute>
+            <AdminLayout>
+              <ContractsLayout><DeviceUnboundPage /></ContractsLayout>
             </AdminLayout>
           </ProtectedRoute>
         }

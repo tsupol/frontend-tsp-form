@@ -326,6 +326,7 @@ export const AppSideNav = () => {
     depositOverdueCount,
     pausedContractsCount,
     readyToCloseCount,
+    deviceUnboundCount,
     unreadChatCount,
     callCenterMineCount,
     unassignedNoCollectorCount,
@@ -411,7 +412,7 @@ export const AppSideNav = () => {
   // ContractsLayout builds from the same list.
   const staffCounts = {
     saving: savingContractsCount, draft: draftContractsCount, pendingPayment: pendingPaymentCount,
-    pendingPairing: pendingPairingCount, deposited: depositOverdueCount, paused: pausedContractsCount, readyToClose: readyToCloseCount,
+    pendingPairing: pendingPairingCount, deposited: depositOverdueCount, paused: pausedContractsCount, readyToClose: readyToCloseCount, deviceUnbound: deviceUnboundCount,
   };
   const staffContractChildren: SideMenuItemData[] = [];
   let staffGroup: string | undefined;

@@ -6819,7 +6819,8 @@
     "silentWatch": "Silent Watch",
     "lostModeStuck": "Lost Mode Stuck",
     "deviceWatch": "Device Watch",
-    "repoYard": "Repo yard"
+    "repoYard": "Repo yard",
+    "deviceUnbound": "Device unbound"
   },
   "nnfApp": {
     "title": "NNF App",
@@ -12739,5 +12740,19 @@
     "voidReasonShown": "Void reason",
     "voidConfirm": "Void notice",
     "voidDone": "Notice voided"
+  },
+  "deviceUnbound": {
+    "subtitle": "Device taken off after the opening day, no new device yet — bind a new device or terminate, as agreed with the customer",
+    "searchPlaceholder": "Search contract no., customer, phone or old device code",
+    "reason": "Reason given",
+    "unboundDays_one": "Unbound {{count}} day",
+    "unboundDays_other": "Unbound {{count}} days",
+    "longest_one": "longest {{count}} day",
+    "longest_other": "longest {{count}} days",
+    "overdue_one": "<n>{{count}}</n> instalment overdue · <n>{{amount}}</n>",
+    "overdue_other": "<n>{{count}}</n> instalments overdue · <n>{{amount}}</n>",
+    "lateFee": "Late fee <n>{{amount}}</n>",
+    "empty": "No contracts with an unbound device",
+    "emptyFiltered": "No contracts match the search or filter"
   }
 }

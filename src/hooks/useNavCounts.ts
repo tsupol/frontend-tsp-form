@@ -191,6 +191,9 @@ export function useNavCounts() {
     // Fully paid, still ACTIVE (mig 1755). Same number as the list's rows; shops
     // have no such key and read 0.
     readyToCloseCount: n('ready_to_close'),
+    // Device unbound after the opening day, no new device yet (mig 1762). Moved
+    // out of pending-pairing; shops have no such key and read 0.
+    deviceUnboundCount: n('device_unbound'),
     unreadChatCount: n('chat_unread'),
     callCenterMineCount: n('my_book'),
     unassignedNoCollectorCount: unassignedCount ?? 0,
