@@ -141,6 +141,7 @@ interface QuoteRow {
   d_score_ex_uplift?: number | null;
   down_payment?: number;
   down_percent?: number;
+  financed_amount?: number;
   error_code?: string;
 }
 
@@ -687,6 +688,10 @@ export function Fin1CalculatorPage() {
   const summary = monthlyMode && !belowFloor && !downError
     ? (plan && {
         down: plan.down_payment,
+        // ยอดจัด comes from the response, never price − down: the price
+        // carries the uplift and the down is rounded by the DB (IMPLEMENT
+        // 2026-11-25 fin1_calculator_financed_row).
+        financed: plan.financed_amount,
         months: plan.term_months,
         monthly: plan.installment_amount,
         last: plan.last_installment_amount,
@@ -699,6 +704,7 @@ export function Fin1CalculatorPage() {
     : amountMode
     ? (quote && table && {
         down: quote.down_payment ?? downAmountNum ?? 0,
+        financed: quote.financed_amount ?? null,
         months: quote.term_months,
         monthly: quote.installment_amount ?? 0,
         last: quote.last_installment_amount ?? 0,
@@ -712,6 +718,7 @@ export function Fin1CalculatorPage() {
       })
     : (row && cell && table && {
         down: row.down_amount,
+        financed: row.financed_amount,
         months: cell.term_months,
         monthly: cell.installment_amount,
         last: cell.last_installment_amount,
@@ -1253,6 +1260,7 @@ export function Fin1CalculatorPage() {
                             <div className="border-t border-line">
                               {[
                                 { label: t('fin1Calc.rowDown'), value: fmtCurrency(summary.down) },
+                                { label: t('fin1Plan.rowFinanced'), value: summary.financed != null ? fmtCurrency(summary.financed) : '—' },
                                 { label: t('fin1Calc.rowMonths'), value: String(summary.months), suffix: t('fin1Calc.monthsUnit') },
                                 { label: t('fin1Calc.rowTotal'), value: fmtCurrency(summary.total) },
                                 { label: t('fin1Calc.rowDocFee'), value: fmtCurrency(summary.docFee), suffix: t('fin1Calc.docFeeWhen') },
