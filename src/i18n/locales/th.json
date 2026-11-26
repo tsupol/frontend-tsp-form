@@ -8072,7 +8072,13 @@
     "payoffSlipCountValue": "{{count}} ใบ",
     "payoffCurrentIsDuplicateHint": "สลิปนี้ติดธงซ้ำ — ระบบนับเฉพาะใบนี้ ไม่รวมสลิปอื่นของสัญญานี้ {{count}} ใบ · ถ้าใบนี้ซ้ำจริง ให้ปฏิเสธใบนี้ แล้วปิดจบจากใบอื่น",
     "payoffReasonRequired": "กรุณาใส่เหตุผลที่ขอส่วนลด",
-    "rejectReasonRequired": "กรุณาใส่เหตุผลที่ปฏิเสธ"
+    "rejectReasonRequired": "กรุณาใส่เหตุผลที่ปฏิเสธ",
+    "receiverMatch_MERCHANT_REF": "หมายเลขร้านค้าบนสลิปตรงบัญชีนี้",
+    "receiverMatch_ACCOUNT_NUMBER": "เลขบัญชีบนสลิปตรงบัญชีนี้",
+    "receiverNoMatch": "หมายเลขร้านค้าบนสลิปไม่ตรงบัญชีไหนของสาขา — ตรวจรูปสลิปก่อนอนุมัติ",
+    "receiverAmbiguous": "สลิปตรงกับหลายบัญชี — เลือกบัญชีเอง",
+    "installmentAccountBadge": "บัญชีค่างวด",
+    "slipMatchBadge": "สลิปโอนเข้าบัญชีนี้"
   },
   "permissionGrants": {
     "title": "สิทธิ์พิเศษรายคน",
@@ -9680,11 +9686,6 @@
       "colPromptpay": "PromptPay",
       "colQr": "QR",
       "colStatus": "สถานะ",
-      "fallbackBadge": "สำรอง",
-      "isFallback": "บัญชีสำรอง",
-      "setFallback": "ตั้งเป็นบัญชีสำรอง",
-      "fallbackSet": "เปลี่ยนบัญชีสำรองแล้ว",
-      "fallbackHint": "เป็นเพียงบัญชีสำรองเท่านั้น บัญชีหน้าร้าน/ค่างวดที่ลูกค้าเห็นตั้งค่าในแท็บบัญชีตาม channel",
       "qr": {
         "savedNote": "บันทึก QR แล้ว — มีผลทันที ไม่ต้องกดบันทึก",
         "removedNote": "ลบ QR แล้ว — มีผลทันที ไม่ต้องกดบันทึก",
@@ -9705,7 +9706,22 @@
         "removed": "ลบ QR แล้ว",
         "removeTitle": "ลบ QR รับชำระ",
         "removeConfirm": "ลบ QR รับชำระออกจากบัญชีนี้? ลูกค้าจะสแกนจ่ายด้วย QR นี้ไม่ได้อีก"
-      }
+      },
+      "defaultHint": "บัญชีนี้จะขึ้นเป็นลำดับแรกในรายการบัญชีของสาขา · บัญชีที่ลูกค้าเห็นตั้งที่แท็บบัญชีตามช่องทาง",
+      "merchantRef": "หมายเลขร้านค้า",
+      "merchantRefHint": "เลข 15 หลักที่สลิปพิมพ์เป็น \"หมายเลขร้านค้า1\" เช่น 006000003318017 ช่วยให้ระบบรู้ว่าสลิปโอนเข้าบัญชีนี้ · ไม่ใช่ Biller ID · เว้นว่างได้",
+      "merchantRefSave": "บันทึกหมายเลขร้านค้า",
+      "merchantRefSaved": "บันทึกหมายเลขร้านค้าแล้ว — มีผลทันที ไม่ต้องกดบันทึก",
+      "merchantRefCleared": "ล้างหมายเลขร้านค้าแล้ว — มีผลทันที ไม่ต้องกดบันทึก",
+      "merchantRefNotSet": "ยังไม่ได้ตั้ง",
+      "merchantRefFromQr": "หมายเลขร้านค้าจาก QR: {{ref}}",
+      "merchantRefUse": "ใช้เลขนี้",
+      "merchantRefDiffers": "QR ใหม่เป็นร้านอื่น ({{qr}}) · บัญชีนี้ตั้งไว้ {{current}} — ถ้าร้านเปลี่ยนจริง ควรเพิ่มบัญชีใหม่ (สลิปและบิลเก่าผูกกับบัญชีนี้)",
+      "merchantRefChangeTo": "เปลี่ยนเป็น {{ref}}",
+      "merchantRefKeep": "คงเดิม",
+      "merchantRefMatchesQr": "ตรงกับหมายเลขร้านค้าใน QR",
+      "merchantRefNotQr": "ไม่ตรงกับหมายเลขร้านค้าใน QR ปัจจุบัน ({{qr}})",
+      "merchantRefUsedBy": "ใช้อยู่ที่บัญชี {{name}}"
     },
     "holidays": {
       "title": "วันหยุด",
@@ -11204,7 +11220,11 @@
     "logField_is_default": "ประจำ",
     "logField_is_active": "ใช้งาน",
     "logField_note": "หมายเหตุ",
-    "logField_promptpay_id": "PromptPay ID"
+    "logField_promptpay_id": "PromptPay ID",
+    "logAction_MERCHANT_REF_SET": "ตั้งหมายเลขร้านค้า",
+    "logField_merchant_ref": "หมายเลขร้านค้า",
+    "logAction_QR_SET": "ตั้งรูป QR",
+    "logAction_QR_REMOVE": "ลบรูป QR"
   },
   "fundCash": {
     "pageTitle": "ฐานะเงินสด",

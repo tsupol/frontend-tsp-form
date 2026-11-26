@@ -44,6 +44,7 @@ import { accountNumberText } from '../../lib/bankAccount';
 import { useRefBanks } from '../../components/DealPartnerPayoutAccountField';
 import { PartnerPayoutAccountsTab } from './PartnerPayoutAccountsTab';
 import { QrUploadPreviewModal } from '../../components/QrUploadPreviewModal';
+import { MerchantRefField, type QrMerchantRefResult } from './MerchantRefField';
 
 type AccountLevel = 'branch' | 'company';
 
@@ -85,6 +86,8 @@ interface BankAccount {
   qr_media: QrMedia | null;
   account_number_display: string | null;
   is_company_account: boolean;
+  /** หมายเลขร้านค้า — QR-only accounts; null = not set (mig 1779). */
+  merchant_ref?: string | null;
 }
 
 interface Branch {
@@ -194,7 +197,7 @@ function RowActions({ account, onEdit, onToggle, onSetDefault, onHistory }: {
         {!account.is_default && account.is_active && (
           <MenuItem
             icon={<Star size={14} />}
-            label={account.is_company_account ? t('companyBankAccount.setUsual') : t('settings.bankAccounts.setFallback')}
+            label={account.is_company_account ? t('companyBankAccount.setUsual') : t('settings.bankAccounts.setDefault')}
             onClick={() => { setOpen(false); onSetDefault(account); }}
           />
         )}
@@ -291,6 +294,8 @@ function AccountModal({ open, onClose, account, level, branches, companies, canM
     setErrorMessage('');
     setQrBusy(false);
     setQrSaved(null);
+    setQrRefResult(null);
+    setMerchantDirty(false);
     setConfirmRemoveQr(false);
     setView('form');
     setSaved(null);
@@ -329,7 +334,7 @@ function AccountModal({ open, onClose, account, level, branches, companies, canM
   const forceClose = () => { setConfirmClose(false); onClose(); };
   const handleClose = () => {
     if (view === 'done') { forceClose(); return; }
-    if (isDirty) { setConfirmClose(true); return; }
+    if (isDirty || merchantDirty) { setConfirmClose(true); return; }
     forceClose();
   };
 
@@ -344,6 +349,10 @@ function AccountModal({ open, onClose, account, level, branches, companies, canM
   // The QR saves on its own (upload / remove act at once), apart from the form's Save — which
   // stays disabled when nothing else changed. This line says so under the QR (owner 11-10).
   const [qrSaved, setQrSaved] = useState<'saved' | 'removed' | null>(null);
+  // What the QR just uploaded says about the merchant number — an offer for the
+  // field below, never written by itself (work order slip_merchant_ref_account_match).
+  const [qrRefResult, setQrRefResult] = useState<QrMerchantRefResult | null>(null);
+  const [merchantDirty, setMerchantDirty] = useState(false);
   const qrKey = account?.qr_media?.paths.original ?? null;
   const qrUrl = qrKey ? publicMediaUrl(qrKey) : null;
 
@@ -386,7 +395,7 @@ function AccountModal({ open, onClose, account, level, branches, companies, canM
       // Step 1 — upload the picked file to be-media as it is: no crop, no resize.
       const uploaded = await uploadBankAccountQr(account.id, file);
       // Step 2 — bind the key to the account. Skipping this orphans the file.
-      const res = await apiClient.rpc<{ media_id: number; replaced_media_id: number | null }>(
+      const res = await apiClient.rpc<{ media_id: number; replaced_media_id: number | null } & QrMerchantRefResult>(
         'fn_bank_account_qr_set',
         {
           p_account_id: account.id,
@@ -410,6 +419,11 @@ function AccountModal({ open, onClose, account, level, branches, companies, canM
         type: 'success',
       });
       setQrSaved('saved');
+      setQrRefResult({
+        qr_merchant_ref: res.qr_merchant_ref ?? null,
+        merchant_ref: res.merchant_ref ?? null,
+        merchant_ref_differs: !!res.merchant_ref_differs,
+      });
       queryClient.invalidateQueries({ queryKey: ['bank-accounts'] });
     } catch (err) {
       setErrorMessage(translateErr(err));
@@ -793,10 +807,22 @@ function AccountModal({ open, onClose, account, level, branches, companies, canM
                 </div>
               </div>
             )}
+            {/* หมายเลขร้านค้า — QR-only branch accounts only; saves on its own like the QR. */}
+            {isEdit && !isCompany && account?.account_kind === 'QR_ONLY' && (
+              <MerchantRefField
+                accountId={account.id}
+                value={account.merchant_ref ?? null}
+                canEdit={canManageQr && account.is_active}
+                qrResult={qrRefResult}
+                onQrResultDone={() => setQrRefResult(null)}
+                onSaved={() => { void queryClient.invalidateQueries({ queryKey: ['bank-accounts'] }); }}
+                onDirtyChange={setMerchantDirty}
+              />
+            )}
             {!isEdit && (
               <div className="flex flex-col">
                 <label className="form-label">
-                  {isCompany ? t('companyBankAccount.usual') : t('settings.bankAccounts.isFallback')}
+                  {isCompany ? t('companyBankAccount.usual') : t('settings.bankAccounts.setDefault')}
                 </label>
                 <Controller
                   name="is_default"
@@ -806,7 +832,7 @@ function AccountModal({ open, onClose, account, level, branches, companies, canM
                   )}
                 />
                 <p className="text-xs text-subtle mt-1">
-                  {isCompany ? t('companyBankAccount.usualHint') : t('settings.bankAccounts.fallbackHint')}
+                  {isCompany ? t('companyBankAccount.usualHint') : t('settings.bankAccounts.defaultHint')}
                 </p>
               </div>
             )}
@@ -863,10 +889,12 @@ interface BankAccountLogRow {
   new_values: Record<string, unknown> | null;
   created_at: string;
   created_by_username: string | null;
+  /** The log merges more than one table; ids repeat across them. */
+  source?: string | null;
 }
 
 /** Bookkeeping keys the log carries that say nothing to the person reading it. */
-const LOG_HIDDEN_KEYS = new Set(['mig', 'copied_from', 'level', 'company_id', 'branch_id', 'account_kind', 'updated_at', 'updated_by', 'created_by', 'holding_id']);
+const LOG_HIDDEN_KEYS = new Set(['mig', 'copied_from', 'level', 'company_id', 'branch_id', 'account_kind', 'updated_at', 'updated_by', 'created_by', 'holding_id', 'media_id', 'storage_path']);
 
 function logValue(v: unknown, t: ReturnType<typeof useTranslation>['t']): string {
   if (v === null || v === undefined || v === '') return '—';
@@ -914,7 +942,7 @@ function AccountHistoryModal({ account, onClose }: { account: BankAccount | null
                   ? r.new_values?.[k] != null
                   : JSON.stringify(r.old_values?.[k] ?? null) !== JSON.stringify(r.new_values?.[k] ?? null));
               return (
-                <div key={r.id} className="py-2.5">
+                <div key={`${r.source ?? ''}-${r.id}-${r.action}`} className="py-2.5">
                   <div className="flex items-center gap-2 text-sm">
                     <Badge size="sm" color={r.action === 'CREATE' ? 'success' : 'default'}>
                       {t(`companyBankAccount.logAction_${r.action}`, { defaultValue: r.action })}
@@ -1121,7 +1149,9 @@ export function BankAccountsPage() {
   // Branch rows only: a company row has no branch and belongs on its own tab.
   const { data: accounts = [], isFetching, isLoading } = useQuery({
     queryKey: ['bank-accounts', 'branch'],
-    queryFn: () => apiClient.get<BankAccount[]>('/v_bank_accounts?branch_id=not.is.null&order=branch_name,bank_name'),
+    // is_default has no label any more — its only effect on screen is coming first
+    // within its branch (work order 2026-11-27 bank_account_fallback_label_shown_to_users).
+    queryFn: () => apiClient.get<BankAccount[]>('/v_bank_accounts?branch_id=not.is.null&order=branch_name,is_default.desc,bank_name'),
   });
 
   const companyQuery = useQuery({
@@ -1229,7 +1259,7 @@ export function BankAccountsPage() {
           <div className="alert alert-success">
             <CheckCircle size={16} />
             <span className="alert-description">
-              {account.is_company_account ? t('companyBankAccount.usualSet') : t('settings.bankAccounts.fallbackSet')}
+              {account.is_company_account ? t('companyBankAccount.usualSet') : t('settings.bankAccounts.defaultSet')}
             </span>
           </div>
         ),
@@ -1287,11 +1317,8 @@ export function BankAccountsPage() {
       header: ({ column }) => <DataTableColumnHeader column={column} title={t('settings.bankAccounts.colStatus')} />,
       cell: ({ row }) => (
         <div className="flex items-center gap-1.5">
-          {row.original.is_default && (
-            <Tooltip content={t('settings.bankAccounts.fallbackHint')} placement="top">
-              <Badge color="default" size="sm">{t('settings.bankAccounts.fallbackBadge')}</Badge>
-            </Tooltip>
-          )}
+          {/* is_default only orders the account first — no label (owner 11-27:
+              work order bank_account_fallback_label_shown_to_users). */}
           <Badge color={row.original.is_active ? 'success' : 'default'} size="sm">
             {row.original.is_active ? t('common.active') : t('common.inactive')}
           </Badge>
@@ -1480,7 +1507,6 @@ export function BankAccountsPage() {
                               <QrCode size={14} />
                             </button>
                           )}
-                          {account.is_default && <Badge color="default" size="sm">{t('settings.bankAccounts.fallbackBadge')}</Badge>}
                           {!account.is_active && <Badge color="default" size="sm">{t('common.inactive')}</Badge>}
                         </>}
                         showWhere

@@ -1574,5 +1574,7 @@
   "FUND.NOT_FOUND.PAYEE": "ไม่พบผู้รับนี้ หรือถูกปิดแล้ว โหลดหน้าใหม่",
   "FUND.VALIDATION.PAYEE_INVALID": "ข้อมูลผู้รับไม่ถูกต้อง",
   "FUND.NOT_FOUND.MONTH_CLOSE": "ไม่มีงบของเดือนนี้",
-  "FUND.STATE.MONTH_NOT_ENDED": "เดือนนี้ยังไม่จบ เก็บงบไม่ได้"
+  "FUND.STATE.MONTH_NOT_ENDED": "เดือนนี้ยังไม่จบ เก็บงบไม่ได้",
+  "CORE.VALIDATION.MERCHANT_REF_FORMAT": "หมายเลขร้านค้าต้องเป็นตัวเลข 10–20 หลัก",
+  "CORE.CONFLICT.MERCHANT_REF_DUPLICATE": "บัญชีอื่นในสาขานี้ใช้หมายเลขร้านค้านี้แล้ว"
 }

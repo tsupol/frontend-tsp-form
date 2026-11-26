@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -63,6 +63,14 @@ export interface SubmissionRow {
   receiver_account_no: string | null;
   transaction_ref: string | null;
   ocr_source: string | null;
+  // mig 1779–1781 (work order 2026-11-27 slip_merchant_ref_account_match): which
+  // account of the branch the slip paid into, decided by the database from the
+  // merchant number / account number the reader saw. Advisory — never blocks
+  // approve. All null unless the slip is PENDING_REVIEW. The screen never compares
+  // numbers itself.
+  ocr_receiver_match?: 'MATCHED' | 'AMBIGUOUS' | 'NO_MATCH' | 'NOT_READ' | null;
+  ocr_receiver_account_id?: number | null;
+  ocr_receiver_match_via?: 'MERCHANT_REF' | 'ACCOUNT_NUMBER' | null;
   allowed_actions: string[];
   submitted_by: number | null;
   submitter_username: string | null;
@@ -176,6 +184,11 @@ interface BankAccount {
   is_active: boolean;
   is_default: boolean;
   is_promptpay: boolean;
+  /** v_slip_review_accounts: the branch's installment account today (the one the
+   *  customer app shows). */
+  is_installment_account: boolean;
+  /** 1 installment account · 2 is_default · 3 any other active account. */
+  slip_review_rank: number;
 }
 
 export const submissionStatusColor = (s: SubmissionStatus): 'warning' | 'success' | 'danger' | 'default' => {
@@ -276,22 +289,30 @@ export function useSubmissionReview({
     enabled: active && !!row,
   });
 
-  const { data: bankAccounts = [] } = useQuery({
-    queryKey: ['bank-accounts', row?.branch_id],
+  // The accounts to approve into, in the owner's order (work order 2026-11-27
+  // slip_merchant_ref_account_match): ① the account the slip points to ② the
+  // installment account ③ is_default ④ the other active ones. ②–④ come ranked from
+  // v_slip_review_accounts; ① is moved to the top here. The first row is preselected.
+  // The key starts with 'bank-accounts' so the bank page's invalidation reaches it.
+  const { data: rankedAccounts = [] } = useQuery({
+    queryKey: ['bank-accounts', 'slip-review', row?.branch_id],
     queryFn: () => apiClient.get<BankAccount[]>(
-      `/v_bank_accounts?is_active=is.true&branch_id=eq.${row!.branch_id}&order=is_default.desc,bank_name`,
+      `/v_slip_review_accounts?branch_id=eq.${row!.branch_id}&order=slip_review_rank,bank_name,id`,
     ),
     enabled: active && !!row && row.status === 'PENDING_REVIEW',
   });
+  const slipAccountId = row?.ocr_receiver_match === 'MATCHED' ? row.ocr_receiver_account_id ?? null : null;
+  // Not in the list (closed while the screen was open) = no account to point at.
+  const slipAccount = slipAccountId != null ? rankedAccounts.find(b => b.id === slipAccountId) ?? null : null;
+  const bankAccounts = useMemo(
+    () => (slipAccount ? [slipAccount, ...rankedAccounts.filter(b => b.id !== slipAccount.id)] : rankedAccounts),
+    [rankedAccounts, slipAccount],
+  );
 
   useEffect(() => {
     if (!row || row.status !== 'PENDING_REVIEW' || bankAccounts.length === 0) return;
     if (bankAccountId) return;
-    const matched = row.receiver_account_no
-      ? bankAccounts.find(b => b.account_number === row.receiver_account_no)
-      : null;
-    const defaulted = matched ?? bankAccounts.find(b => b.is_default) ?? bankAccounts[0];
-    if (defaulted) setBankAccountId(String(defaulted.id));
+    setBankAccountId(String(bankAccounts[0].id));
   }, [row, bankAccounts, bankAccountId]);
 
   // Fund day close §D1: approving issues the installment bill. Ask which day it
@@ -317,8 +338,6 @@ export function useSubmissionReview({
   const [reopenOpen, setReopenOpen] = useState(false);
   const [rejectOpen, setRejectOpen] = useState(false);
   useEffect(() => { if (!active) { setPayoffOpen(false); setWithdrawOpen(false); setReopenOpen(false); setRejectOpen(false); } }, [active]);
-
-  const fallbackBadge = t('settings.bankAccounts.fallbackBadge');
 
   const overlays = (
     <>
@@ -380,12 +399,11 @@ export function useSubmissionReview({
   const payoffExcludedByDup = (payoffPreview?.excluded ?? []).filter(e => e.reason === 'CURRENT_IS_DUPLICATE').length;
 
   const selectedBank = bankAccounts.find(b => String(b.id) === bankAccountId) ?? null;
-  const receiverMismatch = !!(
-    isPending &&
-    row.receiver_account_no &&
-    selectedBank &&
-    selectedBank.account_number !== row.receiver_account_no
-  );
+  // The slip points to one account and the reviewer picked another: a warning, never a block.
+  const receiverMismatch = !!(isPending && slipAccount && selectedBank && selectedBank.id !== slipAccount.id);
+  const slipPicked = !!(isPending && slipAccount && selectedBank && selectedBank.id === slipAccount.id);
+  const receiverNoMatch = isPending && row.ocr_receiver_match === 'NO_MATCH';
+  const receiverAmbiguous = isPending && row.ocr_receiver_match === 'AMBIGUOUS';
 
   // Approve stays in the panel (bank account above, bill-day guard). Reject and
   // reopen each carry their own text, so they open their own windows.
@@ -653,13 +671,29 @@ export function useSubmissionReview({
                     valueOf={b => String(b.id)}
                     value={bankAccountId || null}
                     onChange={v => setBankAccountId(v || '')}
-                    badges={b => b.is_default && <Badge color="default" size="sm">{fallbackBadge}</Badge>}
-                    labelSuffix={b => (b.is_default ? ` · ${fallbackBadge}` : '')}
+                    // No label for is_default — it only orders (owner 11-27).
+                    badges={b => (
+                      <>
+                        {slipAccount?.id === b.id && <Badge color="success" size="sm">{t('paymentSubmissions.slipMatchBadge')}</Badge>}
+                        {b.is_installment_account && <Badge color="default" size="sm">{t('paymentSubmissions.installmentAccountBadge')}</Badge>}
+                      </>
+                    )}
+                    labelSuffix={b => (b.is_installment_account ? ` · ${t('paymentSubmissions.installmentAccountBadge')}` : '')}
                     showWhere={false}
                     size="sm"
                     placeholder={t('paymentSubmissions.selectBankAccount')}
                     searchable={false}
                   />
+                  {/* Why this account is picked: the slip itself points to it. */}
+                  {slipPicked && row.ocr_receiver_match_via && (
+                    <div className="mt-1 text-xs text-success-fg flex items-center gap-1" data-testid="slip-receiver-match">
+                      <CheckCircle size={12} className="shrink-0" />
+                      <span>{t(`paymentSubmissions.receiverMatch_${row.ocr_receiver_match_via}`)}</span>
+                    </div>
+                  )}
+                  {receiverAmbiguous && (
+                    <div className="mt-1 text-xs text-subtle" data-testid="slip-receiver-ambiguous">{t('paymentSubmissions.receiverAmbiguous')}</div>
+                  )}
                 </div>
               ) : <span className="flex-1" />}
               <div className="flex items-center gap-2 ml-auto">
@@ -709,10 +743,20 @@ export function useSubmissionReview({
               </div>
             </div>
             {isPending && canApprove && receiverMismatch && (
-              <div className="alert alert-warning">
+              <div className="alert alert-warning" data-testid="slip-receiver-mismatch">
                 <AlertTriangle size={14} />
                 <div className="alert-description text-xs">
                   {t('paymentSubmissions.receiverMismatch')}
+                </div>
+              </div>
+            )}
+            {/* The slip's merchant number is none of this branch's: a warning only —
+                approve stays pressable (owner: assist, not control). */}
+            {isPending && canApprove && receiverNoMatch && (
+              <div className="alert alert-warning" data-testid="slip-receiver-nomatch">
+                <AlertTriangle size={14} />
+                <div className="alert-description text-xs">
+                  {t('paymentSubmissions.receiverNoMatch')}
                 </div>
               </div>
             )}

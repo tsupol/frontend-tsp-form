@@ -1573,5 +1573,7 @@
   "FUND.NOT_FOUND.PAYEE": "Payee not found or turned off — reload",
   "FUND.VALIDATION.PAYEE_INVALID": "Invalid payee details",
   "FUND.NOT_FOUND.MONTH_CLOSE": "No sheet for that month",
-  "FUND.STATE.MONTH_NOT_ENDED": "That month hasn't ended yet"
+  "FUND.STATE.MONTH_NOT_ENDED": "That month hasn't ended yet",
+  "CORE.VALIDATION.MERCHANT_REF_FORMAT": "Merchant number must be 10–20 digits",
+  "CORE.CONFLICT.MERCHANT_REF_DUPLICATE": "Another account in this branch already uses this merchant number"
 }

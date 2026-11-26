@@ -8084,7 +8084,13 @@
     "payoffSlipCountValue": "{{count}} slips",
     "payoffCurrentIsDuplicateHint": "This slip is flagged duplicate — only it is counted, not the contract's other {{count}} slip(s). If it really is a duplicate, reject it and pay off from another slip.",
     "payoffReasonRequired": "Enter the reason for the discount",
-    "rejectReasonRequired": "Enter the reason for rejecting"
+    "rejectReasonRequired": "Enter the reason for rejecting",
+    "receiverMatch_MERCHANT_REF": "The merchant number on the slip matches this account",
+    "receiverMatch_ACCOUNT_NUMBER": "The account number on the slip matches this account",
+    "receiverNoMatch": "The merchant number on the slip matches no account of this branch — check the slip before approving",
+    "receiverAmbiguous": "The slip matches more than one account — choose the account",
+    "installmentAccountBadge": "Installment account",
+    "slipMatchBadge": "Slip paid into this"
   },
   "permissionGrants": {
     "title": "Permission grants",
@@ -9694,11 +9700,6 @@
       "colPromptpay": "PromptPay",
       "colQr": "QR",
       "colStatus": "Status",
-      "fallbackBadge": "Fallback",
-      "isFallback": "Fallback account",
-      "setFallback": "Set as fallback",
-      "fallbackSet": "Fallback account updated",
-      "fallbackHint": "Only a safety fallback. The store-front / installment account customers see is set in the Channel accounts tab.",
       "qr": {
         "savedNote": "QR saved — it applies right away, no need to press Save",
         "removedNote": "QR removed — it applies right away, no need to press Save",
@@ -9719,7 +9720,22 @@
         "removed": "Payment QR removed",
         "removeTitle": "Remove payment QR",
         "removeConfirm": "Remove the payment QR from this account? Customers will no longer be able to scan it to pay."
-      }
+      },
+      "defaultHint": "This account comes first in the branch's account list · the accounts customers see are set in the Channel accounts tab",
+      "merchantRef": "Merchant number",
+      "merchantRefHint": "The 15-digit \"Merchant No. 1\" printed on slips, e.g. 006000003318017 — it tells the system a slip paid into this account · not the Biller ID · optional",
+      "merchantRefSave": "Save merchant number",
+      "merchantRefSaved": "Merchant number saved — it applies right away, no need to press Save",
+      "merchantRefCleared": "Merchant number cleared — it applies right away, no need to press Save",
+      "merchantRefNotSet": "Not set",
+      "merchantRefFromQr": "Merchant number from the QR: {{ref}}",
+      "merchantRefUse": "Use this number",
+      "merchantRefDiffers": "The new QR belongs to another shop ({{qr}}) · this account has {{current}} — if the shop really changed, add a new account instead (old slips and bills stay on this one)",
+      "merchantRefChangeTo": "Change to {{ref}}",
+      "merchantRefKeep": "Keep",
+      "merchantRefMatchesQr": "Matches the merchant number in the QR",
+      "merchantRefNotQr": "Doesn't match the merchant number in the current QR ({{qr}})",
+      "merchantRefUsedBy": "Used by account {{name}}"
     },
     "holidays": {
       "title": "Holidays",
@@ -11225,7 +11241,11 @@
     "logField_is_default": "Usual",
     "logField_is_active": "Active",
     "logField_note": "Note",
-    "logField_promptpay_id": "PromptPay ID"
+    "logField_promptpay_id": "PromptPay ID",
+    "logAction_MERCHANT_REF_SET": "Set merchant number",
+    "logField_merchant_ref": "Merchant number",
+    "logAction_QR_SET": "Set QR picture",
+    "logAction_QR_REMOVE": "Removed QR picture"
   },
   "fundCash": {
     "pageTitle": "Cash position",
