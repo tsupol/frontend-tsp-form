@@ -28,7 +28,7 @@ import {
   XCircle, CheckCircle, ArrowRightFromLine, QrCode, Upload, Trash2, RefreshCw, History,
 } from 'lucide-react';
 import { apiClient, ApiError } from '../../lib/api';
-import { BeMediaError, uploadBankAccountQr } from '../../lib/beMedia';
+import { BeMediaError, convertHeicToJpeg, uploadBankAccountQr } from '../../lib/beMedia';
 import { publicMediaUrl } from '../../lib/mediaPath';
 import { useAuth } from '../../contexts/AuthContext';
 import { MediaLightbox } from '../../components/MediaLightbox';
@@ -43,7 +43,7 @@ import { BankAccountLine } from '../../components/BankAccountLine';
 import { accountNumberText } from '../../lib/bankAccount';
 import { useRefBanks } from '../../components/DealPartnerPayoutAccountField';
 import { PartnerPayoutAccountsTab } from './PartnerPayoutAccountsTab';
-import { QrCropModal } from '../../components/QrCropModal';
+import { QrUploadPreviewModal } from '../../components/QrUploadPreviewModal';
 
 type AccountLevel = 'branch' | 'company';
 
@@ -338,8 +338,9 @@ function AccountModal({ open, onClose, account, level, branches, companies, canM
   const [qrBusy, setQrBusy] = useState(false);
   const [confirmRemoveQr, setConfirmRemoveQr] = useState(false);
   const [qrLightbox, setQrLightbox] = useState(false);
-  // The picked file waits here while the shop frames the code (QrCropModal); only the square uploads.
-  const [qrCropSource, setQrCropSource] = useState<File | null>(null);
+  // The picked file waits here while the shop looks at it (QrUploadPreviewModal); it is
+  // uploaded whole and unchanged (work order 2026-11-27 bank_qr_upload_forced_square_crop).
+  const [qrPreviewSource, setQrPreviewSource] = useState<File | null>(null);
   // The QR saves on its own (upload / remove act at once), apart from the form's Save — which
   // stays disabled when nothing else changed. This line says so under the QR (owner 11-10).
   const [qrSaved, setQrSaved] = useState<'saved' | 'removed' | null>(null);
@@ -358,21 +359,31 @@ function AccountModal({ open, onClose, account, level, branches, companies, canM
     return t('common.error');
   };
 
-  const handleQrPick = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleQrPick = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = ''; // allow re-picking the same file
     if (!file || !account) return;
-    setQrCropSource(file);
+    setErrorMessage('');
+    // An iPhone HEIC becomes JPEG (browsers outside Safari cannot show it); anything
+    // else is passed on untouched.
+    setQrBusy(true);
+    try {
+      setQrPreviewSource(await convertHeicToJpeg(file));
+    } catch (err) {
+      setErrorMessage(translateErr(err));
+    } finally {
+      setQrBusy(false);
+    }
   };
 
-  const handleQrCropped = async (file: File) => {
-    setQrCropSource(null);
+  const handleQrUpload = async (file: File) => {
+    setQrPreviewSource(null);
     if (!account) return;
     setQrBusy(true);
     setQrSaved(null);
     setErrorMessage('');
     try {
-      // Step 1 — upload the cropped square (PNG) to be-media, no further resize.
+      // Step 1 — upload the picked file to be-media as it is: no crop, no resize.
       const uploaded = await uploadBankAccountQr(account.id, file);
       // Step 2 — bind the key to the account. Skipping this orphans the file.
       const res = await apiClient.rpc<{ media_id: number; replaced_media_id: number | null }>(
@@ -775,9 +786,9 @@ function AccountModal({ open, onClose, account, level, branches, companies, canM
                   <input
                     ref={qrFileRef}
                     type="file"
-                    accept="image/png,image/jpeg,image/webp"
+                    accept="image/png,image/jpeg,image/webp,image/heic,image/heif,.heic,.heif"
                     className="hidden"
-                    onChange={handleQrPick}
+                    onChange={(e) => { void handleQrPick(e); }}
                   />
                 </div>
               </div>
@@ -828,7 +839,7 @@ function AccountModal({ open, onClose, account, level, branches, companies, canM
         alt={t('settings.bankAccounts.qr.label')}
       />
 
-      <QrCropModal source={qrCropSource} onConfirm={handleQrCropped} onCancel={() => setQrCropSource(null)} />
+      <QrUploadPreviewModal source={qrPreviewSource} onConfirm={(f) => { void handleQrUpload(f); }} onCancel={() => setQrPreviewSource(null)} />
     </Modal>
 
     <Modal open={confirmClose} onClose={() => setConfirmClose(false)} maxWidth="24rem" width="100%" ariaLabel={t('common.unsavedChanges')}>
