@@ -19,6 +19,7 @@
 // taken FROM the shop and is income TO the company. Nothing here tries to
 // reconcile the two, and nothing should.
 
+import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Badge, Button, Modal } from 'tsp-form';
 import { useNavigate } from 'react-router-dom';
@@ -27,6 +28,7 @@ import { DateTime } from '../../components/DateTime';
 import { fmtCurrency, formatEntityCode } from '../../lib/format';
 import { useFundBill, useFundBillLines } from '../fund-bills/useFundBills';
 import { fundBillStatusColor, type FundBillLine } from '../fund-bills/fundBillTypes';
+import { CustomerBillDrillBody } from './CustomerBillDrillBody';
 
 /** A line's contribution, from the document's end. Memo rows carry no money. */
 function signedAmount(line: FundBillLine): number {
@@ -42,16 +44,33 @@ interface OwnerGroup {
   net: number | null;
 }
 
+/** Which document a book line points at. `bill_id` numbers the two families
+ *  separately, so the line's `source` decides where to look — never the code's
+ *  prefix (NOTICE 2026-11-26 fund_book_customer_bill_row). */
+export interface FundBookDrillTarget {
+  billId: number;
+  source: string | null;
+}
+
 interface FundBookLineDrillModalProps {
   open: boolean;
   /** Null while the modal animates shut — the body keeps the last document. */
-  billId: number | null;
+  target: FundBookDrillTarget | null;
   onClose: () => void;
 }
 
-export function FundBookLineDrillModal({ open, billId, onClose }: FundBookLineDrillModalProps) {
+export function FundBookLineDrillModal({ open, target: targetProp, onClose }: FundBookLineDrillModalProps) {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
+
+  // Keep the last document while the modal animates shut.
+  const lastTarget = useRef(targetProp);
+  if (targetProp) lastTarget.current = targetProp;
+  const target = targetProp ?? lastTarget.current;
+
+  const isCustomerBill = target?.source === 'CUSTOMER_BILL';
+  const billId = target && !isCustomerBill ? target.billId : null;
+  const customerBillId = target && isCustomerBill ? target.billId : null;
 
   const { bill } = useFundBill(billId);
   const lines = useFundBillLines(billId);
@@ -93,6 +112,7 @@ export function FundBookLineDrillModal({ open, billId, onClose }: FundBookLineDr
       </div>
 
       <div className="modal-content min-w-0">
+        {isCustomerBill ? <CustomerBillDrillBody billId={customerBillId} /> : (
         <div className="flex flex-col gap-3">
           {/* Which document this is. The code is the link out, so there is no
            *  separate button for "open it properly". */}
@@ -197,6 +217,7 @@ export function FundBookLineDrillModal({ open, billId, onClose }: FundBookLineDr
             </div>
           )}
         </div>
+        )}
       </div>
 
       <div className="modal-footer">
@@ -205,14 +226,17 @@ export function FundBookLineDrillModal({ open, billId, onClose }: FundBookLineDr
          *  the dialog while it is still on the modal stack, so it never
          *  deregisters: the backdrop is left behind at full opacity, swallowing
          *  every click on the page underneath. */}
-        {billId != null && (
+        {target != null && (
           <Button
             variant="outline"
             endIcon={<ExternalLink size={14} />}
             onClick={() => {
-              const target = `/admin/fund-bills/${billId}`;
+              // A customer bill opens on the existing customer-bill page.
+              const to = isCustomerBill
+                ? `/admin/accounting/bills/${target.billId}`
+                : `/admin/fund-bills/${target.billId}`;
               onClose();
-              navigate(target);
+              navigate(to);
             }}
           >
             {t('fundBook.openDocument')}

@@ -1560,5 +1560,18 @@
   "SALE.VALIDATION.TERMINATION_EMS_OR_REASON_INVALID": "The EMS number must be 8–30 letters and digits, or the void reason is empty",
   "MDM.STATE.ERASE_CONTRACT_BOUND": "The device is still bound to a contract — unbind it from the contract first.",
   "mdm.state.erase_contract_bound": "The device is still bound to a contract — unbind it from the contract first.",
-  "mdm.not_found.asset": "Device not found."
+  "mdm.not_found.asset": "Device not found.",
+  "FUND.NOT_FOUND.FEE_STATEMENT": "Fee item not found — reload the page",
+  "FUND.STATE.FEE_NOT_PAYABLE": "This item has already been paid — reload to see its state",
+  "FUND.STATE.FEE_PAYEE_NOT_SET": "No payee set, or the payee is off — go to fee settings",
+  "FUND.VALIDATION.FEE_PAY_GROUP_INVALID": "These items can't be paid together (different payees)",
+  "PARTNER.VALIDATION.PAID_DATE_INVALID": "Transfer date is out of range ({{min_date}} to {{today}})",
+  "PARTNER.VALIDATION.PAID_DATE_INVALID_basic": "Transfer date is out of range",
+  "FUND.STATE.FEE_NOT_PAID": "This item isn't paid — reload the page",
+  "FUND.VALIDATION.FEE_SETTING_INVALID": "Invalid setting",
+  "FUND.STATE.FEE_MONTH_ALREADY_COUNTED": "That month is already counted — pick a later start month",
+  "FUND.NOT_FOUND.PAYEE": "Payee not found or turned off — reload",
+  "FUND.VALIDATION.PAYEE_INVALID": "Invalid payee details",
+  "FUND.NOT_FOUND.MONTH_CLOSE": "No sheet for that month",
+  "FUND.STATE.MONTH_NOT_ENDED": "That month hasn't ended yet"
 }

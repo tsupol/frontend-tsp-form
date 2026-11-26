@@ -66,6 +66,9 @@ import { PartnerBalancePage } from './pages/partner-settlements/PartnerBalancePa
 import { FundDayMoneyPage } from './pages/fund-day/FundDayMoneyPage';
 import { FundDayReconPage } from './pages/fund-day/FundDayReconPage';
 import { FundBookPage } from './pages/fund-book/FundBookPage';
+import { FundBalanceSheetPage } from './pages/fund-fees/FundBalanceSheetPage';
+import { FundFeesPage } from './pages/fund-fees/FundFeesPage';
+import { FundFeeSettingsPage } from './pages/fund-fees/FundFeeSettingsPage';
 import { FundMoneyLayout } from './pages/fund-cash/FundMoneyLayout';
 import { FundCashPositionPage } from './pages/fund-cash/FundCashPositionPage';
 import { FundPassbookPage } from './pages/fund-cash/FundPassbookPage';
@@ -1302,6 +1305,38 @@ function App() {
           <ProtectedRoute>
             <AdminLayout>
               <FundMoneyLayout><FundBookPage /></FundMoneyLayout>
+            </AdminLayout>
+          </ProtectedRoute>
+        }
+      />
+      {/* The fund's balance sheet, its monthly fees and their settings
+          (UI_SUMMARY/172). Every figure is the RPC's own. */}
+      <Route
+        path="/admin/fund-balance-sheet"
+        element={
+          <ProtectedRoute>
+            <AdminLayout>
+              <FundMoneyLayout><FundBalanceSheetPage /></FundMoneyLayout>
+            </AdminLayout>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/admin/fund-fees"
+        element={
+          <ProtectedRoute>
+            <AdminLayout>
+              <FundMoneyLayout><FundFeesPage /></FundMoneyLayout>
+            </AdminLayout>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/admin/fund-fee-settings"
+        element={
+          <ProtectedRoute>
+            <AdminLayout>
+              <FundMoneyLayout><FundFeeSettingsPage /></FundMoneyLayout>
             </AdminLayout>
           </ProtectedRoute>
         }

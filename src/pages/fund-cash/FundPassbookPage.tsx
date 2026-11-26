@@ -511,7 +511,7 @@ export function FundPassbookPage() {
 
           <FundBookLineDrillModal
             open={drillBillId != null}
-            billId={drillBillId}
+            target={drillBillId != null ? { billId: drillBillId, source: 'FUND_BILL' } : null}
             onClose={() => setDrillBillId(null)}
           />
           <PassbookSmsModal open={smsLine != null} line={smsLine} onClose={() => setSmsLine(null)} />

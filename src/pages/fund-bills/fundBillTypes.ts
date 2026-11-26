@@ -30,7 +30,10 @@ export type FundBillPurpose =
   | 'CAPITAL_OUT'
   /** Shop commission tranches released by installments (mig 1401). Built by
    *  one press per shop from the READY tranches; its lines are never edited. */
-  | 'COMMISSION_EXTRA';
+  | 'COMMISSION_EXTRA'
+  /** The monthly fee statement (UI_SUMMARY/172) — undone from the fee screen,
+   *  never by the general credit note. */
+  | 'MONTHLY_FEE';
 
 /** Whose money a line is — decides which of the two books it moves. */
 export type FundOwnerType = 'HOLDING' | 'COMPANY';

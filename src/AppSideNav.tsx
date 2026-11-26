@@ -17,7 +17,7 @@ import {
   FileText,
   Calculator,
   UserSearch,
-  Scale,
+  Scale, ReceiptText,
   BookOpen,
   Settings,
   HelpCircle,
@@ -308,6 +308,17 @@ export const AppSideNav = () => {
   // showing the entry would be showing a dead end.
   const canSeeFundDayMoney = isFundCompany
     && (hasPermission('FUND.RECON_SAVE') || hasPermission('REPORT.DAILY.READ'));
+  // The cash position, passbooks and money book read on FUND.CAPITAL.READ — the
+  // credit desk holds it and sees "ต้องเติม" there (work order 2026-11-26 §5).
+  const canSeeFundCash = isFundCompany && !isDealPartner
+    && (canSeeFundDayMoney || hasPermission('FUND.CAPITAL.READ'));
+  // The balance sheet and the monthly fees (UI_SUMMARY/172 §1): the sheet on
+  // FUND.BALANCE_SHEET.READ; the fees and their settings also for whoever pays
+  // the shops (PARTNER.PAYOUT_APPROVE).
+  const canSeeFundBalanceSheet = isFundCompany && !isDealPartner && hasPermission('FUND.BALANCE_SHEET.READ');
+  const canSeeFundFees = isFundCompany && !isDealPartner
+    && (hasPermission('FUND.BALANCE_SHEET.READ') || hasPermission('PARTNER.PAYOUT_APPROVE'));
+  const canSeeFundMoney = canSeeFundDayMoney || canSeeFundCash || canSeeFundBalanceSheet || canSeeFundFees;
   const { visible: dockVisible, toggleDock } = useChatDock();
 
   const {
@@ -619,7 +630,7 @@ export const AppSideNav = () => {
     // The fund's money (doc 155 menu, owner 10-30): looking at money, from the
     // overall position down to the lines, then settings. Same items and order
     // as the section's own sub-nav (FundMoneyLayout).
-    ...(canSeeFundDayMoney
+    ...(canSeeFundMoney
       ? [{
           key: 'fund-money',
           ...iconWithCount(<PiggyBank size="1rem" />, fundDayUnclosedCount),
@@ -627,9 +638,11 @@ export const AppSideNav = () => {
           path: '/admin/fund-cash',
           children: [
             { type: 'group' as const, key: 'grp-fund-view', label: t('nav.groupFundView') },
-            { key: 'fund-cash', icon: <PiggyBank size="1rem" />, label: t('nav.fundCash'), path: '/admin/fund-cash' },
-            { key: 'fund-passbook', icon: <BookOpenText size="1rem" />, label: t('nav.fundPassbook'), path: '/admin/fund-passbook' },
-            {
+            ...(canSeeFundCash ? [
+              { key: 'fund-cash', icon: <PiggyBank size="1rem" />, label: t('nav.fundCash'), path: '/admin/fund-cash' },
+              { key: 'fund-passbook', icon: <BookOpenText size="1rem" />, label: t('nav.fundPassbook'), path: '/admin/fund-passbook' },
+            ] : []),
+            ...(canSeeFundDayMoney ? [{
               key: 'fund-day-money',
               // Fund days with activity still to close (always 0 while the
               // holding's day-close switch is off).
@@ -638,13 +651,25 @@ export const AppSideNav = () => {
               path: '/admin/fund-day-money',
             },
             { key: 'fund-day-recon', icon: <History size="1rem" />, label: t('nav.fundDayRecon'), path: '/admin/fund-day-recon' },
+            ] : []),
             // The books are read-only for anyone who can see the daily money; the
             // three movement buttons on the page carry their own permissions.
-            { key: 'fund-book', icon: <Wallet size="1rem" />, label: t('nav.fundBook'), path: '/admin/fund-book' },
+            ...(canSeeFundCash ? [
+              { key: 'fund-book', icon: <Wallet size="1rem" />, label: t('nav.fundBook'), path: '/admin/fund-book' },
+            ] : []),
+            ...(canSeeFundBalanceSheet ? [
+              { key: 'fund-balance-sheet', icon: <Scale size="1rem" />, label: t('nav.fundBalanceSheet'), path: '/admin/fund-balance-sheet' },
+            ] : []),
+            ...(canSeeFundFees ? [
+              { key: 'fund-fees', icon: <ReceiptText size="1rem" />, label: t('nav.fundFees'), path: '/admin/fund-fees' },
+            ] : []),
             // Settings: the fund's own accounts, and the phones that forward the
             // bank's SMS for them (also under Company — same page).
             ...(hasPermission('BANK_ACCOUNT.COMPANY_MANAGE') || hasPermission('SMS.VIEW') || hasPermission('SMS.MANAGE') || isFundCompany ? [
               { type: 'group' as const, key: 'grp-fund-settings', label: t('nav.groupFundSettings') },
+              ...(canSeeFundFees ? [
+                { key: 'fund-fee-settings', icon: <SlidersHorizontal size="1rem" />, label: t('nav.fundFeeSettings'), path: '/admin/fund-fee-settings' },
+              ] : []),
               ...(hasPermission('BANK_ACCOUNT.COMPANY_MANAGE') ? [
                 { key: 'fund-bank-accounts', icon: <Landmark size="1rem" />, label: t('nav.fundBankAccounts'), path: '/admin/company/bank-accounts?tab=company' },
               ] : []),

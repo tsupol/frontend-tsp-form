@@ -27,7 +27,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Badge, Button, Tooltip } from 'tsp-form';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   Building2, ExternalLink, FileQuestion, Landmark, Plus, Smartphone, Store, Trash2, Wallet, Wrench,
 } from 'lucide-react';
@@ -99,6 +99,7 @@ interface FundBillDetailPanelProps {
 
 export function FundBillDetailPanel({ billId, isMobile }: FundBillDetailPanelProps) {
   const { t, i18n } = useTranslation();
+  const navigate = useNavigate();
 
   const { bill, isLoading, isFetched } = useFundBill(billId);
   const creditNoteId = useFundBillIdByCode(bill?.credit_note_code ?? null);
@@ -239,6 +240,28 @@ export function FundBillDetailPanel({ billId, isMobile }: FundBillDetailPanelPro
     const wired = WIRED_ACTIONS.has(a.action_code);
     const lines: string[] = [label];
     let endIcon: React.ReactNode = undefined;
+
+    // A monthly-fee document is undone from the fee screen ("ยกเลิกการจ่าย"),
+    // never by the general credit note — the backend refuses that with
+    // BILL_NOT_REVERSIBLE (reason fee_statement_document, UI_SUMMARY/172 §3.5).
+    const feeElsewhere = a.action_code === 'CREDIT_NOTE' && bill?.bill_purpose === 'MONTHLY_FEE';
+    if (feeElsewhere) {
+      return (
+        <Tooltip
+          key={a.action_code}
+          content={(
+            <div className="flex flex-col gap-0.5">
+              <div className="font-medium">{label}</div>
+              <div className="text-xs opacity-90">{t('fundFees.creditNoteElsewhere')}</div>
+            </div>
+          )}
+        >
+          <Button size="sm" variant="outline" endIcon={<ExternalLink size={12} />} onClick={() => navigate('/admin/fund-fees')}>
+            {label}
+          </Button>
+        </Tooltip>
+      );
+    }
 
     if (!wired) {
       endIcon = <Wrench size={12} />;

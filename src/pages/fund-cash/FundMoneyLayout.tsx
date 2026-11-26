@@ -16,7 +16,8 @@ import { type ReactNode } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
-  BookOpenText, CalendarClock, History, Landmark, MessageSquareText, PiggyBank, Wallet, type LucideIcon,
+  BookOpenText, CalendarClock, History, Landmark, MessageSquareText, PiggyBank, ReceiptText, Scale,
+  SlidersHorizontal, Wallet, type LucideIcon,
 } from 'lucide-react';
 import { useNavGuard } from '../../contexts/NavGuardContext';
 import { useMyPermissions } from '../../hooks/useMyPermissions';
@@ -26,15 +27,24 @@ type FundNavItem =
   | { type: 'group'; labelKey: string }
   | { type: 'link'; path: string; labelKey: string; icon: LucideIcon; anyOf?: string[] };
 
+const DAY_READ = ['FUND.RECON_SAVE', 'REPORT.DAILY.READ'];
+/** The cash position, passbooks and money book also read on FUND.CAPITAL.READ (the credit desk). */
+const CASH_READ = [...DAY_READ, 'FUND.CAPITAL.READ'];
+/** The monthly fees and their settings: the balance-sheet readers and whoever pays the shops. */
+const FEES_READ = ['FUND.BALANCE_SHEET.READ', 'PARTNER.PAYOUT_APPROVE'];
+
 /** Same order as the side nav's "ภาพรวมเงินกองทุน" children. */
 const FUND_MONEY_NAV: FundNavItem[] = [
   { type: 'group', labelKey: 'nav.groupFundView' },
-  { type: 'link', path: '/admin/fund-cash', labelKey: 'nav.fundCash', icon: PiggyBank },
-  { type: 'link', path: '/admin/fund-passbook', labelKey: 'nav.fundPassbook', icon: BookOpenText },
-  { type: 'link', path: '/admin/fund-day-money', labelKey: 'nav.fundDayMoney', icon: CalendarClock },
-  { type: 'link', path: '/admin/fund-day-recon', labelKey: 'nav.fundDayRecon', icon: History },
-  { type: 'link', path: '/admin/fund-book', labelKey: 'nav.fundBook', icon: Wallet },
+  { type: 'link', path: '/admin/fund-cash', labelKey: 'nav.fundCash', icon: PiggyBank, anyOf: CASH_READ },
+  { type: 'link', path: '/admin/fund-passbook', labelKey: 'nav.fundPassbook', icon: BookOpenText, anyOf: CASH_READ },
+  { type: 'link', path: '/admin/fund-day-money', labelKey: 'nav.fundDayMoney', icon: CalendarClock, anyOf: DAY_READ },
+  { type: 'link', path: '/admin/fund-day-recon', labelKey: 'nav.fundDayRecon', icon: History, anyOf: DAY_READ },
+  { type: 'link', path: '/admin/fund-book', labelKey: 'nav.fundBook', icon: Wallet, anyOf: CASH_READ },
+  { type: 'link', path: '/admin/fund-balance-sheet', labelKey: 'nav.fundBalanceSheet', icon: Scale, anyOf: ['FUND.BALANCE_SHEET.READ'] },
+  { type: 'link', path: '/admin/fund-fees', labelKey: 'nav.fundFees', icon: ReceiptText, anyOf: FEES_READ },
   { type: 'group', labelKey: 'nav.groupFundSettings' },
+  { type: 'link', path: '/admin/fund-fee-settings', labelKey: 'nav.fundFeeSettings', icon: SlidersHorizontal, anyOf: FEES_READ },
   { type: 'link', path: '/admin/company/bank-accounts?tab=company', labelKey: 'nav.fundBankAccounts', icon: Landmark, anyOf: ['BANK_ACCOUNT.COMPANY_MANAGE'] },
   { type: 'link', path: '/admin/company/sms-relay', labelKey: 'nav.smsRelay', icon: MessageSquareText, anyOf: ['SMS.VIEW', 'SMS.MANAGE'] },
 ];
@@ -46,7 +56,7 @@ function useCanSeeFundMoney() {
   // A deal-partner shop sits in the fund company and its own permission list
   // carries REPORT.DAILY.READ, but it never sees the fund's money (doc 151 §1).
   return isFundCompany && !isDealPartner
-    && (hasPermission('FUND.RECON_SAVE') || hasPermission('REPORT.DAILY.READ'));
+    && [...CASH_READ, ...FEES_READ].some(p => hasPermission(p));
 }
 
 export function FundMoneyLayout({ children }: { children: ReactNode }) {

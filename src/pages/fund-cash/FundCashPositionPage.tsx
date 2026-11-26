@@ -31,6 +31,8 @@ import { useFundBookOverview } from '../fund-book/useFundBook';
 import { FundMovementModal } from '../fund-book/FundMovementModal';
 import type { FundMovementPurpose } from '../fund-book/fundBookTypes';
 import { FundCashTargetModal } from './FundCashTargetModal';
+import { useFundPosition } from '../fund-fees/useFundFees';
+import { FundCashOwedSummary } from '../fund-fees/FundCashOwedSummary';
 import { FundSmsBalanceCard } from './FundSmsBalanceCard';
 import { useCashTargetLog, useFundCashPosition } from './useFundCash';
 
@@ -63,8 +65,10 @@ export function FundCashPositionPage() {
     return n.bank_name ? n : { bank_name: a.account_key.split(':')[0], bank_name_en: null };
   };
 
-  const status = position?.target_status ?? 'NO_TARGET';
-  const over = position?.over_target ?? null;
+  // "ต้องเติม / เกินเป้า" and the cash total come from fn_fund_position — the
+  // same source as the balance sheet, so the two never disagree.
+  const { position: fundPos } = useFundPosition(companyId);
+  const topup = fundPos?.topup ?? null;
 
   const actions = (
     <>
@@ -134,38 +138,75 @@ export function FundCashPositionPage() {
 
                 {position && (
                   <>
-                    {/* The one figure, then the target it is measured against. */}
+                    {/* The one figure — every account added up, a shop's
+                     *  instalment account included (it is the fund's money too) —
+                     *  then the target, measured the one way the balance sheet
+                     *  measures it: cash less what is owed (work order 2026-11-26
+                     *  align §2). Both figures are fn_fund_position's own. */}
                     <div className="rounded-lg border border-line bg-surface px-4 py-3">
                       <div className="text-sm text-subtle">{t('fundCash.companyTotal')}</div>
                       <div className="text-3xl font-semibold tabular-nums mt-1">
-                        {fmtCurrency(position.company_accounts_total)}
+                        {fundPos ? fmtCurrency(fundPos.cash.total) : '—'}
                       </div>
                       <div className="text-xs text-subtler mt-1">
-                        {t('fundCash.accountCount', { count: position.company_account_count })}
-                        {position.as_of && <> · {t('fundCash.asOf')} <DateTime value={position.as_of} showTime={false} /></>}
+                        {t('fundCash.accountCount', { count: fundPos?.cash.accounts?.length ?? position.company_account_count })}
+                        {fundPos?.as_of && <> · {t('fundCash.asOf')} <DateTime value={fundPos.as_of} showTime /></>}
                       </div>
 
-                      <div className="mt-3 pt-3 border-t border-line flex flex-wrap items-center gap-x-4 gap-y-2">
-                        <div>
-                          <div className="text-xs text-subtle">{t('fundCash.target')}</div>
-                          <div className="text-base font-medium tabular-nums">
-                            {position.fund_cash_target != null ? fmtCurrency(position.fund_cash_target) : t('fundCash.noTarget')}
-                          </div>
-                        </div>
-                        {/* No target → no comparison at all; over_target is null, not 0. */}
-                        {status !== 'NO_TARGET' && over != null && (
-                          <div>
-                            <div className="text-xs text-subtle">{t(`fundCash.overLabel_${status}`)}</div>
-                            <div className={`text-base font-semibold tabular-nums ${status === 'ABOVE' ? 'text-success-fg' : 'text-warning-fg'}`}>
-                              {over > 0 ? '+' : over < 0 ? '−' : ''}{fmtCurrency(Math.abs(over))}
+                      {topup && (
+                        <>
+                          <div className="mt-3 pt-3 border-t border-line flex flex-wrap items-center gap-x-4 gap-y-2">
+                            <div>
+                              <div className="text-xs text-subtle">{t('fundCash.target')}</div>
+                              <div className="text-base font-medium tabular-nums">
+                                {topup.target != null ? fmtCurrency(topup.target) : t('fundCash.noTarget')}
+                              </div>
                             </div>
+                            {topup.target_status === 'BELOW' && topup.need_topup != null && (
+                              <div>
+                                <div className="text-xs text-subtle">{t('fundCash.needTopupLabel')}</div>
+                                <div className="text-base font-semibold tabular-nums text-warning-fg">
+                                  {fmtCurrency(topup.need_topup)}
+                                </div>
+                              </div>
+                            )}
+                            {topup.target_status === 'ABOVE' && topup.can_withdraw_over_target != null && (
+                              <div>
+                                <div className="text-xs text-subtle">{t('fundCash.overTargetLabel')}</div>
+                                <div className="text-base font-semibold tabular-nums text-success-fg">
+                                  {fmtCurrency(topup.can_withdraw_over_target)}
+                                </div>
+                              </div>
+                            )}
                           </div>
-                        )}
-                      </div>
-                      {status !== 'NO_TARGET' && (
-                        <div className="text-xs text-subtle mt-2">{t(`fundCash.statusHint_${status}`)}</div>
+                          {topup.target_status !== 'NO_TARGET' && (
+                            <div className="text-xs text-subtle mt-2">{t(`fundCash.topupHint_${topup.target_status}`)}</div>
+                          )}
+                          {topup.pending_items.length > 0 && (
+                            <div className="flex flex-wrap gap-1 mt-2">
+                              {topup.pending_items.map(p => (
+                                <Badge key={p.fee_kind} size="sm" color="warning">
+                                  {t('fundFees.notIncludedYet', { name: p.name_th })}
+                                </Badge>
+                              ))}
+                            </div>
+                          )}
+                        </>
                       )}
                     </div>
+
+                    {/* Cash shown together with what is owed and what is usable. */}
+                    {fundPos && (
+                      <div className="rounded-lg border border-line px-4 py-3">
+                        <FundCashOwedSummary
+                          cashTotal={fundPos.cash.total}
+                          owedTotal={fundPos.owed.total}
+                          usableCash={fundPos.topup.usable_cash}
+                          notInAccountsYet={fundPos.cash.not_in_accounts_yet}
+                          whose={fundPos.whose_cash}
+                        />
+                      </div>
+                    )}
 
                     {/* What the bank's own SMS says the accounts hold, against the figure above. */}
                     <FundSmsBalanceCard companyId={companyId} />

@@ -33,7 +33,9 @@ import { fmtCurrency, makeDatePickerFormat, parseLocalDate, toLocalDateStr } fro
 import { useFundBookGroups, useFundBookLines, useFundBookOverview } from './useFundBook';
 import type { FundBookGroupRow } from './useFundBook';
 import { FundMovementModal } from './FundMovementModal';
-import { FundBookLineDrillModal } from './FundBookLineDrillModal';
+import { FundBookLineDrillModal, type FundBookDrillTarget } from './FundBookLineDrillModal';
+import { useFundPosition } from '../fund-fees/useFundFees';
+import { FundCashOwedSummary } from '../fund-fees/FundCashOwedSummary';
 import type { FundBook, FundBookLine, FundBookType, FundMovementPurpose } from './fundBookTypes';
 
 function parseTypedDate(raw: string): Date | null {
@@ -64,9 +66,12 @@ export function FundBookPage() {
   const [movement, setMovement] = useState<FundMovementPurpose | null>(null);
   // The document whose insides are open. Held past the close so the modal has
   // something to render while it animates out.
-  const [drillBillId, setDrillBillId] = useState<number | null>(null);
+  const [drillTarget, setDrillTarget] = useState<FundBookDrillTarget | null>(null);
 
   const { overview, isLoading } = useFundBookOverview(companyId);
+  // Cash · owed · usable under the fund book — the same figures as the cash
+  // position and the balance sheet (work order 2026-11-26 align §3).
+  const { position } = useFundPosition(companyId);
   const books = overview?.books ?? [];
   const lines = useFundBookLines({
     companyId, bookType, dateFrom, dateTo, pageIndex, pageSize,
@@ -159,20 +164,16 @@ export function FundBookPage() {
           <span className="text-lg font-semibold tabular-nums">{fmtCurrency(book.balance)}</span>
         </div>
         <div className="text-xs text-subtler">{t('fundBook.cashFlowNotProfit')}</div>
+        {/* The company is paid straight from the fund now, so its book is a
+         *  history of what it received and normally reads 0. */}
+        {book.book_type === 'COMPANY' && (
+          <div className="text-xs text-subtle mt-0.5">{t('fundBook.companyBookHint')}</div>
+        )}
 
         <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-xs">
-          {/* The two figures people act on. Read from the backend, because the
-           *  withdrawal ceiling it enforces is its own number. */}
-          {book.need_topup > 0 && (
-            <span className="font-medium">
-              {t('fundBook.needTopup')}: {fmtCurrency(book.need_topup)}
-            </span>
-          )}
-          {book.can_withdraw > 0 && (
-            <span className="text-success-fg font-medium">
-              {t('fundBook.canWithdraw')}: {fmtCurrency(book.can_withdraw)}
-            </span>
-          )}
+          {/* No "ต้องเติม" / "ถอนได้" figure here (owner 2026-11-26): the one
+           *  top-up figure lives on the cash position and the balance sheet,
+           *  and is cash less what is owed — not this book's balance. */}
           <Tooltip content={t('fundBook.bankNetHint')}>
             <span className="text-subtle">
               {t('fundBook.bankNet')}: {fmtCurrency(book.bank_net)}
@@ -205,13 +206,20 @@ export function FundBookPage() {
         {line.bill_code ? (
           <button
             type="button"
-            onClick={() => line.bill_id && setDrillBillId(line.bill_id)}
+            onClick={() => line.bill_id && setDrillTarget({ billId: line.bill_id, source: line.source })}
             className="text-sm font-medium text-primary-fg hover:underline bg-transparent border-none p-0 cursor-pointer truncate"
           >
             {line.bill_code}
           </button>
         ) : (
           <span className="text-sm font-medium truncate">—</span>
+        )}
+        {/* A customer's bill among the fund's own documents — said by the
+         *  row's source, never by the code's prefix. */}
+        {line.source === 'CUSTOMER_BILL' && (
+          <Badge color="info" size="sm">
+            {(i18n.language === 'th' && line.doc_kind) ? line.doc_kind : t('fundBook.customerBillBadge')}
+          </Badge>
         )}
         {line.is_reversal && (
           <Badge color="warning" size="sm">{t('fundBook.reversalRow')}</Badge>
@@ -321,13 +329,26 @@ export function FundBookPage() {
                 </div>
               )}
 
-              <div className="flex-none p-2 border-b border-line flex gap-2 flex-wrap">
+              <div className="flex-none p-2 border-b border-line flex gap-2 flex-wrap items-start">
                 {isLoading && books.length === 0 && (
                   <div className="px-2 py-4 text-sm text-subtler">
                     {t('common.loading', { defaultValue: 'Loading…' })}
                   </div>
                 )}
-                {books.map(renderBookCard)}
+                {books.map(book => (book.book_type === 'FUND' && position ? (
+                  <div key={book.book_id} className="flex-1 min-w-0 flex flex-col gap-2">
+                    {renderBookCard(book)}
+                    <div className="rounded-md border border-line bg-surface px-3 py-2">
+                      <FundCashOwedSummary
+                        cashTotal={position.cash.total}
+                        owedTotal={position.owed.total}
+                        usableCash={position.topup.usable_cash}
+                        notInAccountsYet={position.cash.not_in_accounts_yet}
+                        hideBar
+                      />
+                    </div>
+                  </div>
+                ) : renderBookCard(book)))}
               </div>
 
               {/* What is behind the two figures on the selected book. Grouped by
@@ -478,9 +499,9 @@ export function FundBookPage() {
           />
 
           <FundBookLineDrillModal
-            open={drillBillId != null}
-            billId={drillBillId}
-            onClose={() => setDrillBillId(null)}
+            open={drillTarget != null}
+            target={drillTarget}
+            onClose={() => setDrillTarget(null)}
           />
         </>
       )}
