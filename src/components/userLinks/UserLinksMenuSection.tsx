@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { MenuItem, MenuSeparator } from 'tsp-form';
 import { Users } from 'lucide-react';
 import { UserAvatar } from '../UserAvatar';
-import { type MyUserLink } from '../../lib/userLinks';
+import { linkDisplayName, type MyUserLink } from '../../lib/userLinks';
 
 /**
  * The user-account part of the user menu (user_link_switch §3 B): only the
@@ -46,7 +46,7 @@ export function UserLinksMenuSection({ links, onPick, onManage }: {
                   // column gets a width of its own for … to work (role and the
                   // full names are in the confirm window).
                   <span className="flex items-center gap-2.5">
-                    <UserAvatar userId={row.user_id} name={null} size={28} />
+                    <UserAvatar userId={row.user_id} name={linkDisplayName(row)} size={28} />
                     <span className="flex flex-col w-[7.75rem] min-w-0">
                       <span className="truncate font-medium leading-snug">{shortUsername(row.username)}</span>
                       {where && <span className="truncate text-xs text-subtle leading-snug">{where}</span>}

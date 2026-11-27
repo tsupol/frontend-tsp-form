@@ -24,6 +24,16 @@ export interface MyUserLink {
   ended_reason: string | null;
   can_switch: boolean;
   blocked_reason: string | null;
+  /** The other account's profile names (mig 1795); null when not filled in. */
+  nickname: string | null;
+  firstname: string | null;
+}
+
+/** The name the user button shows for an account — nickname, else first name,
+ *  else username — so a linked account's avatar matches what its own button
+ *  shows after the switch. */
+export function linkDisplayName(row: Pick<MyUserLink, 'nickname' | 'firstname' | 'username'>): string {
+  return row.nickname || row.firstname || row.username;
 }
 
 /** One row of `fn_user_links_list` (admin view of another user's links). */

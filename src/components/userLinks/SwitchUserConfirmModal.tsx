@@ -10,7 +10,7 @@ import { ArrowRight, Loader2 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { ModalErrorBand } from '../ModalErrorBand';
 import { getRoleLabel } from '../../lib/roleLabel';
-import { type MyUserLink } from '../../lib/userLinks';
+import { linkDisplayName, type MyUserLink } from '../../lib/userLinks';
 import { useSwitchUser } from './useSwitchUser';
 import { UserAvatar } from '../UserAvatar';
 
@@ -72,7 +72,7 @@ export function SwitchUserConfirmModal({ target: targetProp, onClose }: {
         <div className="flex flex-col sm:flex-row sm:items-center gap-2 min-w-0">
           <Side caption={t('userLinks.confirmNow')} userId={user?.user_id} avatarName={user?.nickname || user?.firstname || user?.username || null} username={user?.username ?? ''} detail={nowDetail} />
           <ArrowRight size={18} className="text-subtle shrink-0 self-center rotate-90 sm:rotate-0" />
-          <Side caption={t('userLinks.confirmWillBe')} userId={target?.user_id} avatarName={null} username={target?.username ?? ''} detail={toDetail} accent />
+          <Side caption={t('userLinks.confirmWillBe')} userId={target?.user_id} avatarName={target ? linkDisplayName(target) : null} username={target?.username ?? ''} detail={toDetail} accent />
         </div>
         <p className="text-sm text-subtle mt-3">{t('userLinks.confirmHint', { username: target?.username ?? '' })}</p>
       </div>
