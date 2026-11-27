@@ -18,7 +18,7 @@ import { Link2, Link2Off, ShieldOff } from 'lucide-react';
 import { apiClient, ApiError } from '../../lib/api';
 import { translateApiError } from '../../lib/apiErrors';
 import { getRoleLabel } from '../../lib/roleLabel';
-import { linkStatusText, workplaceLabel, type AdminUserLink } from '../../lib/userLinks';
+import { linkedViaText, linkStatusText, workplaceLabel, type AdminUserLink, type UserLinkRemoveResult } from '../../lib/userLinks';
 import { useAuth } from '../../contexts/AuthContext';
 import { DateTime } from '../../components/DateTime';
 import { ModalErrorBand } from '../../components/ModalErrorBand';
@@ -133,7 +133,7 @@ export function UserLinksAdminModal({ user: userProp, open, onClose }: {
                         )}
                         {reason && <div className="text-xs text-warning-fg mt-0.5">{reason}</div>}
                         <div className="text-xs text-subtler mt-0.5">
-                          {t(row.linked_via === 'ADMIN' ? 'userLinks.linkedByAdmin' : 'userLinks.linkedBySelf')}
+                          {linkedViaText(row.linked_via, t)}
                           {linkedBy && ` (${linkedBy})`}
                           {' · '}<DateTime value={row.linked_at} showTime={true} />
                         </div>
@@ -146,7 +146,8 @@ export function UserLinksAdminModal({ user: userProp, open, onClose }: {
                         </Badge>
                         {row.is_open && canWrite && (
                           <Button size="sm" variant="ghost" color="danger" startIcon={<Link2Off size={14} />} onClick={() => setCutRow(row)}>
-                            {t('userLinks.admin.cut')}
+                            {/* Out of scope: the backend makes this user the one who leaves (mig 1797). */}
+                            {row.other_visible ? t('userLinks.admin.cut') : t('userLinks.admin.leaveSelf', { a: user?.username ?? '' })}
                           </Button>
                         )}
                       </div>
@@ -179,6 +180,7 @@ export function UserLinksAdminModal({ user: userProp, open, onClose }: {
         row={cutRow}
         open={!!cutRow}
         onClose={() => setCutRow(null)}
+        groupCount={links.filter((l) => l.is_open).length}
       />
     </>
   );
@@ -312,12 +314,21 @@ function AdminLinkAddModal({ user, candidates, open, onClose }: {
   );
 }
 
-/** "Cut" one link (user_link_remove), with an optional note. */
-function AdminLinkCutModal({ user, row: rowProp, open, onClose }: {
+/**
+ * "Cut" one link (user_link_remove), with an optional note. Since mig 1797 a
+ * cut makes one account leave the whole group of linked accounts (DELIVERY
+ * 2026-11-27 user_link_group §3.2): the row's account, named with
+ * `p_leave_user_id` so the backend does not pick "whoever joined later". A row
+ * outside this admin's scope has no user_id — then this user is the one who
+ * leaves, and the window says so. `groupCount` = this user's open rows, i.e.
+ * every account the leaving one is linked to.
+ */
+function AdminLinkCutModal({ user, row: rowProp, open, onClose, groupCount }: {
   user: LinkTargetUser | null;
   row: AdminUserLink | null;
   open: boolean;
   onClose: () => void;
+  groupCount: number;
 }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
@@ -328,13 +339,22 @@ function AdminLinkCutModal({ user, row: rowProp, open, onClose }: {
   const [note, setNote] = useState('');
   const [isPending, setIsPending] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+  const [result, setResult] = useState<UserLinkRemoveResult | null>(null);
+  // Counted when the window opens: the list refetches after the cut.
+  const countRef = useRef(groupCount);
+  if (rowProp && view === 'form') countRef.current = groupCount;
+  const count = countRef.current;
 
   const other = row?.other_visible ? (row.username ?? '') : t('userLinks.admin.outOfScope');
+  const leaveUserId = row?.other_visible ? row.user_id : null;
+  const leftName = (id: number | undefined) =>
+    id == null ? '' : id === user?.id ? (user?.username ?? '') : id === row?.user_id ? (row?.username ?? '') : `#${id}`;
 
   const handleClose = () => {
     setView('form');
     setNote('');
     setErrorMessage('');
+    setResult(null);
     onClose();
   };
 
@@ -343,10 +363,11 @@ function AdminLinkCutModal({ user, row: rowProp, open, onClose }: {
     setIsPending(true);
     setErrorMessage('');
     try {
-      await apiClient.rpc('user_link_remove', {
+      setResult(await apiClient.rpc<UserLinkRemoveResult>('user_link_remove', {
         p_link_id: row.link_id,
+        ...(leaveUserId != null ? { p_leave_user_id: leaveUserId } : {}),
         ...(note.trim() ? { p_note: note.trim() } : {}),
-      });
+      }));
       setView('done');
       queryClient.invalidateQueries({ queryKey: linksKey(user.id) });
     } catch (err) {
@@ -370,13 +391,23 @@ function AdminLinkCutModal({ user, row: rowProp, open, onClose }: {
           <ActionDoneView
             headline={t('userLinks.admin.cutDone')}
             contractCode={`${user?.username ?? ''} ↔ ${other}`}
+            detailRows={result ? [
+              { label: t('userLinks.leftGroup'), value: leftName(result.left_user_id), emphasis: true },
+              { label: t('userLinks.linksEnded'), value: String(result.links_ended) },
+            ] : undefined}
             onClose={handleClose}
           />
         ) : (
           <>
             <div className="modal-content">
               <div className="form-grid pb-0">
-                <p className="text-sm">{t('userLinks.admin.cutConfirm', { a: user?.username ?? '', b: other })}</p>
+                <p className="text-sm">
+                  {!row?.other_visible
+                    ? t('userLinks.admin.cutConfirmSelfLeaves', { a: user?.username ?? '', count })
+                    : count > 1
+                      ? t('userLinks.admin.cutConfirmGroup', { a: user?.username ?? '', b: other, count })
+                      : t('userLinks.admin.cutConfirm', { a: user?.username ?? '', b: other })}
+                </p>
                 <div className="flex flex-col">
                   <label className="form-label" htmlFor="ulc-note">{t('userLinks.admin.noteOptional')}</label>
                   <TextArea id="ulc-note" rows={2} className="w-full" value={note} onChange={(e) => setNote(e.target.value)} />

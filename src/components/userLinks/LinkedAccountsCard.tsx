@@ -8,7 +8,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { apiClient, ApiError } from '../../lib/api';
 import { translateApiError } from '../../lib/apiErrors';
 import { getRoleLabel } from '../../lib/roleLabel';
-import { canUseUserLinks, linkStatusText, MY_USER_LINKS_KEY, useMyUserLinks, workplaceLabel, type MyUserLink } from '../../lib/userLinks';
+import { canUseUserLinks, linkedViaText, linkStatusText, MY_USER_LINKS_KEY, useMyUserLinks, workplaceLabel, type MyUserLink, type UserLinkRemoveResult } from '../../lib/userLinks';
 import { DateTime } from '../DateTime';
 import { ModalErrorBand } from '../ModalErrorBand';
 import { ActionDoneView } from '../../pages/contracts/ActionDoneView';
@@ -89,7 +89,7 @@ export function LinkedAccountsCard() {
                 </div>
                 {reason && <div className="text-xs text-warning-fg">{reason}</div>}
                 <div className="text-xs text-subtler">
-                  {t(row.linked_via === 'ADMIN' ? 'userLinks.linkedByAdmin' : 'userLinks.linkedBySelf')} · <DateTime value={row.linked_at} showTime={true} />
+                  {linkedViaText(row.linked_via, t)} · <DateTime value={row.linked_at} showTime={true} />
                 </div>
                 <div className="flex flex-wrap gap-2 justify-end">
                   {row.is_open ? (
@@ -120,13 +120,19 @@ export function LinkedAccountsCard() {
       )}
 
       <AddLinkedAccountModal open={addOpen} onClose={() => setAddOpen(false)} initialUsername={relinkUsername} />
-      <UnlinkModal row={unlinkRow} open={!!unlinkRow} onClose={() => setUnlinkRow(null)} />
+      <UnlinkModal row={unlinkRow} open={!!unlinkRow} onClose={() => setUnlinkRow(null)} groupCount={links.filter((l) => l.is_open).length} />
     </div>
   );
 }
 
-/** Confirm + result of ending one of the user's own links (§4.5). */
-function UnlinkModal({ row, open, onClose }: { row: MyUserLink | null; open: boolean; onClose: () => void }) {
+/**
+ * Confirm + result of ending one of the user's own links (§4.5). Since mig 1797
+ * linked accounts are one group and "unlink" makes the row's account leave the
+ * whole group (DELIVERY 2026-11-27 user_link_group §3.1) — the confirm says so
+ * whenever the group is bigger than this pair. `groupCount` = the open rows,
+ * i.e. every account the leaving one is linked to.
+ */
+function UnlinkModal({ row, open, onClose, groupCount }: { row: MyUserLink | null; open: boolean; onClose: () => void; groupCount: number }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const last = useRef<MyUserLink | null>(null);
@@ -135,10 +141,16 @@ function UnlinkModal({ row, open, onClose }: { row: MyUserLink | null; open: boo
   const [view, setView] = useState<'form' | 'done'>('form');
   const [isPending, setIsPending] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+  const [result, setResult] = useState<UserLinkRemoveResult | null>(null);
+  // Counted when the window opens: the list refetches after the unlink.
+  const countRef = useRef(groupCount);
+  if (row && view === 'form') countRef.current = groupCount;
+  const count = countRef.current;
 
   const handleClose = () => {
     setErrorMessage('');
     setView('form');
+    setResult(null);
     onClose();
   };
 
@@ -147,7 +159,7 @@ function UnlinkModal({ row, open, onClose }: { row: MyUserLink | null; open: boo
     setIsPending(true);
     setErrorMessage('');
     try {
-      await apiClient.rpc('user_link_remove', { p_link_id: shown.link_id });
+      setResult(await apiClient.rpc<UserLinkRemoveResult>('user_link_remove', { p_link_id: shown.link_id }));
       setView('done');
       queryClient.invalidateQueries({ queryKey: MY_USER_LINKS_KEY });
     } catch (err) {
@@ -172,12 +184,20 @@ function UnlinkModal({ row, open, onClose }: { row: MyUserLink | null; open: boo
           <ActionDoneView
             headline={t('userLinks.unlinkDone')}
             contractCode={shown?.username ?? ''}
+            detailRows={result && result.links_ended > 1 ? [
+              { label: t('userLinks.leftGroup'), value: shown?.username ?? '' },
+              { label: t('userLinks.linksEnded'), value: String(result.links_ended) },
+            ] : undefined}
             onClose={handleClose}
           />
         ) : (
           <>
             <div className="modal-content">
-              <p className="text-sm">{t('userLinks.unlinkConfirm', { username: shown?.username ?? '' })}</p>
+              <p className="text-sm">
+                {count > 1
+                  ? t('userLinks.unlinkConfirmGroup', { username: shown?.username ?? '', count })
+                  : t('userLinks.unlinkConfirm', { username: shown?.username ?? '' })}
+              </p>
             </div>
             <ModalErrorBand message={errorMessage} onDismiss={() => setErrorMessage('')} />
             <div className="modal-footer">

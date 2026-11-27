@@ -5,6 +5,30 @@ import { apiClient } from './api';
 // IMPLEMENT 2026-11-27 user_link_switch — one person, several staff accounts,
 // linked so they can switch without typing the other password.
 
+/**
+ * How a pair came to be linked. `GROUP` / `GROUP_ADMIN` (mig 1797): pairs the
+ * system wrote itself when an account joined a group of linked accounts —
+ * `GROUP_ADMIN` when the one who brought it in was an admin.
+ */
+export type LinkedVia = 'SELF_PROOF' | 'ADMIN' | 'GROUP' | 'GROUP_ADMIN';
+
+export function linkedViaText(via: string, t: TFunction): string {
+  switch (via) {
+    case 'ADMIN': return t('userLinks.linkedByAdmin');
+    case 'GROUP': return t('userLinks.linkedByGroup');
+    case 'GROUP_ADMIN': return t('userLinks.linkedByGroupAdmin');
+    default: return t('userLinks.linkedBySelf');
+  }
+}
+
+/** `user_link_remove` success (mig 1797): who left the group and how many pairs ended. */
+export interface UserLinkRemoveResult {
+  link_id: number;
+  ended_reason: string;
+  left_user_id: number;
+  links_ended: number;
+}
+
 /** One row of `/v_my_user_links`: the account on the other side of a link. */
 export interface MyUserLink {
   link_id: number;
@@ -18,7 +42,7 @@ export interface MyUserLink {
   company_type: string | null;
   branch_type: string | null;
   linked_at: string;
-  linked_via: 'SELF_PROOF' | 'ADMIN';
+  linked_via: LinkedVia;
   is_open: boolean;
   ended_at: string | null;
   ended_reason: string | null;
@@ -48,7 +72,7 @@ export interface AdminUserLink {
   company_name: string | null;
   branch_name: string | null;
   linked_at: string;
-  linked_via: 'SELF_PROOF' | 'ADMIN';
+  linked_via: LinkedVia;
   linked_by_user_id: number | null;
   is_open: boolean;
   ended_at: string | null;
