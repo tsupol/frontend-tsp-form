@@ -976,12 +976,16 @@ function ReceivingAccount({
     const sorted = [...accounts].sort((a, b) => (order[a.channel] ?? 9) - (order[b.channel] ?? 9));
     return (
       <>
+        {/* Side by side from 1024px; one account per row below (a phone, or an iPad where the box sits beside the title), where three
+            columns left each word on its own line. Screen breakpoints, not a
+            container query: on wide screens this box shrinks to its content in
+            the header, and a size container there collapses to nothing. */}
         <div className="rounded-lg bg-surface px-4 py-3 max-w-full">
           <div className="text-xs text-subtle mb-2">{t('dashboard.receivingAccount')}</div>
-          <div className="flex divide-x divide-line">
+          <div className="flex flex-col divide-y divide-line lg:flex-row lg:divide-y-0 lg:divide-x">
             {sorted.map((account) => {
               return (
-                <div key={account.channel} className="min-w-0 flex-1 px-3 first:pl-0 last:pr-0">
+                <div key={account.channel} className="min-w-0 flex-1 py-2.5 first:pt-0 last:pb-0 lg:py-0 lg:px-3 lg:first:pl-0 lg:last:pr-0">
                   {/* line 1 — channel label + override badge */}
                   <div className="text-xs text-subtle mb-1 flex items-center gap-1.5">
                     <span className="truncate">{t(`bankChannel.channel_${account.channel}`, { defaultValue: account.channel })}</span>
@@ -991,7 +995,10 @@ function ReceivingAccount({
                   </div>
                   {/* the account — own branch, no "where"; PromptPay id stands in
                       for the number, "QR" for a QR-only account */}
+                  {/* Stacked: the QR button sits at the row's end; side by side: under the account. */}
+                  <div className="flex items-center gap-3 lg:block">
                   <BankAccountLine
+                    className="flex-1"
                     showWhere={false}
                     wrap
                     account={{
@@ -1004,7 +1011,7 @@ function ReceivingAccount({
                     <Button
                       size="sm"
                       variant="outline"
-                      className="mt-2"
+                      className="shrink-0 lg:mt-2"
                       startIcon={<QrCode size={14} />}
                       onClick={() => setQr({
                         title: t('partnerAccounts.qrTitle', { channel: t(`bankChannel.channel_${account.channel}`, { defaultValue: account.channel }) }),
@@ -1016,6 +1023,7 @@ function ReceivingAccount({
                       {t('dashboard.showQr')}
                     </Button>
                   )}
+                  </div>
                 </div>
               );
             })}
