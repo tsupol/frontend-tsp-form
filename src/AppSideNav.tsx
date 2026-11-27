@@ -78,6 +78,9 @@ import { stageDestination } from './lib/stagePick';
 import { getRoleLabel } from './lib/roleLabel';
 import { useTheme } from './contexts/ThemeContext';
 import { useNavGuard } from './contexts/NavGuardContext';
+import { UserLinksMenuSection } from './components/userLinks/UserLinksMenuSection';
+import { AddLinkedAccountModal } from './components/userLinks/AddLinkedAccountModal';
+import { canUseUserLinks, useMyUserLinks, workplaceLabel } from './lib/userLinks';
 import { isLocalDev } from './lib/devEnv';
 import { useNavCounts, NAV_COUNT_CAP } from './hooks/useNavCounts';
 import { useMyCommercialModels } from './hooks/useMyCommercialModels';
@@ -114,6 +117,8 @@ function UserMenu({ collapsed }: { collapsed: boolean }) {
   // Lives here, not in the menu: the dialog must outlive the PopOver (see
   // SystemSignalDialog — unmounting it mid-close strands the modal backdrop).
   const [signalDetail, setSignalDetail] = useState<SignalRow | null>(null);
+  // Same reason as signalDetail: the add-account dialog outlives the menu.
+  const [addAccountOpen, setAddAccountOpen] = useState(false);
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const { user, logout } = useAuth();
@@ -133,7 +138,11 @@ function UserMenu({ collapsed }: { collapsed: boolean }) {
   const displayName = user?.nickname || user?.firstname || user?.username || 'User';
   const initials = displayName.slice(0, 2).toUpperCase();
   const roleName = user?.role_code ? getRoleLabel(t, user.actual_role_code ?? user.role_code) : '';
-  const subtitle = user?.branch_name ? `${roleName} · ${user.branch_name}` : roleName;
+  // Where this account works: holding · company · branch, from what the
+  // backend sent (no holding_name = no holding on the label, by its rule).
+  const workplace = workplaceLabel(user);
+  const linksAllowed = canUseUserLinks(user?.actual_role_code ?? user?.role_code);
+  const { data: userLinks = [] } = useMyUserLinks(linksAllowed);
 
   return (
     <>
@@ -161,13 +170,29 @@ function UserMenu({ collapsed }: { collapsed: boolean }) {
           </div>
           <div className="flex-1 text-left min-w-0 gap-1 flex flex-col">
             <div className="text-sm font-medium truncate leading-tight">{displayName}</div>
-            <div className="text-xs leading-tight text-subtle truncate">{subtitle}</div>
+            <div className="text-xs leading-tight text-subtle truncate">{roleName}</div>
+            {workplace && (
+              <div className="text-xs leading-tight text-subtle truncate" data-testid="workplace-label" title={workplace}>{workplace}</div>
+            )}
           </div>
           <ChevronsUpDown size={14} className="opacity-50 shrink-0" />
         </button>
       }
     >
       <div className="py-1">
+        {workplace && (
+          <>
+            <div className="px-3 pt-1 pb-2 text-xs text-subtle whitespace-normal" data-testid="workplace-label-full">{workplace}</div>
+            <MenuSeparator />
+          </>
+        )}
+        {linksAllowed && (
+          <UserLinksMenuSection
+            links={userLinks}
+            onAdd={() => { setOpen(false); setAddAccountOpen(true); }}
+            onManage={() => { setOpen(false); navigate('/admin/settings/profile#linked-accounts'); }}
+          />
+        )}
         <MenuItem
           icon={<Settings size={14} />}
           label={t('settings.title')}
@@ -228,6 +253,7 @@ function UserMenu({ collapsed }: { collapsed: boolean }) {
       </div>
     </PopOver>
     <SystemSignalDialog row={signalDetail} onClose={() => setSignalDetail(null)} />
+    <AddLinkedAccountModal open={addAccountOpen} onClose={() => setAddAccountOpen(false)} />
     </>
   );
 }

@@ -2,11 +2,13 @@ import { useState, useRef, useCallback, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowRightFromLine, Eye, EyeOff, KeyRound, CheckCircle, XCircle, Camera, Upload, User as UserIcon, RotateCcw, RotateCw, Pencil } from 'lucide-react';
+import { ArrowRightFromLine, Eye, EyeOff, KeyRound, CheckCircle, XCircle, AlertTriangle, Camera, Upload, User as UserIcon, RotateCcw, RotateCw, Pencil } from 'lucide-react';
 import { Button, Input, FormErrorMessage, Modal, ImageCropper, Slider, MobileHeader, useSnackbarContext } from 'tsp-form';
 import { EditProfileModal } from './EditProfileModal';
 import { EditNationalIdModal } from './EditNationalIdModal';
 import { MySignatureCard } from './MySignatureCard';
+import { LinkedAccountsCard } from '../components/userLinks/LinkedAccountsCard';
+import { canUseUserLinks } from '../lib/userLinks';
 import type { ImageCropperRef } from 'tsp-form';
 import { useAuth } from '../contexts/AuthContext';
 import { DateTime } from '../components/DateTime';
@@ -162,6 +164,9 @@ function ProfileCard() {
     { label: t('user.role'), value: getRoleLabel(t, profile?.role_code ?? user?.actual_role_code ?? user?.role_code) },
     { label: t('user.branch', { defaultValue: 'Branch' }), value: user?.branch_name ?? profile?.branch_id },
     { label: t('user.company', { defaultValue: 'Company' }), value: user?.company_name ?? profile?.company_id },
+    // Only when the backend sent a holding name for this account — a fund
+    // company's people get null and see no holding (user_link_switch §4.1).
+    ...(user?.holding_name ? [{ label: t('user.holding'), value: user.holding_name }] : []),
     { label: t('user.holdingId'), value: profile?.holding_id ?? user?.holding_id },
   ];
 
@@ -389,6 +394,18 @@ function ChangePasswordForm() {
   // next request 401s and they read it as "the system kicked me / it's broken".
   const [succeeded, setSucceeded] = useState(false);
   const [countdown, setCountdown] = useState(5);
+  // user_link_switch §4.6: changing the password ends every link of this
+  // account. Warn before, report after — only when there are links at all;
+  // an account with none sees this form exactly as before.
+  const { user } = useAuth();
+  const { data: openLinks } = useQuery({
+    queryKey: ['my-user-links', 'open-count'],
+    queryFn: () => apiClient.get<{ link_id: number }[]>('/v_my_user_links?is_open=eq.true&select=link_id'),
+    enabled: canUseUserLinks(user?.actual_role_code ?? user?.role_code),
+    staleTime: 0,
+  });
+  const openLinkCount = openLinks?.length ?? 0;
+  const [linksEnded, setLinksEnded] = useState(0);
 
   const redirectToLogin = useCallback(() => {
     localStorage.removeItem('access_token');
@@ -420,10 +437,11 @@ function ChangePasswordForm() {
   const onSubmit = async (data: ChangePasswordFormData) => {
     setApiError(null);
     try {
-      await apiClient.rpc('user_change_password', {
+      const res = await apiClient.rpc<{ links_ended?: number } | null>('user_change_password', {
         p_current_password: data.currentPassword,
         p_new_password: data.newPassword,
       });
+      setLinksEnded(typeof res?.links_ended === 'number' ? res.links_ended : 0);
       // Success — session is now dead. Show the done state; the countdown effect
       // then walks the user to /login (or they can go now via the button).
       setSucceeded(true);
@@ -465,6 +483,11 @@ function ChangePasswordForm() {
             <div className="alert-description mt-0.5">
               {t('profile.passwordChangedRelogin', { count: countdown })}
             </div>
+            {linksEnded > 0 && (
+              <div className="alert-description mt-1" data-testid="links-ended-note">
+                {t('userLinks.passwordLinksEnded', { count: linksEnded })}
+              </div>
+            )}
           </div>
         </div>
         <div className="flex justify-end">
@@ -555,6 +578,12 @@ function ChangePasswordForm() {
           </div>
         </div>
 
+        {openLinkCount > 0 && (
+          <div className="alert alert-warning mb-4" data-testid="links-will-end-warning">
+            <AlertTriangle size={18} />
+            <div><div className="alert-description">{t('userLinks.passwordLinksWillEnd', { count: openLinkCount })}</div></div>
+          </div>
+        )}
         <div className="flex justify-end">
           <Button type="submit" color="primary" disabled={isSubmitting}>
             {isSubmitting ? t('profile.changingPassword') : t('profile.changePassword')}
@@ -596,6 +625,7 @@ export function UserPage() {
           <div className="self-start flex flex-col gap-6">
             <MySignatureCard />
             <ChangePasswordForm />
+            <LinkedAccountsCard />
           </div>
         </div>
       </div>

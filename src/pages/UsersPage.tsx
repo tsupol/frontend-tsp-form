@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useForm, Controller } from 'react-hook-form';
 import { useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import { DataTable, DataTableColumnHeader, DataTableFooter, Button, Input, Select, PopOver, MenuItem, MenuSeparator, Badge, Modal, Switch, LabeledCheckbox, createSelectColumn, useSnackbarContext, MobileHeader, type ColumnDef, type RowSelectionState, type SortingState } from 'tsp-form';
-import { Plus, MoreHorizontal, Pencil, ShieldCheck, ShieldOff, KeyRound, KeySquare, Trash2, Ban, XCircle, CheckCircle, Eye, EyeOff, Copy, SlidersHorizontal, ArrowRightFromLine, AlertTriangle } from 'lucide-react';
+import { Plus, MoreHorizontal, Link2, Pencil, ShieldCheck, ShieldOff, KeyRound, KeySquare, Trash2, Ban, XCircle, CheckCircle, Eye, EyeOff, Copy, SlidersHorizontal, ArrowRightFromLine, AlertTriangle } from 'lucide-react';
 import { apiClient, ApiError } from '../lib/api';
 import { FormErrorMessage } from 'tsp-form';
 import { getRoleLabel } from '../lib/roleLabel';
@@ -11,6 +11,7 @@ import { translateApiError } from '../lib/apiErrors';
 import { SearchInput } from '../components/SearchInput';
 import { useAuth } from '../contexts/AuthContext';
 import { UserPermissionGrantsModal } from './users/UserPermissionGrantsModal';
+import { UserLinksAdminModal } from './users/UserLinksAdminModal';
 import { canGrantTo as canGrantToShared } from './users/permissionGrants';
 import { ModalErrorBand } from '../components/ModalErrorBand';
 
@@ -141,7 +142,7 @@ function useBranches(companyId: string | null) {
 }
 
 // Row actions menu
-function RowActions({ user, onEdit, onChangeRole, onPasswordManage, onGrants, onToggleActive, onDelete }: { user: VUser; onEdit: (user: VUser) => void; onChangeRole: (user: VUser) => void; onPasswordManage: (user: VUser) => void; onGrants: ((user: VUser) => void) | null; onToggleActive: (user: VUser) => void; onDelete: (user: VUser) => void }) {
+function RowActions({ user, onEdit, onChangeRole, onPasswordManage, onLinks, onGrants, onToggleActive, onDelete }: { user: VUser; onEdit: (user: VUser) => void; onChangeRole: (user: VUser) => void; onPasswordManage: (user: VUser) => void; onLinks: (user: VUser) => void; onGrants: ((user: VUser) => void) | null; onToggleActive: (user: VUser) => void; onDelete: (user: VUser) => void }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
 
@@ -172,6 +173,13 @@ function RowActions({ user, onEdit, onChangeRole, onPasswordManage, onGrants, on
           icon={<KeyRound size={14} />}
           label={t('users.passwordManage')}
           onClick={() => { setOpen(false); onPasswordManage(user); }}
+        />
+        {/* user_link_switch §4.7: beside password management — the backend
+            ties link rights to the right to reset this account's password. */}
+        <MenuItem
+          icon={<Link2 size={14} />}
+          label={t('userLinks.admin.menuItem')}
+          onClick={() => { setOpen(false); onLinks(user); }}
         />
         <MenuItem
           icon={<ShieldCheck size={14} />}
@@ -1352,6 +1360,7 @@ export function UsersPage() {
   const [passwordUser, setPasswordUser] = useState<VUser | null>(null);
   const [changeRoleUser, setChangeRoleUser] = useState<VUser | null>(null);
   const [grantsUser, setGrantsUser] = useState<VUser | null>(null);
+  const [linksUser, setLinksUser] = useState<VUser | null>(null);
   const [bulkAction, setBulkAction] = useState<{ action: 'deactivate' | 'activate'; users: VUser[] } | null>(null);
   const [filterOpen, setFilterOpen] = useState(false);
 
@@ -1480,7 +1489,7 @@ export function UsersPage() {
     {
       id: 'actions',
       header: () => null,
-      cell: ({ row }) => <RowActions user={row.original} onEdit={setEditUser} onChangeRole={setChangeRoleUser} onPasswordManage={setPasswordUser} onGrants={canGrant && canGrantTo(row.original) ? setGrantsUser : null} onToggleActive={setToggleActiveUser} onDelete={setDeleteUser} />,
+      cell: ({ row }) => <RowActions user={row.original} onEdit={setEditUser} onChangeRole={setChangeRoleUser} onPasswordManage={setPasswordUser} onLinks={setLinksUser} onGrants={canGrant && canGrantTo(row.original) ? setGrantsUser : null} onToggleActive={setToggleActiveUser} onDelete={setDeleteUser} />,
       enableSorting: false,
       className: 'w-10',
     },
@@ -1825,6 +1834,7 @@ export function UsersPage() {
                         onEdit={setEditUser}
                         onChangeRole={setChangeRoleUser}
                         onPasswordManage={setPasswordUser}
+                        onLinks={setLinksUser}
                         onGrants={canGrant && canGrantTo(user) ? setGrantsUser : null}
                         onToggleActive={setToggleActiveUser}
                         onDelete={setDeleteUser}
@@ -1854,6 +1864,7 @@ export function UsersPage() {
       <PasswordModal user={passwordUser} open={!!passwordUser} onClose={() => setPasswordUser(null)} />
       <ChangeRoleModal user={changeRoleUser} open={!!changeRoleUser} onClose={() => setChangeRoleUser(null)} />
       <UserPermissionGrantsModal user={grantsUser} open={!!grantsUser} onClose={() => setGrantsUser(null)} />
+      <UserLinksAdminModal user={linksUser} open={!!linksUser} onClose={() => setLinksUser(null)} />
       <BulkActionModal
         action={bulkAction?.action ?? 'deactivate'}
         users={bulkAction?.users ?? []}

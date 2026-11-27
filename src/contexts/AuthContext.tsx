@@ -70,6 +70,12 @@ interface AuthContextType {
   login: (username: string, password: string) => Promise<LoginResult>;
   logout: () => Promise<void>;
   switchHolding: (holdingId: number) => Promise<void>;
+  /**
+   * Become a linked account (user_link_switch §5.1). Resolves only on success,
+   * after which the page is already being reloaded to the start page; throws
+   * the ApiError on failure with the current account left untouched.
+   */
+  switchUser: (targetUserId: number) => Promise<void>;
   refreshUser: () => Promise<void>;
 }
 
@@ -119,7 +125,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const hasHandledAuthError = useRef(false);
   const isLoginInProgress = useRef(false);
   const suppressAuthRedirect = useRef(false);
+  const isSwitchingUser = useRef(false);
   const refreshTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // refresh() re-stores the org block; a session that predates holding_name
+  // gets it on its next refresh (≤ 60 min), so pick it up without a reload.
+  const syncStoredOrgNames = useCallback(() => {
+    setUser(prev => prev ? { ...prev, holding_name: authService.getStoredHoldingName() } : prev);
+  }, []);
 
   // Schedule a background token refresh before expiry
   const scheduleRefresh = useCallback(() => {
@@ -136,6 +149,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     refreshTimerRef.current = setTimeout(async () => {
       try {
         await authService.refresh();
+        syncStoredOrgNames();
         console.log('[Auth] Background token refresh succeeded');
         scheduleRefresh(); // Schedule next refresh with new expiry
       } catch {
@@ -150,8 +164,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // Handle auth errors from API - clear session and redirect to login
   const handleAuthError = useCallback((details: { code: string; message: string }) => {
-    // Don't redirect during login or init — let the caller's catch block handle it
-    if (isLoginInProgress.current || suppressAuthRedirect.current) return;
+    // Don't redirect during login or init — let the caller's catch block handle it.
+    // During a user switch a request still carrying the old (now revoked)
+    // token must not wipe the new account's tokens before the reload lands.
+    if (isLoginInProgress.current || suppressAuthRedirect.current || isSwitchingUser.current) return;
 
     // Prevent multiple redirects
     if (hasHandledAuthError.current) return;
@@ -174,8 +190,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     setAuthErrorHandler(handleAuthError);
     setTokenRefresher(async () => {
+      // Mid-switch the old token is already dead; the new one is stored and
+      // the page is reloading — refreshing now would only race it.
+      if (isSwitchingUser.current) return false;
       try {
         await authService.refresh();
+        syncStoredOrgNames();
         scheduleRefresh(); // Reschedule background timer with new expiry
         return true;
       } catch {
@@ -186,7 +206,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setAuthErrorHandler(null);
       setTokenRefresher(null);
     };
-  }, [handleAuthError, scheduleRefresh]);
+  }, [handleAuthError, scheduleRefresh, syncStoredOrgNames]);
 
   // Cleanup refresh timer on unmount
   useEffect(() => {
@@ -276,6 +296,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // Carry org names from login response
       userInfo.branch_name = response.branch_name;
       userInfo.company_name = response.company_name;
+      userInfo.holding_name = response.holding_name ?? null;
 
       setUser(userInfo);
       setNeedsHoldingSelect(holdingNeeded);
@@ -344,12 +365,35 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           is_company_warehouse: authService.getIsCompanyWarehouse(),
           branch_name: authService.getStoredBranchName() ?? prev.branch_name,
           company_name: authService.getStoredCompanyName() ?? prev.company_name,
+          holding_name: authService.getStoredHoldingName(),
         }
       : prev);
     setNeedsHoldingSelect(false);
     scheduleRefresh();
     await fetchCapabilities();
   }, [scheduleRefresh, fetchCapabilities]);
+
+  const switchUser = useCallback(async (targetUserId: number) => {
+    isSwitchingUser.current = true;
+    let result;
+    try {
+      result = await authService.switchUser(targetUserId);
+    } catch (err) {
+      // Nothing was cleared — the current account keeps working.
+      isSwitchingUser.current = false;
+      throw err;
+    }
+    // Success = logout of the old account + login of the new one. No request
+    // in between (the old token is revoked); a full reload drops the query
+    // cache, in-memory stores and the websocket, which re-checks the token
+    // when it reconnects. Same landing page as login; an account that must
+    // change its password lands where that is done.
+    if (refreshTimerRef.current) {
+      clearTimeout(refreshTimerRef.current);
+      refreshTimerRef.current = null;
+    }
+    window.location.replace(result.must_change_password ? '/admin/settings/profile' : '/admin');
+  }, []);
 
   // A viewer role is the admin role for every visibility check in the app
   // (UI_FEEDBACK/2026-11-01_IMPLEMENT_company_viewer_role_1551.md asks for
@@ -384,6 +428,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         login,
         logout,
         switchHolding,
+        switchUser,
         refreshUser,
       }}
     >

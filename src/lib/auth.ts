@@ -14,6 +14,12 @@ export interface BranchContext {
   branch_name?: string | null;
   company_name?: string | null;
   /**
+   * IMPLEMENT 2026-11-27 user_link_switch: the holding's name, or null when the
+   * backend says this account must not see it (a fund company's people). The
+   * screen never decides that itself — no stored value = no holding on the label.
+   */
+  holding_name?: string | null;
+  /**
    * `FINANCIER` = a fund company. Its branches cannot take cash and have no
    * day-close step (mig 1300), so screens need this to know which affordances
    * to leave out.
@@ -74,6 +80,8 @@ export interface UserInfo {
   branch_id: number | null;
   branch_name: string | null;
   company_name: string | null;
+  /** Null = not shown (absent from storage, or the backend sent null). */
+  holding_name: string | null;
   branch_type: BranchType | null;
   db_role: string | null;
   company_type: string | null;
@@ -98,16 +106,30 @@ export interface LoginResponse {
   role_code: string;
   branch_name: string | null;
   company_name: string | null;
+  /** Absent on a backend before 2026-11-27; null = not shown. */
+  holding_name?: string | null;
   branch_type: BranchType | null;
   db_role: string | null;
   company_type: string | null;
   skips_day_close: boolean | null;
   is_company_warehouse: boolean | null;
+  must_change_password?: boolean;
   access_token: string;
   token_type: string;
   expires_at: string;
   refresh_token: string;
   refresh_expires_at: string;
+}
+
+/**
+ * `user_switch` answers with the same keys as `login`, plus who it switched
+ * from. The account it lands on is `out_user_id`.
+ */
+export interface UserSwitchResponse extends LoginResponse {
+  out_user_id: number;
+  company_id: number | null;
+  branch_id: number | null;
+  switched_from_user_id: number;
 }
 
 export interface HoldingOption {
@@ -212,6 +234,7 @@ export const authService = {
       branch_id: p.branch_id,
       branch_name: this.getStoredBranchName(),
       company_name: this.getStoredCompanyName(),
+      holding_name: this.getStoredHoldingName(),
       branch_type: this.getBranchType(),
       db_role: this.getDbRole(),
       company_type: this.getCompanyType(),
@@ -245,6 +268,7 @@ export const authService = {
     put('db_role', ctx.db_role);
     put('branch_name', ctx.branch_name);
     put('company_name', ctx.company_name);
+    put('holding_name', ctx.holding_name);
     put('company_type', ctx.company_type);
     put(
       'is_company_warehouse',
@@ -293,6 +317,11 @@ export const authService = {
     return localStorage.getItem('company_name');
   },
 
+  /** Null for a session from before the key existed — the label then just leaves the holding out. */
+  getStoredHoldingName(): string | null {
+    return localStorage.getItem('holding_name');
+  },
+
   clearTokens(): void {
     localStorage.removeItem('access_token');
     localStorage.removeItem('refresh_token');
@@ -303,6 +332,7 @@ export const authService = {
     localStorage.removeItem('db_role');
     localStorage.removeItem('branch_name');
     localStorage.removeItem('company_name');
+    localStorage.removeItem('holding_name');
     localStorage.removeItem('company_type');
     localStorage.removeItem('skips_day_close');
     localStorage.removeItem('is_company_warehouse');
@@ -412,6 +442,24 @@ export const authService = {
     const expiresAt = this.getRefreshExpiresAt();
     if (!expiresAt) return true;
     return new Date() >= expiresAt;
+  },
+
+  /**
+   * Become a linked account (IMPLEMENT 2026-11-27 user_link_switch §5.1).
+   * Nothing is cleared until the backend says yes: on an error the current
+   * account is untouched and still works. On success the old session is
+   * already closed server-side, so the old tokens go and the new ones are
+   * stored at once — the caller then reloads the whole page.
+   */
+  async switchUser(targetUserId: number): Promise<UserSwitchResponse> {
+    const result = await apiClient.rpc<UserSwitchResponse>('user_switch', {
+      p_target_user_id: targetUserId,
+      p_user_agent: navigator.userAgent,
+    });
+    this.clearTokens();
+    this.storeTokens(result);
+    this.storeBranchContext(result);
+    return result;
   },
 
   async listHoldingsForContext(): Promise<{ holdings: HoldingOption[] }> {
