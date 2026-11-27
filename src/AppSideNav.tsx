@@ -80,6 +80,7 @@ import { useTheme } from './contexts/ThemeContext';
 import { useNavGuard } from './contexts/NavGuardContext';
 import { UserLinksMenuSection } from './components/userLinks/UserLinksMenuSection';
 import { SwitchUserConfirmModal } from './components/userLinks/SwitchUserConfirmModal';
+import { UserAvatar } from './components/UserAvatar';
 import { canUseUserLinks, useMyUserLinks, workplaceLabel, type MyUserLink } from './lib/userLinks';
 import { isLocalDev } from './lib/devEnv';
 import { useNavCounts, NAV_COUNT_CAP } from './hooks/useNavCounts';
@@ -136,7 +137,6 @@ function UserMenu({ collapsed }: { collapsed: boolean }) {
   };
 
   const displayName = user?.nickname || user?.firstname || user?.username || 'User';
-  const initials = displayName.slice(0, 2).toUpperCase();
   const roleName = user?.role_code ? getRoleLabel(t, user.actual_role_code ?? user.role_code) : '';
   // Where this account works: holding · company · branch, from what the
   // backend sent (no holding_name = no holding on the label, by its rule).
@@ -165,9 +165,8 @@ function UserMenu({ collapsed }: { collapsed: boolean }) {
           className={clsx('flex items-center gap-3 py-2.5 transition-all text-item-fg hover:bg-item-hover-bg w-full cursor-pointer', collapsed ? 'px-1.5' : 'px-3')}
           onClick={() => setOpen(!open)}
         >
-          <div className="w-9 h-9 rounded-full bg-primary flex items-center justify-center text-primary-contrast text-sm font-semibold shrink-0">
-            <span style={{ transform: 'translateY(var(--text-shift-y, 0px))' }}>{initials}</span>
-          </div>
+          {/* Coloured by user id: two user accounts of one person share a name. */}
+          <UserAvatar userId={user?.user_id} name={displayName} size={36} />
           <div className="flex-1 text-left min-w-0 gap-1 flex flex-col">
             <div className="text-sm font-medium truncate leading-tight">{displayName}</div>
             <div className="text-xs leading-tight text-subtle truncate">{roleName}</div>
@@ -194,9 +193,11 @@ function UserMenu({ collapsed }: { collapsed: boolean }) {
         />
         {/* The rest of the settings pages. Below 1024px (iPad) the settings page's own
             menu is hidden, so this is the only way in. Profile = the ตั้งค่า row above;
-            appearance = the theme row below. */}
+            appearance = the theme row below; linked accounts = the switch section's row. */}
         {settingsItems
-          .filter((it) => it.path !== '/admin/settings/profile' && it.path !== '/admin/settings/appearance')
+          // linked accounts = the item under the switch rows above.
+          .filter((it) => it.path !== '/admin/settings/profile' && it.path !== '/admin/settings/appearance'
+            && !(linksAllowed && it.path === '/admin/settings/linked-accounts'))
           .map(({ path, labelKey, icon: Icon }) => (
             <MenuItem
               key={path}

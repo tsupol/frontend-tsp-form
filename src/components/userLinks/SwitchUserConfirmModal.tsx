@@ -12,11 +12,14 @@ import { ModalErrorBand } from '../ModalErrorBand';
 import { getRoleLabel } from '../../lib/roleLabel';
 import { type MyUserLink } from '../../lib/userLinks';
 import { useSwitchUser } from './useSwitchUser';
+import { UserAvatar } from '../UserAvatar';
 
-function Side({ caption, username, detail, accent }: { caption: string; username: string; detail: string; accent?: boolean }) {
+function Side({ caption, userId, username, detail, accent }: { caption: string; userId: number | null | undefined; username: string; detail: string; accent?: boolean }) {
   return (
     <div className={`flex-1 min-w-0 rounded-md border px-3 py-2 ${accent ? 'bg-primary-soft border-primary' : 'bg-surface border-line'}`}>
-      <div className={`text-xs ${accent ? 'text-primary-fg' : 'text-subtle'}`}>{caption}</div>
+      <div className={`flex items-center gap-1.5 text-xs ${accent ? 'text-primary-fg' : 'text-subtle'}`}>
+        <UserAvatar userId={userId} name={null} size={10} />{caption}
+      </div>
       <div className={`text-sm font-medium break-all ${accent ? 'text-primary-fg' : ''}`}>{username}</div>
       {detail && <div className="text-xs text-subtle">{detail}</div>}
     </div>
@@ -56,9 +59,9 @@ export function SwitchUserConfirmModal({ target: targetProp, onClose }: {
       </div>
       <div className="modal-content min-w-0">
         <div className="flex items-center gap-2 min-w-0">
-          <Side caption={t('userLinks.confirmNow')} username={user?.username ?? ''} detail={nowDetail} />
+          <Side caption={t('userLinks.confirmNow')} userId={user?.user_id} username={user?.username ?? ''} detail={nowDetail} />
           <ArrowRight size={18} className="text-subtle shrink-0" />
-          <Side caption={t('userLinks.confirmWillBe')} username={target?.username ?? ''} detail={toDetail} accent />
+          <Side caption={t('userLinks.confirmWillBe')} userId={target?.user_id} username={target?.username ?? ''} detail={toDetail} accent />
         </div>
         <p className="text-sm text-subtle mt-3">{t('userLinks.confirmHint', { username: target?.username ?? '' })}</p>
       </div>

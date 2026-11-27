@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { MenuItem, MenuSeparator } from 'tsp-form';
-import { ArrowLeftRight, Users } from 'lucide-react';
+import { Users } from 'lucide-react';
+import { UserAvatar } from '../UserAvatar';
 import { getRoleLabel } from '../../lib/roleLabel';
 import { type MyUserLink } from '../../lib/userLinks';
 
@@ -34,7 +35,8 @@ export function UserLinksMenuSection({ links, onPick, onManage }: {
               <MenuItem
                 key={row.link_id}
                 data-testid="user-link-switch-row"
-                icon={<ArrowLeftRight size={14} />}
+                // The account's avatar colour — the one its user button takes after the switch.
+                icon={<UserAvatar userId={row.user_id} name={null} size={14} />}
                 onClick={() => onPick(row)}
                 label={
                   // .menu-item is nowrap; these lines wrap inside a width that
