@@ -3,6 +3,8 @@
 // different — after a switch the avatar visibly changes (Ton 11-27). Theme
 // colours only, each with its contrast text.
 
+import { UserRound } from 'lucide-react';
+
 const PALETTE = [
   'bg-primary text-primary-contrast',
   'bg-secondary text-secondary-contrast',
@@ -21,7 +23,7 @@ export function userInitials(name: string | null | undefined): string {
 
 export function UserAvatar({ userId, name, size = 36, className = '' }: {
   userId: number | null | undefined;
-  /** null = the colour alone (a linked account's row: its own display name is not known here). */
+  /** null = a person glyph instead of initials (a linked account's row: its display name is not known here). */
   name: string | null | undefined;
   /** px; 36 on the user button, ~20 inside a menu row. */
   size?: number;
@@ -33,7 +35,9 @@ export function UserAvatar({ userId, name, size = 36, className = '' }: {
       style={{ width: size, height: size, fontSize: Math.round(size * 0.38) }}
       aria-hidden="true"
     >
-      {name !== null && <span style={{ transform: 'translateY(var(--text-shift-y, 0px))' }}>{userInitials(name)}</span>}
+      {name === null
+        ? <UserRound size={Math.round(size * 0.58)} strokeWidth={2.25} />
+        : <span style={{ transform: 'translateY(var(--text-shift-y, 0px))' }}>{userInitials(name)}</span>}
     </div>
   );
 }

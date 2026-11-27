@@ -18,7 +18,7 @@ function Side({ caption, userId, username, detail, accent }: { caption: string; 
   return (
     <div className={`flex-1 min-w-0 rounded-md border px-3 py-2 ${accent ? 'bg-primary-soft border-primary' : 'bg-surface border-line'}`}>
       <div className={`flex items-center gap-1.5 text-xs ${accent ? 'text-primary-fg' : 'text-subtle'}`}>
-        <UserAvatar userId={userId} name={null} size={10} />{caption}
+        <UserAvatar userId={userId} name={null} size={18} />{caption}
       </div>
       <div className={`text-sm font-medium break-all ${accent ? 'text-primary-fg' : ''}`}>{username}</div>
       {detail && <div className="text-xs text-subtle">{detail}</div>}

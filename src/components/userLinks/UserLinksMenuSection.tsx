@@ -2,7 +2,6 @@ import { useTranslation } from 'react-i18next';
 import { MenuItem, MenuSeparator } from 'tsp-form';
 import { Users } from 'lucide-react';
 import { UserAvatar } from '../UserAvatar';
-import { getRoleLabel } from '../../lib/roleLabel';
 import { type MyUserLink } from '../../lib/userLinks';
 
 /**
@@ -15,6 +14,11 @@ import { type MyUserLink } from '../../lib/userLinks';
  * SwitchUserConfirmModal, which says where the switch lands (Ton 11-27).
  * Shown for read-only viewers too; not rendered for SYSTEM_DEV (host decides).
  */
+/** Keep both ends of a long username — the end is usually what differs (…_a1 / …_a2). */
+function shortUsername(u: string, max = 16): string {
+  return u.length <= max ? u : `${u.slice(0, max - 7)}…${u.slice(-6)}`;
+}
+
 export function UserLinksMenuSection({ links, onPick, onManage }: {
   links: MyUserLink[];
   onPick: (row: MyUserLink) => void;
@@ -29,21 +33,24 @@ export function UserLinksMenuSection({ links, onPick, onManage }: {
         <>
           <div className="px-3 pt-2 pb-1 text-xs text-subtler">{t('userLinks.switchTitle')}</div>
           {switchable.map((row) => {
-            const detail = [getRoleLabel(t, row.role_code), row.branch_name || row.company_name || row.holding_name]
-              .filter(Boolean).join(' · ');
+            // The shop (else the company) is what tells two accounts apart at a glance.
+            const where = row.branch_name || row.company_name || row.holding_name;
             return (
               <MenuItem
                 key={row.link_id}
                 data-testid="user-link-switch-row"
-                // The account's avatar colour — the one its user button takes after the switch.
-                icon={<UserAvatar userId={row.user_id} name={null} size={14} />}
                 onClick={() => onPick(row)}
                 label={
-                  // .menu-item is nowrap; these lines wrap inside a width that
-                  // fits the side-nav menu, so the full username always shows.
-                  <span className="flex flex-col max-w-[8.5rem] whitespace-normal wrap-anywhere">
-                    <span className="leading-snug">{row.username}</span>
-                    {detail && <span className="text-xs text-subtle leading-snug">{detail}</span>}
+                  // Avatar in the account's colour — the one its user button takes
+                  // after the switch. The label has no min-width, so the text
+                  // column gets a width of its own for … to work (role and the
+                  // full names are in the confirm window).
+                  <span className="flex items-center gap-2.5">
+                    <UserAvatar userId={row.user_id} name={null} size={28} />
+                    <span className="flex flex-col w-[7.75rem] min-w-0">
+                      <span className="truncate font-medium leading-snug">{shortUsername(row.username)}</span>
+                      {where && <span className="truncate text-xs text-subtle leading-snug">{where}</span>}
+                    </span>
                   </span>
                 }
               />
