@@ -9,6 +9,7 @@
 //    types still call misc-go direct?" greppable
 import type { UploadedImage, ResizeOptions } from 'tsp-form';
 import { resizeToVariants } from 'tsp-form';
+import { tabAccessToken } from './tabAccount';
 
 const BE_MEDIA_URL =
   (import.meta.env.VITE_BE_MEDIA_URL as string | undefined) ??
@@ -50,8 +51,9 @@ export class BeMediaError extends Error {
   }
 }
 
+/** Throws (nothing sent) when another tab changed the browser's user account. */
 function token(): string | null {
-  return localStorage.getItem('access_token');
+  return tabAccessToken();
 }
 
 async function call<T>(path: string, init: RequestInit): Promise<T> {

@@ -1,4 +1,5 @@
 import { apiClient } from './api';
+import { getTabUserId, tokenUserId } from './tabAccount';
 
 // mig 1193: login/refresh/switch_holding/my_capabilities return the branch's
 // type so the UI can pick the menu set (DEAL_PARTNER → shop menu). Null when
@@ -186,20 +187,43 @@ export const authService = {
     return result;
   },
 
-  async refresh(): Promise<RefreshResponse> {
-    const refreshToken = this.getRefreshToken();
-    if (!refreshToken) {
+  /**
+   * Every tab of the browser shares one refresh token, and each refresh
+   * replaces it. Two tabs refreshing at once both get an answer, but only the
+   * one stored last on the backend stays valid — whichever tab wrote the other
+   * one into storage then logs every tab out at the next refresh (measured on
+   * DEV 2026-11-27). So one tab refreshes at a time (Web Locks), and a tab that
+   * finds the token already replaced while it waited uses that instead.
+   */
+  async refresh(): Promise<void> {
+    const seen = this.getRefreshToken();
+    if (!seen) {
       throw new Error('No refresh token available');
     }
 
-    const result = await apiClient.rpc<RefreshResponse>('refresh', {
-      p_refresh_token: refreshToken,
-      p_user_agent: navigator.userAgent,
-    }, false);
+    const run = async () => {
+      const refreshToken = this.getRefreshToken();
+      if (!refreshToken) throw new Error('No refresh token available');
+      if (refreshToken !== seen) return; // another tab refreshed while this one waited
+      // The stored tokens are another account's (switched in another tab):
+      // they are not this tab's to refresh.
+      const mine = getTabUserId();
+      if (mine !== null && tokenUserId(this.getAccessToken()) !== mine) return;
 
-    this.storeTokens(result);
-    this.storeBranchContext(result);
-    return result;
+      const result = await apiClient.rpc<RefreshResponse>('refresh', {
+        p_refresh_token: refreshToken,
+        p_user_agent: navigator.userAgent,
+      }, false);
+
+      this.storeTokens(result);
+      this.storeBranchContext(result);
+    };
+
+    if (typeof navigator !== 'undefined' && navigator.locks) {
+      await navigator.locks.request('nnf-auth-refresh', run);
+    } else {
+      await run();
+    }
   },
 
   async logout(): Promise<void> {
@@ -327,6 +351,11 @@ export const authService = {
     localStorage.removeItem('refresh_token');
     localStorage.removeItem('expires_at');
     localStorage.removeItem('refresh_expires_at');
+    this.clearSessionState();
+  },
+
+  /** Everything a session leaves in storage except the tokens themselves. */
+  clearSessionState(): void {
     localStorage.removeItem('selected_holding_id');
     localStorage.removeItem('branch_type');
     localStorage.removeItem('db_role');
@@ -457,7 +486,10 @@ export const authService = {
       p_target_user_id: targetUserId,
       p_user_agent: navigator.userAgent,
     });
-    this.clearTokens();
+    // The tokens are written over, never removed first: other tabs see one
+    // change of access_token from the old account to the new one. A removal in
+    // between would read to them as a logout and send them to the login page.
+    this.clearSessionState();
     this.storeTokens(result);
     this.storeBranchContext(result);
     return result;

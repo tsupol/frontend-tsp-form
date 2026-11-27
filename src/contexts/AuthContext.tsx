@@ -6,6 +6,7 @@ import { apiClient, setAuthErrorHandler, setTokenRefresher, setReadOnlyViewer } 
 import { queryClient } from '../lib/queryClient';
 import type { BranchType, UserInfo } from '../lib/auth';
 import { USER_SWITCH_NOTICE_KEY } from '../lib/userLinks';
+import { setTabUserId, getTabUserId, setAccountMismatchHandler, tokenUserId } from '../lib/tabAccount';
 
 interface LoginResult {
   needsHoldingSelect: boolean;
@@ -78,9 +79,26 @@ interface AuthContextType {
    */
   switchUser: (targetUserId: number) => Promise<void>;
   refreshUser: () => Promise<void>;
+  /**
+   * Another tab of this browser switched user account or logged in as someone
+   * else. This tab's screen is the old account's and sends nothing more; it is
+   * being reloaded as the new account (AccountChangedModal covers the screen
+   * meanwhile, and stays if a leave-page guard holds the reload).
+   */
+  accountChangedElsewhere: boolean;
+  /** Load the start page as whoever this browser is signed in as now. */
+  reloadAsCurrentAccount: () => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
+
+/** The stored token belongs to another account than the one this tab loaded. */
+function otherAccountStored(): boolean {
+  const mine = getTabUserId();
+  if (mine === null) return false;
+  const stored = tokenUserId(authService.getAccessToken());
+  return stored !== null && stored !== mine;
+}
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<UserInfo | null>(null);
@@ -128,6 +146,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const suppressAuthRedirect = useRef(false);
   const isSwitchingUser = useRef(false);
   const refreshTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [accountChangedElsewhere, setAccountChangedElsewhere] = useState(false);
+  // Assigned below; read by callbacks declared before it.
+  const onAccountChangedRef = useRef<() => void>(() => {});
 
   // refresh() re-stores the org block; a session that predates holding_name
   // gets it on its next refresh (≤ 60 min), so pick it up without a reload.
@@ -155,6 +176,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         scheduleRefresh(); // Schedule next refresh with new expiry
       } catch {
         console.error('[Auth] Background token refresh failed');
+        // The stored tokens are another account's now (switched in another
+        // tab): they are not this tab's to clear.
+        if (otherAccountStored()) { onAccountChangedRef.current(); return; }
         // Session is no longer valid — clear and redirect
         authService.clearTokens();
         setUser(null);
@@ -172,6 +196,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     // Prevent multiple redirects
     if (hasHandledAuthError.current) return;
+    // Clearing here would log out the tab that holds the new account.
+    if (otherAccountStored()) { onAccountChangedRef.current(); return; }
     hasHandledAuthError.current = true;
 
     console.error('[Auth] Session error:', details.code, details.message);
@@ -412,6 +438,65 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     window.location.replace(result.must_change_password ? '/admin/settings/profile' : '/admin');
   }, []);
 
+  // ── Another tab changed the browser's user account ─────────────────────────
+  // UI_FEEDBACK/2026-11-27_IMPLEMENT_user_switch_other_tabs.md. The account is
+  // `user_id` inside the stored token: a refresh of the same account (every
+  // ~55 min) changes the token but not the account, and must not reload.
+  useEffect(() => { setTabUserId(user?.user_id ?? null); }, [user?.user_id]);
+
+  const reloadAsCurrentAccount = useCallback(() => {
+    window.location.replace('/admin');
+  }, []);
+
+  const checkStoredAccount = useCallback(() => {
+    if (isSwitchingUser.current || isLoginInProgress.current) return;
+    const mine = getTabUserId();
+    if (mine === null) return; // login page: nothing loaded to protect
+    if (!authService.getAccessToken()) {
+      // Logged out in another tab.
+      if (refreshTimerRef.current) clearTimeout(refreshTimerRef.current);
+      window.location.replace('/login');
+      return;
+    }
+    if (otherAccountStored()) onAccountChangedRef.current();
+  }, []);
+
+  onAccountChangedRef.current = () => {
+    if (isSwitchingUser.current) return; // this tab's own switch, already reloading
+    if (refreshTimerRef.current) {
+      clearTimeout(refreshTimerRef.current);
+      refreshTimerRef.current = null;
+    }
+    setAccountChangedElsewhere(true);
+    reloadAsCurrentAccount();
+  };
+
+  useEffect(() => {
+    // A request this tab tries with the other account's token is refused
+    // before it is sent (tabAccount.ts) and lands here too.
+    setAccountMismatchHandler(() => onAccountChangedRef.current());
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const onStorage = (e: StorageEvent) => {
+      // key null = storage cleared. Settle first: a burst of writes
+      // (logout, login) arrives as several events.
+      if (e.key !== 'access_token' && e.key !== null) return;
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(checkStoredAccount, 300);
+    };
+    // A tab left in the background may have been asleep when the event came.
+    const onVisible = () => { if (document.visibilityState === 'visible') checkStoredAccount(); };
+    window.addEventListener('storage', onStorage);
+    window.addEventListener('focus', checkStoredAccount);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      setAccountMismatchHandler(null);
+      if (timer) clearTimeout(timer);
+      window.removeEventListener('storage', onStorage);
+      window.removeEventListener('focus', checkStoredAccount);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [checkStoredAccount]);
+
   // A viewer role is the admin role for every visibility check in the app
   // (UI_FEEDBACK/2026-11-01_IMPLEMENT_company_viewer_role_1551.md asks for
   // exactly that: "menus and pages = COMPANY_ADMIN in every respect"), so the
@@ -447,6 +532,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         switchHolding,
         switchUser,
         refreshUser,
+        accountChangedElsewhere,
+        reloadAsCurrentAccount,
       }}
     >
       {children}

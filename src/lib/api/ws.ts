@@ -4,6 +4,8 @@
 // same socket; chat/slip-review/approvals all share it. Polling stays as a
 // safety net per the doc's §10.7.
 
+import { tabAccessToken } from '../tabAccount';
+
 const WS_URL = 'wss://ws.czynet.dev/ws/v1';
 const RECONNECT_DELAYS_MS = [1000, 2000, 4000, 8000, 16000, 30000];
 const PONG_TIMEOUT_MS = 10_000;
@@ -116,7 +118,8 @@ class WsClient {
     if (this.ws && (this.ws.readyState === WebSocket.OPEN ||
                     this.ws.readyState === WebSocket.CONNECTING)) return;
 
-    const jwt = localStorage.getItem('access_token');
+    let jwt: string | null;
+    try { jwt = tabAccessToken(); } catch { return; } // another tab changed the user account
     if (!jwt) return;
 
     this.intentionallyClosed = false;

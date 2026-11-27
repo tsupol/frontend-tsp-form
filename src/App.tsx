@@ -137,6 +137,7 @@ import { BranchSignersPage } from './pages/company/BranchSignersPage';
 import { BranchesPage } from './pages/BranchesPage';
 import { SettingsLayout } from './pages/settings/SettingsLayout';
 import { UserSwitchBanner } from './components/userLinks/UserSwitchBanner';
+import { AccountChangedModal } from './components/userLinks/AccountChangedModal';
 import { LinkedAccountsPage } from './pages/settings/LinkedAccountsPage';
 import { MySignaturePage } from './pages/settings/MySignaturePage';
 import { HoldingsPage } from './pages/settings/HoldingsPage';
@@ -224,6 +225,8 @@ function AdminLayout({ children }: { children: ReactNode }) {
       {/* Approval notices stay on screen until opened or closed — same
           fixed-position, every-admin-route reasoning as the dock. */}
       <ApprovalNotices />
+      {/* Another tab changed this browser's user account (other_tabs work order). */}
+      <AccountChangedModal />
     </div>
   );
 }

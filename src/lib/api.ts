@@ -1,5 +1,6 @@
 import { config } from '../config/config';
 import { rewritePartnerViewPath } from './partnerViews';
+import { tabAccessToken } from './tabAccount';
 
 const API_BASE_URL = config.apiUrl;
 
@@ -261,7 +262,8 @@ export class ApiClient {
     };
 
     if (includeAuth) {
-      const token = localStorage.getItem('access_token');
+      // Throws (nothing sent) when another tab changed the browser's user account.
+      const token = tabAccessToken();
       if (token) {
         headers['Authorization'] = `Bearer ${token}`;
       }

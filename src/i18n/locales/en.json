@@ -10342,6 +10342,11 @@
     "holding": "Holding"
   },
   "userLinks": {
+    "otherTab": {
+      "title": "This browser is now signed in as another user account",
+      "body": "Another tab switched user accounts or signed in as someone else. This page still shows the previous account, so nothing more can be saved from it.",
+      "reload": "Open as the current account"
+    },
     "switchTitle": "Switch user account",
     "switching": "Switching…",
     "addAccount": "Add user account",
