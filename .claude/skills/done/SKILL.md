@@ -19,6 +19,7 @@ Stage 5–6 of the loop:
 - Delete the draft, the shipped lines' test logs, and review screenshots — all scaffolding.
 - If any shipped DONE claims behavior DB will verify live, deploy first (`just deploy`, then confirm https://nnfui.czynet.dev serves the fresh main-*.js hash).
 - End with the copy-paste block: one `UI_FEEDBACK/<filename>.md` path per line for every doc shipped, nothing else in the block.
+- Then tell Ohm on LINE — step 7 of the workflow doc: draft the message, show Ton recipient + text, send only on his yes, read it back.
 
 ## Always
 

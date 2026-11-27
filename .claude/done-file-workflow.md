@@ -34,6 +34,25 @@ propose first, get a yes, then file.
    block — one `UI_FEEDBACK/<filename>.md` path per line for every doc just
    shipped, nothing else in the block — so Ton can paste it straight into the
    chat with DB to say "read these".
+7. **Tell Ohm on LINE** (Ton 2026-11-27 — the end-of-day pattern). The full
+   order on "ส่ง BE" is: commit → deploy (confirm the live main-*.js) → ship the
+   DONE → this message. Send it to the 1:1 chat "OHM . NARAPAT" (the chat his
+   work orders come from) with the `line` MCP. Show Ton the recipient and the
+   full text and wait for a yes every time; after sending, read the chat back
+   to check it arrived as text.
+
+   ```
+   deployed (main-<hash>.js)
+   #<Ohm's number> <short Thai title> ✅
+   #<Ohm's number> <short Thai title> ✅
+   UI_FEEDBACK/<the DONE file>.md
+   มี <N> เรื่องขอ BE ดูท้ายไฟล์ ("ต้องให้ BE ทำ / ตอบ")
+   ```
+
+   - Number each line with the # Ohm gave that work order in the chat that day.
+   - A work order dropped from the DONE gets no ✅ line here either.
+   - The last line only when the file asks BE for something.
+   - With only the raw CLI: `chats send <mid> --text "…" --content-type NONE --no-legy-encrypted`.
 
 If work predates its test log (an old page needing a retroactive DONE), run a
 real verification round-trip *now* and write that — never recall or assume a
