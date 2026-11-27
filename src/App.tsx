@@ -265,9 +265,33 @@ function DashboardOrShopHome() {
   return <DashboardPage />;
 }
 
+/** After a user-account switch, index.html shows the boot splash through the
+ *  reload; it fades once the new account has loaded (min 400 ms on screen, so it
+ *  does not blink). */
+function useDismissSwitchSplash(ready: boolean) {
+  useEffect(() => {
+    if (!ready) return;
+    const root = document.documentElement;
+    const boot = document.getElementById('enroll-boot');
+    if (!root.classList.contains('switch-booting') || !boot) return;
+    const started = (window as unknown as { __enrollBootAt?: number }).__enrollBootAt ?? Date.now();
+    const id = setTimeout(() => {
+      boot.classList.add('is-done');
+      const done = () => { boot.remove(); root.classList.remove('enroll-booting', 'switch-booting'); };
+      boot.addEventListener('transitionend', done, { once: true });
+      setTimeout(done, 500); // reduced motion / background tab
+    }, Math.max(0, 400 - (Date.now() - started)));
+    return () => clearTimeout(id);
+  }, [ready]);
+}
+
 function App() {
   const { t } = useTranslation();
   const { isLoading, needsHoldingSelect, isAuthenticated } = useAuth();
+  useDismissSwitchSplash(!isLoading);
+  // index.html painted the theme background on <html> before the stylesheet
+  // existed; from here the theme's own CSS owns it (a later theme change must win).
+  useEffect(() => { document.documentElement.style.backgroundColor = ''; }, []);
 
   if (isLoading) {
     return (

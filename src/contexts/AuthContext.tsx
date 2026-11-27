@@ -406,6 +406,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         from_username: fromUsernameRef.current,
         to_user_id: result.out_user_id,
       }));
+      // index.html shows the boot splash through this one reload, not the white page.
+      sessionStorage.setItem('userSwitch.splash', '1');
     } catch { /* ignore */ }
     window.location.replace(result.must_change_password ? '/admin/settings/profile' : '/admin');
   }, []);
