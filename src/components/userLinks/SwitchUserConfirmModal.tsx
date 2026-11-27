@@ -14,14 +14,24 @@ import { type MyUserLink } from '../../lib/userLinks';
 import { useSwitchUser } from './useSwitchUser';
 import { UserAvatar } from '../UserAvatar';
 
-function Side({ caption, userId, username, detail, accent }: { caption: string; userId: number | null | undefined; username: string; detail: string; accent?: boolean }) {
+/** One side of the switch: the avatar as the user button shows it, then who. */
+function Side({ caption, userId, avatarName, username, detail, accent }: {
+  caption: string;
+  userId: number | null | undefined;
+  /** Initials source; null = person glyph (a linked account's name is not known here). */
+  avatarName: string | null;
+  username: string;
+  detail: string;
+  accent?: boolean;
+}) {
   return (
-    <div className={`flex-1 min-w-0 rounded-md border px-3 py-2 ${accent ? 'bg-primary-soft border-primary' : 'bg-surface border-line'}`}>
-      <div className={`flex items-center gap-1.5 text-xs ${accent ? 'text-primary-fg' : 'text-subtle'}`}>
-        <UserAvatar userId={userId} name={null} size={18} />{caption}
+    <div className={`flex-1 min-w-0 flex items-center gap-2.5 rounded-md border px-3 py-2.5 ${accent ? 'bg-primary-soft border-primary' : 'bg-surface border-line'}`}>
+      <UserAvatar userId={userId} name={avatarName} size={36} />
+      <div className="min-w-0">
+        <div className={`text-xs ${accent ? 'text-primary-fg' : 'text-subtle'}`}>{caption}</div>
+        <div className={`text-sm font-medium break-all leading-snug ${accent ? 'text-primary-fg' : ''}`}>{username}</div>
+        {detail && <div className="text-xs text-subtle">{detail}</div>}
       </div>
-      <div className={`text-sm font-medium break-all ${accent ? 'text-primary-fg' : ''}`}>{username}</div>
-      {detail && <div className="text-xs text-subtle">{detail}</div>}
     </div>
   );
 }
@@ -52,16 +62,17 @@ export function SwitchUserConfirmModal({ target: targetProp, onClose }: {
     : '';
 
   return (
-    <Modal open={open} onClose={handleClose} maxWidth="30rem" width="100%" ariaLabel={t('userLinks.confirmTitle')}>
+    <Modal open={open} onClose={handleClose} maxWidth="38rem" width="100%" ariaLabel={t('userLinks.confirmTitle')}>
       <div className="modal-header">
         <h2 className="modal-title">{t('userLinks.confirmTitle')}</h2>
         <button type="button" className="modal-close-btn" onClick={handleClose}>&times;</button>
       </div>
       <div className="modal-content min-w-0">
-        <div className="flex items-center gap-2 min-w-0">
-          <Side caption={t('userLinks.confirmNow')} userId={user?.user_id} username={user?.username ?? ''} detail={nowDetail} />
-          <ArrowRight size={18} className="text-subtle shrink-0" />
-          <Side caption={t('userLinks.confirmWillBe')} userId={target?.user_id} username={target?.username ?? ''} detail={toDetail} accent />
+        {/* Side by side; stacked (arrow pointing down) on a narrow screen. */}
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2 min-w-0">
+          <Side caption={t('userLinks.confirmNow')} userId={user?.user_id} avatarName={user?.nickname || user?.firstname || user?.username || null} username={user?.username ?? ''} detail={nowDetail} />
+          <ArrowRight size={18} className="text-subtle shrink-0 self-center rotate-90 sm:rotate-0" />
+          <Side caption={t('userLinks.confirmWillBe')} userId={target?.user_id} avatarName={null} username={target?.username ?? ''} detail={toDetail} accent />
         </div>
         <p className="text-sm text-subtle mt-3">{t('userLinks.confirmHint', { username: target?.username ?? '' })}</p>
       </div>
