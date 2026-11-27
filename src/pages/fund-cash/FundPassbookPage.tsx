@@ -225,7 +225,10 @@ export function FundPassbookPage() {
   };
 
   /** Only a transfer of a fund document can be moved to another account. */
-  const canFixLine = (l: FundPassbookLine) => canFixAccount && l.source === 'FUND_BILL' && l.payment_id != null;
+  // A transfer's rows are undone by cancelling the transfer, never moved to
+  // another account (BILL_NOT_REVERSIBLE reason account_transfer_document, §3.4).
+  const canFixLine = (l: FundPassbookLine) =>
+    canFixAccount && l.source === 'FUND_BILL' && l.payment_id != null && l.item_kind !== 'ACCOUNT_TRANSFER';
   const renderFix = (l: FundPassbookLine) => canFixLine(l) ? (
     <Tooltip content={t('fundPassbook.setAccount.title')}>
       <Button variant="ghost" size="sm" startIcon={<ArrowLeftRight size={14} />} onClick={() => setFixLine(l)} aria-label={t('fundPassbook.setAccount.title')} />

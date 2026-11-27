@@ -33,7 +33,11 @@ export type FundBillPurpose =
   | 'COMMISSION_EXTRA'
   /** The monthly fee statement (UI_SUMMARY/172) — undone from the fee screen,
    *  never by the general credit note. */
-  | 'MONTHLY_FEE';
+  | 'MONTHLY_FEE'
+  /** "ใบโยกเงินระหว่างบัญชี" — a receiving account's balance moved into the
+   *  paying account. Its money figures are 0 by design; `transfer_amount` is
+   *  the figure. Undone by fn_fund_account_transfer_reverse only. */
+  | 'ACCOUNT_TRANSFER';
 
 /** Whose money a line is — decides which of the two books it moves. */
 export type FundOwnerType = 'HOLDING' | 'COMPANY';
@@ -118,6 +122,25 @@ export interface FundBill {
   /** A credit note exists — the document itself stays PAID with its amounts. */
   is_reversed: boolean;
   credit_note_code: string | null;
+  /** A move between the fund's own accounts (the move and its cancellation).
+   *  The flag, not the purpose, says so (work order 2026-11-27 §3.3). */
+  is_internal_transfer?: boolean;
+  /** The amount moved — the row's figure; the net/bank figures are 0. */
+  transfer_amount?: number | null;
+  transfer_from_account_id?: number | null;
+  transfer_from_account_name?: string | null;
+  transfer_to_account_id?: number | null;
+  transfer_to_account_name?: string | null;
+}
+
+/** The screen's own label for a transfer document (§3.3): moved · cancelled ·
+ *  the cancellation itself. Null for any other document. */
+export function transferStatus(
+  bill: Pick<FundBill, 'is_internal_transfer' | 'bill_type' | 'is_reversed'>,
+): { key: 'moved' | 'cancelled' | 'cancellation'; color: 'success' | 'default' | 'warning' } | null {
+  if (!bill.is_internal_transfer) return null;
+  if (bill.bill_type === 'CREDIT_NOTE') return { key: 'cancellation', color: 'warning' };
+  return bill.is_reversed ? { key: 'cancelled', color: 'default' } : { key: 'moved', color: 'success' };
 }
 
 export interface FundBillLine {

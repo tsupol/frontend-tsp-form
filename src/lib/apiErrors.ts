@@ -76,6 +76,11 @@ export function prepareErrorParams(
     // backend's; we only add the thousands separator.
     params.balance = fmtCurrency(params.balance);
   }
+  // Fund account transfer (work order 2026-11-27 fund_receive_pay_accounts):
+  // the system's figure is named in the "type it again" sentence.
+  if (typeof params.system_balance === 'number') params.system_balance = fmtCurrency(params.system_balance);
+  // FUND_ACCOUNT_HAS_BRANCH_ACCOUNTS names the accounts; the sentence says how many.
+  if (Array.isArray(params.branch_account_ids)) params.branch_account_count = params.branch_account_ids.length;
   // mig 1452 slip early payoff: the blocked-payoff reasons name the figures the
   // staff must act on (overpaid by, cap, minimum slip …). Same formatting rule.
   for (const k of ['excess', 'max_slip', 'implied_discount', 'max_amount', 'over_by', 'min_slip',
@@ -194,6 +199,14 @@ export function translateApiError(err: unknown, t: TranslateFn): string {
   // would short-circuit better candidates below.
   const messageKey = err.messageKey && err.messageKey !== 'unexpected' ? err.messageKey : undefined;
   const codeLower = err.code ? err.code.toLowerCase() : undefined;
+  // One code, several causes: when the backend names the cause in
+  // `params.reason`, a `<key>_<reason>` sentence (reason lowercased) wins over
+  // the code's general one, e.g. `partner.validation.source_account_invalid_not_pay_account`.
+  const reason = typeof err.messageParams?.reason === 'string' ? err.messageParams.reason.toLowerCase() : undefined;
+  if (reason) {
+    const byReason = tryKey(messageKey && `${messageKey}_${reason}`) || tryKey(codeLower && `${codeLower}_${reason}`);
+    if (byReason) return byReason;
+  }
   // `<key>_basic` is an optional leaner phrasing used when the full string's
   // facts are missing. Backend now always ships them, EXCEPT when the conflicting
   // row vanishes mid-request (race) and only {type, value} arrive — this keeps

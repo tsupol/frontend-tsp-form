@@ -31,6 +31,7 @@ import {
   fundBillStatusColor,
   type FundBillStatus,
   fundBillShownTotal,
+  transferStatus,
 } from './fundBillTypes';
 import type { FundBillCandidateBranch } from './useFundBills';
 import { useMyPermissions } from '../../hooks/useMyPermissions';
@@ -372,21 +373,34 @@ export function FundBillsPage() {
                         <div className="flex items-center gap-2">
                           <FileText size={14} className="text-subtle shrink-0" />
                           <span className="font-medium text-sm truncate">{r.bill_code}</span>
-                          <Badge color={fundBillStatusColor(r.status)} size="sm">
-                            {statusLabel(r.status)}
-                          </Badge>
-                          {/* A reversed document keeps its status and amounts —
-                           *  this flag is the only thing that says it was undone. */}
-                          {r.is_reversed && (
-                            <Badge color="warning" size="sm">{t('fundBill.reversedShort')}</Badge>
+                          {transferStatus(r) ? (
+                            // A transfer: its own label, never the document status "ชำระครบ".
+                            <Badge color={transferStatus(r)!.color} size="sm">
+                              {t(`fundTransfer.status_${transferStatus(r)!.key}`)}
+                            </Badge>
+                          ) : (
+                            <>
+                              <Badge color={fundBillStatusColor(r.status)} size="sm">
+                                {statusLabel(r.status)}
+                              </Badge>
+                              {/* A reversed document keeps its status and amounts —
+                               *  this flag is the only thing that says it was undone. */}
+                              {r.is_reversed && (
+                                <Badge color="warning" size="sm">{t('fundBill.reversedShort')}</Badge>
+                              )}
+                            </>
                           )}
                           <span className="flex-1" />
                           <span className="text-sm tabular-nums font-medium shrink-0">
-                            {fmtCurrency(r.returned_net !== 0 ? r.net_after_returns : fundBillShownTotal(r))}
+                            {r.is_internal_transfer
+                              ? fmtCurrency(r.transfer_amount ?? 0)
+                              : fmtCurrency(r.returned_net !== 0 ? r.net_after_returns : fundBillShownTotal(r))}
                           </span>
                         </div>
                         <div className="text-sm mt-0.5 truncate">
-                          {r.branch_name ?? r.company_name ?? '—'}
+                          {r.is_internal_transfer
+                            ? `${r.transfer_from_account_name ?? '—'} → ${r.transfer_to_account_name ?? '—'}`
+                            : r.branch_name ?? r.company_name ?? '—'}
                         </div>
                         <div className="flex items-center gap-2 mt-0.5 text-xs text-subtle">
                           <span className="truncate flex-1 min-w-0">

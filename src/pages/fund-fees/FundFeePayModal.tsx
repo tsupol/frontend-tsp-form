@@ -26,6 +26,8 @@ import { FundPaymentEvidence } from '../fund-bills/FundPaymentEvidence';
 import { DateTime } from '../../components/DateTime';
 import { fmtCurrency, formatDateTime, makeDatePickerFormat, parseLocalDate, toLocalDateStr } from '../../lib/format';
 import { useFundFeesInvalidate } from './useFundFees';
+import { useFundSourceAccounts } from '../fund-bills/useFundBills';
+import { useAuth } from '../../contexts/AuthContext';
 import { formatFeeMonth, type FeeFundAccount, type FeeOpenRow, type FeePayResult } from './fundFeesTypes';
 
 function parseTypedDate(raw: string): Date | null {
@@ -49,8 +51,15 @@ interface FundFeePayModalProps {
   onClose: () => void;
 }
 
-export function FundFeePayModal({ open, rows: rowsProp, fundAccounts, today, onClose }: FundFeePayModalProps) {
+export function FundFeePayModal({ open, rows: rowsProp, fundAccounts: payablesAccounts, today, onClose }: FundFeePayModalProps) {
   const { t, i18n } = useTranslation();
+  const { user } = useAuth();
+  // fn_fund_payables still lists the receiving accounts (บัญชีรับ) and says
+  // nothing of their type; a fee is paid from a paying account only (work
+  // order 2026-11-27 fund_receive_pay_accounts §3.6), so keep the ones the
+  // shared paying-account list has.
+  const { accounts: payAccounts, isLoading: payLoading } = useFundSourceAccounts(user?.company_id ?? null);
+  const fundAccounts = payLoading ? [] : payablesAccounts.filter(a => payAccounts.some(p => p.id === a.bank_account_id));
   // The page clears its ticks when this closes; keep the last rows through the close animation.
   const lastRows = useRef(rowsProp);
   if (rowsProp.length > 0) lastRows.current = rowsProp;
@@ -89,6 +98,11 @@ export function FundFeePayModal({ open, rows: rowsProp, fundAccounts, today, onC
     // Reset on open only.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
+
+  // The paying-account list may arrive after the window opened.
+  useEffect(() => {
+    if (open && !accountId && defaultAccountId) setAccountId(defaultAccountId);
+  }, [open, accountId, defaultAccountId]);
 
   // The earliest accepted date is the latest month-end among the picked rows.
   const minDate = rows.reduce((m, r) => (r.min_paid_date > m ? r.min_paid_date : m), '');

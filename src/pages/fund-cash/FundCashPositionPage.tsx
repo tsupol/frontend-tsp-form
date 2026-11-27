@@ -19,7 +19,7 @@ import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { PageNav, PageNavPanel, MobileHeader, Badge, Button } from 'tsp-form';
 import {
-  ArrowDownCircle, ArrowRightFromLine, ArrowUpCircle, ChevronRight, Landmark, Receipt, Target,
+  ArrowDownCircle, ArrowRightFromLine, ArrowRightLeft, ArrowUpCircle, ChevronRight, Landmark, Receipt, Target,
 } from 'lucide-react';
 import { DateTime } from '../../components/DateTime';
 import { BankAccountLine } from '../../components/BankAccountLine';
@@ -34,10 +34,19 @@ import { FundCashTargetModal } from './FundCashTargetModal';
 import { useFundPosition } from '../fund-fees/useFundFees';
 import { FundCashOwedSummary } from '../fund-fees/FundCashOwedSummary';
 import { FundSmsBalanceCard } from './FundSmsBalanceCard';
-import { useCashTargetLog, useFundCashPosition } from './useFundCash';
+import { useCashTargetLog, useFundCashPosition, type FundCashPosition } from './useFundCash';
+import { FundTransferModal } from './FundTransferModal';
+import { roleName, useFundAccountRoleRefs, useFundAccountRoles, type FundAccountRole } from './fundTransfer';
+
+type CashRow = FundCashPosition['accounts'][number];
+interface CashSection {
+  key: string;
+  header: { role: FundAccountRole | null; title: string; total: number | null; branchCount: number } | null;
+  rows: CashRow[];
+}
 
 export function FundCashPositionPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { user } = useAuth();
   const { hasPermission } = useMyPermissions();
   const companyId = user?.company_id ?? null;
@@ -49,11 +58,13 @@ export function FundCashPositionPage() {
 
   const [targetOpen, setTargetOpen] = useState(false);
   const [movement, setMovement] = useState<FundMovementPurpose | null>(null);
+  const [transferOpen, setTransferOpen] = useState(false);
 
   const canSetTarget = hasPermission('FUND.CASH_TARGET_MANAGE');
   const canTopUp = hasPermission('FUND.TOPUP');
   const canWithdraw = hasPermission('FUND.WITHDRAW');
   const canSpend = hasPermission('FUND.EXPENSE');
+  const canTransfer = hasPermission('PARTNER.PAYOUT_APPROVE');
 
   // The bank by its code, from the bank list. The key is the backend's own and
   // turns into "KBANK:…" once codes are filled in (BE response 10-30), so it is
@@ -69,6 +80,39 @@ export function FundCashPositionPage() {
   // same source as the balance sheet, so the two never disagree.
   const { position: fundPos } = useFundPosition(companyId);
   const topup = fundPos?.topup ?? null;
+
+  // Rows grouped by type. The groups and their totals are the backend's; an
+  // account's type comes from the account list, since the rows here include
+  // the zero-balance accounts that fn_fund_position leaves out.
+  const roles = useFundAccountRoles(companyId);
+  const roleRefs = useFundAccountRoleRefs();
+  const groups = fundPos?.cash.groups ?? null;
+  const roleOf = (id: number | null) => roles.find(r => r.id === id)?.fund_account_role ?? null;
+  const sections: CashSection[] = (() => {
+    const rows = position?.accounts ?? [];
+    if (!groups) return [{ key: 'all', header: null, rows }];
+    const out: CashSection[] = groups.map(g => ({
+      key: g.fund_account_role ?? 'none',
+      header: {
+        role: g.fund_account_role,
+        title: g.fund_account_role
+          ? roleName(roleRefs, g.fund_account_role, i18n.language) ?? g.name_th ?? g.fund_account_role
+          : t('fundTransfer.noType'),
+        total: g.total,
+        branchCount: g.branch_account_count,
+      },
+      rows: rows.filter(a => roleOf(a.bank_account_id) === g.fund_account_role),
+    }));
+    // An account with no type and no money has no group; it is still listed.
+    const placed = new Set(out.flatMap(sec => sec.rows.map(a => a.bank_account_id)));
+    const rest = rows.filter(a => !placed.has(a.bank_account_id));
+    if (rest.length > 0) {
+      const none = out.find(sec => sec.key === 'none');
+      if (none) none.rows.push(...rest);
+      else out.push({ key: 'none', header: { role: null, title: t('fundTransfer.noType'), total: null, branchCount: 0 }, rows: rest });
+    }
+    return out;
+  })();
 
   const actions = (
     <>
@@ -225,7 +269,12 @@ export function FundCashPositionPage() {
                       </div>
                     )}
 
-                    {/* Each account opens its own passbook. */}
+                    {/* Each account opens its own passbook, grouped by type —
+                     *  บัญชีรับ (where the shop QR money lands) then บัญชีจ่าย
+                     *  (work order 2026-11-27 fund_receive_pay_accounts §3.5). The
+                     *  group totals are fn_fund_position's own; the rows are every
+                     *  account, a zero one included, with its type read from the
+                     *  account list. */}
                     <div className="rounded-lg border border-line overflow-hidden">
                       <div className="px-4 py-2 bg-surface text-sm font-medium flex items-center gap-2">
                         <Landmark size={14} className="text-subtle" />
@@ -240,30 +289,54 @@ export function FundCashPositionPage() {
                             </Link>
                           )}
                         </div>
-                      ) : position.accounts.map(a => (
-                        <Link
-                          key={a.bank_account_id}
-                          to={`/admin/fund-passbook?account=${encodeURIComponent(a.account_key)}`}
-                          // A closed account is listed only while it still holds money (mig 1540) — faded, flagged.
-                          className={`px-4 py-3 border-t border-line flex items-center gap-3 hover:bg-surface-hover transition-colors ${a.is_active === false ? 'opacity-60' : ''}`}
-                        >
-                          {/* all of them are the fund's own accounts — no "where" */}
-                          <BankAccountLine
-                            className="flex-1"
-                            showWhere={false}
-                            account={{ ...a, ...bankOf(a) }}
-                            badges={<>
-                              {a.is_default && <Badge color="primary" size="sm">{t('fundAccount.usual')}</Badge>}
-                              {a.is_active === false && <Badge color="danger" size="sm">{t('common.inactive')}</Badge>}
-                            </>}
-                            detail={<>
-                              {t('fundCash.lineCount', { count: a.line_count })}
-                              {a.last_date && <> · <DateTime value={a.last_date} showTime={false} /></>}
-                            </>}
-                          />
-                          <span className="text-base font-semibold tabular-nums shrink-0">{fmtCurrency(a.balance)}</span>
-                          <ChevronRight size={16} className="text-subtler shrink-0" />
-                        </Link>
+                      ) : sections.map(sec => (
+                        <div key={sec.key}>
+                          {sec.header && (
+                            <div className="px-4 py-2 border-t border-line bg-surface-soft flex items-center gap-2 flex-wrap">
+                              <span className="text-sm font-medium">{sec.header.title}</span>
+                              {sec.header.branchCount > 0 && (
+                                <span className="text-xs text-subtle">{t('fundTransfer.fromBranches', { count: sec.header.branchCount })}</span>
+                              )}
+                              <span className="flex-1" />
+                              {sec.header.role === 'RECEIVE' && canTransfer && (
+                                <Button size="sm" variant="outline" startIcon={<ArrowRightLeft />} onClick={() => setTransferOpen(true)}>
+                                  {t('fundTransfer.open')}
+                                </Button>
+                              )}
+                              {sec.header.total != null && (
+                                <span className="text-sm font-semibold tabular-nums">{fmtCurrency(sec.header.total)}</span>
+                              )}
+                            </div>
+                          )}
+                          {sec.rows.length === 0 && sec.header && (
+                            <div className="px-4 py-2.5 border-t border-line text-xs text-subtle">{t('fundTransfer.groupEmpty')}</div>
+                          )}
+                          {sec.rows.map(a => (
+                            <Link
+                              key={a.bank_account_id}
+                              to={`/admin/fund-passbook?account=${encodeURIComponent(a.account_key)}`}
+                              // A closed account is listed only while it still holds money (mig 1540) — faded, flagged.
+                              className={`px-4 py-3 border-t border-line flex items-center gap-3 hover:bg-surface-hover transition-colors ${a.is_active === false ? 'opacity-60' : ''}`}
+                            >
+                              {/* all of them are the fund's own accounts — no "where" */}
+                              <BankAccountLine
+                                className="flex-1"
+                                showWhere={false}
+                                account={{ ...a, ...bankOf(a) }}
+                                badges={<>
+                                  {a.is_default && <Badge color="primary" size="sm">{t('fundAccount.usual')}</Badge>}
+                                  {a.is_active === false && <Badge color="danger" size="sm">{t('common.inactive')}</Badge>}
+                                </>}
+                                detail={<>
+                                  {t('fundCash.lineCount', { count: a.line_count })}
+                                  {a.last_date && <> · <DateTime value={a.last_date} showTime={false} /></>}
+                                </>}
+                              />
+                              <span className="text-base font-semibold tabular-nums shrink-0">{fmtCurrency(a.balance)}</span>
+                              <ChevronRight size={16} className="text-subtler shrink-0" />
+                            </Link>
+                          ))}
+                        </div>
                       ))}
                     </div>
 
@@ -321,6 +394,7 @@ export function FundCashPositionPage() {
             current={position?.fund_cash_target ?? null}
             onClose={() => setTargetOpen(false)}
           />
+          <FundTransferModal open={transferOpen} companyId={companyId} onClose={() => setTransferOpen(false)} />
           <FundMovementModal
             open={movement != null}
             purpose={movement ?? 'CAPITAL_IN'}

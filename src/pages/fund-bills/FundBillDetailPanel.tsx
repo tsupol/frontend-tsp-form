@@ -54,8 +54,7 @@ import {
   type FundBillLine,
   type FundBillPayment,
   type FundBillStatus,
-  fundBillShownTotal,
-} from './fundBillTypes';
+  fundBillShownTotal, transferStatus } from './fundBillTypes';
 import { FundBillPayModal } from './FundBillPayModal';
 import { FundBillVoidModal } from './FundBillVoidModal';
 import { FundBillIssueModal } from './FundBillIssueModal';
@@ -68,6 +67,7 @@ import { FundClawbackCollectModal } from '../fund-clawback/FundClawbackCollectMo
 import { FundPaymentSetDestModal, type FundPaymentDestTarget } from '../fund-cash/FundPaymentSetDestModal';
 import { useMyPermissions } from '../../hooks/useMyPermissions';
 import { FundPaymentEvidence } from './FundPaymentEvidence';
+import { FundTransferReverseModal } from './FundTransferReverseModal';
 
 /** Reasons that mean the button has no business being on screen at all. */
 const HIDDEN_REASONS = new Set(['status_not_allowed', 'permission_denied', 'not_in_pool']);
@@ -128,6 +128,7 @@ export function FundBillDetailPanel({ billId, isMobile }: FundBillDetailPanelPro
   const [removeSettlement, setRemoveSettlement] = useState<ContractGroup | null>(null);
   const [removeLine, setRemoveLine] = useState<FundBillLine | null>(null);
   const [collectOpen, setCollectOpen] = useState(false);
+  const [reverseTransferOpen, setReverseTransferOpen] = useState(false);
   // "แก้บัญชีปลายทาง" (mig 1579): a shop transfer whose destination was recorded
   // wrong. Same permission as moving a line between the fund's own accounts.
   const [fixDest, setFixDest] = useState<FundPaymentDestTarget | null>(null);
@@ -142,6 +143,14 @@ export function FundBillDetailPanel({ billId, isMobile }: FundBillDetailPanelPro
     (i18n.language === 'th' && bill?.status_name)
       ? bill.status_name
       : t(`fundBill.status_${code}`, { defaultValue: code });
+
+  /** A move between the fund's own accounts (§3.3): its figure is
+   *  `transfer_amount`, its label the screen's own, its undo its own button. */
+  const isTransfer = !!bill?.is_internal_transfer;
+  const transferState = bill ? transferStatus(bill) : null;
+  const statusBadge = (b: NonNullable<typeof bill>) => transferState
+    ? <Badge color={transferState.color} size="sm">{t(`fundTransfer.status_${transferState.key}`)}</Badge>
+    : <Badge color={fundBillStatusColor(b.status)} size="sm">{statusLabel(b.status)}</Badge>;
 
   /**
    * Split by who the money moves to. The shop's box is every line dealt with
@@ -217,6 +226,9 @@ export function FundBillDetailPanel({ billId, isMobile }: FundBillDetailPanelPro
 
   const footerActions = (actions?.actions ?? [])
     .filter(a => !ROW_ACTIONS.has(a.action_code))
+    // The general credit note never shows on a transfer document; when the
+    // backend's reason says this one can be undone, its own button stands in.
+    .filter(a => !(isTransfer && a.action_code === 'CREDIT_NOTE' && a.blocking_reason !== 'account_transfer_document'))
     .filter(a => purposeAllows(a.action_code))
     .filter(a => a.is_available || !HIDDEN_REASONS.has(a.blocking_reason ?? ''))
     .sort((a, b) => a.sort_order - b.sort_order);
@@ -244,6 +256,13 @@ export function FundBillDetailPanel({ billId, isMobile }: FundBillDetailPanelPro
     // A monthly-fee document is undone from the fee screen ("ยกเลิกการจ่าย"),
     // never by the general credit note — the backend refuses that with
     // BILL_NOT_REVERSIBLE (reason fee_statement_document, UI_SUMMARY/172 §3.5).
+    if (a.action_code === 'CREDIT_NOTE' && a.blocking_reason === 'account_transfer_document') {
+      return (
+        <Button key={a.action_code} size="sm" variant="outline" color="danger" onClick={() => setReverseTransferOpen(true)}>
+          {t('fundTransfer.reverse')}
+        </Button>
+      );
+    }
     const feeElsewhere = a.action_code === 'CREDIT_NOTE' && bill?.bill_purpose === 'MONTHLY_FEE';
     if (feeElsewhere) {
       return (
@@ -347,11 +366,7 @@ export function FundBillDetailPanel({ billId, isMobile }: FundBillDetailPanelPro
         <div className="flex-none flex items-center h-panel-header-h px-4 border-b border-line gap-2">
           <span className="font-medium truncate">{bill?.bill_code ?? ''}</span>
           {bill && <CopyButton value={bill.bill_code} size={14} className="shrink-0" />}
-          {bill && (
-            <Badge color={fundBillStatusColor(bill.status)} size="sm">
-              {statusLabel(bill.status)}
-            </Badge>
-          )}
+          {bill && statusBadge(bill)}
         </div>
       )}
 
@@ -395,9 +410,7 @@ export function FundBillDetailPanel({ billId, isMobile }: FundBillDetailPanelPro
             <div className="@container/hdr rounded-md border border-line overflow-hidden">
               <div className="px-3 py-2.5 bg-surface flex items-center gap-2 flex-wrap">
                 <span className="font-medium">{bill.branch_name ?? bill.company_name ?? '—'}</span>
-                <Badge color={fundBillStatusColor(bill.status)} size="sm">
-                  {statusLabel(bill.status)}
-                </Badge>
+                {statusBadge(bill)}
                 <Badge color="default" size="sm">
                   {i18n.language === 'th' && bill.purpose_name
                     ? bill.purpose_name
@@ -414,7 +427,22 @@ export function FundBillDetailPanel({ billId, isMobile }: FundBillDetailPanelPro
                *  company's money the shop kept, and read as "paid" it looked
                *  like an overpayment. Before payment nothing has moved, so the
                *  document's amount is the figure. */}
-              {moneyMoved ? (
+              {isTransfer ? (
+                // The figures of a transfer are 0 by design (the money only
+                // changed account); what moved, and from where to where, is it.
+                <div className="px-3 py-2.5 border-t border-line flex flex-col gap-1">
+                  <div className="text-xs text-subtle">
+                    {transferState?.key === 'cancellation' ? t('fundTransfer.amountCancelled') : t('fundTransfer.amount')}
+                  </div>
+                  <div className="text-xl font-semibold tabular-nums">{fmtCurrency(bill.transfer_amount ?? 0)}</div>
+                  <div className="text-sm min-w-0 truncate">
+                    {bill.transfer_from_account_name ?? '—'} → {bill.transfer_to_account_name ?? '—'}
+                  </div>
+                  {transferState?.key === 'moved' && (
+                    <div className="text-xs text-subtle">{t('fundTransfer.detailGoTransfer')}</div>
+                  )}
+                </div>
+              ) : moneyMoved ? (
                 <>
                   {/* Three places money sits, read as one strip: equal weight,
                    *  each with its own icon, a thin divider between them. Which
@@ -525,8 +553,9 @@ export function FundBillDetailPanel({ billId, isMobile }: FundBillDetailPanelPro
               </div>
             )}
 
-            {/* The document's lines, grouped by contract. */}
-            {!isCommissionExtra && (
+            {/* The document's lines, grouped by contract. A transfer has one memo
+             *  line and no shop; its header card already says everything. */}
+            {!isCommissionExtra && !isTransfer && (
             <div className="rounded-md border border-line overflow-hidden">
               <div className="px-3 py-2 bg-surface flex items-center gap-2">
                 <Store size={14} className="text-subtle" />
@@ -625,7 +654,7 @@ export function FundBillDetailPanel({ billId, isMobile }: FundBillDetailPanelPro
             {/* The fund company's own share — its commission on the contracts.
              *  It never reaches the shop: it moves from the fund's book to the
              *  company's, which the movement list below shows as one row. */}
-            {companyLines.length > 0 && (
+            {companyLines.length > 0 && !isTransfer && (
               <div className="rounded-md border border-line overflow-hidden">
                 <div className="px-3 py-2 bg-surface flex items-center gap-2">
                   <Building2 size={14} className="text-subtle" />
@@ -763,7 +792,7 @@ export function FundBillDetailPanel({ billId, isMobile }: FundBillDetailPanelPro
                      *  photograph (bank_amount null ⇔ held_by NONE on every row
                      *  on DEV, 2026-10-12). A cancelled row is read-only; the
                      *  backend refuses an attach there. */}
-                    {p.bank_amount != null && (
+                    {p.bank_amount != null && !(isTransfer && p.flow !== 'OUT') && (
                       <div className="mt-2">
                         <FundPaymentEvidence
                           paymentId={p.payment_id}
@@ -892,6 +921,7 @@ export function FundBillDetailPanel({ billId, isMobile }: FundBillDetailPanelPro
         bill={bill}
         onClose={() => setCollectOpen(false)}
       />
+      <FundTransferReverseModal open={reverseTransferOpen} bill={bill} onClose={() => setReverseTransferOpen(false)} />
     </>
   );
 }

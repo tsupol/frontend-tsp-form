@@ -26,6 +26,20 @@ export interface FundCashAccount {
   bank_account_id: number | null;
   /** False = a shop's instalment account — still the fund's money. */
   is_company_account: boolean;
+  /** บัญชีรับ / บัญชีจ่าย (work order 2026-11-27 fund_receive_pay_accounts §3.5). */
+  fund_account_role?: 'RECEIVE' | 'PAY' | null;
+  /** How many branch accounts pay into this one ("รับจาก N สาขา"). */
+  branch_account_count?: number;
+}
+
+/** The accounts added up by type — every type always present, even at 0. */
+export interface FundCashGroup {
+  /** null = accounts with no type that still hold money. */
+  fund_account_role: 'RECEIVE' | 'PAY' | null;
+  name_th: string | null;
+  total: number;
+  accounts: number;
+  branch_account_count: number;
 }
 
 export interface FundCash {
@@ -35,6 +49,8 @@ export interface FundCash {
   accounts: FundCashAccount[] | null;
   accounts_as_of?: string | null;
   accounts_total?: number;
+  /** As of now only; a closed month has no groups. */
+  groups?: FundCashGroup[];
   /** Paid by customers today; the per-account balances catch up tomorrow morning. */
   not_in_accounts_yet?: number | null;
 }
@@ -119,6 +135,36 @@ export interface MonthAvailable {
   captured_at: string | null;
 }
 
+export interface FundTransferRoute {
+  from_account_id: number;
+  from_account_name: string | null;
+  from_bank_code: string | null;
+  to_account_id: number;
+  to_account_name: string | null;
+  to_bank_code: string | null;
+  to_account_number: string | null;
+  /** Net of the cancellations in the same month. */
+  amount: number;
+  docs: number;
+  reversed_docs: number;
+}
+
+export interface FundMonthFlow {
+  /** First day of the month the box speaks of. */
+  month: string;
+  capital_in: number;
+  capital_in_docs: number;
+  capital_out: number;
+  capital_out_docs: number;
+  capital_net: number;
+  transfers: {
+    amount: number;
+    docs: number;
+    reversed_docs: number;
+    routes: FundTransferRoute[];
+  };
+}
+
 export interface FundBalanceSheet {
   mode: 'LIVE' | 'CLOSED';
   month: string | null;
@@ -162,6 +208,10 @@ export interface FundBalanceSheet {
     capital_in: number;
     remainder: number;
   } | null;
+  /** This month's (or the picked month's) money in and out — top-ups from
+   *  outside against moves from a receiving account (work order 2026-11-27
+   *  fund_receive_pay_accounts §3.5). */
+  month_flow?: FundMonthFlow | null;
   months_available: MonthAvailable[];
   months_not_captured: string[] | { month: string }[];
   can_capture_month: boolean;

@@ -25,7 +25,8 @@ import { useBankNames } from '../../hooks/useBankNames';
 import { fmtCurrency } from '../../lib/format';
 import { useFundBalanceSheet, useFundFeesInvalidate } from './useFundFees';
 import { WhoseCashBar } from './FundCashOwedSummary';
-import { formatFeeMonth, monthOf, type FundTopup, type MonthAvailable } from './fundFeesTypes';
+import { formatFeeMonth, monthOf, type FundCashAccount, type FundMonthFlow, type FundTopup, type MonthAvailable } from './fundFeesTypes';
+import { roleName, useFundAccountRoleRefs } from '../fund-cash/fundTransfer';
 
 const NOW = 'now';
 
@@ -121,12 +122,48 @@ export function TopupCard({ topup }: { topup: FundTopup }) {
   );
 }
 
+/** "เงินเข้าออกของเดือน" — a top-up from outside against money moved from a
+ *  receiving account, so the owner can tell the two apart. Every figure is the
+ *  backend's. */
+function MonthFlowBox({ flow }: { flow: FundMonthFlow }) {
+  const { t, i18n } = useTranslation();
+  const tr = flow.transfers;
+  return (
+    <div className="rounded-lg border border-line overflow-hidden">
+      <div className="px-3 py-2 bg-surface border-b border-line">
+        <span className="text-sm font-medium">{t('fundTransfer.monthFlowTitle', { month: formatFeeMonth(flow.month, i18n.language) })}</span>
+      </div>
+      <div className="py-1 flex flex-col">
+        <Line label={t('fundTransfer.capitalInFromOutside', { count: flow.capital_in_docs })} value={flow.capital_in} />
+        <Line label={t('fundTransfer.capitalOut', { count: flow.capital_out_docs })} value={flow.capital_out} />
+        <Line label={t('fundTransfer.capitalNet')} value={flow.capital_net} strong negativeRed />
+        <Line
+          label={t('fundTransfer.movedFromReceive')}
+          value={tr.amount}
+          sub={t('fundTransfer.movedCounts', { docs: tr.docs, reversed: tr.reversed_docs })}
+          to="/admin/fund-bills"
+        />
+        {tr.routes.map(r => (
+          <Line
+            key={`${r.from_account_id}-${r.to_account_id}`}
+            indent
+            label={`${r.from_account_name ?? '—'} → ${r.to_account_name ?? '—'}`}
+            value={r.amount}
+            sub={t('fundTransfer.movedCounts', { docs: r.docs, reversed: r.reversed_docs })}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function FundBalanceSheetPage() {
   const { t, i18n } = useTranslation();
   const { user } = useAuth();
   const companyId = user?.company_id ?? null;
   const invalidate = useFundFeesInvalidate();
   const bankNames = useBankNames();
+  const roleRefs = useFundAccountRoleRefs();
 
   const [monthSel, setMonthSel] = useState<string>(NOW);
   const { sheet, isLoading, error } = useFundBalanceSheet(companyId, monthSel === NOW ? '' : monthSel);
@@ -175,6 +212,15 @@ export function FundBalanceSheetPage() {
       </div>
     );
   };
+
+  // The key is "BANK:number" — its number part stands in when an account has no number of its own.
+  const accountText = (a: FundCashAccount) => (
+    <>
+      {bankNames(a.bank_code).bank_name ?? a.bank_code ?? ''}{' '}
+      {a.account_number ?? a.account_key.split(':')[1] ?? a.account_key}
+      {!a.is_company_account && <> · {t('fundFees.shopInstalmentAccount')}</>}
+    </>
+  );
 
   const feeStateBadge = (state: string) => (
     <Badge size="xs" color={state === 'OPEN' ? 'warning' : state === 'NOT_CAPTURED' ? 'danger' : 'default'}>
@@ -299,26 +345,34 @@ export function FundBalanceSheetPage() {
                         <WhoseCashBar whose={sheet.whose_cash} />
                       </div>
                       {sheet.topup && <TopupCard topup={sheet.topup} />}
+                      {sheet.month_flow && <MonthFlowBox flow={sheet.month_flow} />}
                     </div>
 
                     <div className="grid gap-4 @4xl:grid-cols-3 items-start">
                       {/* What the fund has. */}
                       <Box title={t('fundFees.hasTitle')} total={sheet.has.total} delta={delta(sheet.has.total, prev?.has_total)}>
                         <Line label={t('fundFees.cashInAccounts')} value={sheet.has.cash.total} to="/admin/fund-passbook" negativeRed />
-                        {(sheet.has.cash.accounts ?? []).map(a => (
-                          <Line
-                            key={a.account_key}
-                            indent
-                            label={<>
-                              {/* The key is "BANK:number" — its number part stands in
-                               *  when an account has no number of its own. */}
-                              {bankNames(a.bank_code).bank_name ?? a.bank_code ?? ''}{' '}
-                              {a.account_number ?? a.account_key.split(':')[1] ?? a.account_key}
-                              {!a.is_company_account && <> · {t('fundFees.shopInstalmentAccount')}</>}
-                            </>}
-                            value={a.balance}
-                          />
-                        ))}
+                        {sheet.has.cash.groups
+                          // As of now: the accounts under their type (บัญชีรับ / บัญชีจ่าย), each type's total the backend's.
+                          ? sheet.has.cash.groups.map(g => (
+                              <div key={g.fund_account_role ?? 'none'} className="flex flex-col">
+                                <Line
+                                  indent
+                                  label={<span className="font-medium text-fg">
+                                    {g.fund_account_role
+                                      ? roleName(roleRefs, g.fund_account_role, i18n.language) ?? g.name_th
+                                      : t('fundTransfer.noType')}
+                                  </span>}
+                                  value={g.total}
+                                />
+                                {(sheet.has.cash.accounts ?? [])
+                                  .filter(a => (a.fund_account_role ?? null) === g.fund_account_role)
+                                  .map(a => <Line key={a.account_key} indent label={<span className="pl-3">{accountText(a)}</span>} value={a.balance} />)}
+                              </div>
+                            ))
+                          : (sheet.has.cash.accounts ?? []).map(a => (
+                              <Line key={a.account_key} indent label={accountText(a)} value={a.balance} />
+                            ))}
                         {(sheet.has.cash.not_in_accounts_yet ?? 0) !== 0 && (
                           <Line indent label={t('fundFees.notInAccountsYet')} value={sheet.has.cash.not_in_accounts_yet} />
                         )}

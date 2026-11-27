@@ -112,6 +112,8 @@ export const FUND_BILL_LIST_COLUMNS = [
   'bill_id', 'bill_code', 'status', 'bill_purpose', 'purpose_name', 'bill_date',
   'branch_id', 'branch_name', 'company_name', 'contract_count',
   'net_amount', 'total_from_party', 'returned_net', 'net_after_returns', 'is_reversed',
+  // A transfer document shows what moved, from where to where (§3.3).
+  'bill_type', 'is_internal_transfer', 'transfer_amount', 'transfer_from_account_name', 'transfer_to_account_name',
 ] as const;
 
 /** What the rail gets per row — a slice of `FundBill`, not the whole head. */
@@ -312,12 +314,17 @@ export interface FundSourceAccount {
  * `branch_id=is.null` is the whole point: a shop's instalment account sits in
  * the same company and used to be offered here, and the backend now refuses it
  * (`SOURCE_ACCOUNT_INVALID`, required_level COMPANY).
+ *
+ * `fund_account_role=eq.PAY`: a receiving account (บัญชีรับ — where the shop QR
+ * money lands) never pays a fund document nor takes a top-up; the backend
+ * refuses it with SOURCE_ACCOUNT_INVALID reason not_pay_account (work order
+ * 2026-11-27 fund_receive_pay_accounts §3.6).
  */
 export function useFundSourceAccounts(companyId: number | null) {
   const query = useQuery({
     queryKey: ['fund-bills', 'source-accounts', companyId],
     queryFn: () => apiClient.get<FundSourceAccount[]>(
-      `/v_bank_accounts?company_id=eq.${companyId}&branch_id=is.null&is_active=eq.true&order=is_default.desc,id`,
+      `/v_bank_accounts?company_id=eq.${companyId}&branch_id=is.null&is_active=eq.true&fund_account_role=eq.PAY&order=is_default.desc,id`,
     ),
     enabled: companyId != null,
     staleTime: 60 * 1000,

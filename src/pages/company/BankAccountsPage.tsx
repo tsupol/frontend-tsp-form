@@ -12,7 +12,7 @@
 // so each tab filters on it: unfiltered, a company row would land in the branch
 // list with no branch name.
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
 import { useForm, Controller } from 'react-hook-form';
@@ -20,12 +20,12 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   DataTable, DataTableColumnHeader, DataTableFooter, Button, Input, Select, RadioGroup,
   PopOver, MenuItem, MenuSeparator, Badge, Modal, Switch, MobileHeader, Tooltip,
-  useSnackbarContext, FormErrorMessage,
+  useSnackbarContext, FormErrorMessage, IconText,
   type ColumnDef, type SortingState,
 } from 'tsp-form';
 import {
   Plus, MoreHorizontal, Pencil, ShieldCheck, ShieldOff, Star,
-  XCircle, CheckCircle, ArrowRightFromLine, QrCode, Upload, Trash2, RefreshCw, History,
+  XCircle, CheckCircle, ArrowRightFromLine, QrCode, Upload, Trash2, RefreshCw, History, CornerDownRight,
 } from 'lucide-react';
 import { apiClient, ApiError } from '../../lib/api';
 import { BeMediaError, convertHeicToJpeg, uploadBankAccountQr } from '../../lib/beMedia';
@@ -42,6 +42,10 @@ import { BankLogo } from '../../components/BankLogo';
 import { BankAccountLine } from '../../components/BankAccountLine';
 import { accountNumberText } from '../../lib/bankAccount';
 import { useRefBanks } from '../../components/DealPartnerPayoutAccountField';
+import {
+  FundAccountLinkField, FundAccountNumberModal, useAutoPickFundAccount, useFundAccountOptions,
+} from './FundAccountLink';
+import { roleName, useFundAccountRoleRefs, type FundAccountRole } from '../fund-cash/fundTransfer';
 import { PartnerPayoutAccountsTab } from './PartnerPayoutAccountsTab';
 import { QrUploadPreviewModal } from '../../components/QrUploadPreviewModal';
 import { MerchantRefField, type QrMerchantRefResult } from './MerchantRefField';
@@ -88,6 +92,12 @@ interface BankAccount {
   is_company_account: boolean;
   /** หมายเลขร้านค้า — QR-only accounts; null = not set (mig 1779). */
   merchant_ref?: string | null;
+  has_account_number?: boolean;
+  /** A fund's company account: บัญชีรับ / บัญชีจ่าย; null everywhere else (§3.7). */
+  fund_account_role?: FundAccountRole | null;
+  /** A fund's branch account: the fund account its money counts in (§3.8). */
+  fund_account_id?: number | null;
+  fund_account_name?: string | null;
 }
 
 interface Branch {
@@ -132,9 +142,10 @@ function AccountBankLine({ account, badges, showWhere = false }: {
   badges?: React.ReactNode;
   showWhere?: boolean;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const roleRefs = useFundAccountRoleRefs();
   const qrMissing = account.requires_qr_image && !account.qr_media;
-  return (
+  const line = (
     <BankAccountLine
       account={account}
       showWhere={showWhere}
@@ -145,9 +156,26 @@ function AccountBankLine({ account, badges, showWhere = false }: {
           </Tooltip>
         )}
         {qrMissing && <Badge color="warning" size="sm">{t('bankAccountForm.qrMissing')}</Badge>}
+        {account.fund_account_role && (
+          <Badge color={account.fund_account_role === 'RECEIVE' ? 'info' : 'default'} size="sm">
+            {roleName(roleRefs, account.fund_account_role, i18n.language) ?? account.fund_account_role}
+          </Badge>
+        )}
         {badges}
       </>}
     />
+  );
+  // A fund's branch account: which fund account its money counts in, on a
+  // line of its own under the account (lined up with the text, past the logo).
+  if (account.fund_account_id == null) return line;
+  return (
+    <div className="min-w-0">
+      {line}
+      <IconText startIcon={<CornerDownRight />} className="text-xs mt-1 pl-[38px] min-w-0">
+        <span className="text-subtle">{t('fundAccountLink.paysIntoLabel')}</span>{' '}
+        <span className="text-fg">{account.fund_account_name ?? '—'}</span>
+      </IconText>
+    </div>
   );
 }
 
@@ -160,6 +188,19 @@ interface AccountForm {
   account_name: string;
   is_default: boolean;
   note: string;
+  /** A fund's company account, set at creation only. */
+  fund_account_role: string;
+  /** A fund's branch account: the fund account id, '' while none. */
+  fund_account_id: string;
+}
+
+/** Opening the company-account form from a branch form that has no fund account to point at. */
+interface CompanyPrefill {
+  company_id: number;
+  fund_account_role: FundAccountRole | null;
+  bank_code: string;
+  account_kind: string;
+  account_number: string;
 }
 
 // ── Row Actions ──────────────────────────────────────────────────────────────
@@ -215,8 +256,12 @@ function RowActions({ account, onEdit, onToggle, onSetDefault, onHistory }: {
 
 // ── Create / Edit Modal ──────────────────────────────────────────────────────
 
-function AccountModal({ open, onClose, account, level, branches, companies, canManageQr, onOpenAccount }: {
+function AccountModal({ open, onClose, account, level, branches, companies, canManageQr, onOpenAccount, prefill, nested = false }: {
   open: boolean;
+  /** A company account started from a branch form (§3.8): type, bank and number filled in. */
+  prefill?: CompanyPrefill | null;
+  /** The inner company-account form never opens another one. */
+  nested?: boolean;
   onClose: () => void;
   account: BankAccount | null;
   /** From the done view of a new QR-only account: open it to attach the picture. */
@@ -245,8 +290,17 @@ function AccountModal({ open, onClose, account, level, branches, companies, canM
   const isCompany = isEdit ? !!account?.is_company_account : level === 'company';
   // A company user creates for their own company; only a holding-level user picks.
   const ownCompanyId = user?.company_id ?? null;
+  const { hasPermission } = useMyPermissions();
+  const canCompanyManage = hasPermission('BANK_ACCOUNT.COMPANY_MANAGE');
+  const roleRefs = useFundAccountRoleRefs();
+  const defaultRole = roleRefs.find(r => r.is_default)?.code ?? 'PAY';
+  // The nested company-account form, opened from this branch form.
+  const [companyPrefill, setCompanyPrefill] = useState<CompanyPrefill | null>(null);
+  const [numberOpen, setNumberOpen] = useState(false);
+  // The number is asked about once typed in full — on leaving the field (§3.8).
+  const [committedDigits, setCommittedDigits] = useState('');
 
-  const { register, handleSubmit, reset, control, watch, formState: { errors, isDirty } } = useForm<AccountForm>({
+  const { register, handleSubmit, reset, control, watch, setValue, formState: { errors, isDirty } } = useForm<AccountForm>({
     defaultValues: {
       branch_id: '',
       company_id: '',
@@ -256,6 +310,8 @@ function AccountModal({ open, onClose, account, level, branches, companies, canM
       account_name: '',
       is_default: false,
       note: '',
+      fund_account_role: '',
+      fund_account_id: '',
     },
   });
 
@@ -264,6 +320,8 @@ function AccountModal({ open, onClose, account, level, branches, companies, canM
   // refetch (so QR changes show), which would otherwise clobber in-progress edits.
   const accountRef = useRef(account);
   accountRef.current = account;
+  const prefillRef = useRef(prefill);
+  prefillRef.current = prefill;
   const accountId = account?.id ?? null;
   useEffect(() => {
     if (!open) return;
@@ -278,19 +336,27 @@ function AccountModal({ open, onClose, account, level, branches, companies, canM
         account_name: acc.account_name,
         is_default: acc.is_default,
         note: acc.note ?? '',
+        fund_account_role: acc.fund_account_role ?? '',
+        fund_account_id: acc.fund_account_id != null ? String(acc.fund_account_id) : '',
       });
     } else {
+      const pre = prefillRef.current;
       reset({
         branch_id: '',
-        company_id: ownCompanyId != null ? String(ownCompanyId) : '',
-        bank_code: '',
-        account_kind: 'BANK_ACCOUNT',
-        account_number: '',
+        company_id: pre ? String(pre.company_id) : ownCompanyId != null ? String(ownCompanyId) : '',
+        bank_code: pre?.bank_code ?? '',
+        account_kind: pre?.account_kind ?? 'BANK_ACCOUNT',
+        account_number: pre?.account_number ?? '',
         account_name: '',
         is_default: false,
         note: '',
+        fund_account_role: pre?.fund_account_role ?? '',
+        fund_account_id: '',
       });
     }
+    setCommittedDigits(acc?.account_number ?? '');
+    setCompanyPrefill(null);
+    setNumberOpen(false);
     setErrorMessage('');
     setQrBusy(false);
     setQrSaved(null);
@@ -305,15 +371,24 @@ function AccountModal({ open, onClose, account, level, branches, companies, canM
   const bankCode = watch('bank_code');
   const kindCode = watch('account_kind');
   const numberInput = watch('account_number');
+  const branchIdInput = watch('branch_id');
+  const roleInput = watch('fund_account_role') || defaultRole;
+  const fundAccountId = watch('fund_account_id');
   const bank = banks.find(b => b.code === bankCode) ?? null;
   const kind = kinds.find(k => k.code === kindCode) ?? null;
   // A fund account is never shown to a customer, so it is always a numbered one.
   // An existing numbered branch account may still become QR-only (BE clears the
   // number itself — the one exception to the immutable number); the other way
   // round would need a number, which cannot be added, so a QR-only account stays.
-  const chooseKind = !isCompany && (!isEdit || account?.account_kind === 'BANK_ACCOUNT');
+  // A fund's receiving account may be the shop's QR with no number yet (§3.7),
+  // so a new one chooses its kind like a branch account does.
+  const chooseKind = isCompany
+    ? !isEdit && roleInput === 'RECEIVE'
+    : (!isEdit || account?.account_kind === 'BANK_ACCOUNT');
   const kindOptions = kinds.filter(k => !RETIRING_KINDS.has(k.code));
-  const isQrOnly = kind ? !kind.requires_account_number : false;
+  // A new fund paying account is always a numbered one, whatever kind was left picked.
+  const kindApplies = !isCompany || isEdit || roleInput === 'RECEIVE';
+  const isQrOnly = kindApplies && kind ? !kind.requires_account_number : false;
   const switchingToQr = isEdit && isQrOnly && account?.account_kind !== kindCode;
   // A fund company's account must be a real bank (mig 1553) — PromptPay is for
   // customers paying a branch. Everyone else picks from the whole list.
@@ -330,6 +405,36 @@ function AccountModal({ open, onClose, account, level, branches, companies, canM
   const lengthOff = !!lengthHint && digits.length > 0
     && (digits.length < (bank?.digits_min ?? 0) || digits.length > (bank?.digits_max ?? Infinity));
   const legacyNoBank = isEdit && !account?.bank_code;
+  // Registered up here so its blur can ask about the number; required only
+  // while the field is on screen (a new account that is not QR-only).
+  const numberField = register('account_number', {
+    validate: v => isEdit || isQrOnly || v.replace(/\D/g, '') !== '' || t('common.required'),
+  });
+
+  // "เงินเข้าบัญชีกองทุนใบไหน" — a branch account of a fund (§3.8). The backend
+  // decides whether the field exists and what it offers.
+  const fundAsk = isCompany ? null
+    : isEdit
+      ? (account ? { mode: 'edit' as const, accountId: account.id, kind: kindCode !== account.account_kind ? kindCode : null } : null)
+      : branchIdInput
+        ? {
+            mode: 'create' as const,
+            branchId: Number(branchIdInput),
+            kind: kindCode,
+            bankCode: bankCode || null,
+            number: isQrOnly ? null : committedDigits || null,
+          }
+        : null;
+  const fundOptions = useFundAccountOptions(open ? fundAsk : null);
+  const linkRequired = !!fundOptions.answer?.link_required;
+  const setFundAccountId = useCallback(
+    (v: string) => setValue('fund_account_id', v, { shouldDirty: isEdit }),
+    [setValue, isEdit],
+  );
+  useAutoPickFundAccount(isEdit && !canCompanyManage ? null : fundOptions.answer, fundAccountId, setFundAccountId);
+  const linkMissing = linkRequired && !fundAccountId;
+  const linkChanged = isEdit && linkRequired && !!fundAccountId
+    && fundAccountId !== (account?.fund_account_id != null ? String(account.fund_account_id) : '');
 
   const forceClose = () => { setConfirmClose(false); onClose(); };
   const handleClose = () => {
@@ -462,12 +567,20 @@ function AccountModal({ open, onClose, account, level, branches, companies, canM
     // sent alongside is the list's own (BE writes it from the code anyway once
     // its change lands). No dashed number is sent — BE builds it from the bank.
     const chosenBank = banks.find(b => b.code === data.bank_code) ?? null;
-    const kindToSend = isCompany ? 'BANK_ACCOUNT' : data.account_kind;
-    const qrOnly = !isCompany && isQrOnly;
+    const roleToSend = data.fund_account_role || defaultRole;
+    const kindToSend = isCompany && roleToSend !== 'RECEIVE' ? 'BANK_ACCOUNT' : data.account_kind;
+    const qrOnly = (!isCompany || roleToSend === 'RECEIVE') && isQrOnly;
     const start = Date.now();
     try {
       let newId: number | null = null;
       if (isEdit) {
+        // A changed link goes first and on its own call (BANK_ACCOUNT.COMPANY_MANAGE, §3.8).
+        if (linkChanged && canCompanyManage) {
+          await apiClient.rpc('fn_bank_account_fund_account_set', {
+            p_account_id: account!.id,
+            p_fund_account_id: Number(data.fund_account_id),
+          });
+        }
         // Only a bank actually picked is sent: an old account with no code keeps
         // what it has until someone chooses its bank here.
         const bankChanged = !!chosenBank && chosenBank.code !== account!.bank_code;
@@ -491,10 +604,11 @@ function AccountModal({ open, onClose, account, level, branches, companies, canM
           p_bank_name: chosenBank?.name_th ?? '',
           p_bank_code: data.bank_code,
           p_account_kind: kindToSend,
-          p_account_number: digits,
+          p_account_number: qrOnly ? null : digits,
           p_account_name: data.account_name,
           p_is_default: data.is_default,
           p_note: data.note || null,
+          p_fund_account_role: roleToSend,
         });
         newId = res?.id ?? null;
       } else {
@@ -509,6 +623,8 @@ function AccountModal({ open, onClose, account, level, branches, companies, canM
           p_is_default: data.is_default,
           p_note: data.note || null,
           p_created_by: user.user_id,
+          // Only a fund's branch account names one; anywhere else the field does not exist.
+          ...(linkRequired ? { p_fund_account_id: Number(data.fund_account_id) } : {}),
         });
         newId = res?.id ?? null;
       }
@@ -609,6 +725,40 @@ function AccountModal({ open, onClose, account, level, branches, companies, canM
                 <FormErrorMessage error={errors.company_id} />
               </div>
             )}
+            {isCompany && !isEdit && (
+              <div className="flex flex-col gap-1.5">
+                <label className="form-label">{t('fundAccountRole.label')}</label>
+                <Controller
+                  name="fund_account_role"
+                  control={control}
+                  render={({ field }) => (
+                    <RadioGroup
+                      name="fund-account-role"
+                      value={field.value || defaultRole}
+                      onChange={(v) => field.onChange(v as string)}
+                      className="flex flex-col gap-2"
+                      options={roleRefs.map(r => ({
+                        value: r.code,
+                        label: (
+                          <span className="min-w-0">
+                            <span className="text-sm">{roleName(roleRefs, r.code, i18n.language)}</span>
+                            <span className="block text-xs text-subtler">{t(`fundAccountRole.hint_${r.code}`)}</span>
+                          </span>
+                        ),
+                      }))}
+                    />
+                  )}
+                />
+                <p className="text-xs text-subtle">{t('fundAccountRole.createOnly')}</p>
+              </div>
+            )}
+            {isCompany && isEdit && account?.fund_account_role && (
+              <div className="flex flex-col">
+                <label className="form-label">{t('fundAccountRole.label')}</label>
+                <div className="text-sm">{roleName(roleRefs, account.fund_account_role, i18n.language)}</div>
+                <p className="text-xs text-subtle mt-1.5">{t('fundAccountRole.createOnlyEdit')}</p>
+              </div>
+            )}
             {!isEdit && !isCompany && (
               <div className="flex flex-col">
                 <label className="form-label">{t('settings.bankAccounts.branch')}</label>
@@ -701,9 +851,8 @@ function AccountModal({ open, onClose, account, level, branches, companies, canM
               <div className="flex flex-col">
                 <label className="form-label">{t('settings.bankAccounts.accountNumber')}</label>
                 <Input
-                  {...register('account_number', {
-                    validate: v => v.replace(/\D/g, '') !== '' || t('common.required'),
-                  })}
+                  {...numberField}
+                  onBlur={(e) => { void numberField.onBlur(e); setCommittedDigits(e.target.value.replace(/\D/g, '')); }}
                   className="w-full"
                   inputMode="numeric"
                   autoComplete="off"
@@ -719,6 +868,35 @@ function AccountModal({ open, onClose, account, level, branches, companies, canM
                 )}
               </div>
             )}
+            {isEdit && isCompany && account?.fund_account_role && account.has_account_number === false && (
+              <div className="flex flex-col">
+                <label className="form-label">{t('settings.bankAccounts.accountNumber')}</label>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="text-sm text-subtle">{t('fundAccountNumber.none')}</span>
+                  {canCompanyManage && (
+                    <Button type="button" size="sm" variant="outline" onClick={() => setNumberOpen(true)}>
+                      {t('fundAccountNumber.title')}
+                    </Button>
+                  )}
+                </div>
+                <p className="text-xs text-subtle mt-1.5">{t('fundAccountNumber.hint')}</p>
+              </div>
+            )}
+            <FundAccountLinkField
+              answer={fundOptions.answer}
+              loading={fundOptions.isFetching}
+              value={fundAccountId}
+              onChange={setFundAccountId}
+              readOnly={isEdit && !canCompanyManage}
+              readOnlyName={account?.fund_account_name ?? null}
+              onCreateFundAccount={nested ? undefined : ({ companyId, role }) => setCompanyPrefill({
+                company_id: companyId,
+                fund_account_role: role,
+                bank_code: bankCode,
+                account_kind: kindCode,
+                account_number: isQrOnly ? '' : digits,
+              })}
+            />
             <div className="flex flex-col">
               <label className="form-label">{t('settings.bankAccounts.accountName')}</label>
               <Input {...register('account_name', { required: t('common.required') })} className="w-full" />
@@ -842,7 +1020,7 @@ function AccountModal({ open, onClose, account, level, branches, companies, canM
         <div className="modal-footer">
           <Button type="button" variant="ghost" onClick={handleClose}>{t('common.cancel')}</Button>
           {/* An edit with nothing changed has nothing to save. */}
-          <Button type="submit" color="primary" disabled={isPending || (isEdit && !isDirty)}>
+          <Button type="submit" color="primary" disabled={isPending || (isEdit && !isDirty) || linkMissing}>
             {isPending ? t('common.saving') : isEdit ? t('common.save') : t('common.create')}
           </Button>
         </div>
@@ -866,6 +1044,20 @@ function AccountModal({ open, onClose, account, level, branches, companies, canM
       />
 
       <QrUploadPreviewModal source={qrPreviewSource} onConfirm={(f) => { void handleQrUpload(f); }} onCancel={() => setQrPreviewSource(null)} />
+      <FundAccountNumberModal open={numberOpen} account={account} onClose={() => setNumberOpen(false)} />
+      {!nested && (
+        <AccountModal
+          nested
+          open={companyPrefill != null}
+          onClose={() => setCompanyPrefill(null)}
+          account={null}
+          level="company"
+          prefill={companyPrefill}
+          branches={branches}
+          companies={companies}
+          canManageQr={canManageQr}
+        />
+      )}
     </Modal>
 
     <Modal open={confirmClose} onClose={() => setConfirmClose(false)} maxWidth="24rem" width="100%" ariaLabel={t('common.unsavedChanges')}>
