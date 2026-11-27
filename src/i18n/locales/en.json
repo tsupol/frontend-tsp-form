@@ -10423,7 +10423,8 @@
     "confirmSubmit": "Switch user account",
     "bannerNow": "You are now using",
     "bannerFrom": "switched from {{username}}",
-    "switchBack": "Switch back"
+    "switchBack": "Switch back",
+    "bannerNowShort": "Now:"
   },
   "users": {
     "title": "Users",

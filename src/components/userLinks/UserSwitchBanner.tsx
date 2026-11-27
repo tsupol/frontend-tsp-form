@@ -9,7 +9,7 @@ import { Button } from 'tsp-form';
 import { ArrowLeftRight, Loader2, X } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import {
-  canUseUserLinks, readUserSwitchNotice, useMyUserLinks, USER_SWITCH_NOTICE_KEY, workplaceLabel,
+  canUseUserLinks, readUserSwitchNotice, useMyUserLinks, USER_SWITCH_NOTICE_KEY,
 } from '../../lib/userLinks';
 import { useSwitchUser } from './useSwitchUser';
 
@@ -29,24 +29,29 @@ export function UserSwitchBanner() {
     try { sessionStorage.removeItem(USER_SWITCH_NOTICE_KEY); } catch { /* ignore */ }
     setNotice(null);
   };
-  const where = workplaceLabel(user);
+  // The shortest place that names it (shop, else company): the bar must stay one
+  // line on a phone; the full holding · company · shop label is on the user button.
+  const where = user.branch_name || user.company_name || user.holding_name;
 
   return (
-    <div className="sticky top-0 z-20 flex items-center gap-x-3 gap-y-1 flex-wrap px-4 py-2 text-sm bg-primary-soft border-b border-line text-primary-fg" data-testid="user-switch-banner">
+    <div className="sticky top-0 z-20 flex items-center gap-2 px-3 py-1.5 text-sm bg-primary-soft border-b border-line text-primary-fg" data-testid="user-switch-banner">
       <ArrowLeftRight size={16} className="shrink-0" />
-      <span className="min-w-0">
-        {t('userLinks.bannerNow')} <span className="font-semibold">{user.username}</span>
+      <span className="flex-1 min-w-0 line-clamp-2 leading-snug">
+        {/* A shorter lead-in on a phone, so the shop still fits in two lines. */}
+        <span className="sm:hidden">{t('userLinks.bannerNowShort')}</span>
+        <span className="hidden sm:inline">{t('userLinks.bannerNow')}</span>{' '}
+        <span className="font-semibold break-all">{user.username}</span>
         {where && <> · {where}</>}
         {notice.from_username && (
-          <span className="text-subtle"> ({t('userLinks.bannerFrom', { username: notice.from_username })})</span>
+          <span className="text-subtle hidden md:inline"> ({t('userLinks.bannerFrom', { username: notice.from_username })})</span>
         )}
+        {error && <span className="block text-danger-fg text-xs">{error}</span>}
       </span>
-      {error && <span className="text-danger-fg text-xs">{error}</span>}
-      <span className="flex-1" />
       {back && (
         <Button
           size="sm"
           variant="outline"
+          className="shrink-0"
           disabled={pendingUserId !== null}
           startIcon={pendingUserId !== null ? <Loader2 className="animate-spin" /> : undefined}
           onClick={() => { void switchTo(back.user_id); }}
@@ -54,7 +59,7 @@ export function UserSwitchBanner() {
           {t('userLinks.switchBack')}
         </Button>
       )}
-      <Button size="sm" variant="ghost" startIcon={<X />} aria-label={t('common.close')} onClick={close} />
+      <Button size="sm" variant="ghost" className="shrink-0" startIcon={<X />} aria-label={t('common.close')} onClick={close} />
     </div>
   );
 }

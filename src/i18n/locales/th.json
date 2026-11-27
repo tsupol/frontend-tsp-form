@@ -10406,7 +10406,8 @@
     "confirmSubmit": "สลับบัญชีผู้ใช้",
     "bannerNow": "ตอนนี้คุณใช้บัญชีผู้ใช้",
     "bannerFrom": "สลับมาจาก {{username}}",
-    "switchBack": "สลับกลับ"
+    "switchBack": "สลับกลับ",
+    "bannerNowShort": "ตอนนี้ใช้"
   },
   "users": {
     "title": "ผู้ใช้งาน",
