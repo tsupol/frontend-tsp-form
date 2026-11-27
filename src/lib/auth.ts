@@ -363,6 +363,7 @@ export const authService = {
       'accounting.reconcile.branchScope',
       'accounting.reconcile.dateRange',
       'accounting.reconcile.branchStripCollapsed',
+      'userSwitch.notice',      // the "you are now …" bar after a user-account switch
     ];
     for (const k of localKeys) {
       try { localStorage.removeItem(k); } catch { /* ignore */ }

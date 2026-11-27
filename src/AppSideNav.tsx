@@ -79,7 +79,8 @@ import { getRoleLabel } from './lib/roleLabel';
 import { useTheme } from './contexts/ThemeContext';
 import { useNavGuard } from './contexts/NavGuardContext';
 import { UserLinksMenuSection } from './components/userLinks/UserLinksMenuSection';
-import { canUseUserLinks, useMyUserLinks, workplaceLabel } from './lib/userLinks';
+import { SwitchUserConfirmModal } from './components/userLinks/SwitchUserConfirmModal';
+import { canUseUserLinks, useMyUserLinks, workplaceLabel, type MyUserLink } from './lib/userLinks';
 import { isLocalDev } from './lib/devEnv';
 import { useNavCounts, NAV_COUNT_CAP } from './hooks/useNavCounts';
 import { useMyCommercialModels } from './hooks/useMyCommercialModels';
@@ -116,6 +117,8 @@ function UserMenu({ collapsed }: { collapsed: boolean }) {
   // Lives here, not in the menu: the dialog must outlive the PopOver (see
   // SystemSignalDialog — unmounting it mid-close strands the modal backdrop).
   const [signalDetail, setSignalDetail] = useState<SignalRow | null>(null);
+  // Same reason: the switch confirmation outlives the menu that opened it.
+  const [switchTarget, setSwitchTarget] = useState<MyUserLink | null>(null);
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const { user, logout } = useAuth();
@@ -180,6 +183,7 @@ function UserMenu({ collapsed }: { collapsed: boolean }) {
         {linksAllowed && (
           <UserLinksMenuSection
             links={userLinks}
+            onPick={(row) => { setOpen(false); setSwitchTarget(row); }}
             onManage={() => { setOpen(false); navigate('/admin/settings/linked-accounts'); }}
           />
         )}
@@ -243,6 +247,7 @@ function UserMenu({ collapsed }: { collapsed: boolean }) {
       </div>
     </PopOver>
     <SystemSignalDialog row={signalDetail} onClose={() => setSignalDetail(null)} />
+    <SwitchUserConfirmModal target={switchTarget} onClose={() => setSwitchTarget(null)} />
     </>
   );
 }

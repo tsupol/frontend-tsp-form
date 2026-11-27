@@ -5,6 +5,7 @@ import { authService } from '../lib/auth';
 import { apiClient, setAuthErrorHandler, setTokenRefresher, setReadOnlyViewer } from '../lib/api';
 import { queryClient } from '../lib/queryClient';
 import type { BranchType, UserInfo } from '../lib/auth';
+import { USER_SWITCH_NOTICE_KEY } from '../lib/userLinks';
 
 interface LoginResult {
   needsHoldingSelect: boolean;
@@ -373,6 +374,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await fetchCapabilities();
   }, [scheduleRefresh, fetchCapabilities]);
 
+  // The username before a switch, read inside the stable switchUser callback.
+  const fromUsernameRef = useRef<string | null>(null);
+  fromUsernameRef.current = user?.username ?? null;
+
   const switchUser = useCallback(async (targetUserId: number) => {
     isSwitchingUser.current = true;
     let result;
@@ -392,6 +397,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       clearTimeout(refreshTimerRef.current);
       refreshTimerRef.current = null;
     }
+    // Tells the page that loads next who this is now and who it was, so it can
+    // say so and offer the way back (UserSwitchBanner). Written after the old
+    // account's state was cleared, so it survives into the reload.
+    try {
+      sessionStorage.setItem(USER_SWITCH_NOTICE_KEY, JSON.stringify({
+        from_user_id: result.switched_from_user_id,
+        from_username: fromUsernameRef.current,
+        to_user_id: result.out_user_id,
+      }));
+    } catch { /* ignore */ }
     window.location.replace(result.must_change_password ? '/admin/settings/profile' : '/admin');
   }, []);
 

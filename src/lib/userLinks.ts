@@ -98,3 +98,22 @@ export function useMyUserLinks(enabled: boolean) {
 export function canUseUserLinks(roleCode: string | undefined | null): boolean {
   return !!roleCode && roleCode !== 'SYSTEM_DEV';
 }
+
+/** sessionStorage: who the person was before the last user-account switch,
+ *  read once by the bar on the next page (cleared with the user's state). */
+export const USER_SWITCH_NOTICE_KEY = 'userSwitch.notice';
+
+export interface UserSwitchNotice {
+  from_user_id: number;
+  from_username: string | null;
+  to_user_id: number;
+}
+
+export function readUserSwitchNotice(): UserSwitchNotice | null {
+  try {
+    const raw = sessionStorage.getItem(USER_SWITCH_NOTICE_KEY);
+    return raw ? JSON.parse(raw) as UserSwitchNotice : null;
+  } catch {
+    return null;
+  }
+}

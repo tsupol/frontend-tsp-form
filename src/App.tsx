@@ -136,6 +136,7 @@ import { LessorsPage } from './pages/company/LessorsPage';
 import { BranchSignersPage } from './pages/company/BranchSignersPage';
 import { BranchesPage } from './pages/BranchesPage';
 import { SettingsLayout } from './pages/settings/SettingsLayout';
+import { UserSwitchBanner } from './components/userLinks/UserSwitchBanner';
 import { LinkedAccountsPage } from './pages/settings/LinkedAccountsPage';
 import { MySignaturePage } from './pages/settings/MySignaturePage';
 import { HoldingsPage } from './pages/settings/HoldingsPage';
@@ -213,6 +214,8 @@ function AdminLayout({ children }: { children: ReactNode }) {
             <span>{t('auth.readOnlyBanner')}</span>
           </div>
         )}
+        {/* After a user-account switch: who this is now, and the way back. */}
+        <UserSwitchBanner />
         {children}
       </div>
       {/* Floating chat — fixed-position, so it sits outside the scroll pane and

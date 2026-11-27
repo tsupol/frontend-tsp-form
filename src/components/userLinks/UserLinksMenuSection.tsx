@@ -1,29 +1,25 @@
 import { useTranslation } from 'react-i18next';
 import { MenuItem, MenuSeparator } from 'tsp-form';
-import { ArrowLeftRight, Loader2, Users } from 'lucide-react';
+import { ArrowLeftRight, Users } from 'lucide-react';
+import { getRoleLabel } from '../../lib/roleLabel';
 import { type MyUserLink } from '../../lib/userLinks';
-import { useSwitchUser } from './useSwitchUser';
 
 /**
- * The account part of the user menu (user_link_switch §3 B), kept small the
- * way account menus usually are: only the accounts that can be switched to
- * now, one line each (username · where it works, cut with …), then one way
- * into the linked-accounts card on the profile page. Ended or blocked links,
- * adding and unlinking live in that card, not here (Ton 11-27: the full list
- * took over the menu).
+ * The user-account part of the user menu (user_link_switch §3 B): only the
+ * linked user accounts that can be switched to now, each saying who you would
+ * become (full username, role, shop), then one way into the linked-accounts
+ * page. Ended or blocked links, adding and unlinking live on that page.
  *
- * Shown for read-only viewers too: the backend exempts linking and switching
- * from read-only mode. Not rendered for SYSTEM_DEV (the host decides).
- *
- * A switch row keeps the menu open on purpose: on success the page reloads,
- * on failure the reason shows right under the rows.
+ * Picking a row does not switch: the host closes the menu and opens
+ * SwitchUserConfirmModal, which says where the switch lands (Ton 11-27).
+ * Shown for read-only viewers too; not rendered for SYSTEM_DEV (host decides).
  */
-export function UserLinksMenuSection({ links, onManage }: {
+export function UserLinksMenuSection({ links, onPick, onManage }: {
   links: MyUserLink[];
+  onPick: (row: MyUserLink) => void;
   onManage: () => void;
 }) {
   const { t } = useTranslation();
-  const { switchTo, pendingUserId, error } = useSwitchUser();
   const switchable = links.filter(l => l.can_switch);
 
   return (
@@ -32,31 +28,25 @@ export function UserLinksMenuSection({ links, onManage }: {
         <>
           <div className="px-3 pt-2 pb-1 text-xs text-subtler">{t('userLinks.switchTitle')}</div>
           {switchable.map((row) => {
-            const pending = pendingUserId === row.user_id;
-            // The shortest place that tells two accounts apart: the shop, else the company.
-            const where = row.branch_name || row.company_name || row.holding_name;
+            const detail = [getRoleLabel(t, row.role_code), row.branch_name || row.company_name || row.holding_name]
+              .filter(Boolean).join(' · ');
             return (
               <MenuItem
                 key={row.link_id}
                 data-testid="user-link-switch-row"
-                icon={pending ? <Loader2 size={14} className="animate-spin" /> : <ArrowLeftRight size={14} />}
-                disabled={pendingUserId !== null}
-                onClick={() => switchTo(row.user_id)}
+                icon={<ArrowLeftRight size={14} />}
+                onClick={() => onPick(row)}
                 label={
-                  // .menu-item is nowrap and its label has no min-width, so each
-                  // line gets a width of its own (what fits the side-nav menu)
-                  // for … to work without widening the menu.
-                  <span className="flex flex-col max-w-[8.5rem]">
-                    <span className="truncate">{row.username}</span>
-                    {where && <span className="truncate text-xs text-subtle">{where}</span>}
+                  // .menu-item is nowrap; these lines wrap inside a width that
+                  // fits the side-nav menu, so the full username always shows.
+                  <span className="flex flex-col max-w-[8.5rem] whitespace-normal wrap-anywhere">
+                    <span className="leading-snug">{row.username}</span>
+                    {detail && <span className="text-xs text-subtle leading-snug">{detail}</span>}
                   </span>
                 }
               />
             );
           })}
-          {error && (
-            <div className="px-3 py-1.5 text-xs text-danger-fg whitespace-normal" role="alert">{error}</div>
-          )}
         </>
       )}
       <MenuItem icon={<Users size={14} />} label={t('userLinks.manage')} onClick={onManage} />
