@@ -10361,10 +10361,12 @@
       "blocked": "Can't switch now",
       "ended": "Link ended"
     },
-    "linkedByAdmin": "Linked by an administrator",
-    "linkedBySelf": "Linked by the user account owner",
-    "linkedByGroup": "Linked by the system (same group)",
-    "linkedByGroupAdmin": "Linked by the system (group) · brought in by an admin",
+    "via": {
+      "SELF_PROOF": "Self-linked",
+      "ADMIN": "By admin",
+      "GROUP": "Group",
+      "GROUP_ADMIN": "Group · admin"
+    },
     "unlink": "Unlink",
     "switchTo": "Switch",
     "relink": "Link again",

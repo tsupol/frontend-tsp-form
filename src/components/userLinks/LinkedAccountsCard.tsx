@@ -8,12 +8,13 @@ import { useAuth } from '../../contexts/AuthContext';
 import { apiClient, ApiError } from '../../lib/api';
 import { translateApiError } from '../../lib/apiErrors';
 import { getRoleLabel } from '../../lib/roleLabel';
-import { canUseUserLinks, linkedViaText, linkStatusText, MY_USER_LINKS_KEY, useMyUserLinks, workplaceLabel, type MyUserLink, type UserLinkRemoveResult } from '../../lib/userLinks';
+import { canUseUserLinks, linkStatusText, MY_USER_LINKS_KEY, useMyUserLinks, workplaceLabel, type MyUserLink, type UserLinkRemoveResult } from '../../lib/userLinks';
 import { DateTime } from '../DateTime';
 import { ModalErrorBand } from '../ModalErrorBand';
 import { ActionDoneView } from '../../pages/contracts/ActionDoneView';
 import { AddLinkedAccountModal } from './AddLinkedAccountModal';
 import { useSwitchUser } from './useSwitchUser';
+import { LinkViaBadge } from './LinkViaBadge';
 
 /**
  * "Linked accounts" on the profile page (user_link_switch §3 C): every account
@@ -88,8 +89,9 @@ export function LinkedAccountsCard() {
                   )}
                 </div>
                 {reason && <div className="text-xs text-warning-fg">{reason}</div>}
-                <div className="text-xs text-subtler">
-                  {linkedViaText(row.linked_via, t)} · <DateTime value={row.linked_at} showTime={true} />
+                <div className="flex flex-wrap items-center gap-1.5 text-xs text-subtler">
+                  <LinkViaBadge via={row.linked_via} />
+                  <DateTime value={row.linked_at} showTime={true} />
                 </div>
                 <div className="flex flex-wrap gap-2 justify-end">
                   {row.is_open ? (

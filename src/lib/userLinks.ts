@@ -12,14 +12,6 @@ import { apiClient } from './api';
  */
 export type LinkedVia = 'SELF_PROOF' | 'ADMIN' | 'GROUP' | 'GROUP_ADMIN';
 
-export function linkedViaText(via: string, t: TFunction): string {
-  switch (via) {
-    case 'ADMIN': return t('userLinks.linkedByAdmin');
-    case 'GROUP': return t('userLinks.linkedByGroup');
-    case 'GROUP_ADMIN': return t('userLinks.linkedByGroupAdmin');
-    default: return t('userLinks.linkedBySelf');
-  }
-}
 
 /** `user_link_remove` success (mig 1797): who left the group and how many pairs ended. */
 export interface UserLinkRemoveResult {

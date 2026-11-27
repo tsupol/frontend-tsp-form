@@ -18,9 +18,10 @@ import { Link2, Link2Off, ShieldOff } from 'lucide-react';
 import { apiClient, ApiError } from '../../lib/api';
 import { translateApiError } from '../../lib/apiErrors';
 import { getRoleLabel } from '../../lib/roleLabel';
-import { linkedViaText, linkStatusText, workplaceLabel, type AdminUserLink, type UserLinkRemoveResult } from '../../lib/userLinks';
+import { linkStatusText, workplaceLabel, type AdminUserLink, type UserLinkRemoveResult } from '../../lib/userLinks';
 import { useAuth } from '../../contexts/AuthContext';
 import { DateTime } from '../../components/DateTime';
+import { LinkViaBadge } from '../../components/userLinks/LinkViaBadge';
 import { ModalErrorBand } from '../../components/ModalErrorBand';
 import { ActionDoneView } from '../contracts/ActionDoneView';
 import { GrantUserPicker } from './GrantUserPicker';
@@ -132,10 +133,11 @@ export function UserLinksAdminModal({ user: userProp, open, onClose }: {
                           <div className="font-medium text-sm text-subtle italic">{t('userLinks.admin.outOfScope')}</div>
                         )}
                         {reason && <div className="text-xs text-warning-fg mt-0.5">{reason}</div>}
-                        <div className="text-xs text-subtler mt-0.5">
-                          {linkedViaText(row.linked_via, t)}
-                          {linkedBy && ` (${linkedBy})`}
-                          {' · '}<DateTime value={row.linked_at} showTime={true} />
+                        <div className="flex flex-wrap items-center gap-1.5 text-xs text-subtler mt-1">
+                          <LinkViaBadge via={row.linked_via} />
+                          {linkedBy && <span>{linkedBy}</span>}
+                          {linkedBy && <span>·</span>}
+                          <DateTime value={row.linked_at} showTime={true} />
                         </div>
                       </div>
                       <div className="flex flex-col items-end gap-2 shrink-0">
