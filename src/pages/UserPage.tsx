@@ -6,8 +6,6 @@ import { ArrowRightFromLine, Eye, EyeOff, KeyRound, CheckCircle, XCircle, AlertT
 import { Button, Input, FormErrorMessage, Modal, ImageCropper, Slider, MobileHeader, useSnackbarContext } from 'tsp-form';
 import { EditProfileModal } from './EditProfileModal';
 import { EditNationalIdModal } from './EditNationalIdModal';
-import { MySignatureCard } from './MySignatureCard';
-import { LinkedAccountsCard } from '../components/userLinks/LinkedAccountsCard';
 import { canUseUserLinks } from '../lib/userLinks';
 import type { ImageCropperRef } from 'tsp-form';
 import { useAuth } from '../contexts/AuthContext';
@@ -622,10 +620,9 @@ export function UserPage() {
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-4xl">
           <ProfileCard />
+          {/* Signature and linked accounts are settings pages of their own (Ton 11-27). */}
           <div className="self-start flex flex-col gap-6">
-            <MySignatureCard />
             <ChangePasswordForm />
-            <LinkedAccountsCard />
           </div>
         </div>
       </div>

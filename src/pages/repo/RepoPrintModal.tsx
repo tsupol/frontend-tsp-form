@@ -40,6 +40,8 @@ export function RepoPrintModal({
   // AGENT_PROFILE_INCOMPLETE is the one error the user can fix themselves, so
   // the band carries a link to their own profile instead of just the message.
   const [needsProfile, setNeedsProfile] = useState(false);
+  // Only the signature missing → its own settings page, else the profile.
+  const [needsSignatureOnly, setNeedsSignatureOnly] = useState(false);
 
   useEffect(() => {
     if (!open || contractId == null) return;
@@ -63,6 +65,7 @@ export function RepoPrintModal({
         if (err instanceof BeMediaError) {
           if (err.code === 'OPS.VALIDATION.AGENT_PROFILE_INCOMPLETE') {
             setNeedsProfile(true);
+            setNeedsSignatureOnly(err.params?.reason === 'signature');
             // mig 1357: the same code with reason "signature" means only the
             // signature is missing — say that, not the whole checklist.
             setErrMsg(err.params?.reason === 'signature'
@@ -129,12 +132,12 @@ export function RepoPrintModal({
               <span>{errMsg}</span>
               {needsProfile && (
                 <Link
-                  to="/admin/settings/profile"
+                  to={needsSignatureOnly ? '/admin/settings/signature' : '/admin/settings/profile'}
                   className="inline-flex items-center gap-1 text-primary-fg hover:underline font-medium"
                   onClick={onClose}
                 >
                   <ExternalLink size={13} />
-                  {t('repo.print.openProfile')}
+                  {needsSignatureOnly ? t('repo.print.openSignature') : t('repo.print.openProfile')}
                 </Link>
               )}
             </div>

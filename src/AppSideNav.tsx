@@ -79,7 +79,6 @@ import { getRoleLabel } from './lib/roleLabel';
 import { useTheme } from './contexts/ThemeContext';
 import { useNavGuard } from './contexts/NavGuardContext';
 import { UserLinksMenuSection } from './components/userLinks/UserLinksMenuSection';
-import { AddLinkedAccountModal } from './components/userLinks/AddLinkedAccountModal';
 import { canUseUserLinks, useMyUserLinks, workplaceLabel } from './lib/userLinks';
 import { isLocalDev } from './lib/devEnv';
 import { useNavCounts, NAV_COUNT_CAP } from './hooks/useNavCounts';
@@ -117,8 +116,6 @@ function UserMenu({ collapsed }: { collapsed: boolean }) {
   // Lives here, not in the menu: the dialog must outlive the PopOver (see
   // SystemSignalDialog — unmounting it mid-close strands the modal backdrop).
   const [signalDetail, setSignalDetail] = useState<SignalRow | null>(null);
-  // Same reason as signalDetail: the add-account dialog outlives the menu.
-  const [addAccountOpen, setAddAccountOpen] = useState(false);
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const { user, logout } = useAuth();
@@ -180,17 +177,10 @@ function UserMenu({ collapsed }: { collapsed: boolean }) {
       }
     >
       <div className="py-1">
-        {workplace && (
-          <>
-            <div className="px-3 pt-1 pb-2 text-xs text-subtle whitespace-normal" data-testid="workplace-label-full">{workplace}</div>
-            <MenuSeparator />
-          </>
-        )}
         {linksAllowed && (
           <UserLinksMenuSection
             links={userLinks}
-            onAdd={() => { setOpen(false); setAddAccountOpen(true); }}
-            onManage={() => { setOpen(false); navigate('/admin/settings/profile#linked-accounts'); }}
+            onManage={() => { setOpen(false); navigate('/admin/settings/linked-accounts'); }}
           />
         )}
         <MenuItem
@@ -253,7 +243,6 @@ function UserMenu({ collapsed }: { collapsed: boolean }) {
       </div>
     </PopOver>
     <SystemSignalDialog row={signalDetail} onClose={() => setSignalDetail(null)} />
-    <AddLinkedAccountModal open={addAccountOpen} onClose={() => setAddAccountOpen(false)} />
     </>
   );
 }

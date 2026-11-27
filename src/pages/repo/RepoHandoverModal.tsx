@@ -45,6 +45,8 @@ export function RepoHandoverModal({ open, contractId, contractCode, onClose, onS
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [needsProfile, setNeedsProfile] = useState(false);
+  // Only the signature missing → its own settings page, else the profile.
+  const [needsSignatureOnly, setNeedsSignatureOnly] = useState(false);
   const [started, setStarted] = useState<RepoHandoverStartResult | null>(null);
   const [finalStatus, setFinalStatus] = useState<DunningStatus | null>(null);
   const [confirmClose, setConfirmClose] = useState(false);
@@ -86,6 +88,7 @@ export function RepoHandoverModal({ open, contractId, contractCode, onClose, onS
       if (err instanceof ApiError) {
         if (err.code === 'OPS.VALIDATION.AGENT_PROFILE_INCOMPLETE') {
           setNeedsProfile(true);
+            setNeedsSignatureOnly(err.messageParams?.reason === 'signature');
           setError(err.messageParams?.reason === 'signature'
             ? t('repo.print.noSignature')
             : translateApiError(err, t));
@@ -173,12 +176,12 @@ export function RepoHandoverModal({ open, contractId, contractCode, onClose, onS
 
                 {needsProfile && (
                   <Link
-                    to="/admin/settings/profile"
+                    to={needsSignatureOnly ? '/admin/settings/signature' : '/admin/settings/profile'}
                     className="inline-flex items-center gap-1 text-sm text-primary-fg hover:underline font-medium self-start"
                     onClick={forceClose}
                   >
                     <ExternalLink size={13} />
-                    {t('repo.print.openProfile')}
+                    {needsSignatureOnly ? t('repo.print.openSignature') : t('repo.print.openProfile')}
                   </Link>
                 )}
               </div>

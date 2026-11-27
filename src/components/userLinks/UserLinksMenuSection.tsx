@@ -1,58 +1,54 @@
 import { useTranslation } from 'react-i18next';
 import { MenuItem, MenuSeparator } from 'tsp-form';
-import { ArrowLeftRight, Loader2, UserPlus, Users } from 'lucide-react';
-import { linkStatusText, workplaceLabel, type MyUserLink } from '../../lib/userLinks';
+import { ArrowLeftRight, Loader2, Users } from 'lucide-react';
+import { type MyUserLink } from '../../lib/userLinks';
 import { useSwitchUser } from './useSwitchUser';
 
 /**
- * The account part of the user menu (user_link_switch §3 B/C): the linked
- * accounts to switch to — only when there is at least one — then "add
- * account". A row is clickable only when the backend says `can_switch`; the
- * others stay in the list, disabled, saying why.
+ * The account part of the user menu (user_link_switch §3 B), kept small the
+ * way account menus usually are: only the accounts that can be switched to
+ * now, one line each (username · where it works, cut with …), then one way
+ * into the linked-accounts card on the profile page. Ended or blocked links,
+ * adding and unlinking live in that card, not here (Ton 11-27: the full list
+ * took over the menu).
  *
  * Shown for read-only viewers too: the backend exempts linking and switching
  * from read-only mode. Not rendered for SYSTEM_DEV (the host decides).
  *
  * A switch row keeps the menu open on purpose: on success the page reloads,
- * on failure the reason shows right under the rows. `onAdd` / `onManage` are
- * the host's — they close the menu and open the dialog / page.
+ * on failure the reason shows right under the rows.
  */
-export function UserLinksMenuSection({ links, onAdd, onManage }: {
+export function UserLinksMenuSection({ links, onManage }: {
   links: MyUserLink[];
-  onAdd: () => void;
   onManage: () => void;
 }) {
   const { t } = useTranslation();
   const { switchTo, pendingUserId, error } = useSwitchUser();
+  const switchable = links.filter(l => l.can_switch);
 
   return (
     <>
-      {links.length > 0 && (
+      {switchable.length > 0 && (
         <>
-          <div className="px-3 pt-2 pb-1 text-[11px] font-medium text-subtler uppercase tracking-wide">
-            {t('userLinks.switchTitle')}
-          </div>
-          {links.map((row) => {
-            const reason = linkStatusText(row, t);
-            const where = workplaceLabel(row);
+          <div className="px-3 pt-2 pb-1 text-xs text-subtler">{t('userLinks.switchTitle')}</div>
+          {switchable.map((row) => {
             const pending = pendingUserId === row.user_id;
+            // The shortest place that tells two accounts apart: the shop, else the company.
+            const where = row.branch_name || row.company_name || row.holding_name;
             return (
               <MenuItem
                 key={row.link_id}
                 data-testid="user-link-switch-row"
-                data-can-switch={row.can_switch ? 'true' : 'false'}
                 icon={pending ? <Loader2 size={14} className="animate-spin" /> : <ArrowLeftRight size={14} />}
-                disabled={!row.can_switch || pendingUserId !== null}
+                disabled={pendingUserId !== null}
                 onClick={() => switchTo(row.user_id)}
                 label={
-                  // .menu-item is nowrap and its label has no min-width, so
-                  // truncate can't work here — wrap instead, breaking anywhere,
-                  // so a long workplace never widens the menu.
-                  <span className="flex flex-col whitespace-normal wrap-anywhere">
-                    <span>{row.username}</span>
-                    {where && <span className="text-xs text-subtle">{where}</span>}
-                    {reason && <span className="text-xs text-warning-fg">{reason}</span>}
-                    {pending && <span className="text-xs text-subtle">{t('userLinks.switching')}</span>}
+                  // .menu-item is nowrap and its label has no min-width, so each
+                  // line gets a width of its own (what fits the side-nav menu)
+                  // for … to work without widening the menu.
+                  <span className="flex flex-col max-w-[8.5rem]">
+                    <span className="truncate">{row.username}</span>
+                    {where && <span className="truncate text-xs text-subtle">{where}</span>}
                   </span>
                 }
               />
@@ -63,10 +59,7 @@ export function UserLinksMenuSection({ links, onAdd, onManage }: {
           )}
         </>
       )}
-      <MenuItem icon={<UserPlus size={14} />} label={t('userLinks.addAccount')} onClick={onAdd} />
-      {links.length > 0 && (
-        <MenuItem icon={<Users size={14} />} label={t('userLinks.manage')} onClick={onManage} />
-      )}
+      <MenuItem icon={<Users size={14} />} label={t('userLinks.manage')} onClick={onManage} />
       <MenuSeparator />
     </>
   );

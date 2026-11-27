@@ -1360,7 +1360,7 @@
   "OPS.STATE.NOT_ON_FOCUS": "Add this job to today first, then the iCloud password can be shown.",
   "OPS.STATE.NOT_IN_REPO_POOL": "This job is no longer in your repossession or legal list — reload the list.",
   "OPS.VALIDATION.NO_CONTRACTS_GIVEN": "No jobs were selected.",
-  "OPS.VALIDATION.AGENT_PROFILE_INCOMPLETE": "Fill in your name, ID number, address and signature in your profile first.",
+  "OPS.VALIDATION.AGENT_PROFILE_INCOMPLETE": "Fill in your name, ID number and address on your profile, and your signature on the Signature page, first",
   "OPS.AUTH.NO_REPO_GRANT": "You do not have repossession rights at this company.",
   "NO_DOCUMENTS": "This contract has no signed documents yet.",
   "blockingReason.no_unbind_to_undo": "There is no device removal to undo",

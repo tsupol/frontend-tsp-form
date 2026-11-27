@@ -2,7 +2,8 @@
 // (SettingsLayout, wide screens only) and the user menu at the bottom of the
 // main side menu, which is the way in on an iPad: below 1024px the settings
 // side menu is hidden, and these pages are not in the main side menu.
-import { User, Building2, Store, Bell, Palette, Smartphone, ImageIcon, MessageSquareReply, type LucideIcon } from 'lucide-react';
+import { User, Building2, Store, Bell, Palette, Smartphone, ImageIcon, MessageSquareReply, PenLine, Users, type LucideIcon } from 'lucide-react';
+import { canUseUserLinks } from '../../lib/userLinks';
 import { useAuth } from '../../contexts/AuthContext';
 
 export interface SettingsNavItem {
@@ -22,6 +23,11 @@ export function useSettingsNavItems(): SettingsNavItem[] {
 
   return [
     { path: '/admin/settings/profile', labelKey: 'nav.profile', icon: User },
+    { path: '/admin/settings/signature', labelKey: 'nav.mySignature', icon: PenLine },
+    // SYSTEM_DEV cannot be linked (work order 2026-11-27 user_link_switch §3).
+    ...(canUseUserLinks(user?.actual_role_code ?? user?.role_code) ? [
+      { path: '/admin/settings/linked-accounts', labelKey: 'nav.linkedAccounts', icon: Users },
+    ] : []),
     { path: '/admin/settings/my-assets', labelKey: 'nav.myAssets', icon: Smartphone },
     ...(can('MDM.WALLPAPER') ? [
       { path: '/admin/settings/branch-wallpaper', labelKey: 'branchWallpaper.navLabel', icon: ImageIcon },

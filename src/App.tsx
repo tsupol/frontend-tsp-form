@@ -136,6 +136,8 @@ import { LessorsPage } from './pages/company/LessorsPage';
 import { BranchSignersPage } from './pages/company/BranchSignersPage';
 import { BranchesPage } from './pages/BranchesPage';
 import { SettingsLayout } from './pages/settings/SettingsLayout';
+import { LinkedAccountsPage } from './pages/settings/LinkedAccountsPage';
+import { MySignaturePage } from './pages/settings/MySignaturePage';
 import { HoldingsPage } from './pages/settings/HoldingsPage';
 import { CompaniesPage } from './pages/settings/CompaniesPage';
 import { PrinterSetupPage } from './pages/help/PrinterSetupPage';
@@ -320,6 +322,26 @@ function App() {
           <ProtectedRoute>
             <AdminLayout>
               <SettingsLayout><UserPage /></SettingsLayout>
+            </AdminLayout>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/admin/settings/signature"
+        element={
+          <ProtectedRoute>
+            <AdminLayout>
+              <SettingsLayout><MySignaturePage /></SettingsLayout>
+            </AdminLayout>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/admin/settings/linked-accounts"
+        element={
+          <ProtectedRoute>
+            <AdminLayout>
+              <SettingsLayout><LinkedAccountsPage /></SettingsLayout>
             </AdminLayout>
           </ProtectedRoute>
         }

@@ -6838,7 +6838,9 @@
     "deviceUnbound": "Device unbound",
     "fundBalanceSheet": "Fund balance sheet",
     "fundFees": "Monthly fees",
-    "fundFeeSettings": "Fee settings"
+    "fundFeeSettings": "Fee settings",
+    "mySignature": "Signature",
+    "linkedAccounts": "Linked accounts"
   },
   "nnfApp": {
     "title": "NNF App",
@@ -8982,19 +8984,20 @@
       "canLegal": "Legal",
       "holdingScoped": "Holding-wide",
       "profileIncomplete": "Profile incomplete",
-      "profileIncompleteHint": "This person can’t get an authority letter until they fill in their name, ID number, address and signature in their profile.",
+      "profileIncompleteHint": "This person can’t get an authority letter until they fill in their name, ID number and address in their profile, and their signature on the Signature page.",
       "neverSet": "never set",
       "idLast4": "ID ••••{{last4}}",
       "saved": "Permissions updated",
       "empty": "No repossession-eligible users. A holding admin assigns the Repossession role first.",
       "noSignature": "No signature",
-      "noSignatureHint": "This person has no signature in their profile, so a new authority letter can’t be issued for them."
+      "noSignatureHint": "This person has no signature yet (Settings › Signature), so a new authority letter can’t be issued for them."
     },
     "print": {
       "authorityTitle": "Authority + device-return sheet",
       "contractTitle": "Lease copy",
       "openProfile": "Open my profile",
-      "noSignature": "Can’t print — your profile has no signature yet. Add it under “My signature”."
+      "noSignature": "Can’t print — you have no signature yet. Add it under Settings › Signature.",
+      "openSignature": "Go to signature"
     },
     "icloud": {
       "sectionTitle": "iCloud on this device",
@@ -9040,7 +9043,7 @@
       "voidDone": "Letter revoked",
       "printTitle": "Authority letter",
       "printHint": "Print a blank letter (no device-return section)",
-      "agentNoSignature": "This person has no signature in their profile yet — a letter can’t be issued until they add one."
+      "agentNoSignature": "This person has no signature yet (Settings › Signature) — a letter can’t be issued until they add one."
     },
     "handover": {
       "title": "Device returned — customer signs",
@@ -10342,7 +10345,7 @@
     "switchTitle": "Switch account",
     "switching": "Switching…",
     "addAccount": "Add account",
-    "manage": "Manage linked accounts",
+    "manage": "Linked accounts",
     "cardTitle": "Linked accounts",
     "cardHint": "Your other staff accounts. Switch between them without typing the password again.",
     "empty": "No linked accounts yet.",
