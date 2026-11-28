@@ -1244,11 +1244,16 @@ export function Fin1CalculatorPage() {
                                   count: summary.last !== summary.monthly ? summary.months - 1 : summary.months,
                                 })}
                               </div>
-                              {summary.last !== summary.monthly && (
-                                <div className="text-base @3xl:text-lg tabular-nums">
-                                  {t('fin1Calc.summaryLast', { amount: fmtCurrency(summary.last) })}
-                                </div>
-                              )}
+                              {/* Always takes its line, hidden when the last installment is the
+                                  same: on a phone the box sits above the sliders, so a line that
+                                  comes and goes while the down slider moves pulls the slider out
+                                  from under the finger. */}
+                              <div
+                                className={`text-base @3xl:text-lg tabular-nums ${summary.last === summary.monthly ? 'invisible' : ''}`}
+                                aria-hidden={summary.last === summary.monthly || undefined}
+                              >
+                                {t('fin1Calc.summaryLast', { amount: fmtCurrency(summary.last) })}
+                              </div>
                               {monthlyMode && plan && !plan.exact && (
                                 <div className="text-xs text-warning-fg">
                                   {t('fin1Calc.notExact', { count: plan.term_months, amount: fmtCurrency(plan.installment_amount) })}
