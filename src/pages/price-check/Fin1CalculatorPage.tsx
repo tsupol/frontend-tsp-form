@@ -11,6 +11,7 @@ import { fmtCurrency } from '../../lib/format';
 import { isSearchable, isBelowSearchMin, SEARCH_MIN_CHARS } from '../../lib/searchKeyword';
 import { DScoreLine } from '../../components/DScore';
 import { LiveNumber } from '../../components/LiveNumber';
+import { useDelayedFlag } from '../../hooks/useDelayedFlag';
 import {
   CommissionChooser,
   fmtCommissionPct,
@@ -748,6 +749,10 @@ export function Fin1CalculatorPage() {
       : t('fin1Calc.resultMonths', { count: plan.term_months });
   })();
 
+  // Fade the summary only when an answer is slow: each price step refetches the
+  // table, and a fade on every step made the card blink while the slider moved.
+  const summaryStale = useDelayedFlag(tableLoading || planLoading || quotesLoading, 400);
+
   const searchRows = searchResults?.rows ?? [];
 
   return (
@@ -910,11 +915,11 @@ export function Fin1CalculatorPage() {
                             <div className="flex flex-col gap-2">
                               <div className="flex items-baseline gap-2">
                                 <span className="form-label mb-0">{t('fin1Calc.priceUplift')}</span>
-                                {uplift > 0 && (
-                                  <span className="text-2xl font-semibold tabular-nums leading-none">
-                                    +{fmtCurrency(uplift)}
-                                  </span>
-                                )}
+                                {/* Always shown, +0 included, so the row keeps its height
+                                    when the slider leaves 0 (same as the down figure). */}
+                                <span className="text-2xl font-semibold tabular-nums leading-none">
+                                  +{fmtCurrency(uplift)}
+                                </span>
                               </div>
                               {/* The MODEL's own bound for the selected condition —
                                   policy.uplift_max is the holding ceiling and would
@@ -935,7 +940,9 @@ export function Fin1CalculatorPage() {
                                 </div>
                               )}
                               <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 tabular-nums">
-                                {uplift > 0 && table.base_price != null && (
+                                {/* Shown at +0 too: appearing only once the price moves made
+                                    this line wrap on a phone and push the sliders down. */}
+                                {table.base_price != null && (
                                   <span className="text-sm text-subtle">
                                     {fmtCurrency(usedMode ? usedPrice : table.base_price)} + {fmtCurrency(uplift)} =
                                   </span>
@@ -1236,7 +1243,7 @@ export function Fin1CalculatorPage() {
                       {/* ── Summary ────────────────────────────────────── */}
                       {summary && (
                         <div className="order-first @3xl:order-none @3xl:sticky @3xl:top-0">
-                          <div className={`rounded-md border border-line overflow-hidden ${(tableLoading || planLoading || quotesLoading) ? 'opacity-60' : ''} transition-opacity`}>
+                          <div className={`rounded-md border border-line overflow-hidden ${summaryStale ? 'opacity-60' : ''} transition-opacity`}>
                             <div className="px-4 py-3 bg-surface flex flex-col gap-1">
                               <div className="text-sm text-subtle">{t('fin1Calc.summaryTitle')}</div>
                               {(() => {
@@ -1267,8 +1274,11 @@ export function Fin1CalculatorPage() {
                                   {t('fin1Calc.notExact', { count: plan.term_months, amount: fmtCurrency(plan.installment_amount) })}
                                 </div>
                               )}
-                              <DScoreLine score={summary.dScore} size={16} />
-                              <DScoreLine score={summary.dScoreExUplift} size={16} label={t('dScore.exUplift')} />
+                              {/* Both lines stay, with a dash when there is no score (the
+                                  "ex uplift" one only exists while the price is raised), so
+                                  moving the price slider off +0 doesn't push the sliders down. */}
+                              <DScoreLine score={summary.dScore} size={16} showEmpty />
+                              <DScoreLine score={summary.dScoreExUplift} size={16} label={t('dScore.exUplift')} showEmpty />
                             </div>
                             <div className="border-t border-line">
                               {[

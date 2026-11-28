@@ -34,18 +34,24 @@ export function DScoreStars({ score, size = 14 }: { score: number | null | undef
 }
 
 /** "D-score ★★★☆☆" on one line, for a row that has no label of its own. */
-export function DScoreLine({ score, size = 12, label }: {
+export function DScoreLine({ score, size = 12, label, showEmpty = false }: {
   score: number | null | undefined;
   size?: number;
   /** Replaces the plain name, where two scores sit side by side. */
   label?: string;
+  /** No score: keep the line with a dash in place of the stars, at the stars'
+   *  height, instead of drawing nothing — for a figure that comes and goes while
+   *  a slider moves, so the layout around it stays put. */
+  showEmpty?: boolean;
 }) {
   const { t } = useTranslation();
-  if (score == null) return null;
+  if (score == null && !showEmpty) return null;
   return (
     <span className="inline-flex items-center gap-1 text-xs text-subtle whitespace-nowrap">
       {label ?? t('dScore.label')}
-      <DScoreStars score={score} size={size} />
+      {score == null
+        ? <span className="inline-flex items-center" style={{ height: size }}>—</span>
+        : <DScoreStars score={score} size={size} />}
     </span>
   );
 }
