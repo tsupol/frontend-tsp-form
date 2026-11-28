@@ -1,8 +1,8 @@
 import { useState, useEffect } from 'react';
-import { useTranslation } from 'react-i18next';
+import { Trans, useTranslation } from 'react-i18next';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Modal, Button, TextArea, MaskedInput, LabeledCheckbox } from 'tsp-form';
-import { XCircle, AlertCircle, Loader2, CheckCircle, ArrowRight, Printer, Info, Banknote, ArrowLeftRight, Building2 } from 'lucide-react';
+import { XCircle, AlertCircle, Loader2, CheckCircle, ArrowRight, Printer, Info, Banknote, ArrowLeftRight, Undo2, Check } from 'lucide-react';
 import { apiClient, ApiError } from '../../lib/api';
 import { BranchPinInput } from '../../components/BranchPinInput';
 import { DateTime } from '../../components/DateTime';
@@ -12,8 +12,9 @@ import type { ContractMin } from '../../lib/contractPdf/contractMin';
 import { translateApiError } from '../../lib/apiErrors';
 import { fmtCurrency } from '../../lib/format';
 import { ModalErrorBand } from '../../components/ModalErrorBand';
-import { BranchPaymentAccountField } from '../../components/BranchPaymentAccountField';
 import { downHistoryKey } from './DownPaymentHistory';
+import { BankAccountLine } from '../../components/BankAccountLine';
+
 
 /* ─────────────────────────────────────────────────────────────────────────────
    Amend signed terms — correct the instalment, the number of instalments and
@@ -120,8 +121,37 @@ interface AdjustResult {
   next_due_date?: string | null;
   next_due_amount?: number | null;
   addendum?: { signing_id: number };
+  /** The shop's receiving accounts a transfer may name (mig 1804d) — both legs. */
+  payment_options?: PaymentOptions;
   applied: boolean;
 }
+
+/** `payment_options` of the preview: every receiving account of the contract's
+ *  shop. A company admin cannot read v_branch_payment_account (it is scoped to
+ *  the session's own shop), so the reduce leg picks from this list. */
+interface PaymentOptions {
+  methods: string[];
+  transfer_accounts: RefundAccount[];
+}
+
+interface RefundAccount {
+  account_id: number;
+  usable: boolean;
+  account_kind: 'BANK_ACCOUNT' | 'QR_ONLY' | string;
+  has_account_number: boolean;
+  account_number_display: string | null;
+  account_name: string | null;
+  bank_code: string | null;
+  bank_name: string | null;
+  channels: string[];
+}
+
+/** RefundAccount in the shape BankAccountLine reads — a QR-only account has no
+ *  number, which the line shows as "QR". */
+const asAccountLike = (a: RefundAccount) => ({
+  ...a,
+  account_number: a.has_account_number ? undefined : null,
+});
 
 const asReduceBlock = (p: Record<string, unknown> | undefined): ReduceBlock =>
   ({ reason: 'DOWN_DECREASE', ...(p ?? {}) }) as ReduceBlock;
@@ -183,7 +213,9 @@ export function AmendSignedTermsModal({ open, contract, pinRequired, termsEditab
   const [installmentStr, setInstallmentStr] = useState('');
   const [termStr, setTermStr] = useState('');
   const [downStr, setDownStr] = useState('');
-  const [method, setMethod] = useState<'CASH' | 'TRANSFER'>('CASH');
+  // null until the user picks one. Raising falls back to cash as it always has;
+  // lowering never does — which channel's figure drops is the user's call (1804 §2).
+  const [method, setMethod] = useState<'CASH' | 'TRANSFER' | null>(null);
   const [bankAccountId, setBankAccountId] = useState<number | null>(null);
   const [reason, setReason] = useState('');
   const [pin, setPin] = useState('');
@@ -196,6 +228,7 @@ export function AmendSignedTermsModal({ open, contract, pinRequired, termsEditab
   const [adjPreview, setAdjPreview] = useState<AdjustResult | null>(null);
   const [result, setResult] = useState<AmendResult | null>(null);
   const [adjResult, setAdjResult] = useState<AdjustResult | null>(null);
+  const [doneWhere, setDoneWhere] = useState('');
   const [confirmClose, setConfirmClose] = useState(false);
   const [scheduleOpen, setScheduleOpen] = useState(false);
   const [previewDocOpen, setPreviewDocOpen] = useState(false);
@@ -216,7 +249,7 @@ export function AmendSignedTermsModal({ open, contract, pinRequired, termsEditab
     setInstallmentStr('');
     setTermStr('');
     setDownStr('');
-    setMethod('CASH');
+    setMethod(null);
     setBankAccountId(null);
     setReason('');
     setPin('');
@@ -227,6 +260,7 @@ export function AmendSignedTermsModal({ open, contract, pinRequired, termsEditab
     setAdjPreview(null);
     setResult(null);
     setAdjResult(null);
+    setDoneWhere('');
     setPreviewing(false);
     setSubmitting(false);
     setConfirmClose(false);
@@ -258,12 +292,87 @@ export function AmendSignedTermsModal({ open, contract, pinRequired, termsEditab
   const downChanged = !!current && downEditable && down != null && down !== current.cur_down_amount;
   // Only to decide whether a channel is asked for; the kind itself comes from the preview.
   const downUp = downChanged && down! > (current?.cur_down_amount ?? 0);
+  const downReduce = downChanged && !downUp;
   const isDirty = termsChanged || downChanged || reason.trim().length > 0 || pin.length > 0;
 
   const termTooLong = term != null && term > TERM_MONTHS_MAX;
   const termsValid = !termsEditable || (installment != null && installment > 0 && term != null && term > 0 && !termTooLong);
   const downValid = down != null && down >= 0 && Number.isInteger(down);
-  const channelReady = !downUp || method === 'CASH' || bankAccountId != null;
+  // A user without the reduce permission is not asked for a channel: the preview
+  // refuses the reduction anyway and says who can do it (the REDUCE_REQUIRED band).
+  const reducePickChannel = downReduce && canReduceHint;
+  // The channel sent: raising keeps its cash default; lowering only what the user
+  // picked — except the refused case above, whose request writes nothing.
+  const sentMethod = downUp || (downReduce && !reducePickChannel) ? (method ?? 'CASH') : method;
+
+  // Both legs: the shop's receiving accounts, from a preview sent with cash only to
+  // read `payment_options` (a preview writes nothing — 1804 §2/§3). The accounts are
+  // the shop's, not the figures', so one fetch per contract while the modal is open.
+  // Not v_branch_payment_account: it answers for the session's own shop, so a company
+  // admin got 0 rows and was told the shop had no account (found 11-28).
+  const { data: refundOptions, isFetching: refundOptionsLoading } = useQuery({
+    queryKey: ['down-adjust-payment-options', contract?.id],
+    queryFn: () => apiClient.rpc<AdjustResult>('fn_contract_adjust_down_payment', {
+      p_contract_id: contract!.id,
+      p_new_down: down,
+      p_method: 'CASH',
+      p_preview: true,
+    }).then(r => r.payment_options ?? null).catch(() => null),
+    enabled: open && !!contract && (reducePickChannel || downUp) && downValid,
+    staleTime: 60 * 1000,
+  });
+  const refundAccounts = refundOptions?.transfer_accounts ?? [];
+  const refundAccount = refundAccounts.find(a => a.account_id === bankAccountId) ?? null;
+  const channelReady = sentMethod === 'CASH' || (sentMethod === 'TRANSFER' && !!refundAccount?.usable);
+
+  /** The shop's accounts as picker rows — the same list for raising and lowering. */
+  const accountPicker = (testPrefix: string) => (refundOptionsLoading ? (
+    <div className="flex items-center gap-2 text-sm text-subtle">
+      <Loader2 size={14} className="animate-spin" />
+      <span>{t('common.loading')}</span>
+    </div>
+  ) : (
+    <div className="flex flex-col gap-1.5">
+      {refundAccounts.map(a => {
+        const isSel = a.account_id === bankAccountId;
+        return (
+          <button
+            key={a.account_id}
+            type="button"
+            disabled={!a.usable}
+            onClick={() => setBankAccountId(a.account_id)}
+            data-testid={`${testPrefix}-${a.account_id}`}
+            className={`flex items-center gap-3 rounded-md border px-3 py-2 text-left transition-colors ${
+              !a.usable ? 'border-line opacity-50 cursor-not-allowed bg-transparent'
+                : isSel ? 'border-primary bg-primary-soft cursor-pointer' : 'border-line hover:bg-surface-hover bg-transparent cursor-pointer'
+            }`}
+          >
+            <BankAccountLine account={asAccountLike(a)} showWhere={false} className="flex-1" />
+            {isSel && <Check size={16} className="text-primary-fg shrink-0" />}
+          </button>
+        );
+      })}
+    </div>
+  ));
+
+  // Raising and lowering pick from different lists, and lowering has no default:
+  // crossing from one leg to the other starts the channel over.
+  useEffect(() => {
+    setMethod(null);
+    setBankAccountId(null);
+  }, [downReduce]);
+
+  /** Whose figure drops on a reduction: the shop's cash, or the named account. */
+  // Bank + number is enough to tell the shop's accounts apart; a QR-only account
+  // has no number, so its name stands in.
+  const reduceWhere = sentMethod === 'TRANSFER' && refundAccount
+    ? t('downAdjust.whereAccount', {
+      account: [
+        refundAccount.bank_name,
+        refundAccount.has_account_number ? refundAccount.account_number_display : `QR ${refundAccount.account_name ?? ''}`,
+      ].filter(Boolean).join(' '),
+    })
+    : t('downAdjust.whereCash');
   const canPreview = !!contract && !previewing && termsValid && (
     downChanged ? downValid && channelReady : termsChanged
   );
@@ -301,9 +410,10 @@ export function AmendSignedTermsModal({ open, contract, pinRequired, termsEditab
     p_new_down: down,
     ...(termsChanged && installment !== current?.cur_installment_amount ? { p_installment_amount: installment } : {}),
     ...(termsChanged && term !== current?.cur_term_months ? { p_value_month: term } : {}),
-    // A reduction is always paid from the company budget — no channel is sent (§3).
-    ...(downUp ? { p_method: method } : {}),
-    ...(downUp && method === 'TRANSFER' ? { p_bank_account_id: bankAccountId } : {}),
+    // Both legs name a channel (mig 1804d): raising = where the money came in,
+    // lowering = whose figure drops — cash, or one of the shop's accounts.
+    p_method: sentMethod,
+    ...(sentMethod === 'TRANSFER' ? { p_bank_account_id: bankAccountId } : {}),
     ...(isPreview ? { p_preview: true } : { p_reason: reason.trim(), p_pin: adjPinNeeded ? pin : null }),
   });
 
@@ -314,6 +424,9 @@ export function AmendSignedTermsModal({ open, contract, pinRequired, termsEditab
     const p = (err.messageParams ?? {}) as Record<string, unknown>;
     if (err.code === 'SALE.VALIDATION.DOWN_PAYMENT_ADJUST_UNSUPPORTED') {
       return t(`downAdjust.err.unsupported_${String(p.reason ?? '')}`, { defaultValue: t('downAdjust.err.unsupported') });
+    }
+    if (err.code === 'SALE.VALIDATION.INVALID_PAYMENT_METHOD' && p.kind === 'REDUCE') {
+      return t('downAdjust.err.invalidMethodReduce');
     }
     if (ADJUST_ERROR_CODES.has(err.code)) {
       return t(`downAdjust.err.${err.code}`, { ...p, state: p.state ?? '', max: p.max ?? TERM_MONTHS_MAX });
@@ -353,7 +466,11 @@ export function AmendSignedTermsModal({ open, contract, pinRequired, termsEditab
     setError('');
     try {
       if (downChanged) {
+        // The refetch below lands the new down payment in `current`, which ends the
+        // reduce leg and clears the channel — keep what was confirmed for the done view.
+        const whereAtSubmit = reduceWhere;
         setAdjResult(await callAdjust(false));
+        setDoneWhere(whereAtSubmit);
         queryClient.invalidateQueries({ queryKey: downHistoryKey(contract!.id) });
         queryClient.invalidateQueries({ queryKey: ['contract-rate-comparison', contract!.id] });
       } else {
@@ -419,7 +536,7 @@ export function AmendSignedTermsModal({ open, contract, pinRequired, termsEditab
     { label: t('amendTerms.downLabel'), value: `${fmtCurrency(adjResult.before.down_payment)} → ${fmtCurrency(adjResult.after.down_payment)}`, emphasis: true },
     {
       label: adjResult.kind === 'REDUCE' ? t('downAdjust.refundedLabel') : t('downAdjust.receivedLabel'),
-      value: `${baht(adjResult.money_amount)} · ${methodLabel(adjResult.bill?.payment_method ?? adjResult.payment_method)}`,
+      value: `${baht(adjResult.money_amount)} · ${adjResult.kind === 'REDUCE' ? doneWhere : methodLabel(adjResult.bill?.payment_method ?? adjResult.payment_method)}`,
     },
     ...(adjResult.bill ? [{ label: t('downAdjust.billLabel'), value: adjResult.bill.code_display }] : []),
     ...(adjResult.before.installment_amount !== adjResult.after.installment_amount || adjResult.before.value_month !== adjResult.after.value_month
@@ -431,11 +548,21 @@ export function AmendSignedTermsModal({ open, contract, pinRequired, termsEditab
     }] : []),
   ] : [];
 
-  /** One sentence per warning code, in the order sent (§6.2), with the preview's own figures. */
-  const warningText = (code: string, p: AdjustResult): string => t(`downAdjust.warn.${code}`, {
-    defaultValue: code,
+  /** One sentence per warning code, in the order sent (§6.2), with the preview's own figures.
+   *  The figures and the account are <b> in the strings: in a muted warning list the
+   *  numbers the user is confirming must stand out from the words around them. */
+  const warningText = (code: string, p: AdjustResult) => (
+    <Trans
+      i18nKey={`downAdjust.warn.${code}`}
+      defaults={code}
+      values={warningValues(p)}
+      components={{ b: <strong className="font-semibold text-fg tabular-nums" /> }}
+    />
+  );
+  const warningValues = (p: AdjustResult) => ({
     amount: fmtCurrency(p.money_amount),
     method: methodLabel(p.payment_method),
+    where: reduceWhere,
     change: fmtCurrency(Math.abs(p.total_price_change ?? (p.after.agreed_price - p.before.agreed_price))),
     priceBefore: fmtCurrency(p.before.agreed_price),
     priceAfter: fmtCurrency(p.after.agreed_price),
@@ -605,8 +732,7 @@ export function AmendSignedTermsModal({ open, contract, pinRequired, termsEditab
                     )}
 
                     {/* Raising the down payment = money in today: cash, or a transfer to one of the
-                        shop's receiving accounts (same picker as taking a payment). A reduction is
-                        paid from the company budget — nothing to choose. */}
+                        shop's receiving accounts — the preview's own list (1804 §3). */}
                     {downChanged && downUp && (
                       <div className="flex flex-col gap-2">
                         <label className="form-label mb-0">{t('downAdjust.methodLabel')}</label>
@@ -615,18 +741,50 @@ export function AmendSignedTermsModal({ open, contract, pinRequired, termsEditab
                             <Button key={m} size="sm" className="flex-1"
                               color={method === m ? 'primary' : undefined} variant={method === m ? undefined : 'outline'}
                               startIcon={m === 'CASH' ? <Banknote size={14} /> : <ArrowLeftRight size={14} />}
-                              onClick={() => setMethod(m)} data-testid={`amend-down-method-${m}`}>
+                              disabled={m === 'TRANSFER' && !refundOptionsLoading && !!refundOptions && refundAccounts.length === 0}
+                              onClick={() => {
+                                setMethod(m);
+                                // Raising: one usable account = the one the money came into.
+                                const usable = refundAccounts.filter(a => a.usable);
+                                setBankAccountId(m === 'TRANSFER' && usable.length === 1 ? usable[0].account_id : null);
+                              }}
+                              data-testid={`amend-down-method-${m}`}>
                               {methodLabel(m)}
                             </Button>
                           ))}
                         </div>
-                        <BranchPaymentAccountField active={method === 'TRANSFER'} onResolve={setBankAccountId} />
+                        {!refundOptionsLoading && refundOptions && refundAccounts.length === 0 && (
+                          <span className="text-xs text-subtle">{t('downAdjust.reduceNoAccount')}</span>
+                        )}
+                        {sentMethod === 'TRANSFER' && accountPicker('amend-down-account')}
                       </div>
                     )}
-                    {downChanged && !downUp && (
-                      <div className="flex items-center gap-2 text-sm text-subtle">
-                        <Building2 size={14} className="shrink-0" />
-                        <span>{t('downAdjust.reduceFromBudget')}</span>
+                    {/* Lowering = the shop's takings drop in the channel picked: a refund
+                        handed back, or a figure recorded higher than what came in (1804).
+                        No default — the day-close figure of that channel depends on it.
+                        Account rows are the same picker shape as BranchPaymentAccountField. */}
+                    {reducePickChannel && (
+                      <div className="flex flex-col gap-2" data-testid="amend-down-reduce-channel">
+                        <div className="flex flex-col gap-0.5">
+                          <label className="form-label mb-0">{t('downAdjust.reduceMethodLabel')}</label>
+                          <span className="text-xs text-subtle">{t('downAdjust.reduceMethodHint')}</span>
+                        </div>
+                        <div className="flex gap-2">
+                          {(['CASH', 'TRANSFER'] as const).map(m => (
+                            <Button key={m} size="sm" className="flex-1"
+                              color={method === m ? 'primary' : undefined} variant={method === m ? undefined : 'outline'}
+                              startIcon={m === 'CASH' ? <Banknote /> : <ArrowLeftRight />}
+                              disabled={m === 'TRANSFER' && !refundOptionsLoading && refundAccounts.length === 0}
+                              onClick={() => { setMethod(m); if (m === 'CASH') setBankAccountId(null); }}
+                              data-testid={`amend-down-reduce-method-${m}`}>
+                              {t(`downAdjust.reduceMethod.${m}`)}
+                            </Button>
+                          ))}
+                        </div>
+                        {!refundOptionsLoading && refundOptions && refundAccounts.length === 0 && (
+                          <span className="text-xs text-subtle">{t('downAdjust.reduceNoAccount')}</span>
+                        )}
+                        {method === 'TRANSFER' && accountPicker('amend-down-reduce-account')}
                       </div>
                     )}
 
@@ -665,9 +823,9 @@ export function AmendSignedTermsModal({ open, contract, pinRequired, termsEditab
                       <div className="flex flex-col gap-3" data-testid="amend-down-preview" data-kind={adjPreview.kind}>
                         {adjPreview.kind === 'REDUCE' ? (
                           <div className="alert alert-danger">
-                            <Building2 size={18} />
+                            <Undo2 size={18} />
                             <div className="flex flex-col">
-                              <div className="alert-title">{t('downAdjust.headReduce', { amount: fmtCurrency(adjPreview.money_amount) })}</div>
+                              <div className="alert-title">{t('downAdjust.headReduce', { amount: fmtCurrency(adjPreview.money_amount), where: reduceWhere })}</div>
                               <div className="alert-description">{t('downAdjust.headReduceSub')}</div>
                             </div>
                           </div>
@@ -720,7 +878,7 @@ export function AmendSignedTermsModal({ open, contract, pinRequired, termsEditab
                             checked={ack}
                             onChange={(e) => setAck(e.target.checked)}
                             label={adjPreview.kind === 'REDUCE'
-                              ? t('downAdjust.ackReduce', { amount: fmtCurrency(adjPreview.money_amount) })
+                              ? t('downAdjust.ackReduce', { amount: fmtCurrency(adjPreview.money_amount), where: reduceWhere })
                               : t('downAdjust.ackAdd', { amount: fmtCurrency(adjPreview.money_amount), method: methodLabel(adjPreview.payment_method) })}
                             data-testid="amend-down-ack"
                           />

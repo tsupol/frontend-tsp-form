@@ -27,6 +27,7 @@ import { MdmCheckBody, MdmCheckToggle } from '../inventory/MdmCheck';
 import { DeviceLocationButton } from '../../components/deviceLocation/DeviceLocationDialog';
 import { useLocationViewCan } from '../../components/deviceLocation/deviceLocationApi';
 import { IcloudLockBox, type ContractIcloudLockFields } from './IcloudLockBox';
+import { DeviceMdmStoryBoxes } from '../inventory/mdm/ContractMdmStory';
 import { DepositNotCollectedSteps } from './DepositNotCollectedSteps';
 import { SwapDeviceModal, type SwapAction } from './SwapDeviceModal';
 import { SwapProblemBox } from './swapDeviceMessages';
@@ -460,6 +461,18 @@ export function DeviceTab({ contract, onRequestAction }: DeviceTabProps) {
               {contract.device_id != null && (
                 <AssetScreenTimeSection assetId={contract.device_id} className="mt-2" />
               )}
+
+              {/* "What is happening now" — the box of the device's MDM tab, above the
+                  lock line, so a staffer answering "why can't I use my phone / will
+                  paying unlock it" has it here (work order 2026-11-28
+                  contract_device_tab_mdm_story_box). Adds; replaces nothing below. */}
+              <DeviceMdmStoryBoxes
+                className="mt-2"
+                devices={[
+                  { assetId: contract.device_id },
+                  { assetId: contract.loaner_device_id, isLoaner: true },
+                ]}
+              />
 
               {/* When MDM last saw the device the customer holds, and when they
                   last opened the NNF app. Renders only for users the view

@@ -31,7 +31,7 @@ import { roleName, useFundAccountRoleRefs } from '../fund-cash/fundTransfer';
 const NOW = 'now';
 
 /** One line of a box: label, figure, optional note under it and a way in. */
-function Line({ label, value, sub, to, badge, indent, strong, negativeRed }: {
+function Line({ label, value, sub, to, badge, indent, strong, negativeRed, signed }: {
   label: ReactNode;
   value?: number | null;
   sub?: ReactNode;
@@ -40,6 +40,8 @@ function Line({ label, value, sub, to, badge, indent, strong, negativeRed }: {
   indent?: boolean;
   strong?: boolean;
   negativeRed?: boolean;
+  /** Show a + on a positive figure (a signed bank movement). */
+  signed?: boolean;
 }) {
   const body = (
     <>
@@ -50,7 +52,7 @@ function Line({ label, value, sub, to, badge, indent, strong, negativeRed }: {
         {badge}
         {value != null && (
           <span className={`tabular-nums shrink-0 ${indent ? 'text-xs text-subtle' : strong ? 'text-sm font-semibold' : 'text-sm'} ${negativeRed && value < 0 ? 'text-danger-fg' : ''}`}>
-            {fmtCurrency(value)}
+            {signed && value > 0 ? '+' : ''}{fmtCurrency(value)}
           </span>
         )}
         {to && <ChevronRight size={14} className="text-subtler shrink-0" />}
@@ -128,6 +130,7 @@ export function TopupCard({ topup }: { topup: FundTopup }) {
 function MonthFlowBox({ flow }: { flow: FundMonthFlow }) {
   const { t, i18n } = useTranslation();
   const tr = flow.transfers;
+  const bank = flow.bank_items;
   return (
     <div className="rounded-lg border border-line overflow-hidden">
       <div className="px-3 py-2 bg-surface border-b border-line">
@@ -152,6 +155,29 @@ function MonthFlowBox({ flow }: { flow: FundMonthFlow }) {
             sub={t('fundTransfer.movedCounts', { docs: r.docs, reversed: r.reversed_docs })}
           />
         ))}
+        {/* What the bank itself took or put in this month — only a month that has some
+            (owner 11-28). Signed as the account sees it; apart from top-ups and transfers. */}
+        {bank?.has_items && (
+          <>
+            <Line label={t('fundBankItem.sheetTitle')} strong />
+            {bank.kinds.map(k => (
+              <Line
+                key={k.kind}
+                indent
+                label={i18n.language === 'th' ? k.name_th : t(`fundBankItem.kind.${k.kind}`, { defaultValue: k.name_th })}
+                value={k.signed_amount}
+                negativeRed
+                signed
+                sub={k.reversed_docs > 0
+                  ? t('fundBankItem.sheetCountsReversed', { docs: k.docs, reversed: k.reversed_docs })
+                  : t('fundBankItem.sheetCounts', { docs: k.docs })}
+              />
+            ))}
+            {bank.kinds.length > 1 && (
+              <Line label={t('fundBankItem.sheetNet')} value={bank.net} negativeRed signed />
+            )}
+          </>
+        )}
       </div>
     </div>
   );

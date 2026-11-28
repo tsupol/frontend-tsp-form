@@ -35,6 +35,8 @@ type Tone = 'info' | 'warning' | 'danger' | 'success' | 'neutral';
 // Icon + tone per status_code (IMPLEMENT §3). Tone drives the alert colour;
 // nothing here contributes any WORDS to the screen.
 const STATUS: Record<MdmStoryStatusCode, { icon: typeof ShieldAlert; tone: Tone; spin?: boolean }> = {
+  // The customer took MDM off the phone (NOTICE 365) — the one staff most need to see.
+  MDM_REMOVED: { icon: ShieldOff,   tone: 'danger' },
   NORMAL:     { icon: CheckCircle2, tone: 'success' },
   WALLPAPER:  { icon: ImageIcon,    tone: 'warning' },
   MEDIUM:     { icon: Lock,         tone: 'danger' },
@@ -69,9 +71,16 @@ const BADGE_COLOR: Record<Tone, 'info' | 'warning' | 'danger' | 'success' | 'def
   neutral: 'default',
 };
 
+/** A code this screen doesn't know yet prints its *_th in a neutral colour —
+ *  never the green of NORMAL, and never hidden (contract device tab work order §2.4). */
+const UNKNOWN = { icon: ShieldOff, tone: 'neutral' as Tone };
+
 function styleOf(code: MdmStoryStatusCode) {
-  return STATUS[code] ?? STATUS.NORMAL;
+  return STATUS[code] ?? UNKNOWN;
 }
+
+/** Icon + tone of a status, for a control that shows status_th outside the box (chat). */
+export const mdmStoryStyle = styleOf;
 
 /** `status_code === 'CHANGING'` is the window where a command is in flight and
  *  the row is expected to change under the user — the caller polls while true. */
@@ -136,9 +145,12 @@ function CustomerSeesLine({ story }: { story: AssetMdmStory }) {
   );
 }
 
-export function MdmStoryBox({ story, onGoToEnroll }: {
+export function MdmStoryBox({ story, onGoToEnroll, footer }: {
   story: AssetMdmStory;
   onGoToEnroll?: () => void;
+  /** Under the box's own lines — e.g. a link to the device's MDM tab where it is
+   *  shown outside that tab (contract device tab, chat). */
+  footer?: React.ReactNode;
 }) {
   const { t } = useTranslation();
   const s = styleOf(story.status_code);
@@ -192,6 +204,7 @@ export function MdmStoryBox({ story, onGoToEnroll }: {
             {t('asset.mdm.story.goToEnroll')}
           </button>
         )}
+        {footer}
       </div>
     </div>
   );

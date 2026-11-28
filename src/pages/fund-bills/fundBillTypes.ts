@@ -37,7 +37,11 @@ export type FundBillPurpose =
   /** "ใบโยกเงินระหว่างบัญชี" — a receiving account's balance moved into the
    *  paying account. Its money figures are 0 by design; `transfer_amount` is
    *  the figure. Undone by fn_fund_account_transfer_reverse only. */
-  | 'ACCOUNT_TRANSFER';
+  | 'ACCOUNT_TRANSFER'
+  /** "ค่าธรรมเนียมและดอกเบี้ยธนาคาร" — what the bank itself took or put in (mig 1798).
+   *  Paid on save; its figure is `bank_net` (signed); undone by
+   *  fn_fund_bank_item_reverse only. */
+  | 'BANK_ITEM';
 
 /** Whose money a line is — decides which of the two books it moves. */
 export type FundOwnerType = 'HOLDING' | 'COMPANY';
@@ -135,6 +139,16 @@ export interface FundBill {
 
 /** The screen's own label for a transfer document (§3.3): moved · cancelled ·
  *  the cancellation itself. Null for any other document. */
+/** A bank fee/interest document's own state (fund_bank_fee_interest §6): recorded,
+ *  cancelled, or the cancellation itself — never the document status "ชำระครบ". */
+export function bankItemStatus(
+  bill: Pick<FundBill, 'bill_purpose' | 'bill_type' | 'is_reversed'>,
+): { key: 'recorded' | 'cancelled' | 'cancellation'; color: 'success' | 'default' | 'warning' } | null {
+  if (bill.bill_purpose !== 'BANK_ITEM') return null;
+  if (bill.bill_type === 'CREDIT_NOTE') return { key: 'cancellation', color: 'warning' };
+  return bill.is_reversed ? { key: 'cancelled', color: 'default' } : { key: 'recorded', color: 'success' };
+}
+
 export function transferStatus(
   bill: Pick<FundBill, 'is_internal_transfer' | 'bill_type' | 'is_reversed'>,
 ): { key: 'moved' | 'cancelled' | 'cancellation'; color: 'success' | 'default' | 'warning' } | null {

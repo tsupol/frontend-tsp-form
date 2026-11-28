@@ -476,13 +476,18 @@ function TipLine({ label, value, strong, muted, dot }: { label: string; value: s
  *  (bordered, rounded); the report page uses the plain bottom-bordered band.
  *  On a phone the cells shrink and the hints drop, so the figures leave the
  *  screen to the chart. */
-export function OpenedMetricStrip({ cells, framed, size = 'lg' }: {
+export function OpenedMetricStrip({ cells, framed, size = 'lg', oneRow }: {
   cells: OpenedMetricCell[];
   framed?: boolean;
   size?: 'lg' | 'md';
+  /** Every cell in one row, however narrow — for a short set (3 counts) that
+   *  would otherwise wrap and leave a lone cell beside an empty one. */
+  oneRow?: boolean;
 }) {
   return (
-    <div data-metric-strip className={`grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] max-sm:grid-cols-[repeat(auto-fit,minmax(6rem,1fr))] overflow-hidden ${framed ? 'border border-line rounded-md' : 'border-b border-line'}`}>
+    <div data-metric-strip
+      style={oneRow ? { gridTemplateColumns: `repeat(${cells.length}, minmax(0, 1fr))` } : undefined}
+      className={`grid ${oneRow ? '' : 'grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] max-sm:grid-cols-[repeat(auto-fit,minmax(6rem,1fr))]'} overflow-hidden ${framed ? 'border border-line rounded-md' : 'border-b border-line'}`}>
       {cells.map(c => (
         <div key={c.key} className={`min-w-0 border-r border-b border-line -mr-px -mb-px max-sm:px-2 max-sm:py-1.5 ${size === 'lg' ? 'px-4 py-2.5' : 'px-3 py-2'}`}>
           <div className="text-xs text-subtle truncate max-sm:whitespace-normal max-sm:leading-tight">{c.label}</div>

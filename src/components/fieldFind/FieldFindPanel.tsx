@@ -1,9 +1,10 @@
 // ตามหาเครื่อง — the field-find buttons (IMPLEMENT 2026-11-16 field_find_buttons_477).
 // Lives on the contract's / asset's MDM tab, the repo yard card and the repo job detail.
 //
-//   ติดตามแบบไม่มีเสียง / ติดตามแบบมีเสียง → fn_field_find_start (FIND / FIND_SOUND):
-//     the device locks with the shop's ownership text, starts sending its location and,
-//     with sound, rings. Optional phone number; blank = the shop's number on file.
+//   ติดตามแบบไม่มีเสียง / ติดตามแบบมีเสียง → FieldFindStartModal → fn_field_find_start
+//     (FIND / FIND_SOUND): the device locks with the shop's ownership text (or one typed
+//     there — 518), starts sending its location and, with sound, rings. These two
+//     replace the old Lost Mode enable and sound buttons (518 §6).
 //   หยุด → fn_field_find_stop — the only way the job ends (§6).
 //
 // Status (fn_field_find_status) is read once on open and then every 12 s only while a
@@ -18,11 +19,10 @@ import { ExternalLink, Loader2, MapPin, Radar, Square, Volume2, VolumeX, XCircle
 import { ApiError } from '../../lib/api';
 import { translateApiError } from '../../lib/apiErrors';
 import { formatTel } from '../../lib/format';
-import { ConfirmDialog } from '../ConfirmDialog';
 import { DateTime } from '../DateTime';
-import { PhoneInput } from '../PhoneInput';
+import { FieldFindStartModal } from './FieldFindStartModal';
 import {
-  fetchFieldFindStatus, fieldFindKey, fieldFindStart, fieldFindStop, isJobOpen,
+  fetchFieldFindStatus, fieldFindKey, fieldFindStop, isJobOpen,
   type FieldFindMode, type FieldFindStartResult, type FieldFindStatus, type FieldFindTarget,
 } from './fieldFindApi';
 
@@ -42,33 +42,17 @@ export function FieldFindPanel({ target, className = '' }: { target: FieldFindTa
   });
   const open = isJobOpen(status);
 
-  const [phone, setPhone] = useState('');
-  const [busy, setBusy] = useState<FieldFindMode | 'stop' | null>(null);
-  // The start buttons ask first: one press locks a customer's device.
-  const [confirming, setConfirming] = useState<FieldFindMode | null>(null);
-  const lastConfirming = useRef<FieldFindMode>('FIND');
-  if (confirming) lastConfirming.current = confirming;
-  const confirmMode = confirming ?? lastConfirming.current; // keeps the text through the close animation
+  const [busy, setBusy] = useState<'stop' | null>(null);
+  // The start buttons open their window: message, phone, what the device will show,
+  // and the overdue gate (518 · 521). One press there locks a customer's device.
+  const [starting, setStarting] = useState<FieldFindMode | null>(null);
+  const lastStarting = useRef<FieldFindMode>('FIND');
+  if (starting) lastStarting.current = starting;
   const [error, setError] = useState<string | null>(null);
   // What the device shows, from the start answer — kept while the job runs.
   const [sent, setSent] = useState<FieldFindStartResult | null>(null);
 
   const refresh = () => qc.invalidateQueries({ queryKey: key });
-  const phoneOk = phone.length === 0 || phone.length >= 9;
-
-  const start = async (mode: FieldFindMode) => {
-    setBusy(mode);
-    setError(null);
-    try {
-      setSent(await fieldFindStart(target, mode, phone || null));
-      setPhone('');
-      await refresh();
-    } catch (err) {
-      setError(translateApiError(err, t));
-    } finally {
-      setBusy(null);
-    }
-  };
 
   const stop = async () => {
     setBusy('stop');
@@ -115,19 +99,14 @@ export function FieldFindPanel({ target, className = '' }: { target: FieldFindTa
       {!open ? (
         <>
           <p className="text-xs text-subtle">{t('fieldFind.hint')}</p>
-          <div className="flex flex-col">
-            <label className="form-label">{t('fieldFind.phone')}</label>
-            <PhoneInput value={phone} onChange={(raw) => setPhone(raw)} size="sm" className="w-full max-w-60" />
-            <div className="text-xs text-subtle mt-1">{t('fieldFind.phoneHint')}</div>
-          </div>
           <div className="flex flex-wrap gap-2">
             {/* Silent = outline, sound = solid: the two labels differ by one word, so the fill tells them apart. */}
-            <Button size="sm" color="danger" variant="outline" startIcon={busy === 'FIND' ? <Loader2 size={14} className="animate-spin" /> : <VolumeX size={14} />}
-              disabled={!!busy || !phoneOk} onClick={() => setConfirming('FIND')} data-action="FIELD_FIND_START">
+            <Button size="sm" color="danger" variant="outline" startIcon={<VolumeX size={14} />}
+              disabled={!!busy} onClick={() => setStarting('FIND')} data-action="FIELD_FIND_START">
               {t('fieldFind.startSilent')}
             </Button>
-            <Button size="sm" color="danger" startIcon={busy === 'FIND_SOUND' ? <Loader2 size={14} className="animate-spin" /> : <Volume2 size={14} />}
-              disabled={!!busy || !phoneOk} onClick={() => setConfirming('FIND_SOUND')} data-action="FIELD_FIND_START_SOUND">
+            <Button size="sm" color="danger" startIcon={<Volume2 size={14} />}
+              disabled={!!busy} onClick={() => setStarting('FIND_SOUND')} data-action="FIELD_FIND_START_SOUND">
               {t('fieldFind.startSound')}
             </Button>
           </div>
@@ -175,27 +154,12 @@ export function FieldFindPanel({ target, className = '' }: { target: FieldFindTa
         </div>
       )}
 
-      <ConfirmDialog
-        open={confirming != null}
-        onClose={() => setConfirming(null)}
-        onConfirm={() => { const m = confirming; setConfirming(null); if (m) start(m); }}
-        title={confirmMode === 'FIND_SOUND' ? t('fieldFind.startSound') : t('fieldFind.startSilent')}
-        message={
-          <span className="flex flex-col gap-2">
-            <span>{confirmMode === 'FIND_SOUND' ? t('fieldFind.confirm.sound') : t('fieldFind.confirm.silent')}</span>
-            <span className="text-subtle">
-              {phone ? t('fieldFind.confirm.phone', { phone: formatTel(phone) }) : t('fieldFind.confirm.shopPhone')}
-            </span>
-          </span>
-        }
-        confirmLabel={t('fieldFind.confirm.go')}
-        color="danger"
-        // Same look as the button that opened it: silent = outline + muted speaker, sound = solid + speaker.
-        confirmVariant={confirmMode === 'FIND_SOUND' ? 'solid' : 'outline'}
-        titleIcon={confirmMode === 'FIND_SOUND'
-          ? <Volume2 size={18} className="text-danger-fg" />
-          : <VolumeX size={18} className="text-danger-fg" />}
-        confirmIcon={confirmMode === 'FIND_SOUND' ? <Volume2 size={16} /> : <VolumeX size={16} />}
+      <FieldFindStartModal
+        open={starting != null}
+        mode={starting ?? lastStarting.current}
+        target={target}
+        onClose={() => setStarting(null)}
+        onStarted={(res) => { setSent(res); setError(null); void refresh(); }}
       />
     </div>
   );

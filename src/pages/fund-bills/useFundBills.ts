@@ -114,6 +114,9 @@ export const FUND_BILL_LIST_COLUMNS = [
   'net_amount', 'total_from_party', 'returned_net', 'net_after_returns', 'is_reversed',
   // A transfer document shows what moved, from where to where (§3.3).
   'bill_type', 'is_internal_transfer', 'transfer_amount', 'transfer_from_account_name', 'transfer_to_account_name',
+  // A bank fee/interest document's figure is bank_net, signed (net_amount is the other
+  // way round), and its note names the kind and the account (fund_bank_fee_interest §3.3).
+  'bank_net', 'note', 'credit_note_code',
 ] as const;
 
 /** What the rail gets per row — a slice of `FundBill`, not the whole head. */

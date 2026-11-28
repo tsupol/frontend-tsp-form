@@ -54,7 +54,7 @@ import {
   type FundBillLine,
   type FundBillPayment,
   type FundBillStatus,
-  fundBillShownTotal, transferStatus } from './fundBillTypes';
+  fundBillShownTotal, transferStatus, bankItemStatus } from './fundBillTypes';
 import { FundBillPayModal } from './FundBillPayModal';
 import { FundBillVoidModal } from './FundBillVoidModal';
 import { FundBillIssueModal } from './FundBillIssueModal';
@@ -68,6 +68,7 @@ import { FundPaymentSetDestModal, type FundPaymentDestTarget } from '../fund-cas
 import { useMyPermissions } from '../../hooks/useMyPermissions';
 import { FundPaymentEvidence } from './FundPaymentEvidence';
 import { FundTransferReverseModal } from './FundTransferReverseModal';
+import { FundBankItemReverseModal } from './FundBankItemReverseModal';
 
 /** Reasons that mean the button has no business being on screen at all. */
 const HIDDEN_REASONS = new Set(['status_not_allowed', 'permission_denied', 'not_in_pool']);
@@ -129,6 +130,7 @@ export function FundBillDetailPanel({ billId, isMobile }: FundBillDetailPanelPro
   const [removeLine, setRemoveLine] = useState<FundBillLine | null>(null);
   const [collectOpen, setCollectOpen] = useState(false);
   const [reverseTransferOpen, setReverseTransferOpen] = useState(false);
+  const [reverseBankItemOpen, setReverseBankItemOpen] = useState(false);
   // "แก้บัญชีปลายทาง" (mig 1579): a shop transfer whose destination was recorded
   // wrong. Same permission as moving a line between the fund's own accounts.
   const [fixDest, setFixDest] = useState<FundPaymentDestTarget | null>(null);
@@ -148,9 +150,19 @@ export function FundBillDetailPanel({ billId, isMobile }: FundBillDetailPanelPro
    *  `transfer_amount`, its label the screen's own, its undo its own button. */
   const isTransfer = !!bill?.is_internal_transfer;
   const transferState = bill ? transferStatus(bill) : null;
+  /** A bank fee/interest document (fund_bank_fee_interest §3.3–3.4): its own state
+   *  label, its own cancel button, no method or counterparty on its payment row. */
+  const isBankItem = bill?.bill_purpose === 'BANK_ITEM';
+  const bankState = bill ? bankItemStatus(bill) : null;
   const statusBadge = (b: NonNullable<typeof bill>) => transferState
     ? <Badge color={transferState.color} size="sm">{t(`fundTransfer.status_${transferState.key}`)}</Badge>
-    : <Badge color={fundBillStatusColor(b.status)} size="sm">{statusLabel(b.status)}</Badge>;
+    : bankState
+      ? <Badge color={bankState.color} size="sm">
+          {bankState.key === 'cancelled' && b.credit_note_code
+            ? t('fundBankItem.status_cancelledCode', { code: b.credit_note_code })
+            : t(`fundBankItem.status_${bankState.key}`)}
+        </Badge>
+      : <Badge color={fundBillStatusColor(b.status)} size="sm">{statusLabel(b.status)}</Badge>;
 
   /**
    * Split by who the money moves to. The shop's box is every line dealt with
@@ -229,6 +241,8 @@ export function FundBillDetailPanel({ billId, isMobile }: FundBillDetailPanelPro
     // The general credit note never shows on a transfer document; when the
     // backend's reason says this one can be undone, its own button stands in.
     .filter(a => !(isTransfer && a.action_code === 'CREDIT_NOTE' && a.blocking_reason !== 'account_transfer_document'))
+    // Same for a bank fee/interest document: only its own "ยกเลิกรายการ" (§3.4).
+    .filter(a => !(isBankItem && a.action_code === 'CREDIT_NOTE' && a.blocking_reason !== 'bank_item_document'))
     .filter(a => purposeAllows(a.action_code))
     .filter(a => a.is_available || !HIDDEN_REASONS.has(a.blocking_reason ?? ''))
     .sort((a, b) => a.sort_order - b.sort_order);
@@ -260,6 +274,16 @@ export function FundBillDetailPanel({ billId, isMobile }: FundBillDetailPanelPro
       return (
         <Button key={a.action_code} size="sm" variant="outline" color="danger" onClick={() => setReverseTransferOpen(true)}>
           {t('fundTransfer.reverse')}
+        </Button>
+      );
+    }
+    // bank_item_document = the same five conditions as §3.4 (document, invoice, paid,
+    // not reversed, PARTNER.PAYOUT_APPROVE) — the backend's answer, drawn as its own button.
+    if (a.action_code === 'CREDIT_NOTE' && a.blocking_reason === 'bank_item_document') {
+      return (
+        <Button key={a.action_code} size="sm" variant="outline" color="danger" onClick={() => setReverseBankItemOpen(true)}
+          data-action="BANK_ITEM_REVERSE">
+          {t('fundBankItem.reverse')}
         </Button>
       );
     }
@@ -314,6 +338,10 @@ export function FundBillDetailPanel({ billId, isMobile }: FundBillDetailPanelPro
     );
   };
 
+  /** A bank item's ordinary line repeats its kind as reason_code — not shown (§3.3). */
+  const lineReason = (line: FundBillLine) =>
+    isBankItem && line.reason_code === line.line_type ? null : line.reason_code;
+
   /** One money line, the same shape in every block. */
   const renderLine = (line: FundBillLine) => (
     <div key={line.line_id} className="px-3 py-2 border-t border-line flex items-start gap-3">
@@ -330,18 +358,23 @@ export function FundBillDetailPanel({ billId, isMobile }: FundBillDetailPanelPro
           <span className="flex-1" />
           <span
             className={`text-sm tabular-nums shrink-0 ${
-              line.direction === 'FROM_PARTY' ? 'text-danger-fg' : ''
+              isBankItem
+                // The bank's side: FROM_PARTY = the bank put money in (+), TO_PARTY = it took (−).
+                ? (line.direction === 'FROM_PARTY' ? 'text-success-fg' : 'text-danger-fg')
+                : line.direction === 'FROM_PARTY' ? 'text-danger-fg' : ''
             }`}
           >
-            {line.direction === 'FROM_PARTY' ? '−' : ''}{fmtCurrency(line.amount)}
+            {isBankItem
+              ? (line.direction === 'FROM_PARTY' ? '+' : '−')
+              : line.direction === 'FROM_PARTY' ? '−' : ''}{fmtCurrency(line.amount)}
           </span>
         </div>
-        {(line.reason_code || line.note) && (
+        {(lineReason(line) || line.note) && (
           <div className="text-xs text-subtle mt-0.5">
-            {line.reason_code && (
-              <>{t(`fundBill.reason_${line.reason_code}`, { defaultValue: line.reason_code })}</>
+            {lineReason(line) && (
+              <>{t(`fundBill.reason_${lineReason(line)}`, { defaultValue: lineReason(line)! })}</>
             )}
-            {line.reason_code && line.note && ' · '}
+            {lineReason(line) && line.note && ' · '}
             {line.note}
           </div>
         )}
@@ -553,9 +586,21 @@ export function FundBillDetailPanel({ billId, isMobile }: FundBillDetailPanelPro
               </div>
             )}
 
+            {/* A bank fee/interest document: one line, the kind, signed as the bank
+             *  sees it — no shop, no contract, nothing to group. */}
+            {isBankItem && lines.rows.length > 0 && (
+              <div className="rounded-md border border-line overflow-hidden" data-testid="bank-item-lines">
+                <div className="px-3 py-2 bg-surface flex items-center gap-2">
+                  <Landmark size={14} className="text-subtle" />
+                  <span className="text-sm font-medium">{t('fundBankItem.linesTitle')}</span>
+                </div>
+                {lines.rows.map(renderLine)}
+              </div>
+            )}
+
             {/* The document's lines, grouped by contract. A transfer has one memo
              *  line and no shop; its header card already says everything. */}
-            {!isCommissionExtra && !isTransfer && (
+            {!isCommissionExtra && !isTransfer && !isBankItem && (
             <div className="rounded-md border border-line overflow-hidden">
               <div className="px-3 py-2 bg-surface flex items-center gap-2">
                 <Store size={14} className="text-subtle" />
@@ -747,13 +792,17 @@ export function FundBillDetailPanel({ billId, isMobile }: FundBillDetailPanelPro
                           )}
                         </div>
                         <div className="text-xs text-subtle mt-0.5 flex flex-wrap gap-x-3">
-                          {p.party_name && <span>{p.party_name}</span>}
+                          {/* A bank item has no counterparty and nobody transferred: its
+                              stored VENDOR / "โอนเงิน" mean nothing and are not shown (§3.3). */}
+                          {p.party_name && !isBankItem && <span>{p.party_name}</span>}
                           <span><DateTime value={p.paid_date} showTime={false} /></span>
-                          <span>
-                            {i18n.language === 'th' && p.method_name
-                              ? p.method_name
-                              : t(`fundBill.method_${p.method}`, { defaultValue: p.method })}
-                          </span>
+                          {!isBankItem && (
+                            <span>
+                              {i18n.language === 'th' && p.method_name
+                                ? p.method_name
+                                : t(`fundBill.method_${p.method}`, { defaultValue: p.method })}
+                            </span>
+                          )}
                           {p.dest_account_no && (
                             <BankAccountInline account={{ bank_code: p.dest_bank_code, bank_name: p.dest_bank_name, bank_name_en: p.dest_bank_name_en, account_number: p.dest_account_no, account_number_display: p.dest_account_number_display }} />
                           )}
@@ -922,6 +971,7 @@ export function FundBillDetailPanel({ billId, isMobile }: FundBillDetailPanelPro
         onClose={() => setCollectOpen(false)}
       />
       <FundTransferReverseModal open={reverseTransferOpen} bill={bill} onClose={() => setReverseTransferOpen(false)} />
+      <FundBankItemReverseModal open={reverseBankItemOpen} bill={bill ?? null} onClose={() => setReverseBankItemOpen(false)} />
     </>
   );
 }

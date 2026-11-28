@@ -67,6 +67,7 @@ import {
   // Who may view device locations
   MapPinned,
   Map as MapIcon,
+  Medal,
 } from 'lucide-react';
 import { useLocationViewCan } from './components/deviceLocation/deviceLocationApi';
 import { useSilentWatchCan } from './pages/nnf-extra/silentWatch/silentWatchApi';
@@ -749,7 +750,11 @@ export const AppSideNav = () => {
           children: [
             { type: 'group' as const, key: 'grp-repo-work', label: t('nav.groupRepoWork') },
             { key: 'repo-pool', icon: <ListChecks size="1rem" />, label: t('nav.repoPool'), path: '/admin/repo/pool' },
+            // What the team already recovered — right after the pool, because the pool
+            // only holds jobs still waiting (IMPLEMENT 2026-11-28 repo_recovered 1806 §2).
+            { key: 'repo-recovered', icon: <PackageCheck size="1rem" />, label: t('nav.repoRecovered'), path: '/admin/repo/recovered' },
             { key: 'repo-yard', icon: <Warehouse size="1rem" />, label: t('nav.repoYard'), path: '/admin/repo/yard' },
+            { key: 'repo-recovery-report', icon: <BarChart3 size="1rem" />, label: t('nav.repoRecoveryReport'), path: '/admin/repo/recovery-report' },
             { key: 'repo-authority', icon: <FileSignature size="1rem" />, label: t('nav.repoAuthority'), path: '/admin/repo/authority' },
             ...(isRepoAdmin ? [
               { type: 'group' as const, key: 'grp-repo-admin', label: t('nav.groupRepoAdmin') },
@@ -799,6 +804,7 @@ export const AppSideNav = () => {
           { key: 'lot-intake', icon: <PackagePlus size="1rem" />, label: t('nav.lotIntake'), path: '/admin/accounting/lot-intake' },
           { key: 'lot-intake-by-model', icon: <Boxes size="1rem" />, label: t('nav.lotIntakeByModel'), path: '/admin/accounting/lot-intake-by-model' },
           { key: 'collection-monthly', icon: <Wallet size="1rem" />, label: t('nav.collectionMonthly'), path: '/admin/accounting/collection-monthly' },
+          { key: 'branch-ranking', icon: <Medal size="1rem" />, label: t('nav.branchRanking'), path: '/admin/accounting/branch-ranking' },
           { key: 'daily-reports', icon: <FileSpreadsheet size="1rem" />, label: t('nav.dailyReports'), path: '/admin/accounting/reports' },
         ] : []),
         // Commission reports are for EVERY role, not just the report-viewer set:

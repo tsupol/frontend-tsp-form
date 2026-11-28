@@ -228,7 +228,9 @@ export function FundPassbookPage() {
   // A transfer's rows are undone by cancelling the transfer, never moved to
   // another account (BILL_NOT_REVERSIBLE reason account_transfer_document, §3.4).
   const canFixLine = (l: FundPassbookLine) =>
-    canFixAccount && l.source === 'FUND_BILL' && l.payment_id != null && l.item_kind !== 'ACCOUNT_TRANSFER';
+    canFixAccount && l.source === 'FUND_BILL' && l.payment_id != null && l.item_kind !== 'ACCOUNT_TRANSFER'
+    // A bank fee/interest row is never moved to another account: cancel it and record again (fund_bank_fee_interest §3.4).
+    && l.item_kind !== 'BANK_ITEM';
   const renderFix = (l: FundPassbookLine) => canFixLine(l) ? (
     <Tooltip content={t('fundPassbook.setAccount.title')}>
       <Button variant="ghost" size="sm" startIcon={<ArrowLeftRight size={14} />} onClick={() => setFixLine(l)} aria-label={t('fundPassbook.setAccount.title')} />

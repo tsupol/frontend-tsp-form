@@ -47,6 +47,33 @@ export interface FieldFindStartResult {
   message?: string | null;
   phone_number?: string | null;
   footnote?: string | null;
+  message_is_manual?: boolean;
+  phone_is_manual?: boolean;
+}
+
+/** fn_field_find_preview (nnf-mdm 518 · 521) — read-only: the three lock-screen lines
+ *  exactly as the device would show them, plus who may press it on this contract. */
+export interface FieldFindPreview {
+  ok: boolean;
+  message: string;
+  phone_number: string | null;
+  footnote: string | null;
+  message_is_manual: boolean;
+  phone_is_manual: boolean;
+  /** What an empty box sends — the placeholder of each field. */
+  system_message: string;
+  system_phone_number: string | null;
+  message_length: number;
+  /** The box's limit — from the answer, never hard-coded (the DB may change it). */
+  max_message_chars: number;
+  /** false = no phone on file and none typed. Says nothing about the overdue gate. */
+  can_start: boolean;
+  /** 521: NONE = nothing to add · CONFIRM = warn "no overdue" and send the confirm flag ·
+   *  REFUSED = this user cannot press it on this contract. Never derived on screen. */
+  not_overdue_action?: 'NONE' | 'CONFIRM' | 'REFUSED';
+  overdue_days?: number | null;
+  min_overdue_days?: number | null;
+  gate_reason?: string | null;
 }
 
 const OPEN_STATES: FieldFindState[] = ['WAITING_PHONE', 'FAST', 'SLOW'];
@@ -66,11 +93,24 @@ export function fetchFieldFindStatus(t: FieldFindTarget): Promise<FieldFindStatu
   return apiClient.rpc<FieldFindStatus>('fn_field_find_status', targetParams(t));
 }
 
-export function fieldFindStart(t: FieldFindTarget, mode: FieldFindMode, phone: string | null): Promise<FieldFindStartResult> {
+/** The typed boxes as the RPCs take them: blank = not sent = the system's own value. */
+const typedParams = (phone: string, message: string) => ({
+  ...(phone ? { p_phone_number: phone } : {}),
+  ...(message.trim() ? { p_message: message } : {}),
+});
+
+export function fetchFieldFindPreview(t: FieldFindTarget, phone: string, message: string): Promise<FieldFindPreview> {
+  return apiClient.rpc<FieldFindPreview>('fn_field_find_preview', { ...targetParams(t), ...typedParams(phone, message) });
+}
+
+export function fieldFindStart(t: FieldFindTarget, mode: FieldFindMode, phone: string, message: string,
+  confirmNotOverdue: boolean): Promise<FieldFindStartResult> {
   return apiClient.rpc<FieldFindStartResult>('fn_field_find_start', {
     ...targetParams(t),
     p_mode: mode,
-    ...(phone ? { p_phone_number: phone } : {}),
+    ...typedParams(phone, message),
+    // Only after the user was shown the "no overdue" warning (521 §5).
+    ...(confirmNotOverdue ? { p_confirm_not_overdue: true } : {}),
   });
 }
 

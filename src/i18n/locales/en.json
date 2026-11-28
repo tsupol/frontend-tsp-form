@@ -906,43 +906,42 @@
     "intro": "Change the down payment after opening — the customer does not sign again",
     "introBoth": "Correct the instalment, the number of instalments or the down payment after signing — no new signature",
     "scopeAddOnly": "You can raise the down payment · to lower it or lower the total price, ask a company admin to do it",
-    "scopeCanReduce": "Lowering the down payment refunds the customer from the company budget · needs the owning shop's PIN",
+    "scopeCanReduce": "You can lower the down payment · choose whose takings drop (cash or a shop account) · needs the owning shop's PIN",
     "methodLabel": "Received by",
     "method": {
       "CASH": "Cash",
       "TRANSFER": "Transfer",
       "HOLDING_BUDGET": "Company budget"
     },
-    "reduceFromBudget": "Lowering the down payment = refund from the company budget (no channel to choose)",
     "totalLabel": "Total price",
     "headAdd": "Receive ฿{{amount}} more",
     "headAddSub": "customer → shop · {{method}}",
-    "headReduce": "Refund the customer ฿{{amount}} from the company budget",
-    "headReduceSub": "company → customer · the shop's cash/transfers do not change",
+    "headReduce": "Takings of {{where}} drop ฿{{amount}}",
+    "headReduceSub": "In today's day close · a refund to the customer, or a figure recorded too high brought back to what was received",
     "warn": {
-      "MONEY_IN_SHOP_DRAWER": "Have you received {{amount}} baht ({{method}}) from the customer? It counts in today's day close",
-      "MONEY_OUT_HOLDING_BUDGET": "Refund {{amount}} baht to the customer from the company budget — the customer gets a chat message with the amount",
-      "TOTAL_PRICE_UP": "The contract's total price goes up by {{change}} baht ({{priceBefore}} → {{priceAfter}})",
-      "TOTAL_PRICE_DOWN": "The contract's total price goes down by {{change}} baht ({{priceBefore}} → {{priceAfter}})",
-      "INSTALLMENT_UP": "Every instalment changes from {{instBefore}} to {{instAfter}} baht",
-      "INSTALLMENT_DOWN": "Every instalment changes from {{instBefore}} to {{instAfter}} baht",
-      "TERM_CHANGED": "Number of instalments changes from {{termBefore}} to {{termAfter}}",
+      "MONEY_IN_SHOP_DRAWER": "Have you received <b>{{amount}}</b> baht (<b>{{method}}</b>) from the customer? It counts in today's day close",
+      "TOTAL_PRICE_UP": "The contract's total price goes up by <b>{{change}}</b> baht (<b>{{priceBefore}}</b> → <b>{{priceAfter}}</b>)",
+      "TOTAL_PRICE_DOWN": "The contract's total price goes down by <b>{{change}}</b> baht (<b>{{priceBefore}}</b> → <b>{{priceAfter}}</b>)",
+      "INSTALLMENT_UP": "Every instalment changes from <b>{{instBefore}}</b> to <b>{{instAfter}}</b> baht",
+      "INSTALLMENT_DOWN": "Every instalment changes from <b>{{instBefore}}</b> to <b>{{instAfter}}</b> baht",
+      "TERM_CHANGED": "Number of instalments changes from <b>{{termBefore}}</b> to <b>{{termAfter}}</b>",
       "DISCOUNT_OVER_POLICY": "The contract's total discount is over the policy ceiling",
       "FINANCIER_FORM_SENT": "The financier form was already sent — an amended form will wait in the form queue to be sent",
-      "DAY_CLOSED": "The shop has closed today — this can be done on the next working day"
+      "DAY_CLOSED": "The shop has closed today — this can be done on the next working day",
+      "MONEY_OUT_SHOP_DRAWER": "Takings of <b>{{where}}</b> in today's day close drop <b>{{amount}}</b> baht — refunded to the customer, or brought back to what was actually received? · The customer gets a chat message"
     },
     "fixedNoResign": "No new signature — use only once agreed with the customer · an amendment notice is issued and the customer is messaged in chat at once",
     "fixedNoCancel": "This cannot be undone with the cancel-bill button — a mistake is fixed by adjusting the down payment back (another bill and another message)",
     "ackAdd": "The shop has received ฿{{amount}} ({{method}}) from the customer",
-    "ackReduce": "Check: refund ฿{{amount}} to the customer from the company budget",
+    "ackReduce": "Check: takings of {{where}} drop ฿{{amount}} today — refunded to the customer, or correcting a figure recorded too high",
     "confirmAdd": "Confirm receiving ฿{{amount}}",
-    "confirmReduce": "Confirm refund ฿{{amount}}",
+    "confirmReduce": "Confirm lowering by ฿{{amount}}",
     "reduceDown": "Your permission cannot lower the down payment from {{before}} to {{after}} — ask a company admin to do it",
     "reduceTotal": "The total price would drop from {{before}} to {{after}} — you can raise the down payment only if the total does not drop · change the instalment or ask a company admin",
     "doneAdd": "Down payment raised",
     "doneReduce": "Down payment lowered",
     "receivedLabel": "Received",
-    "refundedLabel": "Refunded",
+    "refundedLabel": "Takings reduced",
     "billLabel": "Bill",
     "nextDueLabel": "Next instalment",
     "doneChatSent": "The customer has been messaged in chat",
@@ -960,8 +959,8 @@
       "SALE.STATE.CONTRACT_PAUSED": "The contract is paused",
       "SALE.VALIDATION.PENDING_SIGNING_EXISTS": "A document is waiting to be signed — deal with it first",
       "SALE.VALIDATION.INVALID_PAYMENT_METHOD": "Choose how it was received: cash or transfer",
-      "SALE.VALIDATION.TRANSFER_ACCOUNT_REQUIRED": "Choose the shop's receiving account",
-      "SALE.VALIDATION.TRANSFER_ACCOUNT_NOT_A_CHANNEL_DEFAULT": "This is not one of the shop's receiving accounts",
+      "SALE.VALIDATION.TRANSFER_ACCOUNT_REQUIRED": "Choose a shop account",
+      "SALE.VALIDATION.TRANSFER_ACCOUNT_NOT_A_CHANNEL_DEFAULT": "This account is not one of the shop's receiving accounts",
       "SALE.STATE.DAY_ALREADY_CLOSED": "The shop has closed today — this can be done on the next working day",
       "SALE.STATE.PREVIOUS_DAY_NOT_CLOSED": "The shop has not closed an earlier day — close it first",
       "SALE.VALIDATION.REASON_REQUIRED": "Please give a reason",
@@ -972,8 +971,18 @@
       "unsupported_FIN1": "This contract type's down payment cannot be adjusted here",
       "unsupported_PARTNER_CONTRACT": "A partner shop's contract cannot have its down payment adjusted here",
       "unsupported_LEDGER_MISMATCH": "This contract's down payment records do not agree — tell the system admin",
-      "unknown": "Could not complete — give the system admin this code: {{code}} · {{trace}}"
-    }
+      "unknown": "Could not complete — give the system admin this code: {{code}} · {{trace}}",
+      "invalidMethodReduce": "Choose whose takings drop: cash or a shop account"
+    },
+    "reduceMethodLabel": "Which channel's takings drop",
+    "reduceMethodHint": "The channel the refund went out of, or the one recorded higher than what actually came in",
+    "reduceMethod": {
+      "CASH": "Cash",
+      "TRANSFER": "Shop account"
+    },
+    "reduceNoAccount": "This shop has no receiving account set up — cash only",
+    "whereCash": "the shop's cash",
+    "whereAccount": "account {{account}}"
   },
   "downHistory": {
     "open": "Where the down payment came from",
@@ -1620,22 +1629,12 @@
         "title": "Lost Mode",
         "on": "On",
         "off": "Off",
-        "enableHint": "Locks the device and shows a message and a phone number on the lock screen.",
-        "message": "Lock-screen message",
-        "messagePlaceholder": "e.g. This device is managed by NNF. Please call to return it.",
-        "phone": "Contact phone",
-        "phonePlaceholder": "Callable from the lock screen",
-        "enable": "Enable Lost Mode",
         "disable": "Disable Lost Mode",
-        "playSound": "Play sound",
-        "modeTemplate": "Standard message",
-        "modeCustom": "Custom message",
-        "template": "Message template",
-        "templatePlaceholder": "Choose a message",
         "noAnswer": "The device hasn't answered yet — the command is still queued. It'll update when the device comes online.",
         "switching": "Switching…",
-        "branchPhone": "Phone (from the branch)",
-        "noBranchPhone": "The branch and the company have no phone on file, so enter one."
+        "useFieldFind": "Lost Mode is turned on with the find buttons above (silent / with sound) — type the message and phone there",
+        "stopViaFieldFind": "Locked by a find job — press stop in the find box to unlock",
+        "disableHint": "The phone is in Lost Mode with no find job open — turn it off here"
       },
       "location": {
         "title": "Location",
@@ -4263,7 +4262,18 @@
       "CO_LESSEE": "Co-lessee"
     },
     "lateFeeShortcut": "Late fee ({{amount}})",
-    "lateFeeShortcutNoAmount": "Late fee"
+    "lateFeeShortcutNoAmount": "Late fee",
+    "closeReason_EARLY_PAYOFF": "Early payoff",
+    "closeReason_CUSTOMER_REQUEST": "Customer request",
+    "closeReason_DEATH": "Death",
+    "closeReason_DEVICE_DAMAGED": "Device damaged",
+    "closeReason_MUTUAL_AGREEMENT": "Mutual agreement",
+    "closeReason_REPOSSESSED_CLOSED": "Repossessed, then closed",
+    "closeReason_REPOSSESSED_SCRAP": "Repossessed and disposed of",
+    "closeReason_LEGAL_PROCESS": "Legal proceedings",
+    "closeReason_OTHER": "Other",
+    "closeReason_MISTAKE": "Contract created by mistake",
+    "closeReason_CHANGE_OF_MIND": "Change of mind"
   },
   "contractAddon": {
     "title": "Add add-on",
@@ -5814,7 +5824,15 @@
     "paymentKind_ACCOUNT_TRANSFER": "Account transfer",
     "lineType_ACCOUNT_TRANSFER": "Account transfer (memo, not counted)",
     "reason_ACCOUNT_TRANSFER": "Transfer",
-    "reason_ACCOUNT_TRANSFER_REVERSE": "Transfer cancelled"
+    "reason_ACCOUNT_TRANSFER_REVERSE": "Transfer cancelled",
+    "purpose_BANK_ITEM": "Bank fees and interest",
+    "paymentKind_BANK_ITEM": "Bank fees and interest",
+    "lineType_BANK_FEE": "Bank fee",
+    "lineType_BANK_INTEREST": "Interest received",
+    "lineType_BANK_INTEREST_TAX": "Tax withheld on interest",
+    "lineType_BANK_OTHER_OUT": "Other bank item (money out)",
+    "lineType_BANK_OTHER_IN": "Other bank item (money in)",
+    "reason_BANK_ITEM_REVERSE": "Bank item cancelled"
   },
   "fundBook": {
     "amount": "Amount",
@@ -6840,7 +6858,10 @@
     "fundFees": "Monthly fees",
     "fundFeeSettings": "Fee settings",
     "mySignature": "Signature",
-    "linkedAccounts": "Linked user accounts"
+    "linkedAccounts": "Linked user accounts",
+    "branchRanking": "Branch ranking",
+    "repoRecovered": "Recovered",
+    "repoRecoveryReport": "Recovery report"
   },
   "nnfApp": {
     "title": "NNF App",
@@ -9115,6 +9136,54 @@
       "notePlaceholder": "e.g. the customer called back and wants to keep paying",
       "confirm": "Send back",
       "done_headline": "Sent back to the collectors"
+    },
+    "recovered": {
+      "title": "Recovered devices",
+      "count_one": "{{count}} recovery",
+      "count_other": "{{count}} recoveries",
+      "cardToday": "Today",
+      "cardMonth": "This month",
+      "cardAll": "All time",
+      "mine": "Mine",
+      "all": "All",
+      "allCompanies": "All companies",
+      "allMonths": "All months",
+      "empty": "No successful recoveries yet",
+      "mineBadge": "Recovered by me",
+      "recoveredAt": "Recovered",
+      "today": "today",
+      "daysAgo_one": "{{count}} day ago",
+      "daysAgo_other": "{{count}} days ago",
+      "visits_one": "{{value}} visit",
+      "visits_other": "{{value}} visits",
+      "photos": "Photos {{value}}",
+      "notes": "Notes {{value}}",
+      "nowLabel": "Now:",
+      "nowClosed": "Contract closed",
+      "nowOpen": "Contract still open",
+      "deviceStillOnContract": "Device still bound to the contract (the branch hasn't unbound it yet)",
+      "deviceAtBranch": "Device: {{bucket}} at {{branch}}",
+      "deviceAt": "Device: {{bucket}}",
+      "deviceUnknown": "Device: —",
+      "jobNow": "Repo job: {{status}}",
+      "method": {
+        "CUSTOMER_SIGNED": "Customer signed the handover on the pad",
+        "STAFF_RECORDED": "Recorded by staff"
+      }
+    },
+    "recoveredReport": {
+      "title": "Recovery report",
+      "monthTotal": "Month total",
+      "monthMine": "Of which mine",
+      "monthEmpty": "No successful recoveries this month",
+      "dayEmpty": "No successful recoveries on this day",
+      "wholeMonth": "Whole month",
+      "listCount_one": "{{count}} recovery",
+      "listCount_other": "{{count}} recoveries",
+      "showWholeMonth": "Show whole month",
+      "tipCount": "Recovered",
+      "tipMine": "Mine",
+      "tipClick": "Click to list that day"
     }
   },
   "reports": {
@@ -11937,6 +12006,9 @@
       "collector": "With collector",
       "goneWait": "No longer waiting in the shop — last figures shown.",
       "goneChat": "No longer waiting for a reply — last figures shown."
+    },
+    "ranking": {
+      "open": "Ranking"
     }
   },
   "deviceLocation": {
@@ -12736,8 +12808,8 @@
   "fieldFind": {
     "title": "Find device",
     "hint": "Locks the device, shows that it belongs to the shop and collects its location. Runs until you press Stop.",
-    "phone": "Phone number on the lock screen (optional)",
-    "phoneHint": "Leave blank to use the shop's number",
+    "phone": "Lock-screen phone (optional)",
+    "phoneHint": "Blank = the shop's number",
     "startSilent": "Track without sound",
     "startSound": "Track with sound",
     "stop": "Stop",
@@ -12756,9 +12828,24 @@
     "confirm": {
       "silent": "The device locks, shows that it belongs to the shop and keeps sending its location until someone presses Stop.",
       "sound": "The device locks, shows that it belongs to the shop, rings, and keeps sending its location until someone presses Stop.",
-      "phone": "Phone number on the lock screen: {{phone}}",
-      "shopPhone": "Phone number on the lock screen: the shop's number",
-      "go": "Start tracking"
+      "go": "Start tracking",
+      "goNotOverdue": "Confirm — find although nothing is overdue"
+    },
+    "message": "Lock-screen message (optional)",
+    "messageHint": "Blank = the system's sentence · no line breaks: Enter becomes a space",
+    "messageTooLong": "Message is over {{max}} characters (now {{length}})",
+    "phoneHintNumber": "Blank = {{phone}}",
+    "phoneShort": "Phone",
+    "previewTitle": "What the customer's phone will show",
+    "typed": "Typed",
+    "noPhone": "The shop has no phone on file — type one to start",
+    "done": "Find command sent",
+    "doneHint": "The phone locks and sends its location once online · status and stop are in the find box",
+    "notOverdue": {
+      "title": "This contract has nothing overdue ({{days}} days)",
+      "titleNoDays": "This contract has nothing overdue",
+      "body": "If you go on, the customer's phone is locked and its location collected right away",
+      "refused": "This contract is {{days}} days overdue — the find buttons work from {{min}} days"
     }
   },
   "energy": {
@@ -13115,5 +13202,102 @@
     "confirm": "Account number {{number}} — it can be filled in once only and cannot be changed. Check it against the passbook before confirming.",
     "save": "Confirm number",
     "done": "Account number filled in"
+  },
+  "branchRanking": {
+    "title": "Branch ranking",
+    "view": {
+      "sales": "Sales ranking",
+      "collect": "Collection ranking"
+    },
+    "periodLabel": "Period",
+    "period": {
+      "all": "Since the start",
+      "month": "This month",
+      "prev": "Last month"
+    },
+    "whatSales": "Contracts opened, expected profit (if every instalment is collected), retail sales and service fees (retail excludes service fees)",
+    "sinceStart": "since the system started, to",
+    "sortedSales": "highest first",
+    "whatCollect": "Instalments collected against instalments due {{days}}+ days ago",
+    "cumulative": "every month to today",
+    "whatCollectTail": "returned-device contracts excluded · least collected first",
+    "col": {
+      "rankBranch": "Rank · Branch",
+      "branch": "Branch",
+      "opened": "Contracts opened",
+      "profit": "Expected profit",
+      "retail": "Retail",
+      "serviceFee": "Service fees",
+      "collectedPct": "Collected (%)",
+      "due": "Due",
+      "collected": "Collected (฿)",
+      "uncollected": "Not collected"
+    },
+    "total": "Total {{name}}",
+    "empty": "No data for this period",
+    "pickCompany": "Choose a company",
+    "pickCompanyFirst": "Choose a company first — its branches' ranking shows here"
+  },
+  "fundBankItem": {
+    "open": "Fees / interest",
+    "title": "Bank fees and interest",
+    "intro": "For items the bank itself deducted or credited, so the system matches the bank",
+    "account": "Account",
+    "pickAccount": "Choose an account",
+    "systemBalance": "System balance now {{amount}}",
+    "kindLabel": "Item type",
+    "pickKind": "Choose a type",
+    "kind": {
+      "BANK_FEE": "Bank fee",
+      "BANK_INTEREST": "Interest received",
+      "BANK_INTEREST_TAX": "Tax withheld on interest",
+      "BANK_OTHER_OUT": "Other bank item (money out)",
+      "BANK_OTHER_IN": "Other bank item (money in)"
+    },
+    "direction_OUT": "Deducted by the bank",
+    "direction_IN": "Credited by the bank",
+    "amount": "Amount (THB)",
+    "effect": "System balance of this account {{before}} → {{after}}",
+    "date": "Date of the bank entry",
+    "reference": "Reference (optional)",
+    "note": "Note",
+    "blocked_fund_day": "Blocked by fund day close",
+    "blocked_no_fund_account": "The fund has no active account",
+    "doneHeadline": "{{kind}} recorded",
+    "balanceAfter": "Account system balance",
+    "doneEvidenceHint": "Attach the statement or SMS on the document page (press the document code above)",
+    "err": {
+      "listChanged": "The selected type or account is no longer valid — the list was reloaded, choose again",
+      "amount": "Amount must be positive with at most 2 decimals",
+      "noteRequired": "Note is required",
+      "reasonRequired": "Reason is required",
+      "dateFuture": "Date cannot be in the future",
+      "alreadyCancelled": "Already cancelled ({{codes}})",
+      "notReversible_not_invoice": "This is already a cancellation document",
+      "notReversible_not_paid": "This document is not in a cancellable state"
+    },
+    "status_recorded": "Recorded",
+    "status_cancelled": "Cancelled",
+    "status_cancelledCode": "Cancelled ({{code}})",
+    "status_cancellation": "Cancellation",
+    "reverse": "Cancel item",
+    "reverseConfirm": "Cancel this item? The account's system balance is restored, dated today",
+    "reverseReason": "Reason for cancelling",
+    "reverseGo": "Confirm cancel",
+    "reverseDone": "Item cancelled",
+    "reverseOf": "Cancels",
+    "balanceNow": "Account system balance now",
+    "sheetTitle": "Bank fees and interest",
+    "sheetCounts": "{{docs}} items",
+    "sheetCountsReversed": "{{docs}} items · {{reversed}} cancelled",
+    "sheetNet": "Net",
+    "linesTitle": "Bank item"
+  },
+  "mdmStory": {
+    "goToMdmTab": "Open the device's MDM tab",
+    "goToContractDevice": "Open contract → device",
+    "windowTitle": "Device status (MDM)",
+    "loanerDevice": "Loaner device",
+    "contractDevice": "Contract device"
   }
 }

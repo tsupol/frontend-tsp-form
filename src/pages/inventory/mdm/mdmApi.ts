@@ -290,7 +290,7 @@ export function fetchMdmStatus(assetId: number): Promise<AssetMdmStatus | null> 
 // branch list costs ~2ms; no need to lazy-load it per device.
 
 export type MdmStoryStatusCode =
-  | 'NOT_IN_MDM' | 'PAUSED' | 'CHANGING' | 'SILENT'
+  | 'MDM_REMOVED' | 'NOT_IN_MDM' | 'PAUSED' | 'CHANGING' | 'SILENT'
   | 'WAITING_LOGIN' | 'HARD' | 'MEDIUM' | 'WALLPAPER' | 'NORMAL';
 
 export interface AssetMdmStory {
@@ -1151,28 +1151,14 @@ export function setDeviceAllowance(p: {
 }
 
 // ── Sub-tab 6: lost mode & location (§8) ────────────────────────────────────
-// These take p_actor_id (§11.2). enable requires message + phone (both).
-export function enableLostMode(p: {
-  p_asset_id: number; p_actor_id: number; p_lock_message: string; p_phone_number: string; p_footnote?: string | null;
-}): Promise<MdmIntentAck> {
-  return apiClient.rpc<MdmIntentAck>('fn_mdm_enable_lost_mode', p);
-}
+// These take p_actor_id (§11.2). Turning Lost Mode on (fn_mdm_enable_lost_mode,
+// _from_template) and the stand-alone sound (fn_mdm_play_lost_mode_sound) are gone
+// from the screen (518 §6): the field-find buttons do both. Only the off switch stays.
 export function disableLostMode(assetId: number, actorId: number): Promise<MdmIntentAck> {
   return apiClient.rpc<MdmIntentAck>('fn_mdm_disable_lost_mode', { p_asset_id: assetId, p_actor_id: actorId });
 }
-export function playLostModeSound(assetId: number, actorId: number): Promise<MdmIntentAck> {
-  return apiClient.rpc<MdmIntentAck>('fn_mdm_play_lost_mode_sound', { p_asset_id: assetId, p_actor_id: actorId });
-}
 export function requestLocation(assetId: number, actorId: number): Promise<MdmIntentAck> {
   return apiClient.rpc<MdmIntentAck>('fn_mdm_request_location', { p_asset_id: assetId, p_actor_id: actorId });
-}
-
-// §8.4 — one-click lost mode from a standard template (recommended primary
-// button; free-typing is the fallback). p_locale defaults to 'th' server-side.
-export function enableLostModeFromTemplate(p: {
-  p_asset_id: number; p_actor_id: number; p_template_key: string; p_phone_number: string; p_locale?: string;
-}): Promise<MdmIntentAck> {
-  return apiClient.rpc<MdmIntentAck>('fn_mdm_enable_lost_mode_from_template', p);
 }
 
 // §8 — continuous location loop. p_window_duration_sec 300–3600 (default 1800);
@@ -1184,30 +1170,6 @@ export function signalLocationLoop(assetId: number, actorId: number, windowSec =
 }
 export function stopLocationLoop(assetId: number, actorId: number): Promise<MdmIntentAck> {
   return apiClient.rpc<MdmIntentAck>('fn_mdm_stop_location_loop', { p_asset_id: assetId, p_actor_id: actorId });
-}
-
-// fn_mdm_lock_message_options (mig 1368, DELIVERY 2026-10-01 §4) — the lock-
-// screen wordings with the real branch name, the branch's phone and the
-// contract number already filled in, so the picker shows exactly what will
-// appear on the device (the raw templates above still carry {branch_name}).
-// phone_number: the branch's, else the company's, else null — only then does
-// the template mode need a typed phone.
-export interface MdmLockMessageOption {
-  template_key: string;
-  message: string;
-  footnote: string | null;
-}
-export interface MdmLockMessageOptions {
-  asset_id: number;
-  branch_name: string | null;
-  phone_number: string | null;
-  contract_no: string | null;
-  templates: MdmLockMessageOption[];
-}
-export function fetchLockMessageOptions(assetId: number, locale: string): Promise<MdmLockMessageOptions> {
-  return apiClient.rpc<MdmLockMessageOptions>('fn_mdm_lock_message_options', {
-    p_asset_id: assetId, p_locale: locale,
-  });
 }
 
 // §8.1 — active location loop for a device (device_id === asset_id). No row =

@@ -2,8 +2,9 @@
 // Sub-tab 6 — โหมดสูญหาย & ตำแหน่ง (131 §8). Three clusters:
 //   Field find: the repo team's one-press lock + locate (+ sound) — FieldFindPanel
 //              (IMPLEMENT 2026-11-16 field_find_buttons_477), on MDM.FIELD_FIND
-//   Lost Mode: enable with the standard wording (free-typing removed by the same
-//              work order §3) / disable / sound
+//   Lost Mode: state + the off switch only. Turning it on and the stand-alone sound
+//              were removed (IMPLEMENT 2026-11-28 field_find_manual_message_preview_518
+//              §6): the field-find buttons do both, with the message typed there.
 //   Location:  request once (only meaningful while lost mode is ON). Looking at the
 //              fixes is the one location window (the button above the sub-tabs).
 //   Loop:      continuous location loop (§8.1) — start/stop, live status polled
@@ -23,27 +24,25 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
-import { Button, Select } from 'tsp-form';
-import { PhoneInput } from '../../../components/PhoneInput';
-import { formatTel } from '../../../lib/format';
+import { Button } from 'tsp-form';
 import {
-  MapPin, Bell, BellOff, Volume2, LocateFixed, AlertTriangle,
-  Repeat, Square, Loader2, Smartphone,
+  MapPin, BellOff, LocateFixed, AlertTriangle,
+  Repeat, Square, Loader2,
 } from 'lucide-react';
 import { DateTime } from '../../../components/DateTime';
 import { RelativeDateTime } from './RelativeDateTime';
 import { useAuth } from '../../../contexts/AuthContext';
 import {
-  enableLostModeFromTemplate, disableLostMode, playLostModeSound,
+  disableLostMode,
   requestLocation, signalLocationLoop, stopLocationLoop,
-  fetchLostModeCompliance, fetchActiveLoop, fetchLastLocationAt, fetchLockMessageOptions,
+  fetchLostModeCompliance, fetchActiveLoop, fetchLastLocationAt,
   type AssetMdmStatus, type MdmActiveLoop,
 } from './mdmApi';
 import { useMdmCommand } from './useMdmCommand';
 import { MDM_NO_CACHE } from './useMdmStatus';
 import { MdmErrorAlert, CommandAckNote } from './MdmSharedBits';
 import { FieldFindPanel } from '../../../components/fieldFind/FieldFindPanel';
-import { LostModePreviewModal, type LostModeScreenContent } from '../../../components/lostMode/LostModePreviewModal';
+import { fetchFieldFindStatus, fieldFindKey, isJobOpen } from '../../../components/fieldFind/fieldFindApi';
 
 const LOOP_WINDOW_SEC = 3600; // 60 min, matching ops (§8.4).
 
@@ -63,13 +62,20 @@ export function SubTabLostMode({
   onAck: (intentIds: number[]) => void;
   onNotEnrolled: () => void;
 }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const { user } = useAuth();
   const actorId = user?.user_id ?? null;
   const cmd = useMdmCommand({ onAck, onNotEnrolled });
 
-  const [templateKey, setTemplateKey] = useState<string | null>(null);
-  const [phone, setPhone] = useState('');
+  // The field-find job, read from the panel's own query (same key, one request): while
+  // one is open its stop button is what unlocks the phone, not Lost Mode off.
+  const { data: fieldFind } = useQuery({
+    queryKey: fieldFindKey({ assetId: status.asset_id }),
+    queryFn: () => fetchFieldFindStatus({ assetId: status.asset_id }),
+    enabled: canFieldFind,
+    staleTime: 10_000,
+  });
+  const fieldFindOpen = isJobOpen(fieldFind);
 
   // Lost-mode signals — the ack-driven state machine flag, not the slow
   // device-reported one (see fetchLostModeCompliance). Owner asked this panel
@@ -87,30 +93,6 @@ export function SubTabLostMode({
   // We commanded one thing, the device hasn't confirmed the other yet.
   const lostSwitching =
     compliance?.expected_enabled != null && compliance.expected_enabled !== lostOn;
-
-  // The wordings with this device's branch, phone and contract filled in (§4).
-  const locale = i18n.language === 'th' ? 'th' : 'en';
-  const { data: msgOptions } = useQuery({
-    queryKey: ['mdm-lock-message-options', status.asset_id, locale],
-    queryFn: () => fetchLockMessageOptions(status.asset_id, locale),
-    enabled: canLostMode,
-    ...MDM_NO_CACHE,
-  });
-  const templates = msgOptions?.templates ?? [];
-  const branchPhone = msgOptions?.phone_number ?? null;
-  const pickedTemplate = templates.find((tpl) => tpl.template_key === templateKey) ?? null;
-
-  // What this device's lock screen would show (157 §1c): the wording and contract
-  // number are the backend's, the phone is whichever one the press would send.
-  const [previewOpen, setPreviewOpen] = useState(false);
-  const previewPhone = branchPhone || phone.trim();
-  const previewContent: LostModeScreenContent = {
-    message: pickedTemplate?.message ?? '',
-    phone_number: previewPhone || null,
-    phone_missing: !previewPhone,
-    footnote: (pickedTemplate ?? templates[0])?.footnote ?? null,
-    footnote_is_sample: false,
-  };
 
   // Active location loop (§8.1) — polled by next_poll_at (§8.2) + the same
   // 30s keep-fresh baseline (a loop another staffer starts/stops shows up too).
@@ -166,21 +148,11 @@ export function SubTabLostMode({
   const run = (key: string, fire: () => Promise<{ intent_id: number }>, after?: () => void) =>
     cmd.run(fire, (r) => [r.intent_id], key).then((res) => { if (res) after?.(); return res; });
 
-  // Re-press guard (481): each button's state; the key carries the values sent.
-  const enablePhone = branchPhone ? '' : phone.trim();
-  const enableKey = `LOST_ON:${templateKey ?? ''}:${enablePhone}`;
-  const enableBtn = cmd.button(enableKey);
+  // Re-press guard (481): each button's state.
   const disableBtn = cmd.button('LOST_OFF');
-  const soundBtn = cmd.button('LOST_SOUND');
   const locateBtn = cmd.button('LOCATE');
   const loopStartBtn = cmd.button('LOOP_START');
   const loopStopBtn = cmd.button('LOOP_STOP');
-
-  // Enable eligibility.
-  // The branch's phone fills the template on the server; a typed one is only
-  // needed when neither the branch nor the company has one.
-  const canEnableTemplate = !enableBtn.busy && actorId != null && !!templateKey
-    && (!!branchPhone || phone.trim().length > 0);
 
   const loopActive = loop != null;
   // START is blocked while a loop intent is still queued (don't stack loops) or
@@ -222,67 +194,22 @@ export function SubTabLostMode({
             </div>
           )}
 
+          {/* Turning Lost Mode on (and the stand-alone sound) is the field-find buttons'
+              job now (518 §6) — this box only says where, and keeps the off switch for a
+              phone left locked with no field-find job to stop. */}
           {!lostOn ? (
-            <>
-              <p className="text-xs text-subtle">{t('asset.mdm.lost.enableHint')}</p>
-
-              {/* Standard wording only — typing your own was removed when the
-                  field-find buttons came in (IMPLEMENT 2026-11-16 field_find_buttons_477 §3). */}
-                  <div className="flex flex-col">
-                    <label className="form-label">{t('asset.mdm.lost.template')} *</label>
-                    <Select
-                      value={templateKey}
-                      onChange={(v) => setTemplateKey(v as string)}
-                      options={templates.map((tpl) => ({ value: tpl.template_key, label: tpl.message }))}
-                      placeholder={t('asset.mdm.lost.templatePlaceholder')}
-                      size="sm"
-                      showChevron
-                    />
-                    {pickedTemplate?.footnote && (
-                      <div className="text-xs text-subtle mt-1">{pickedTemplate.footnote}</div>
-                    )}
-                  </div>
-                  <div className="flex flex-col">
-                    {branchPhone ? (
-                      <>
-                        <label className="form-label">{t('asset.mdm.lost.branchPhone')}</label>
-                        <div className="text-sm">{formatTel(branchPhone)}</div>
-                      </>
-                    ) : (
-                      <>
-                        <label className="form-label">{t('asset.mdm.lost.phone')} *</label>
-                        <PhoneInput value={phone} onChange={(raw) => setPhone(raw)} size="sm" className="w-full" placeholder={t('asset.mdm.lost.phonePlaceholder')} />
-                        <div className="text-xs text-subtle mt-1">{t('asset.mdm.lost.noBranchPhone')}</div>
-                      </>
-                    )}
-                  </div>
-                  <div className="flex gap-2">
-                    <Button color="danger" size="sm" startIcon={enableBtn.icon ?? <Bell size={15} />} disabled={!canEnableTemplate}
-                      onClick={() => actorId != null && templateKey && run(
-                        enableKey,
-                        () => enableLostModeFromTemplate({
-                          p_asset_id: status.asset_id, p_actor_id: actorId, p_template_key: templateKey,
-                          p_phone_number: enablePhone, p_locale: locale,
-                        }),
-                        () => lostBackoff.start(),
-                      )}>
-                      {enableBtn.label ?? t('asset.mdm.lost.enable')}
-                    </Button>
-                    <Button variant="outline" size="sm" startIcon={<Smartphone size={14} />} disabled={!pickedTemplate} onClick={() => setPreviewOpen(true)}>
-                      {t('lostMode.preview')}
-                    </Button>
-                  </div>
-            </>
+            <p className="text-xs text-subtle">{t('asset.mdm.lost.useFieldFind')}</p>
+          ) : fieldFindOpen ? (
+            <p className="text-xs text-subtle">{t('asset.mdm.lost.stopViaFieldFind')}</p>
           ) : (
-            <div className="flex gap-2">
-              <Button variant="outline" size="sm" startIcon={disableBtn.icon ?? <BellOff size={15} />} disabled={disableBtn.busy || actorId == null}
-                onClick={() => actorId != null && run('LOST_OFF', () => disableLostMode(status.asset_id, actorId), () => lostBackoff.start())}>
-                {disableBtn.label ?? t('asset.mdm.lost.disable')}
-              </Button>
-              <Button variant="outline" size="sm" startIcon={soundBtn.icon ?? <Volume2 size={15} />} disabled={soundBtn.busy || actorId == null}
-                onClick={() => actorId != null && run('LOST_SOUND', () => playLostModeSound(status.asset_id, actorId))}>
-                {soundBtn.label ?? t('asset.mdm.lost.playSound')}
-              </Button>
+            <div className="flex flex-col gap-2">
+              <p className="text-xs text-subtle">{t('asset.mdm.lost.disableHint')}</p>
+              <div>
+                <Button variant="outline" size="sm" startIcon={disableBtn.icon ?? <BellOff size={15} />} disabled={disableBtn.busy || actorId == null}
+                  onClick={() => actorId != null && run('LOST_OFF', () => disableLostMode(status.asset_id, actorId), () => lostBackoff.start())}>
+                  {disableBtn.label ?? t('asset.mdm.lost.disable')}
+                </Button>
+              </div>
             </div>
           )}
         </div>
@@ -362,7 +289,6 @@ export function SubTabLostMode({
         </div>
       )}
 
-      <LostModePreviewModal open={previewOpen} onClose={() => setPreviewOpen(false)} content={previewContent} />
     </div>
   );
 }

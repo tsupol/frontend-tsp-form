@@ -6,6 +6,7 @@ import {
   CalendarCheck, Scale, Receipt, ShieldAlert, Banknote, FileSpreadsheet,
   ClipboardList, Coins, ArrowUpRight, TrendingUp, ListChecks, Package, Wallet,
   ShoppingBag, PieChart, Trophy, Store, Wrench, PackagePlus, Boxes,
+  Medal,
 } from 'lucide-react';
 import { useNavGuard } from '../../contexts/NavGuardContext';
 import { useAuth } from '../../contexts/AuthContext';
@@ -59,6 +60,7 @@ export function AccountingLayout({ children }: { children: ReactNode }) {
       { type: 'link' as const, path: '/admin/accounting/lot-intake', labelKey: 'nav.lotIntake', icon: PackagePlus },
       { type: 'link' as const, path: '/admin/accounting/lot-intake-by-model', labelKey: 'nav.lotIntakeByModel', icon: Boxes },
       { type: 'link' as const, path: '/admin/accounting/collection-monthly', labelKey: 'nav.collectionMonthly', icon: Wallet },
+      { type: 'link' as const, path: '/admin/accounting/branch-ranking', labelKey: 'nav.branchRanking', icon: Medal },
       { type: 'link' as const, path: '/admin/accounting/reports', labelKey: 'nav.dailyReports', icon: FileSpreadsheet },
     ] : []),
     // Open to every role — a branch caller sees their own row + real rank.

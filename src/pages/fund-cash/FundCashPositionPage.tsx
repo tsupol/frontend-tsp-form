@@ -36,6 +36,7 @@ import { FundCashOwedSummary } from '../fund-fees/FundCashOwedSummary';
 import { FundSmsBalanceCard } from './FundSmsBalanceCard';
 import { useCashTargetLog, useFundCashPosition, type FundCashPosition } from './useFundCash';
 import { FundTransferModal } from './FundTransferModal';
+import { FundBankItemModal } from './FundBankItemModal';
 import { roleName, useFundAccountRoleRefs, useFundAccountRoles, type FundAccountRole } from './fundTransfer';
 
 type CashRow = FundCashPosition['accounts'][number];
@@ -59,6 +60,7 @@ export function FundCashPositionPage() {
   const [targetOpen, setTargetOpen] = useState(false);
   const [movement, setMovement] = useState<FundMovementPurpose | null>(null);
   const [transferOpen, setTransferOpen] = useState(false);
+  const [bankItemOpen, setBankItemOpen] = useState(false);
 
   const canSetTarget = hasPermission('FUND.CASH_TARGET_MANAGE');
   const canTopUp = hasPermission('FUND.TOPUP');
@@ -134,6 +136,14 @@ export function FundCashPositionPage() {
       {canSpend && (
         <Button size="sm" variant="outline" startIcon={<Receipt size={14} />} onClick={() => setMovement('EXPENSE')}>
           {t('fundBook.movement_EXPENSE')}
+        </Button>
+      )}
+      {/* What the bank itself took or put in — finance's, the same right as โยกเงิน
+       *  (work order 2026-11-28 fund_bank_fee_interest §3.1). Page-level: an account
+       *  at 0 has no row here. */}
+      {canTransfer && (
+        <Button size="sm" variant="outline" startIcon={<Landmark size={14} />} onClick={() => setBankItemOpen(true)} data-testid="fund-bank-item-open">
+          {t('fundBankItem.open')}
         </Button>
       )}
     </>
@@ -395,6 +405,7 @@ export function FundCashPositionPage() {
             onClose={() => setTargetOpen(false)}
           />
           <FundTransferModal open={transferOpen} companyId={companyId} onClose={() => setTransferOpen(false)} />
+          <FundBankItemModal open={bankItemOpen} companyId={companyId} onClose={() => setBankItemOpen(false)} />
           <FundMovementModal
             open={movement != null}
             purpose={movement ?? 'CAPITAL_IN'}

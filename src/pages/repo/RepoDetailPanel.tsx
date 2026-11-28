@@ -63,7 +63,9 @@ const STAGE_REQUIRED: Partial<Record<RepoActionCode, 'REPO' | 'LEGAL' | 'EITHER'
   REPO_LOG_ATTEMPT: 'REPO',
   REPO_GIVE_UP: 'REPO',
   REPO_REVERT_ACTIVE: 'REPO',
-  REPO_ADD_NOTE: 'EITHER',
+  // REPO_ADD_NOTE has no entry: since mig 1806 a note is also allowed after the
+  // recovery (REPO_COMPLETED / LEGAL_COMPLETED), so "only while in the pool" would
+  // be wrong — it falls back to the generic "not possible now".
   REPO_SET_TARGET: 'EITHER',
   REPO_PRINT_AUTHORITY: 'EITHER',
   REPO_PRINT_CONTRACT: 'EITHER',

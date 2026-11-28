@@ -334,3 +334,5 @@ div.sim__panel-toggle:hover, div.sim__legend-toggle:hover { color: var(--color-s
 .sim__kpi-energy { margin-top: 4px; }
 .sim__row-energy { margin-top: 1px; }
 .sim__kpi--wide { grid-column: 1 / -1; }
+/* §7d branch ranking: a four-number table beside the branch name. */
+.sim__ranking-win { --sim-win-w: 760px; }

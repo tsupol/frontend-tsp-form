@@ -31,7 +31,7 @@ import {
   fundBillStatusColor,
   type FundBillStatus,
   fundBillShownTotal,
-  transferStatus,
+  transferStatus, bankItemStatus,
 } from './fundBillTypes';
 import type { FundBillCandidateBranch } from './useFundBills';
 import { useMyPermissions } from '../../hooks/useMyPermissions';
@@ -378,6 +378,13 @@ export function FundBillsPage() {
                             <Badge color={transferStatus(r)!.color} size="sm">
                               {t(`fundTransfer.status_${transferStatus(r)!.key}`)}
                             </Badge>
+                          ) : bankItemStatus(r) ? (
+                            // A bank fee/interest item: recorded / cancelled (credit note) / the cancellation.
+                            <Badge color={bankItemStatus(r)!.color} size="sm">
+                              {bankItemStatus(r)!.key === 'cancelled' && r.credit_note_code
+                                ? t('fundBankItem.status_cancelledCode', { code: r.credit_note_code })
+                                : t(`fundBankItem.status_${bankItemStatus(r)!.key}`)}
+                            </Badge>
                           ) : (
                             <>
                               <Badge color={fundBillStatusColor(r.status)} size="sm">
@@ -391,16 +398,26 @@ export function FundBillsPage() {
                             </>
                           )}
                           <span className="flex-1" />
-                          <span className="text-sm tabular-nums font-medium shrink-0">
-                            {r.is_internal_transfer
-                              ? fmtCurrency(r.transfer_amount ?? 0)
-                              : fmtCurrency(r.returned_net !== 0 ? r.net_after_returns : fundBillShownTotal(r))}
-                          </span>
+                          {r.bill_purpose === 'BANK_ITEM' ? (
+                            // Signed as the bank sees it: − the bank took, + the bank put in (§3.3).
+                            <span className={`text-sm tabular-nums font-medium shrink-0 ${r.bank_net < 0 ? 'text-danger-fg' : r.bank_net > 0 ? 'text-success-fg' : ''}`}>
+                              {r.bank_net > 0 ? '+' : ''}{fmtCurrency(r.bank_net)}
+                            </span>
+                          ) : (
+                            <span className="text-sm tabular-nums font-medium shrink-0">
+                              {r.is_internal_transfer
+                                ? fmtCurrency(r.transfer_amount ?? 0)
+                                : fmtCurrency(r.returned_net !== 0 ? r.net_after_returns : fundBillShownTotal(r))}
+                            </span>
+                          )}
                         </div>
                         <div className="text-sm mt-0.5 truncate">
                           {r.is_internal_transfer
                             ? `${r.transfer_from_account_name ?? '—'} → ${r.transfer_to_account_name ?? '—'}`
-                            : r.branch_name ?? r.company_name ?? '—'}
+                            // The backend's note already reads "kind · account · the user's note".
+                            : r.bill_purpose === 'BANK_ITEM'
+                              ? r.note ?? '—'
+                              : r.branch_name ?? r.company_name ?? '—'}
                         </div>
                         <div className="flex items-center gap-2 mt-0.5 text-xs text-subtle">
                           <span className="truncate flex-1 min-w-0">

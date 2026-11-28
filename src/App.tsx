@@ -118,6 +118,8 @@ import { UnassignableContractsPage } from './pages/collections/UnassignableContr
 import { CollectionPoolsPage } from './pages/collections/CollectionPoolsPage';
 import { RepoLayout } from './pages/repo/RepoLayout';
 import { RepoPoolPage } from './pages/repo/RepoPoolPage';
+import { RepoRecoveredPage } from './pages/repo/RepoRecoveredPage';
+import { RepoRecoveredReportPage } from './pages/repo/RepoRecoveredReportPage';
 import { RepoYardPage } from './pages/repo/yard/RepoYardPage';
 import { RepoGrantsPage } from './pages/repo/RepoGrantsPage';
 import { RepoAuthorityPage } from './pages/repo/RepoAuthorityPage';
@@ -163,6 +165,7 @@ import { InstallmentCheckPage } from './pages/accounting/InstallmentCheckPage';
 import { AuditFlagsPage } from './pages/accounting/AuditFlagsPage';
 import { ReportsPage } from './pages/accounting/ReportsPage';
 import { ContractsOpenedReportPage } from './pages/accounting/ContractsOpenedReportPage';
+import { BranchRankingReportPage } from './pages/accounting/BranchRankingReportPage';
 import { OpenedByModelReportPage } from './pages/accounting/OpenedByModelReportPage';
 import { RetailSalesMonthlyReportPage } from './pages/accounting/RetailSalesMonthlyReportPage';
 import { RetailSalesByTypeReportPage } from './pages/accounting/RetailSalesByTypeReportPage';
@@ -1636,6 +1639,26 @@ function App() {
         }
       />
       <Route
+        path="/admin/repo/recovered/:contractId?"
+        element={
+          <ProtectedRoute>
+            <AdminLayout>
+              <RepoLayout><RepoRecoveredPage /></RepoLayout>
+            </AdminLayout>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/admin/repo/recovery-report/:contractId?"
+        element={
+          <ProtectedRoute>
+            <AdminLayout>
+              <RepoLayout><RepoRecoveredReportPage /></RepoLayout>
+            </AdminLayout>
+          </ProtectedRoute>
+        }
+      />
+      <Route
         path="/admin/repo/yard"
         element={
           <ProtectedRoute>
@@ -1977,6 +2000,16 @@ function App() {
           <ProtectedRoute>
             <AdminLayout>
               <AccountingLayout><LotIntakeByModelReportPage /></AccountingLayout>
+            </AdminLayout>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/admin/accounting/branch-ranking"
+        element={
+          <ProtectedRoute>
+            <AdminLayout>
+              <AccountingLayout><BranchRankingReportPage /></AccountingLayout>
             </AdminLayout>
           </ProtectedRoute>
         }

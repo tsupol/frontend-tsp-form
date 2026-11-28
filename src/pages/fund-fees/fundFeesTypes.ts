@@ -163,6 +163,27 @@ export interface FundMonthFlow {
     reversed_docs: number;
     routes: FundTransferRoute[];
   };
+  /** Bank fees / interest of the month (fund_bank_fee_interest §3.5, mig 1800). Not a
+   *  top-up and not a transfer — never added to those figures. Missing = has_items false. */
+  bank_items?: FundMonthBankItems;
+}
+
+export interface FundMonthBankItems {
+  /** The one switch: false = nothing about bank items shows. */
+  has_items: boolean;
+  /** Σ signed_amount — minus = the bank took more than it put in. */
+  net: number;
+  docs: number;
+  reversed_docs: number;
+  kinds: {
+    kind: string;
+    name_th: string;
+    money_direction: 'IN' | 'OUT';
+    /** Signed as the bank account sees it, net of cancellations dated in the month. */
+    signed_amount: number;
+    docs: number;
+    reversed_docs: number;
+  }[];
 }
 
 export interface FundBalanceSheet {

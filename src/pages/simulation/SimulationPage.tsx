@@ -16,6 +16,7 @@ import { useChatters, useCustomers } from './useCustomers';
 import { PILE_ICON } from './simulationIcons';
 import { SimulationCollection } from './SimulationCollection';
 import { SimulationOpened } from './SimulationOpened';
+import { BranchRanking } from '../../components/BranchRanking';
 import { HqPoolCard } from './HqPoolCard';
 import { SimWindow } from './SimWindow';
 import { stackProps, useWindowStack } from './useWindowStack';
@@ -39,6 +40,8 @@ import './simulation.css';
 const SimulationScene = lazy(() => import('./SimulationScene').then(m => ({ default: m.SimulationScene })));
 
 const COMPANY_KEY = 'nnf.simulation.company';
+/** The one floating window: opened contracts, collection (§7 · §7b · §7c) or branch ranking (§7d, company only). */
+type WinKind = 'opened' | 'collect' | 'ranking';
 const PANEL_KEY = 'nnf.simulation.panelClosed';
 const TABS_KEY = 'nnf.simulation.tabsClosed';
 const LEGEND_KEY = 'nnf.simulation.legendClosed';
@@ -221,7 +224,7 @@ function SimulationFloor({ ready, isMobile }: { ready: boolean; isMobile: boolea
   // One window at a time: opened contracts, or collection (§7 · §7b) — of the picked shop
   // (scope 'branch', follows the selection) or of the whole company from the branch card's
   // buttons (scope 'company', §7c: stays put while shops are picked).
-  const [win, setWin] = useState<{ kind: 'opened' | 'collect'; scope: 'branch' | 'company'; id: number } | null>(null);
+  const [win, setWin] = useState<{ kind: WinKind; scope: 'branch' | 'company'; id: number } | null>(null);
   // A tapped person's window (SimPersonWindow): tapping the same person again closes it.
   const [person, setPerson] = useState<PersonPick | null>(null);
   const pickPerson = (p: PersonPick) => setPerson(cur => (cur && cur.kind === p.kind && cur.id === p.id ? null : p));
@@ -301,7 +304,7 @@ function SimulationFloor({ ready, isMobile }: { ready: boolean; isMobile: boolea
   };
   // The shop card's pair and the branch card's pair share the one window: pressing the open
   // one again closes it, any other replaces it.
-  const toggleWin = (kind: 'opened' | 'collect', scope: 'branch' | 'company', id: number) =>
+  const toggleWin = (kind: WinKind, scope: 'branch' | 'company', id: number) =>
     setWin(w => (w?.kind === kind && w.scope === scope && w.id === id ? null : { kind, scope, id }));
   const switchCompany = (id: number) => {
     setCompany(id);
@@ -357,7 +360,7 @@ function SimulationFloor({ ready, isMobile }: { ready: boolean; isMobile: boolea
     ? (companyTarget?.scope === 'company' && companyTarget.companyId === win.id ? companyTarget : null)
     : winBranch ? { scope: 'branch', branch: winBranch } : null;
   // The whole-company pair (§7c): company level and up only — can_see_profit, never role_code.
-  const companyOn = (kind: 'opened' | 'collect') => win?.scope === 'company' && win.kind === kind;
+  const companyOn = (kind: WinKind) => win?.scope === 'company' && win.kind === kind;
   const shopOn = (kind: 'opened' | 'collect') => win?.scope === 'branch' && win.kind === kind;
   const grades = t('simulation.gradeSplit', { n: newCount, m: openedRows.length - newCount });
 
@@ -509,6 +512,11 @@ function SimulationFloor({ ready, isMobile }: { ready: boolean; isMobile: boolea
                       {t('simulation.collection.openShort')}
                     </Button>
                   )}
+                  {/* §7d: the third button — branch ranking, whole company only. */}
+                  <Button color={companyOn('ranking') ? 'primary' : undefined} variant={companyOn('ranking') ? undefined : 'outline'} size="sm" className="flex-1"
+                    data-testid="sim-company-ranking" onClick={() => toggleWin('ranking', 'company', current.id)}>
+                    {t('simulation.ranking.open')}
+                  </Button>
                 </div>
               )}
               <DataTable<SimBranch>
@@ -697,6 +705,13 @@ function SimulationFloor({ ready, isMobile }: { ready: boolean; isMobile: boolea
 
             {winTarget && (winTarget.scope === 'branch' || canProfit) && win?.kind === 'collect' && canCollect && (
               <SimulationCollection target={winTarget} generatedAt={data.generated_at} stack={stack} onClose={() => setWin(null)} />
+            )}
+            {winTarget?.scope === 'company' && canProfit && win?.kind === 'ranking' && (
+              <SimWindow id="ranking" stack={stack} onClose={() => setWin(null)} className="sim__collect sim__ranking-win"
+                role="dialog" aria-label={`${t('branchRanking.title')} ${winTarget.name}`} data-testid="sim-ranking-window"
+                head={<h3>{t('branchRanking.title')} · {winTarget.name}</h3>}>
+                <BranchRanking companyId={winTarget.companyId} companyName={winTarget.name} />
+              </SimWindow>
             )}
             {winTarget && (winTarget.scope === 'branch' || canProfit) && win?.kind === 'opened' && (
               <SimulationOpened target={winTarget} generatedAt={data.generated_at} stack={stack} onClose={() => setWin(null)} />

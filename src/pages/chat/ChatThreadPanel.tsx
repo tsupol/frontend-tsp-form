@@ -29,6 +29,7 @@ import type { ChatInboxRow, ChatMessage } from './chatTypes';
 import {
   ChatStatusBadge, ChatStatusSetterLine, ChatThreadActionsMenu, ChatPinnedNoteRow,
 } from './ChatStatusHeader';
+import { ChatMdmStatusButton } from '../inventory/mdm/ContractMdmStory';
 import { ChatCollectorName, ChatOverdueLine, ChatSituationFlag } from './ChatSituationFlag';
 import { contractStateBadgeColor, contractStateLabel, lesseeRoleLabel } from './chatStatus';
 import { EmojiPicker } from './EmojiPicker';
@@ -813,6 +814,11 @@ export function ChatThreadPanel({
               {inboxRow && <ChatStatusBadge row={inboxRow} />}
               {inboxRow && <ContractStateBadge row={inboxRow} />}
               {situationLine}
+              {/* The customer's phone, at a glance: its MDM status as the button's
+                  label; pressing it opens the full story (nnf-mdm 523). One request,
+                  for this open chat only — never for the chat list. In this wrapping
+                  row so it never squeezes the contract line below. */}
+              {inboxRow && <ChatMdmStatusButton contractId={contractId} />}
             </div>
             {inboxRow && <ChatStatusSetterLine row={inboxRow} lang={i18n.language} />}
             {inboxRow && (
@@ -857,6 +863,8 @@ export function ChatThreadPanel({
                 <ContractStateBadge row={inboxRow} />
                 {situationLine}
               </div>
+              {/* Same query key as the desktop header's button: still one request. */}
+              <div><ChatMdmStatusButton contractId={contractId} /></div>
               <ChatStatusSetterLine row={inboxRow} lang={i18n.language} />
               <div className="text-xs text-subtle flex items-center gap-2">
                 <Link
