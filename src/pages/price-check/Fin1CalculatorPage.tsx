@@ -10,6 +10,7 @@ import { translateApiError } from '../../lib/apiErrors';
 import { fmtCurrency } from '../../lib/format';
 import { isSearchable, isBelowSearchMin, SEARCH_MIN_CHARS } from '../../lib/searchKeyword';
 import { DScoreLine } from '../../components/DScore';
+import { LiveNumber } from '../../components/LiveNumber';
 import {
   CommissionChooser,
   fmtCommissionPct,
@@ -1238,12 +1239,17 @@ export function Fin1CalculatorPage() {
                           <div className={`rounded-md border border-line overflow-hidden ${(tableLoading || planLoading || quotesLoading) ? 'opacity-60' : ''} transition-opacity`}>
                             <div className="px-4 py-3 bg-surface flex flex-col gap-1">
                               <div className="text-sm text-subtle">{t('fin1Calc.summaryTitle')}</div>
-                              <div className="text-2xl @3xl:text-3xl font-semibold tabular-nums">
-                                {t('fin1Calc.summaryMonthly', {
+                              {(() => {
+                                const headline = t('fin1Calc.summaryMonthly', {
                                   amount: fmtCurrency(summary.monthly),
                                   count: summary.last !== summary.monthly ? summary.months - 1 : summary.months,
-                                })}
-                              </div>
+                                });
+                                return (
+                                  <div className="text-2xl @3xl:text-3xl font-semibold tabular-nums">
+                                    <LiveNumber value={headline} className="origin-left" />
+                                  </div>
+                                );
+                              })()}
                               {/* Always takes its line, hidden when the last installment is the
                                   same: on a phone the box sits above the sliders, so a line that
                                   comes and goes while the down slider moves pulls the slider out
@@ -1252,7 +1258,9 @@ export function Fin1CalculatorPage() {
                                 className={`text-base @3xl:text-lg tabular-nums ${summary.last === summary.monthly ? 'invisible' : ''}`}
                                 aria-hidden={summary.last === summary.monthly || undefined}
                               >
-                                {t('fin1Calc.summaryLast', { amount: fmtCurrency(summary.last) })}
+                                <LiveNumber value={summary.last} className="origin-left">
+                                  {t('fin1Calc.summaryLast', { amount: fmtCurrency(summary.last) })}
+                                </LiveNumber>
                               </div>
                               {monthlyMode && plan && !plan.exact && (
                                 <div className="text-xs text-warning-fg">
@@ -1273,7 +1281,7 @@ export function Fin1CalculatorPage() {
                                 <div key={i} className="flex items-baseline justify-between gap-2 px-4 py-2 border-b border-line last:border-b-0">
                                   <span className="text-sm text-subtle">{r.label}</span>
                                   <span className="flex items-baseline gap-1.5 min-w-0">
-                                    <span className="text-xl font-semibold tabular-nums leading-none">{r.value}</span>
+                                    <LiveNumber value={r.value} className="text-xl font-semibold tabular-nums leading-none origin-right">{r.value}</LiveNumber>
                                     {r.suffix && <span className="text-xs text-subtle truncate">{r.suffix}</span>}
                                   </span>
                                 </div>

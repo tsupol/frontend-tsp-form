@@ -1100,3 +1100,24 @@ div:has(> .checkbox-hidden) {
 .leaflet-container {
   background: #f2efe9 !important;
 }
+
+/* LiveNumber (src/components/LiveNumber.tsx): a figure that reacts when it changes.
+   Changing = accent colour while the value keeps moving; settled = one soft glow
+   that fades back to the normal colour. No scale or bounce (Ton: too springy). */
+.live-number {
+    display: inline-block;
+    transition: color 120ms ease-out;
+}
+.live-number-changing {
+    color: var(--color-primary-fg);
+}
+@keyframes live-number-settle {
+    0%   { color: var(--color-primary-fg); text-shadow: 0 0 10px var(--color-primary-fade); }
+    100% { text-shadow: 0 0 0 transparent; }
+}
+.live-number-settled {
+    animation: live-number-settle 600ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+    .live-number-settled { animation: none; }
+}
