@@ -2270,7 +2270,6 @@
     "enableSuccess": "Barcode enabled",
     "disable": "Disable",
     "enable": "Enable",
-    "setPrimary": "Set as primary",
     "lookupError": "Lookup failed",
     "sourceManual": "Manual scan",
     "sourceWeb": "Web lookup",
@@ -2280,7 +2279,10 @@
     "model": "Model",
     "source": "Source",
     "viewTitle": "Barcode detail",
-    "printSticker": "Print sticker"
+    "printSticker": "Print sticker",
+    "manage": "Manage barcodes",
+    "manageTitle": "Manage barcodes",
+    "noneForVariant": "No barcodes bound to this variant yet."
   },
   "billToast": {
     "INVOICE": "Receipt {{code}} (฿{{amount}})",
@@ -4273,7 +4275,18 @@
     "closeReason_LEGAL_PROCESS": "Legal proceedings",
     "closeReason_OTHER": "Other",
     "closeReason_MISTAKE": "Contract created by mistake",
-    "closeReason_CHANGE_OF_MIND": "Change of mind"
+    "closeReason_CHANGE_OF_MIND": "Change of mind",
+    "action_cancel_done_headline": "Contract cancelled",
+    "cancelSaving_feeDescription": "Saving contract cancellation fee",
+    "cancelSaving_feeTooHigh": "The fee is more than the saving balance",
+    "cancelSaving_stepsDone": "Already done",
+    "cancelSaving_feeDone": "Fee of {{amount}} deducted from saving",
+    "cancelSaving_refundDone": "{{amount}} refunded to the customer ({{channel}})",
+    "cancelSaving_continue": "Do the remaining steps",
+    "cancelSaving_failedAt": "{{step}} failed: {{error}}",
+    "cancelSaving_name_fee": "Deducting the fee",
+    "cancelSaving_name_refund": "Refunding the customer",
+    "cancelSaving_name_cancel": "Cancelling the contract"
   },
   "contractAddon": {
     "title": "Add add-on",

@@ -2270,7 +2270,6 @@
     "enableSuccess": "เปิดใช้บาร์โค้ดแล้ว",
     "disable": "ปิดใช้",
     "enable": "เปิดใช้",
-    "setPrimary": "ตั้งเป็นบาร์โค้ดหลัก",
     "lookupError": "ค้นหาไม่สำเร็จ",
     "sourceManual": "สแกนเอง",
     "sourceWeb": "ค้นจากเว็บ",
@@ -2280,7 +2279,10 @@
     "model": "รุ่น",
     "source": "ที่มา",
     "viewTitle": "รายละเอียดบาร์โค้ด",
-    "printSticker": "พิมพ์สติกเกอร์"
+    "printSticker": "พิมพ์สติกเกอร์",
+    "manage": "จัดการบาร์โค้ด",
+    "manageTitle": "จัดการบาร์โค้ด",
+    "noneForVariant": "ตัวเลือกนี้ยังไม่มีบาร์โค้ด"
   },
   "billToast": {
     "INVOICE": "ใบเสร็จ {{code}} (฿{{amount}})",
@@ -4268,7 +4270,18 @@
     "closeReason_LEGAL_PROCESS": "ดำเนินคดี",
     "closeReason_OTHER": "อื่นๆ",
     "closeReason_MISTAKE": "สร้างสัญญาผิด",
-    "closeReason_CHANGE_OF_MIND": "เปลี่ยนใจ"
+    "closeReason_CHANGE_OF_MIND": "เปลี่ยนใจ",
+    "action_cancel_done_headline": "ยกเลิกสัญญาแล้ว",
+    "cancelSaving_feeDescription": "ค่าธรรมเนียมยกเลิกสัญญาออม",
+    "cancelSaving_feeTooHigh": "ค่าธรรมเนียมเกินยอดเงินออม",
+    "cancelSaving_stepsDone": "ทำไปแล้ว",
+    "cancelSaving_feeDone": "หักค่าธรรมเนียม {{amount}} จากเงินออมแล้ว",
+    "cancelSaving_refundDone": "คืนเงินลูกค้า {{amount}} แล้ว ({{channel}})",
+    "cancelSaving_continue": "ทำขั้นที่เหลือต่อ",
+    "cancelSaving_failedAt": "{{step}}ไม่สำเร็จ: {{error}}",
+    "cancelSaving_name_fee": "หักค่าธรรมเนียม",
+    "cancelSaving_name_refund": "คืนเงินลูกค้า",
+    "cancelSaving_name_cancel": "ยกเลิกสัญญา"
   },
   "contractAddon": {
     "title": "เพิ่ม Add-on",

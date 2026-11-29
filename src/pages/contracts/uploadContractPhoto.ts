@@ -9,11 +9,9 @@ import { toStoragePath } from '../../lib/mediaPath';
  * on an identical count, and be-media derives the object name from what we send
  * until it starts minting the leaf itself.
  *
- * Shared by the contract photo album (ContractPhotoGroups) and the contract-open
- * wizard's document step (workspace/ModalDocuments) — both put photos into the
- * same album through the same RPC (UI_SUMMARY/141 §3), so there is one copy of
- * this and it lives in its own file rather than being exported from a component
- * module.
+ * Used by the contract photo album (ContractPhotoGroups); kept in its own file
+ * so any other place that puts photos into the album (same RPC, UI_SUMMARY/141 §3)
+ * shares this one copy.
  */
 export async function uploadContractPhoto(contractId: number, image: UploadedImage) {
   const results = await beMediaUploadFromImage({

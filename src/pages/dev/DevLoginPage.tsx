@@ -23,6 +23,8 @@ const PASSWORD_OVERRIDES: Record<string, string> = {
   'demo_fund_viewer': 'Test@1234',
   // BRANCH_MANAGER of TRAIN_FUND_SHOP01 (deal partner of co.88) — BE's test user for UI 173 / mig 1814.
   'demo_shop01': 'Test@1234',
+  // Customer-service team member of the training fund co.88 — BE's test user for 1821 (fund repair).
+  'demo_fund_credit': 'Test@1234',
 };
 
 // Bare role names → the mcp_* account to use. Branch/company roles need a

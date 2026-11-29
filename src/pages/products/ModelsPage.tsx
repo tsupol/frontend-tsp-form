@@ -3,7 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import { PageNav, PageNavPanel, DataTable, Badge, Input, Select, Button, Modal, Switch, MobileHeader, PopOver, MenuItem, useSnackbarContext, FormErrorMessage } from 'tsp-form';
-import { Plus, X, XCircle, CheckCircle, SlidersHorizontal, ArrowRightFromLine, ArrowLeft, MoreHorizontal, Pencil, Power, Trash2, AlertCircle, Star, ShieldOff, ShieldCheck, Barcode as BarcodeIcon, ScanBarcode } from 'lucide-react';
+import { Plus, X, XCircle, CheckCircle, SlidersHorizontal, ArrowRightFromLine, ArrowLeft, MoreHorizontal, Pencil, Power, Trash2, AlertCircle, ShieldOff, ShieldCheck, Barcode as BarcodeIcon, ScanBarcode } from 'lucide-react';
 import JsBarcode from 'jsbarcode';
 import { useForm, Controller } from 'react-hook-form';
 import { apiClient } from '../../lib/api';
@@ -13,6 +13,7 @@ import { ColorAutocomplete, ColorMatchBadge, ColorSwatch, useMasterColorPreview 
 import { useBarcodeScanner } from '../../components/BarcodeScanner';
 import { isSearchable } from '../../lib/searchKeyword';
 import { SearchInput } from '../../components/SearchInput';
+import { ModalErrorBand } from '../../components/ModalErrorBand';
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -705,7 +706,7 @@ function VariantRow({ variant, color, onEdit, onManageBarcodes, onToggleActive }
               />
               <MenuItem
                 icon={<BarcodeIcon size={14} />}
-                label={t('barcodes.manage', { defaultValue: 'Manage barcodes' })}
+                label={t('barcodes.manage')}
                 onClick={() => { setMenuOpen(false); onManageBarcodes(); }}
               />
               <MenuItem
@@ -1306,12 +1307,12 @@ function EditVariantModal({ open, onClose, variant, onSuccess }: {
                 startIcon={<Pencil size={12} />}
                 onClick={() => setManageBarcodesOpen(true)}
               >
-                {t('barcodes.manage', { defaultValue: 'Manage' })}
+                {t('barcodes.manage')}
               </Button>
             </div>
             <div className="card py-2">
               {activeBarcodes.length === 0 ? (
-                <span className="text-xs text-subtler">{t('barcodes.noneForVariant', { defaultValue: 'No barcodes bound to this variant yet.' })}</span>
+                <span className="text-xs text-subtler">{t('barcodes.noneForVariant')}</span>
               ) : (
                 <div className="flex flex-wrap gap-1.5">
                   {activeBarcodes.map(b => (
@@ -1362,15 +1363,16 @@ interface VariantBarcodeRow {
   is_active: boolean;
 }
 
-function BarcodeRowActions({ row, busy, onSetPrimary, onToggleActive }: {
+// No "set as primary" item: the backend has no function that changes it (only
+// barcode_update(p_barcode_id, p_source)). The "primary" badge still reads is_primary.
+// BE RESPONSE 2026-11-29 §3 — BE sends a work order if the owner wants it changeable.
+function BarcodeRowActions({ row, busy, onToggleActive }: {
   row: VariantBarcodeRow;
   busy: boolean;
-  onSetPrimary: () => void;
   onToggleActive: () => void;
 }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
-  const canSetPrimary = row.is_active && !row.is_primary;
   return (
     <PopOver
       isOpen={open}
@@ -1380,25 +1382,17 @@ function BarcodeRowActions({ row, busy, onSetPrimary, onToggleActive }: {
       offset={4}
       openDelay={0}
       trigger={
-        <button
-          type="button"
-          className="p-1 rounded hover:bg-surface-hover transition-colors cursor-pointer bg-transparent border-0 disabled:opacity-50"
+        <Button
+          size="sm"
+          variant="ghost"
+          startIcon={<MoreHorizontal size={16} />}
           onClick={(e) => { e.stopPropagation(); setOpen(!open); }}
           disabled={busy}
-          aria-label={t('common.actions', { defaultValue: 'Actions' })}
-        >
-          <MoreHorizontal size={16} className="opacity-50" />
-        </button>
+          aria-label={t('common.actions')}
+        />
       }
     >
       <div className="py-1 min-w-[160px]">
-        {canSetPrimary && (
-          <MenuItem
-            icon={<Star size={14} />}
-            label={t('barcodes.setPrimary')}
-            onClick={() => { setOpen(false); onSetPrimary(); }}
-          />
-        )}
         <MenuItem
           icon={row.is_active ? <ShieldOff size={14} /> : <ShieldCheck size={14} />}
           label={row.is_active ? t('barcodes.disable') : t('barcodes.enable')}
@@ -1487,19 +1481,6 @@ function ManageBarcodesModal({ open, onClose, variant, onChanged }: {
     finally { setAdding(false); }
   };
 
-  const handleSetPrimary = async (row: VariantBarcodeRow) => {
-    setBusyId(row.barcode_id);
-    setErrorMessage('');
-    try {
-      await apiClient.rpc('barcode_update', {
-        p_barcode_id: row.barcode_id,
-        p_is_primary: true,
-      });
-      invalidate();
-    } catch (err) { showErr(err); }
-    finally { setBusyId(null); }
-  };
-
   const handleToggleActive = async (row: VariantBarcodeRow) => {
     setBusyId(row.barcode_id);
     setErrorMessage('');
@@ -1518,7 +1499,7 @@ function ManageBarcodesModal({ open, onClose, variant, onChanged }: {
   return (
     <Modal open={open} onClose={onClose} maxWidth="32rem" width="100%">
       <div className="modal-header">
-        <h2 className="modal-title">{t('barcodes.manageTitle', { defaultValue: 'Manage barcodes' })}</h2>
+        <h2 className="modal-title">{t('barcodes.manageTitle')}</h2>
         <button type="button" className="modal-close-btn" onClick={onClose} aria-label="Close">×</button>
       </div>
       <div className="modal-content">
@@ -1530,18 +1511,11 @@ function ManageBarcodesModal({ open, onClose, variant, onChanged }: {
           </div>
         </div>
 
-        {errorMessage && (
-          <div className="alert alert-danger mb-3 animate-pop-in">
-            <XCircle size={18} />
-            <div><div className="alert-description">{errorMessage}</div></div>
-          </div>
-        )}
-
         <div className="flex flex-col gap-2 mb-4">
           {isFetching && rows.length === 0 ? (
             <div className="p-4 text-center text-subtler text-xs">{t('common.loading')}</div>
           ) : rows.length === 0 ? (
-            <div className="p-4 text-center text-subtler text-xs">{t('barcodes.noneForVariant', { defaultValue: 'No barcodes bound to this variant yet.' })}</div>
+            <div className="p-4 text-center text-subtler text-xs">{t('barcodes.noneForVariant')}</div>
           ) : (
             rows.map(row => (
               <div
@@ -1559,7 +1533,6 @@ function ManageBarcodesModal({ open, onClose, variant, onChanged }: {
                 <BarcodeRowActions
                   row={row}
                   busy={busyId === row.barcode_id}
-                  onSetPrimary={() => handleSetPrimary(row)}
                   onToggleActive={() => handleToggleActive(row)}
                 />
               </div>
@@ -1586,6 +1559,7 @@ function ManageBarcodesModal({ open, onClose, variant, onChanged }: {
           />
         </div>
       </div>
+      <ModalErrorBand message={errorMessage} onDismiss={() => setErrorMessage('')} />
       <div className="modal-footer">
         <Button onClick={onClose}>{t('common.close')}</Button>
       </div>

@@ -206,7 +206,7 @@ interface AssetActionsResponse {
 // transfer confirm/cancel (live in TransfersPage), admin-only ASSET_APPROVE.
 //
 // Cleanup 2026-05-09 — backend dropped 5 action_codes (DELIVERED note):
-//   ASSET_SELL_EXTERNAL → ASSET_SELL  (canonical, fn_inv_sell_asset)
+//   ASSET_SELL_EXTERNAL → ASSET_SELL, itself retired since (fn_inv_sell_asset gone)
 //   ASSET_WRITE_OFF / _REVERSE       → use ASSET_WRITE_OFF_JOURNAL
 //   ASSET_DISPOSE / _REVERSE         → use ASSET_DISPOSAL
 const FOOTER_ACTION_ALLOWLIST: ReadonlySet<string> = new Set([
@@ -281,16 +281,6 @@ type SimpleActionConfig = {
   successKey: string;
 };
 
-const SELL_REASON_OPTIONS = [
-  { value: 'OUTRIGHT_SALE', labelKey: 'option.sellReason.OUTRIGHT_SALE' },
-  { value: 'BUYBACK_REVERSAL_SALE', labelKey: 'option.sellReason.BUYBACK_REVERSAL_SALE' },
-];
-
-const SELL_CHANNEL_OPTIONS = [
-  { value: 'CASH', labelKey: 'option.sellChannel.CASH' },
-  { value: 'TRANSFER', labelKey: 'option.sellChannel.TRANSFER' },
-];
-
 const QUARANTINE_REASON_OPTIONS = [
   { value: 'DAMAGED', labelKey: 'option.quarantineReason.DAMAGED' },
   { value: 'SUSPECT', labelKey: 'option.quarantineReason.SUSPECT' },
@@ -340,16 +330,6 @@ const SIMPLE_ACTIONS: Record<string, SimpleActionConfig> = {
   ASSET_INTERNAL_USE_RELEASE: {
     rpc: 'fn_inv_internal_use_release',
     successKey: 'success.internal_use_release',
-  },
-  ASSET_SELL: {
-    rpc: 'fn_inv_sell_asset',
-    color: 'primary',
-    extraFields: [
-      { kind: 'select', name: 'p_reason_code', labelKey: 'sell.reason', options: SELL_REASON_OPTIONS, required: true, default: 'OUTRIGHT_SALE' },
-      { kind: 'number', name: 'p_sale_price', labelKey: 'sell.salePrice', required: true, min: 0, step: 0.01 },
-      { kind: 'select', name: 'p_channel', labelKey: 'sell.channel', options: SELL_CHANNEL_OPTIONS, required: true, default: 'CASH' },
-    ],
-    successKey: 'success.sell',
   },
   // ASSET_SELL_B2B (partner sale) is intentionally NOT here — it uses the
   // dedicated SellExternalModal (buyer picker → multi-asset preview → sell →
@@ -3128,6 +3108,11 @@ function AssetActionModal({
   const [typingDate, setTypingDate] = useState<Record<string, boolean>>({});
 
   const config = action ? SIMPLE_ACTIONS[action.action_code] : null;
+  // Which function to call: the backend's `rpc_name` for a staff session (BE
+  // RESPONSE 2026-11-29 §4, every name real). A deal-partner shop keeps the
+  // page's own name — the backend still returns staff endpoints there.
+  const { isDealPartner } = useAuth();
+  const rpcName = isDealPartner ? config?.rpc ?? null : action?.rpc_name ?? null;
 
   // Determine if any extra field needs branches/users so we can lazy-load
   const needsBranches = !!config?.extraFields?.some(f => f.kind === 'branch');
@@ -3223,6 +3208,7 @@ function AssetActionModal({
   const mutation = useMutation({
     mutationFn: () => {
       if (!action || !config) return Promise.reject(new Error('No action'));
+      if (!rpcName) return Promise.reject(new Error(`No endpoint for ${action.action_code}`));
 
       const params: Record<string, unknown> = {};
       if (config.paramShape === 'asset_array') {
@@ -3284,10 +3270,10 @@ function AssetActionModal({
         delete params[config.arrayPriceField.from];
       }
 
-      return apiClient.rpc<Partial<StandardBillResponse>>(config.rpc, params);
+      return apiClient.rpc<Partial<StandardBillResponse>>(rpcName, params);
     },
     onSuccess: (data) => {
-      if (config!.rpc === 'fn_inv_identifier_correct') {
+      if (action?.action_code === 'ASSET_IDENTIFIER_CORRECT') {
         let oldValue = '';
         try { oldValue = (JSON.parse(extra.p_old_value ?? '') as { value: string }).value; } catch { /* keep '' */ }
         setIdentifierDone({

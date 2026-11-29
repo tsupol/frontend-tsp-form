@@ -14,7 +14,6 @@ import { DashboardPage } from './pages/DashboardPage';
 import { PartnerDashboardPage } from './pages/PartnerDashboardPage';
 import { SimulationPage } from './pages/simulation/SimulationPage';
 import { UserPage } from './pages/UserPage';
-import { EnrollRedirectPage } from './pages/EnrollRedirectPage';
 import { HoldingSelectModal } from './components/HoldingSelectModal';
 import { ChatDockProvider } from './contexts/ChatDockContext';
 import { ChatDock } from './components/ChatDock';
@@ -188,7 +187,6 @@ import { DevMediaPage } from './pages/dev/DevMediaPage';
 import { DevCropPage } from './pages/dev/DevCropPage';
 import { DevWatermarkPage } from './pages/dev/DevWatermarkPage';
 import { DevBillPrintPage } from './pages/dev/DevBillPrintPage';
-import { DevNotificationsPage } from './pages/dev/DevNotificationsPage';
 import { DevTokensPage } from './pages/dev/DevTokensPage';
 import { DevEnergyBarPage } from './pages/dev/DevEnergyBarPage';
 import { DevRemoveButtonsPage } from './pages/dev/DevRemoveButtonsPage';
@@ -317,7 +315,6 @@ function App() {
       <Route path="/login" element={<LoginPage />} />
       {/* One-URL login for automation — localhost only, unauthenticated by design */}
       {isLocalDev() && <Route path="/dev-login" element={<DevLoginPage />} />}
-      <Route path="/enroll" element={<EnrollRedirectPage />} />
       {/* /mdm-enroll is deliberately NOT a route here. Delegated enrollment is
           its own Vite entry (enroll.html → src/enroll/), because it is opened
           cold by someone outside the company on a phone, and this bundle is
@@ -1091,16 +1088,6 @@ function App() {
               <ProtectedRoute>
                 <AdminLayout>
                   <DevLayout><DevBillPrintPage /></DevLayout>
-                </AdminLayout>
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/dev/notifications"
-            element={
-              <ProtectedRoute>
-                <AdminLayout>
-                  <DevLayout><DevNotificationsPage /></DevLayout>
                 </AdminLayout>
               </ProtectedRoute>
             }

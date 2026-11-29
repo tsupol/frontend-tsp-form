@@ -3,7 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { contractMenuFrom } from '../../lib/contractMenuPath';
 import { useTranslation } from 'react-i18next';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Button, Modal, Input, Select, TextArea, MaskedInput, Badge, Tooltip, PopOver, useSnackbarContext } from 'tsp-form';
+import { Button, Modal, Input, Select, TextArea, MaskedInput, Badge, Tooltip, PopOver, FormErrorMessage, useSnackbarContext } from 'tsp-form';
 import type { UploadedImage } from 'tsp-form';
 import { CheckCircle, XCircle, Pencil, Plus, Trash2, Loader2, ChevronsRight, ChevronDown, ExternalLink, Wrench, ArrowRight, Info, Receipt, Paperclip, MessageSquare, PenLine, AlertTriangle, PackageOpen } from 'lucide-react';
 import { apiClient, ApiError } from '../../lib/api';
@@ -13,6 +13,7 @@ import { getRoleLabel } from '../../lib/roleLabel';
 import { fmtCurrency } from '../../lib/format';
 import { BranchPinInput } from '../../components/BranchPinInput';
 import { BranchPaymentAccountField } from '../../components/BranchPaymentAccountField';
+import { BankAccountSelect } from '../../components/BankAccountSelect';
 import { ColorSwatch } from '../../components/ColorAutocomplete';
 import { DateTime } from '../../components/DateTime';
 import { SingleImageUploader } from '../../components/SingleImageUploader';
@@ -361,32 +362,8 @@ const ACTION_CONFIGS: Partial<Record<ContractAction, ActionConfig>> = {
     needsNewOwner: false,
     successKey: 'contract.action_transfer_cancel_success',
   },
-  void_bill: {
-    rpc: 'fn_contract_void_bill',
-    color: 'danger',
-    needsPin: true,
-    needsNote: true,
-    needsReason: true,
-    needsBranch: false,
-    needsDevice: false,
-    needsAmount: false,
-    needsCloseReason: false,
-    needsNewOwner: false,
-    successKey: 'contract.action_void_bill_success',
-  },
-  continue_pay: {
-    rpc: 'fn_contract_continue_pay',
-    color: 'primary',
-    needsPin: true,
-    needsNote: false,
-    needsReason: false,
-    needsBranch: false,
-    needsDevice: false,
-    needsAmount: false,
-    needsCloseReason: false,
-    needsNewOwner: false,
-    successKey: 'contract.action_continue_pay_success',
-  },
+  // void_bill / continue_pay have their own windows (VoidBillModal → fn_bill_cancel,
+  // PendingPaymentModal → bill settle); no generic config.
   pay_installment: {
     rpc: '', // handled by PayInstallmentModal
     color: 'primary',
@@ -966,7 +943,10 @@ export function ContractActionButtons({ contract, onRefresh, requestedAction, on
   const [moreOpen, setMoreOpen] = useState(false);
   const moreTriggerRef = useRef<HTMLButtonElement>(null);
 
-  const isCancelSaving = activeAction === 'cancel' && contract.state === 'SAVING';
+  // Its own flag, not activeAction 'cancel' + state SAVING: the contract leaves SAVING
+  // when the cancel lands, and the window must stay up to show its done step.
+  const [cancelSavingOpen, setCancelSavingOpen] = useState(false);
+  const isCancelSaving = cancelSavingOpen;
   const isEarlyPayoff = activeAction === 'early_payoff';
   const isSavingDeposit = activeAction === 'saving_deposit';
   const isContinuePay = activeAction === 'continue_pay';
@@ -1091,6 +1071,12 @@ export function ContractActionButtons({ contract, onRefresh, requestedAction, on
   const expireDraftAction = allowedActions.find(
     a => a.action_code === 'EXPIRE_DRAFT' && a.is_available,
   );
+  // Cancelling a SAVING contract: the action grid isn't shown for wizard states, so
+  // the button sits in the wizard footer. It opens the fee → refund → cancel window
+  // (BE RESPONSE 2026-11-29 §2); who may press it is CANCEL_CONTRACT's own answer.
+  const cancelSavingAction = contract.state === 'SAVING'
+    ? (actionsResp?.actions ?? []).find(a => a.action_code === 'CANCEL_CONTRACT' && a.is_available && a.is_permitted !== false)
+    : undefined;
 
   const groupedSecondary = secondaryActions.reduce<Record<string, BackendContractAction[]>>((acc, a) => {
     const cat = CATEGORY_OVERRIDE[a.action_code] ?? a.category;
@@ -1246,6 +1232,18 @@ export function ContractActionButtons({ contract, onRefresh, requestedAction, on
                 {t('contract.action_expire_draft')}
               </Button>
             )}
+            {cancelSavingAction && (
+              <Button
+                size="sm"
+                variant="outline"
+                color="danger"
+                startIcon={<XCircle size={14} />}
+                data-action="CANCEL_CONTRACT"
+                onClick={() => setCancelSavingOpen(true)}
+              >
+                {t('CANCEL_CONTRACT', { ns: 'contractActions' })}
+              </Button>
+            )}
           </div>
         )}
 
@@ -1389,8 +1387,7 @@ export function ContractActionButtons({ contract, onRefresh, requestedAction, on
       <CancelSavingModal
         open={isCancelSaving}
         contract={contract}
-        onClose={() => setActiveAction(null)}
-        onSuccess={handleSuccess}
+        onClose={() => { setCancelSavingOpen(false); onRefresh(); }}
       />
       <CompleteContractModal
         open={isEarlyPayoff}
@@ -1711,6 +1708,11 @@ function ContractActionModal({ open, action, contract, onClose, onSuccess, onNav
   const backendRow = action
     ? actionsResp?.actions.find(a => a.action_code === FE_TO_BACKEND_ACTION[action])
     : undefined;
+  // Which function to call: the backend's `rpc_name` for a staff session (BE
+  // RESPONSE 2026-11-29 §4, every name real). A deal-partner shop keeps the
+  // page's own name — the backend still returns staff endpoints there.
+  const { isDealPartner } = useAuth();
+  const rpcName = isDealPartner || !backendRow ? config?.rpc || null : backendRow.rpc_name || null;
   // ยกเลิกในวัน: every step still to do before the void, in order (mig 1685). Known before
   // the press from the capability; the refusal (VOID_STEPS_PENDING) carries the same list.
   const [refusedSteps, setRefusedSteps] = useState<VoidStep[] | null>(null);
@@ -1921,7 +1923,8 @@ function ContractActionModal({ open, action, contract, onClose, onSuccess, onNav
       if (config.needsAmount && amount) params.p_amount = Number(amount);
       if (config.needsNewOwner && newOwnerId) params.p_new_owner_id = Number(newOwnerId);
 
-      return apiClient.rpc<Record<string, unknown>>(config.rpc, params);
+      if (!rpcName) return Promise.reject(new Error(`No endpoint for ${action}`));
+      return apiClient.rpc<Record<string, unknown>>(rpcName, params);
     },
     onSuccess: (res) => {
       if (hasDoneView) {
@@ -2313,7 +2316,7 @@ function ContractActionDoneView({
           headline={t('contract.action_cancel_done_headline', { defaultValue: 'Contract cancelled' })}
           contractCode={contractCode}
           tone="warning"
-          stateTransition={{ from: contractState, to: String(result.state ?? 'CANCELLED'), toColor: 'warning' }}
+          stateTransition={{ from: t(`contract.state_${contractState}`, { defaultValue: contractState }), to: t(`contract.state_${String(result.state ?? 'CANCELLED')}`, { defaultValue: String(result.state ?? 'CANCELLED') }), toColor: 'warning' }}
           detailRows={[
             { label: t('contract.action_cancel_done_state', { defaultValue: 'State' }), value: String(result.state ?? 'CANCELLED') },
           ]}
@@ -2330,7 +2333,7 @@ function ContractActionDoneView({
           headline={t('contract.action_expire_draft_done_headline', { defaultValue: 'Draft closed' })}
           contractCode={contractCode}
           tone="neutral"
-          stateTransition={{ from: contractState, to: String(result.state ?? 'EXPIRED'), toColor: 'default' }}
+          stateTransition={{ from: t(`contract.state_${contractState}`, { defaultValue: contractState }), to: t(`contract.state_${String(result.state ?? 'EXPIRED')}`, { defaultValue: String(result.state ?? 'EXPIRED') }), toColor: 'default' }}
           detailRows={[
             { label: t('contract.action_expire_draft_done_state', { defaultValue: 'State' }), value: String(result.state ?? 'EXPIRED') },
           ]}
@@ -2689,206 +2692,315 @@ function SavingDepositModal({ open, contract, onClose, onSuccess }: {
 
 // ── Cancel Saving Modal ───────────────────────────────────────────────────
 
-function CancelSavingModal({ open, contract, onClose, onSuccess }: {
+// Cancel a SAVING contract that still holds saving money (BE RESPONSE 2026-11-29 §2).
+// Saving may not stay in a cancelled contract: it goes back to the customer, or part
+// of it pays the company's cancellation fee. Three calls, each complete on its own:
+//   1. fee  → fn_bill_contract_fee (SERVICE_CHARGE bill paid from SAVING_WALLET, no PIN)
+//   2. rest → fn_bill_saving_cashout (CASH / TRANSFER, PIN)
+//   3.      → fn_contract_cancel (same PIN)
+// A step that fails stops the run; the ones already done are shown and the button
+// runs only what is left, so a press after a failure never charges or refunds twice.
+type CancelSavingStep = 'fee' | 'refund' | 'cancel';
+
+const CANCEL_SAVING_RUNNING_KEY: Record<CancelSavingStep, string> = {
+  fee: 'contract.cancelSaving_stepFee',
+  refund: 'contract.cancelSaving_stepRefund',
+  cancel: 'contract.cancelSaving_stepCancel',
+};
+
+interface PayoutBankAccount {
+  id: number;
+  bank_code: string | null;
+  bank_name: string;
+  branch_id: number;
+  branch_name: string;
+  account_number: string | null;
+  account_number_display: string | null;
+  account_name: string;
+  is_promptpay: boolean;
+  is_default: boolean;
+}
+
+function CancelSavingModal({ open, contract, onClose }: {
   open: boolean;
   contract: ContractForActions;
   onClose: () => void;
-  onSuccess: (msgKey: string) => void;
 }) {
   const { t } = useTranslation();
-  const savingBalance = contract.saving_balance ?? 0;
+  const invalidate = useContractInvalidate(contract.id);
 
+  // The balance the window opened with. The contract refetches after a step, and the
+  // fee + refund split must stay what the user agreed to.
+  const [balanceAtOpen, setBalanceAtOpen] = useState(contract.saving_balance ?? 0);
   const [feeAmount, setFeeAmount] = useState('');
-  const [refundChannel, setRefundChannel] = useState<string | null>(null);
+  const [refundChannel, setRefundChannel] = useState<'CASH' | 'TRANSFER'>('CASH');
+  const [bankAccountId, setBankAccountId] = useState('');
   const [closeReason, setCloseReason] = useState<string | null>(null);
   const [note, setNote] = useState('');
   const [pin, setPin] = useState('');
   const [error, setError] = useState('');
-  const [errorKey, setErrorKey] = useState(0);
-  const [step, setStep] = useState('');
+  const [running, setRunning] = useState<CancelSavingStep | null>(null);
+  const [doneSteps, setDoneSteps] = useState<Set<CancelSavingStep>>(new Set());
+  const doneRef = useRef<Set<CancelSavingStep>>(new Set());
+  const [view, setView] = useState<'form' | 'done'>('form');
+  const [resultState, setResultState] = useState('CANCELLED');
+  const [confirmClose, setConfirmClose] = useState(false);
 
-  // Reset form on open
   useEffect(() => {
     if (open) {
+      setBalanceAtOpen(contract.saving_balance ?? 0);
       setFeeAmount('');
-      setRefundChannel(null);
+      setRefundChannel('CASH');
+      setBankAccountId('');
       setCloseReason(null);
       setNote('');
       setPin('');
       setError('');
-      setStep('');
+      setRunning(null);
+      doneRef.current = new Set();
+      setDoneSteps(new Set());
+      setView('form');
+      setConfirmClose(false);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   const fee = Number(feeAmount) || 0;
-  const refund = savingBalance - fee;
-  const needsRefund = refund > 0;
+  const feeTooHigh = fee > balanceAtOpen;
+  const refund = Math.max(0, balanceAtOpen - fee);
   const needsFee = fee > 0;
+  const needsRefund = refund > 0;
+  const anyDone = doneSteps.size > 0;
 
-  const canSubmit = (() => {
-    if (!pin) return false;
-    if (!closeReason) return false;
-    if (fee < 0 || fee > savingBalance) return false;
-    if (needsRefund && !refundChannel) return false;
-    return true;
-  })();
-
-  const setApiError = (err: unknown) => {
-    if (err instanceof ApiError) {
-      const translated = translateApiError(err, t);
-      setError(translated || err.message);
-    } else {
-      setError(String(err));
+  const { data: bankAccounts } = useQuery({
+    queryKey: ['bank-accounts', contract.holding_id],
+    queryFn: () => apiClient.get<PayoutBankAccount[]>(
+      `/v_bank_accounts?holding_id=eq.${contract.holding_id}&branch_id=not.is.null&is_active=eq.true&order=is_default.desc,bank_name.asc`,
+    ),
+    enabled: open && needsRefund && refundChannel === 'TRANSFER',
+    staleTime: 5 * 60 * 1000,
+  });
+  useEffect(() => {
+    if (refundChannel === 'TRANSFER' && bankAccounts?.length && !bankAccountId) {
+      setBankAccountId(String((bankAccounts.find(b => b.is_default) ?? bankAccounts[0]).id));
     }
-    setErrorKey(k => k + 1);
+  }, [refundChannel, bankAccounts, bankAccountId]);
+
+  const canSubmit = running === null
+    && pin.length === 6
+    && !!closeReason
+    && !feeTooHigh
+    && (!needsRefund || doneSteps.has('refund') || refundChannel === 'CASH' || !!bankAccountId);
+
+  const markDone = (s: CancelSavingStep) => {
+    doneRef.current = new Set(doneRef.current).add(s);
+    setDoneSteps(doneRef.current);
   };
 
-  const mutation = useMutation({
-    mutationFn: async () => {
-      // Step 1: Deduct fee (if any)
-      if (needsFee) {
-        setStep('fee');
-        await apiClient.rpc('fn_saving_deduct_fee', {
+  const run = async () => {
+    setError('');
+    let at: CancelSavingStep = 'fee';
+    try {
+      if (needsFee && !doneRef.current.has('fee')) {
+        at = 'fee';
+        setRunning('fee');
+        await apiClient.rpc('fn_bill_contract_fee', {
           p_contract_id: contract.id,
           p_amount: fee,
-          p_note: note.trim() || undefined,
-          p_pin: pin,
+          p_description: t('contract.cancelSaving_feeDescription'),
+          p_charge_type: 'SERVICE_CHARGE',
+          p_channel: 'SAVING_WALLET',
         });
+        markDone('fee');
       }
-
-      // Step 2: Refund remaining balance (if any)
-      if (needsRefund) {
-        setStep('refund');
-        await apiClient.rpc('fn_saving_refund', {
+      if (needsRefund && !doneRef.current.has('refund')) {
+        at = 'refund';
+        setRunning('refund');
+        await apiClient.rpc('fn_bill_saving_cashout', {
           p_contract_id: contract.id,
           p_amount: refund,
           p_channel: refundChannel,
-          p_note: note.trim() || undefined,
+          p_bank_account_id: refundChannel === 'TRANSFER' ? Number(bankAccountId) : null,
+          p_note: note.trim() || null,
           p_pin: pin,
         });
+        markDone('refund');
       }
-
-      // Step 3: Cancel contract
-      setStep('cancel');
-      await apiClient.rpc('fn_contract_cancel', {
+      at = 'cancel';
+      setRunning('cancel');
+      const res = await apiClient.rpc<{ id: number; state: string }>('fn_contract_cancel', {
         p_contract_id: contract.id,
         p_close_reason: closeReason,
         p_note: note.trim() || undefined,
         p_pin: pin,
       });
-    },
-    onSuccess: () => onSuccess('contract.action_cancel_success'),
-    onError: setApiError,
-  });
+      setResultState(res?.state ?? 'CANCELLED');
+      setView('done');
+    } catch (err) {
+      const msg = err instanceof ApiError ? translateApiError(err, t) || err.message : String(err);
+      setError(t('contract.cancelSaving_failedAt', { step: t(`contract.cancelSaving_name_${at}`), error: msg }));
+    } finally {
+      setRunning(null);
+      // A step may have moved money even when a later one failed: the page must show it.
+      invalidate();
+    }
+  };
 
-  const stepLabel = step === 'fee' ? t('contract.cancelSaving_stepFee')
-    : step === 'refund' ? t('contract.cancelSaving_stepRefund')
-    : step === 'cancel' ? t('contract.cancelSaving_stepCancel')
-    : '';
+  const isDirty = !!feeAmount || !!closeReason || !!note || !!pin;
+  const forceClose = () => { setConfirmClose(false); onClose(); };
+  const handleClose = () => {
+    if (running !== null) return;
+    if (view === 'done') { forceClose(); return; }
+    if (isDirty && !anyDone) { setConfirmClose(true); return; }
+    forceClose();
+  };
+
+  const contractCode = contract.code_display ?? contract.code;
+  const channelLabel = (c: string) => t(`contract.channel_${c.toLowerCase()}`);
+
+  const doneRows: ActionDoneDetailRow[] = [
+    ...(needsFee ? [{ label: t('contract.cancelSaving_feeAmount'), value: fmtCurrency(fee) }] : []),
+    ...(needsRefund ? [{ label: `${t('contract.cancelSaving_refundAmount')} (${channelLabel(refundChannel)})`, value: fmtCurrency(refund), emphasis: true }] : []),
+  ];
 
   return (
-    <Modal open={open} onClose={onClose} maxWidth="28rem" width="100%">
-      <div className="flex flex-col overflow-hidden">
-        <div className="modal-header">
-          <h2 className="modal-title">{t('contract.cancelSaving_title')}</h2>
-          <button type="button" className="modal-close-btn" onClick={onClose} aria-label="Close">&times;</button>
-        </div>
-        <div className="modal-content">
-          {error && (
-            <div key={errorKey} className="alert alert-danger mb-4 animate-pop-in">
-              <XCircle size={16} />
-              <span>{error}</span>
-            </div>
-          )}
-
-          {/* Contract info summary */}
-          <div className="mb-4 px-3 py-2.5 rounded-md bg-surface border border-line">
-            <div className="font-medium text-sm">{contract.code_display ?? contract.code}</div>
-            <div className="text-xs text-subtle">{t(`contract.state_${contract.state}`, { defaultValue: contract.state })} · {contract.commercial_model ?? ''}</div>
+    <>
+      <Modal open={open} onClose={handleClose} maxWidth="28rem" width="100%">
+        <div className="flex flex-col overflow-hidden">
+          <div className="modal-header">
+            <h2 className="modal-title">{t('contract.cancelSaving_title')}</h2>
+            <button type="button" className="modal-close-btn" onClick={handleClose} aria-label="Close">&times;</button>
           </div>
+          {view === 'done' ? (
+            <ActionDoneView
+              headline={t('contract.action_cancel_done_headline', { defaultValue: 'Contract cancelled' })}
+              contractCode={contractCode}
+              tone="warning"
+              stateTransition={{ from: t('contract.state_SAVING'), to: t(`contract.state_${resultState}`, { defaultValue: resultState }), toColor: 'warning' }}
+              detailRows={doneRows}
+              onClose={forceClose}
+            />
+          ) : (
+            <>
+              <div className="modal-content">
+                <div className="mb-4 px-3 py-2.5 rounded-md bg-surface border border-line">
+                  <div className="font-bold text-sm">{contractCode}</div>
+                  <div className="text-xs text-subtle">
+                    {t('contract.cancelSaving_balance')}: <span className="tabular-nums">{fmtCurrency(balanceAtOpen)}</span>
+                  </div>
+                </div>
 
-          {/* Saving balance display */}
-          <div className="mb-4 px-3 py-2.5 rounded-md bg-info-soft border border-info-border">
-            <div className="text-xs text-subtle">{t('contract.cancelSaving_balance')}</div>
-            <div className="text-lg font-semibold tabular-nums">{fmtCurrency(savingBalance)}</div>
-          </div>
-
-          <div className="form-grid">
-            {/* Fee deduction */}
-            {savingBalance > 0 && (
-              <div className="flex flex-col">
-                <label className="form-label">{t('contract.cancelSaving_feeAmount')}</label>
-                <Input
-                  type="number"
-                  value={feeAmount}
-                  onChange={(e) => setFeeAmount(e.target.value)}
-                  placeholder="0.00"
-                  className="w-full"
-                  min="0"
-                  max={savingBalance}
-                  step="0.01"
-                />
-                {refund >= 0 && (
-                  <div className="text-xs text-subtle mt-1">
-                    {t('contract.cancelSaving_refundAmount')}: <span className="font-medium tabular-nums">{fmtCurrency(refund)}</span>
+                {anyDone && (
+                  <div className="alert alert-warning mb-4">
+                    <AlertTriangle size={16} />
+                    <div className="flex flex-col gap-0.5">
+                      <span className="font-medium">{t('contract.cancelSaving_stepsDone')}</span>
+                      {doneSteps.has('fee') && <span>{t('contract.cancelSaving_feeDone', { amount: fmtCurrency(fee) })}</span>}
+                      {doneSteps.has('refund') && <span>{t('contract.cancelSaving_refundDone', { amount: fmtCurrency(refund), channel: channelLabel(refundChannel) })}</span>}
+                    </div>
                   </div>
                 )}
+
+                <div className="form-grid">
+                  {balanceAtOpen > 0 && (
+                    <div className="flex flex-col">
+                      <label className="form-label">{t('contract.cancelSaving_feeAmount')}</label>
+                      <MaskedInput
+                        mask="number"
+                        decimalScale={2}
+                        value={feeAmount}
+                        onChange={raw => setFeeAmount(raw)}
+                        placeholder="0"
+                        className="w-full"
+                        disabled={anyDone}
+                      />
+                      <FormErrorMessage error={feeTooHigh ? { message: t('contract.cancelSaving_feeTooHigh') } : undefined} />
+                      {!feeTooHigh && (
+                        <div className="text-xs text-subtle mt-1">
+                          {t('contract.cancelSaving_refundAmount')}: <span className="font-medium tabular-nums">{fmtCurrency(refund)}</span>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {needsRefund && !feeTooHigh && (
+                    <div className="flex flex-col">
+                      <label className="form-label">{t('contract.cancelSaving_refundChannel')} *</label>
+                      <Select
+                        options={REFUND_CHANNEL_VALUES.map(v => ({ value: v, label: channelLabel(v) }))}
+                        value={refundChannel}
+                        onChange={(val) => { setRefundChannel((val as 'CASH' | 'TRANSFER') || 'CASH'); setBankAccountId(''); }}
+                        searchable={false}
+                        showChevron
+                        disabled={doneSteps.has('refund')}
+                      />
+                    </div>
+                  )}
+
+                  {needsRefund && !feeTooHigh && refundChannel === 'TRANSFER' && (
+                    <div className="flex flex-col">
+                      <label className="form-label">{t('wallet.bankAccount')} *</label>
+                      <BankAccountSelect
+                        accounts={bankAccounts ?? []}
+                        valueOf={b => String(b.id)}
+                        value={bankAccountId}
+                        onChange={val => setBankAccountId(val ?? '')}
+                      />
+                    </div>
+                  )}
+
+                  <div className="flex flex-col">
+                    <label className="form-label">{t('contract.closeReason')} *</label>
+                    <Select
+                      options={closeReasonOptions('cancel', t)}
+                      value={closeReason}
+                      onChange={(val) => setCloseReason((val as string) || null)}
+                      placeholder={t('contract.selectCloseReason')}
+                      showChevron
+                    />
+                  </div>
+
+                  <div className="flex flex-col">
+                    <label className="form-label">{t('contract.note')}</label>
+                    <TextArea
+                      value={note}
+                      onChange={(e) => setNote(e.target.value)}
+                      placeholder={t('contract.notePlaceholder')}
+                      rows={3}
+                    />
+                  </div>
+
+                  <BranchPinInput value={pin} onChange={setPin} required />
+                </div>
               </div>
-            )}
-
-            {/* Refund channel */}
-            {needsRefund && (
-              <div className="flex flex-col">
-                <label className="form-label">{t('contract.cancelSaving_refundChannel')} *</label>
-                <Select
-                  options={REFUND_CHANNEL_VALUES.map(v => ({ value: v, label: t(`contract.channel_${v.toLowerCase()}`) }))}
-                  value={refundChannel}
-                  onChange={(val) => setRefundChannel((val as string) || null)}
-                  placeholder={t('contract.cancelSaving_selectChannel')}
-                  showChevron
-                />
+              <ModalErrorBand message={error} onDismiss={() => setError('')} />
+              <div className="modal-footer">
+                <Button onClick={handleClose} disabled={running !== null}>{t('common.close')}</Button>
+                <Button
+                  color="danger"
+                  onClick={() => { void run(); }}
+                  disabled={!canSubmit}
+                  startIcon={running ? <Loader2 size={16} className="animate-spin" /> : undefined}
+                >
+                  {running ? t(CANCEL_SAVING_RUNNING_KEY[running])
+                    : anyDone ? t('contract.cancelSaving_continue')
+                    : t('CANCEL_CONTRACT', { ns: 'contractActions' })}
+                </Button>
               </div>
-            )}
-
-            {/* Close reason */}
-            <div className="flex flex-col">
-              <label className="form-label">{t('contract.closeReason')} *</label>
-              <Select
-                options={closeReasonOptions('cancel', t)}
-                value={closeReason}
-                onChange={(val) => setCloseReason((val as string) || null)}
-                placeholder={t('contract.selectCloseReason')}
-                showChevron
-              />
-            </div>
-
-            {/* Note */}
-            <div className="flex flex-col">
-              <label className="form-label">{t('contract.note')}</label>
-              <TextArea
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-                placeholder={t('contract.notePlaceholder')}
-                rows={3}
-              />
-            </div>
-
-            {/* PIN */}
-            <BranchPinInput value={pin} onChange={setPin} required />
-          </div>
+            </>
+          )}
         </div>
+      </Modal>
+
+      <Modal open={confirmClose} onClose={() => setConfirmClose(false)} maxWidth="24rem" width="100%">
+        <div className="modal-header"><h2 className="modal-title">{t('common.unsavedChanges')}</h2></div>
+        <div className="modal-content"><p>{t('common.unsavedChangesMessage')}</p></div>
         <div className="modal-footer">
-          <Button onClick={onClose}>{t('common.cancel')}</Button>
-          <Button
-            color="danger"
-            onClick={() => mutation.mutate()}
-            disabled={!canSubmit || mutation.isPending}
-          >
-            {mutation.isPending ? stepLabel || t('common.loading') : t('contract.action_cancel')}
-          </Button>
+          <Button variant="ghost" onClick={() => setConfirmClose(false)}>{t('common.cancel')}</Button>
+          <Button color="danger" onClick={forceClose}>{t('common.discard')}</Button>
         </div>
-      </div>
-    </Modal>
+      </Modal>
+    </>
   );
 }
 

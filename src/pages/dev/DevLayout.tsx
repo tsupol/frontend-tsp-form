@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { NavLink } from 'react-router-dom';
-import { FlaskConical, PenLine, Image, Bell, AlertTriangle, KeyRound, Scissors, Stamp, Receipt, Trash2, QrCode, Zap } from 'lucide-react';
+import { FlaskConical, PenLine, Image, AlertTriangle, KeyRound, Scissors, Stamp, Receipt, Trash2, QrCode, Zap } from 'lucide-react';
 import { isLocalDev } from '../../lib/devEnv';
 
 const navItems = [
@@ -10,7 +10,6 @@ const navItems = [
   { path: '/dev/crop', label: 'ID / Card Crop', icon: Scissors },
   { path: '/dev/watermark', label: 'CID Watermark', icon: Stamp },
   { path: '/dev/bill-print', label: 'Bill Print', icon: Receipt },
-  { path: '/dev/notifications', label: 'Notifications', icon: Bell },
   { path: '/dev/tokens', label: 'Token Debug', icon: KeyRound },
   { path: '/dev/remove-buttons', label: 'Remove Buttons', icon: Trash2 },
   { path: '/dev/modal-backdrop', label: 'Modal Backdrop', icon: Trash2 },

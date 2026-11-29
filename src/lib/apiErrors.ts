@@ -217,6 +217,7 @@ export function translateApiError(err: unknown, t: TranslateFn): string {
     || tryKey(err.code)
     || tryKey(codeLower)
     || tryKey(messageKey && `${messageKey}_basic`)
+    || tryKey(err.code && `${err.code}_basic`)
     || tryKey(codeLower && `${codeLower}_basic`)
     || err.message
     || t('common.error')
