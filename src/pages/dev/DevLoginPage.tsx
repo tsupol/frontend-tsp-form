@@ -21,6 +21,8 @@ const PASSWORD_OVERRIDES: Record<string, string> = {
   'demo_fund_admin': 'Test@1234',
   // COMPANY_VIEWER of the same fund — BE's read-only test user for the balance sheet (172).
   'demo_fund_viewer': 'Test@1234',
+  // BRANCH_MANAGER of TRAIN_FUND_SHOP01 (deal partner of co.88) — BE's test user for UI 173 / mig 1814.
+  'demo_shop01': 'Test@1234',
 };
 
 // Bare role names → the mcp_* account to use. Branch/company roles need a

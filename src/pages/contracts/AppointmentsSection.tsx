@@ -16,6 +16,7 @@ import { CalendarCheck, CalendarPlus, CalendarX } from 'lucide-react';
 import { apiClient } from '../../lib/api';
 import { DateTime } from '../../components/DateTime';
 import { AppointmentCreateModal, AppointmentCancelModal } from './AppointmentModals';
+import { ForbearanceHistoryButton, forbearanceHistoryKey } from '../../components/ForbearanceHistory';
 
 type AppointmentStatus = 'ACTIVE' | 'CANCELLED' | 'EXPIRED' | 'FULFILLED';
 
@@ -49,6 +50,7 @@ export function AppointmentsSection({ contractId }: { contractId: number }) {
   const refresh = () => {
     queryClient.invalidateQueries({ queryKey: ['contract-appointments', contractId] });
     queryClient.invalidateQueries({ queryKey: ['contract-appointment-active', contractId] });
+    queryClient.invalidateQueries({ queryKey: forbearanceHistoryKey(contractId) });
   };
 
   const { data: rows = [], isLoading } = useQuery({
@@ -69,26 +71,30 @@ export function AppointmentsSection({ contractId }: { contractId: number }) {
           <CalendarCheck size={13} />
           {t('contract.appointment_sectionTitle')}
         </h3>
-        {active ? (
-          <Button
-            size="sm"
-            variant="outline"
-            color="danger"
-            startIcon={<CalendarX size={14} />}
-            onClick={() => setCancelOpen(true)}
-          >
-            {t('contract.action_appointment_cancel')}
-          </Button>
-        ) : (
-          <Button
-            size="sm"
-            color="primary"
-            startIcon={<CalendarPlus size={14} />}
-            onClick={() => setCreateOpen(true)}
-          >
-            {t('contract.action_appointment_create')}
-          </Button>
-        )}
+        <div className="flex items-center gap-2 flex-wrap justify-end">
+          {/* Owner's call (UI 173): the history sits in the row of the appointment button. */}
+          <ForbearanceHistoryButton contractId={contractId} />
+          {active ? (
+            <Button
+              size="sm"
+              variant="outline"
+              color="danger"
+              startIcon={<CalendarX size={14} />}
+              onClick={() => setCancelOpen(true)}
+            >
+              {t('contract.action_appointment_cancel')}
+            </Button>
+          ) : (
+            <Button
+              size="sm"
+              color="primary"
+              startIcon={<CalendarPlus size={14} />}
+              onClick={() => setCreateOpen(true)}
+            >
+              {t('contract.action_appointment_create')}
+            </Button>
+          )}
+        </div>
       </div>
 
       {isLoading && rows.length === 0 ? (

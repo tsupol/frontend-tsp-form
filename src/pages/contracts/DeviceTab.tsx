@@ -208,8 +208,12 @@ export function DeviceTab({ contract, onRequestAction }: DeviceTabProps) {
     ),
     staleTime: 30 * 1000,
   });
-  const canDo = (code: string): boolean =>
-    actionsResp?.actions?.find(a => a.action_code === code)?.is_available ?? false;
+  // is_permitted=false (e.g. repair request for a company admin, mig 1814) hides
+  // the button; legacy actions always answer true.
+  const canDo = (code: string): boolean => {
+    const a = actionsResp?.actions?.find(x => x.action_code === code);
+    return !!a && a.is_available && a.is_permitted !== false;
+  };
 
   // Undo-unbind readiness — separate from the action engine (UNBIND_UNDO isn't
   // an available_action). Only meaningful once the primary device is gone, so

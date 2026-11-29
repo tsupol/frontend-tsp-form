@@ -32,6 +32,7 @@ import { AssetEvidenceTab } from './AssetEvidenceTab';
 import { OverflowTabs } from '../../components/OverflowTabs';
 import { SellExternalModal } from './SellExternalModal';
 import { SellOutRequestModal } from './SellOutRequestModal';
+import { RepairRequestModal } from '../contracts/RepairRequestModal';
 import { OwnerBadge } from '../../components/OwnerBadge';
 import { ApiErrorBand } from '../../components/ApiErrorAlert';
 import { ModalErrorBand } from '../../components/ModalErrorBand';
@@ -172,6 +173,9 @@ interface BackendAssetAction {
   category: string;
   rpc_name: string;
   is_available: boolean;
+  /** false = this user may not run it at all → the button is hidden (mig 1814). */
+  is_permitted?: boolean;
+  required_permission?: string | null;
   blocking_reason: string | null;
   /** Facts the reason names (shop name, contract code) — mig 1484. */
   blocking_params?: Record<string, unknown> | null;
@@ -231,6 +235,7 @@ const FOOTER_ACTION_ALLOWLIST: ReadonlySet<string> = new Set([
 const DEDICATED_MODAL_ACTIONS: ReadonlySet<string> = new Set([
   'ASSET_SELL_B2B',   // partner sale → SellExternalModal
   'ASSET_SELL_OUT',   // outright sale request → SellOutRequestModal
+  'ASSET_REPAIR_REQUEST', // draft repair order → RepairRequestModal (shared with the contract Device tab)
 ]);
 
 // Actions wireable today via the generic modal.
@@ -317,10 +322,6 @@ const SIMPLE_ACTIONS: Record<string, SimpleActionConfig> = {
   ASSET_QUARANTINE_RELEASE: {
     rpc: 'fn_inv_quarantine_release',
     successKey: 'success.quarantine_release',
-  },
-  ASSET_REPAIR_REQUEST: {
-    rpc: 'fn_inv_repair_request',
-    successKey: 'success.repair_request',
   },
   ASSET_WRITE_OFF_JOURNAL: {
     rpc: 'fn_inv_write_off_journal',
@@ -1089,6 +1090,8 @@ function AssetDetailPanel({
   const [correctModelOpen, setCorrectModelOpen] = useState(false);
   const [sellExternalOpen, setSellExternalOpen] = useState(false);
   const [sellOutOpen, setSellOutOpen] = useState(false);
+  const [repairOpen, setRepairOpen] = useState(false);
+  const navigate = useNavigate();
   const { handlePrint: printAssetSticker, portal: stickerPortal } = useAssetStickerPrint();
   // INVENTORY.VARIANT_CORRECT audience (per DELIVERY doc). Client-side visibility
   // only; the RPC re-checks permission + contract-binding.
@@ -1538,6 +1541,10 @@ function AssetDetailPanel({
             setSellOutOpen(true);
             return;
           }
+          if (action.action_code === 'ASSET_REPAIR_REQUEST') {
+            setRepairOpen(true);
+            return;
+          }
           setActiveAction(action);
         }}
       />
@@ -1616,6 +1623,23 @@ function AssetDetailPanel({
           current_bucket: asset.current_bucket,
         }}
         onCreated={onRefresh}
+      />
+
+      {/* Same window as the contract's Device tab (BUG 1814) — opens a draft
+          repair order; the device only moves to IN_REPAIR at intake. */}
+      <RepairRequestModal
+        open={repairOpen}
+        onClose={() => setRepairOpen(false)}
+        assetId={asset.asset_id}
+        contractId={assetActions?.bound_contract_id ?? null}
+        branchId={asset.branch_id}
+        assetCode={codeDisplay(asset.asset_code_display, asset.asset_code)}
+        deviceIdentifier={asset.imei ?? asset.serial_no}
+        onSuccess={() => {
+          onRefresh();
+          queryClient.invalidateQueries({ queryKey: ['asset-actions', asset.asset_id] });
+        }}
+        onNavigateRepair={(repairOrderId) => navigate(`/admin/inventory/repairs/${repairOrderId}`)}
       />
         </>
       )}
@@ -2929,6 +2953,9 @@ function AssetActionBar({
     // every manager-only bucket move). The two sale actions above are the
     // deliberate exception — they gate in the FE and show disabled-with-reason.
     .filter(a => a.blocking_reason !== 'permission_denied')
+    // Not permitted for this user (e.g. send-to-repair for a company admin,
+    // mig 1814) → hidden, decided by the backend, not by role.
+    .filter(a => a.is_permitted !== false)
     .slice()
     .sort((a, b) => a.sort_order - b.sort_order);
 

@@ -8824,12 +8824,90 @@
     "noBranches": "No active branches to override.",
     "saved": "Saved"
   },
+  "forbearance": {
+    "button": "Appointment history",
+    "title": "Payment appointment history",
+    "summary": {
+      "appointments_one": "{{count}} appointment",
+      "appointments_other": "{{count}} appointments",
+      "daysGiven_one": "{{count}} day of delay asked in total",
+      "daysGiven_other": "{{count}} days of delay asked in total",
+      "overdueNow_one": "overdue {{count}} day now",
+      "overdueNow_other": "overdue {{count}} days now",
+      "paidLate_one": "{{count}} installment paid late (up to {{max}} days)",
+      "paidLate_other": "{{count}} installments paid late (up to {{max}} days)",
+      "pauses_one": "lock paused {{count}} time",
+      "pauses_other": "lock paused {{count}} times",
+      "reliefs_one": "{{count}} 24-hour relief",
+      "reliefs_other": "{{count}} 24-hour reliefs"
+    },
+    "outcome": {
+      "KEPT": "Paid as promised",
+      "PARTIAL": "Paid in part",
+      "MISSED": "Missed",
+      "WAITING": "Not due yet",
+      "RESCHEDULED": "Rescheduled",
+      "CANCELLED": "Cancelled",
+      "NOTHING_OWED": "Nothing owed at the time"
+    },
+    "section": {
+      "appointments": "Appointments",
+      "pauses": "Lock pauses",
+      "reliefs": "24-hour reliefs",
+      "installmentsLate": "Installments paid late or overdue",
+      "installmentsAll": "All installments"
+    },
+    "noAppointments": "No payment appointment yet",
+    "noLateInstallments": "No installment paid late or overdue",
+    "showAll_one": "Show all {{count}}",
+    "showAll_other": "Show all {{count}}",
+    "showLateOnly": "Late ones only",
+    "promise": "Promised",
+    "daysGiven_one": "asked {{count}} day",
+    "daysGiven_other": "asked {{count}} days",
+    "overdueWhenMade_one": "{{count}} day overdue when made",
+    "overdueWhenMade_other": "{{count}} days overdue when made",
+    "owed": "Due by promise",
+    "paidByDeadline": "paid in time",
+    "settledLate_one": "fully paid {{count}} day late",
+    "settledLate_other": "fully paid {{count}} days late",
+    "settledOn": "fully paid",
+    "stillOutstanding": "still owed",
+    "madeOn": "Made",
+    "by": "by {{name}}",
+    "cancelledBy": "cancelled by {{name}}",
+    "hoursGiven_one": "{{count}} hr given",
+    "hoursGiven_other": "{{count}} hrs given",
+    "hoursUsed_one": "used {{count}} hr",
+    "hoursUsed_other": "used {{count}} hrs",
+    "pauseEnd": {
+      "ACTIVE": "Paused now",
+      "CLEARED": "Ended by staff",
+      "EXPIRED": "Ran out"
+    },
+    "pauseScope": {
+      "DEVICE": "this device",
+      "CONTRACT": "whole contract"
+    },
+    "reliefActive": "In relief now",
+    "payNo": "Installment {{no}}",
+    "due": "due",
+    "paidOn": "paid",
+    "daysLate_one": "{{count}} day late",
+    "daysLate_other": "{{count}} days late",
+    "onTime": "On time",
+    "daysOverdue_one": "overdue {{count}} day",
+    "daysOverdue_other": "overdue {{count}} days",
+    "installmentTerminated": "Terminated"
+  },
   "repairRequest": {
     "createDraft": "Create repair draft",
     "createHint": "This opens a draft repair order. The customer signs the intake receipt in the Repairs page — that's when the device moves to \"in repair\".",
     "done_headline": "Draft repair order created",
     "done_nextIntake": "Next: open the repair order, print the intake receipt, and have the customer sign to receive the device for repair.",
-    "goToRepair": "Open repair order"
+    "goToRepair": "Open repair order",
+    "symptomMin": "At least {{count}} characters",
+    "openExisting": "Open repair order {{code}}"
   },
   "repo": {
     "noteHint": "At least {{min}} characters ({{count}})",

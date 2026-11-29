@@ -30,6 +30,7 @@ import {
   ChatStatusBadge, ChatStatusSetterLine, ChatThreadActionsMenu, ChatPinnedNoteRow,
 } from './ChatStatusHeader';
 import { ChatMdmStatusButton } from '../inventory/mdm/ContractMdmStory';
+import { ForbearanceHistoryButton } from '../../components/ForbearanceHistory';
 import { ChatCollectorName, ChatOverdueLine, ChatSituationFlag } from './ChatSituationFlag';
 import { contractStateBadgeColor, contractStateLabel, lesseeRoleLabel } from './chatStatus';
 import { EmojiPicker } from './EmojiPicker';
@@ -819,6 +820,8 @@ export function ChatThreadPanel({
                   for this open chat only — never for the chat list. In this wrapping
                   row so it never squeezes the contract line below. */}
               {inboxRow && <ChatMdmStatusButton contractId={contractId} />}
+              {/* UI 173: fetched only when pressed, never on chat open. */}
+              {inboxRow && <ForbearanceHistoryButton contractId={contractId} />}
             </div>
             {inboxRow && <ChatStatusSetterLine row={inboxRow} lang={i18n.language} />}
             {inboxRow && (
@@ -864,7 +867,10 @@ export function ChatThreadPanel({
                 {situationLine}
               </div>
               {/* Same query key as the desktop header's button: still one request. */}
-              <div><ChatMdmStatusButton contractId={contractId} /></div>
+              <div className="flex items-center gap-2 flex-wrap">
+                <ChatMdmStatusButton contractId={contractId} />
+                <ForbearanceHistoryButton contractId={contractId} />
+              </div>
               <ChatStatusSetterLine row={inboxRow} lang={i18n.language} />
               <div className="text-xs text-subtle flex items-center gap-2">
                 <Link

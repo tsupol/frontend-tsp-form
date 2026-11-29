@@ -8812,12 +8812,76 @@
     "noBranches": "ไม่มีสาขาที่ใช้งานอยู่ให้ตั้งค่า",
     "saved": "บันทึกแล้ว"
   },
+  "forbearance": {
+    "button": "ประวัติการนัดชำระ",
+    "title": "ประวัติการนัดชำระ",
+    "summary": {
+      "appointments_other": "นัด {{count}} ครั้ง",
+      "daysGiven_other": "ขอเลื่อนรวม {{count}} วัน",
+      "overdueNow_other": "ตอนนี้ค้าง {{count}} วัน",
+      "paidLate_other": "จ่ายงวดช้า {{count}} งวด (ช้าสุด {{max}} วัน)",
+      "pauses_other": "พักล็อก {{count}} ครั้ง",
+      "reliefs_other": "ผ่อนปรน 24 ชม. {{count}} ครั้ง"
+    },
+    "outcome": {
+      "KEPT": "จ่ายตามนัด",
+      "PARTIAL": "จ่ายบางส่วน",
+      "MISSED": "ผิดนัด",
+      "WAITING": "รอถึงวันนัด",
+      "RESCHEDULED": "เลื่อนนัด",
+      "CANCELLED": "ยกเลิกนัด",
+      "NOTHING_OWED": "ไม่มียอดค้างตอนนัด"
+    },
+    "section": {
+      "appointments": "นัดชำระ",
+      "pauses": "พักล็อก",
+      "reliefs": "ผ่อนปรน 24 ชม.",
+      "installmentsLate": "งวดที่จ่ายช้าหรือค้าง",
+      "installmentsAll": "ทุกงวด"
+    },
+    "noAppointments": "ยังไม่เคยนัดชำระ",
+    "noLateInstallments": "ไม่มีงวดที่จ่ายช้าหรือค้าง",
+    "showAll_other": "ดูทั้ง {{count}} งวด",
+    "showLateOnly": "ดูเฉพาะงวดที่ช้า",
+    "promise": "นัด",
+    "daysGiven_other": "ขอเลื่อน {{count}} วัน",
+    "overdueWhenMade_other": "ตอนนัดค้างมาแล้ว {{count}} วัน",
+    "owed": "ยอดตามนัด",
+    "paidByDeadline": "จ่ายทันกำหนด",
+    "settledLate_other": "จ่ายครบช้า {{count}} วัน",
+    "settledOn": "จ่ายครบ",
+    "stillOutstanding": "ยังค้าง",
+    "madeOn": "ทำนัด",
+    "by": "โดย {{name}}",
+    "cancelledBy": "ยกเลิกโดย {{name}}",
+    "hoursGiven_other": "ให้ {{count}} ชม.",
+    "hoursUsed_other": "ใช้จริง {{count}} ชม.",
+    "pauseEnd": {
+      "ACTIVE": "กำลังพักอยู่",
+      "CLEARED": "พนักงานยกเลิกก่อนหมดเวลา",
+      "EXPIRED": "หมดเวลาเอง"
+    },
+    "pauseScope": {
+      "DEVICE": "เฉพาะเครื่อง",
+      "CONTRACT": "ทั้งสัญญา"
+    },
+    "reliefActive": "อยู่ในช่วงผ่อนปรน",
+    "payNo": "งวด {{no}}",
+    "due": "ครบ",
+    "paidOn": "จ่าย",
+    "daysLate_other": "ช้า {{count}} วัน",
+    "onTime": "ตรงเวลา",
+    "daysOverdue_other": "ค้าง {{count}} วัน",
+    "installmentTerminated": "ยกเลิกแล้ว"
+  },
   "repairRequest": {
     "createDraft": "สร้างใบรับซ่อม (ร่าง)",
     "createHint": "จะสร้างใบรับซ่อมแบบร่าง ลูกค้าเซ็นใบรับเครื่องในหน้าซ่อม — ตอนนั้นเครื่องจึงจะเข้าสถานะ \"กำลังซ่อม\"",
     "done_headline": "สร้างใบรับซ่อม (ร่าง) แล้ว",
     "done_nextIntake": "ขั้นต่อไป: เปิดใบซ่อม พิมพ์ใบรับเครื่อง ให้ลูกค้าเซ็นเพื่อรับเครื่องเข้าซ่อม",
-    "goToRepair": "เปิดใบซ่อม"
+    "goToRepair": "เปิดใบซ่อม",
+    "symptomMin": "อย่างน้อย {{count}} ตัวอักษร",
+    "openExisting": "เปิดใบซ่อม {{code}}"
   },
   "repo": {
     "noteHint": "อย่างน้อย {{min}} ตัวอักษร ({{count}})",
