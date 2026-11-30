@@ -10,10 +10,14 @@ import type { MatchResult, MatchedCustomer } from './useCustomerMatch';
  *  - everything else → a selectable list, with a verdict-specific hint on top.
  * Doc: UI_FEEDBACK/2026-07-14_DELIVERY_fn_customer_match_dedupe.md
  */
-export function CustomerMatchResults({ result, selectedId, onSelect }: {
+export function CustomerMatchResults({ result, selectedId, onSelect, disabledReason }: {
   result: MatchResult;
   selectedId: number | null;
   onSelect: (c: MatchedCustomer) => void;
+  /** A row that can't be picked here (e.g. already on the contract) stays
+   *  visible, greyed, with this reason — never filtered out, or a real match
+   *  would read as "no customer found". */
+  disabledReason?: (c: MatchedCustomer) => string | null;
 }) {
   const { t } = useTranslation();
   const { verdict, customers } = result;
@@ -45,14 +49,19 @@ export function CustomerMatchResults({ result, selectedId, onSelect }: {
     <div className="flex flex-col gap-1 mt-3">
       <div className="text-xs text-subtle px-1">{t(`workspace.customerMatch.hint_${verdict}`)}</div>
       <div className="border border-line rounded-lg divide-y divide-line overflow-hidden max-h-56 overflow-y-auto better-scroll">
-        {customers.map((c) => (
+        {customers.map((c) => {
+          const reason = disabledReason?.(c) ?? null;
+          return (
           <button
             key={c.id}
             type="button"
-            className={`w-full text-left px-4 py-2.5 hover:bg-surface-hover transition-colors cursor-pointer flex items-center justify-between gap-2 ${
+            disabled={!!reason}
+            className={`w-full text-left px-4 py-2.5 transition-colors flex items-center justify-between gap-2 ${
+              reason ? 'opacity-60 cursor-not-allowed' : 'hover:bg-surface-hover cursor-pointer'
+            } ${
               selectedId === c.id ? 'bg-primary-soft border-l-2 border-l-primary' : ''
             }`}
-            onClick={() => onSelect(c)}
+            onClick={() => { if (!reason) onSelect(c); }}
           >
             <div className="min-w-0">
               <div className="font-medium text-sm flex items-center gap-1.5">
@@ -67,10 +76,12 @@ export function CustomerMatchResults({ result, selectedId, onSelect }: {
                 {c.id_type === 'CITIZEN_ID' ? formatCid(c.id_number) : c.id_number}
                 {c.tel ? ` · ${c.tel}` : ''}
               </div>
+              {reason && <div className="text-xs text-warning-fg mt-0.5">{reason}</div>}
             </div>
             {selectedId === c.id && <CheckCircle size={14} className="text-primary-fg shrink-0" />}
           </button>
-        ))}
+          );
+        })}
       </div>
     </div>
   );

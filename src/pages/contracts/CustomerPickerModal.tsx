@@ -11,6 +11,9 @@ import { toLocalDateStr, parseLocalDate, makeDatePickerFormat } from '../../lib/
 import { beMediaUploadFromImage } from '../../lib/beMedia';
 import { invalidateMediaUrl } from '../../lib/upload';
 import { IdCardScanner, type DetectedIdCardFields } from '../../components/IdCardScanner';
+import { ModalErrorBand } from '../../components/ModalErrorBand';
+import { useCustomerMatch, type MatchedCustomer } from './workspace/useCustomerMatch';
+import { CustomerMatchResults } from './workspace/CustomerMatchResults';
 
 const KNOWN_TH_PREFIXES = new Set(['นาย', 'นาง', 'นางสาว']);
 
@@ -28,7 +31,7 @@ const thaiPhoneMask = (digits: string) => {
   return '###-###-####';
 };
 
-interface SearchResult {
+interface SelectedCustomer {
   id: number;
   id_type: string;
   id_number: string;
@@ -51,13 +54,15 @@ interface CustomerRegisterResult {
 interface Props {
   open: boolean;
   title: string;
-  /** Customer IDs that should not be selectable (already attached). */
-  excludeCustomerIds?: number[];
+  /** Why a found customer can't be picked here (already on the contract), or
+   *  null. Such a row stays in the list, greyed, with this text — filtering it
+   *  out would turn a real match into "no customer found". */
+  disabledReason?: (customerId: number) => string | null;
   onClose: () => void;
   onPick: (customerId: number, fullName: string) => Promise<void> | void;
 }
 
-export function CustomerPickerModal({ open, title, excludeCustomerIds = [], onClose, onPick }: Props) {
+export function CustomerPickerModal({ open, title, disabledReason, onClose, onPick }: Props) {
   const { t, i18n } = useTranslation();
   const queryClient = useQueryClient();
 
@@ -71,9 +76,11 @@ export function CustomerPickerModal({ open, title, excludeCustomerIds = [], onCl
   const [tel2, setTel2] = useState('');
   const [isTypingDob, setIsTypingDob] = useState(false);
 
-  const [selected, setSelected] = useState<SearchResult | null>(null);
-  const [results, setResults] = useState<SearchResult[]>([]);
-  const [searching, setSearching] = useState(false);
+  const [selected, setSelected] = useState<SelectedCustomer | null>(null);
+  // Search = fn_customer_match (unmasked CID + verdict), same as the contract
+  // workspace. It used to filter v_customers directly, whose id_number is
+  // masked, so a 13-digit ID found nobody (BUG 2026-11-30 co-lessee search).
+  const { result: matchResult, matching: searching, errorObj: searchErrorObj, runMatch, reset: resetMatch, blocked } = useCustomerMatch();
   const [hasSearched, setHasSearched] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
@@ -86,10 +93,24 @@ export function CustomerPickerModal({ open, title, excludeCustomerIds = [], onCl
     if (!open) return;
     setIdType('CITIZEN_ID'); setIdNumber(''); setPrefix(''); setFirstName('');
     setLastName(''); setDateOfBirth(''); setTel(''); setTel2('');
-    setSelected(null); setResults([]); setHasSearched(false);
+    setSelected(null); resetMatch(); setHasSearched(false);
     setSubmitting(false); setError('');
     pendingScanRef.current = null;
-  }, [open]);
+  }, [open, resetMatch]);
+
+  // Editing the ID or name after a search makes its result stale — clear it.
+  // Not while a customer is selected: picking a row fills these fields itself.
+  useEffect(() => {
+    if (selected) return;
+    resetMatch();
+    setHasSearched(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [idNumber, firstName, lastName]);
+
+  const handleClose = () => {
+    resetMatch(); // drop a search still in flight
+    onClose();
+  };
 
   // Apply OCR-detected fields. Each scan overwrites the previous values so
   // re-scanning works; skipped once an existing customer is selected.
@@ -133,37 +154,47 @@ export function CustomerPickerModal({ open, title, excludeCustomerIds = [], onCl
   // backend rejects it as CORE.VALIDATION.INVALID_CITIZEN_ID otherwise.
   const cidDigits = idNumber.replace(/\D/g, '');
   const cidValid = !!selected || idType !== 'CITIZEN_ID' || passesThaiCidChecksum(cidDigits);
-  const canRegisterAndPick = !!idNumber.trim() && !!firstName.trim() && !!lastName.trim() && !!tel.trim() && !!dateOfBirth && cidValid;
+  // ID_MATCH_NAME_MISMATCH: this CID belongs to a different-named customer —
+  // registering would overwrite that person, so it is blocked outright.
+  const canRegisterAndPick = !blocked && !!idNumber.trim() && !!firstName.trim() && !!lastName.trim() && !!tel.trim() && !!dateOfBirth && cidValid;
+
+  // A failed match call is NOT "no customer found" — show the real error.
+  const searchError = searchErrorObj
+    ? (searchErrorObj instanceof ApiError
+        ? (translateApiError(searchErrorObj, t) || searchErrorObj.code || searchErrorObj.message)
+        : t('workspace.customerMatch.searchFailed', {
+            detail: searchErrorObj instanceof Error ? searchErrorObj.message : String(searchErrorObj),
+          }))
+    : '';
 
   const handleSearch = async () => {
-    setSearching(true); setHasSearched(true); setError('');
-    try {
-      const params: string[] = ['is_active=is.true', 'order=full_name', 'limit=10'];
-      const orParts: string[] = [];
-      if (idNumber.trim()) orParts.push(`id_number.ilike.*${encodeURIComponent(idNumber.trim())}*`);
-      if (firstName.trim()) orParts.push(`first_name.ilike.*${encodeURIComponent(firstName.trim())}*`);
-      if (lastName.trim()) orParts.push(`last_name.ilike.*${encodeURIComponent(lastName.trim())}*`);
-      if (orParts.length > 0) params.push(`or=(${orParts.join(',')})`);
-      const data = await apiClient.get<SearchResult[]>(`/v_customers?${params.join('&')}`);
-      setResults(data.filter(c => !excludeCustomerIds.includes(c.id)));
-    } catch (err) {
-      setResults([]);
-      setError(err instanceof Error ? err.message : String(err));
-    } finally {
-      setSearching(false);
-    }
+    setSelected(null); setHasSearched(true); setError('');
+    await runMatch({ idNumber, firstName, lastName });
   };
 
-  const handleSelectExisting = (c: SearchResult) => {
-    setSelected(c);
-    setIdType(c.id_type as 'CITIZEN_ID' | 'PASSPORT');
-    setIdNumber(c.id_number);
-    setPrefix(c.prefix ?? '');
-    setFirstName(c.first_name);
-    setLastName(c.last_name);
-    setDateOfBirth(c.date_of_birth ?? '');
-    setTel(c.tel ?? '');
-    setTel2(c.tel2 ?? '');
+  // fn_customer_match has no date_of_birth — fetch it by id (optional: a
+  // failed fetch still lets the customer be picked).
+  const handleSelectExisting = async (m: MatchedCustomer) => {
+    let dob: string | null = null;
+    try {
+      const rows = await apiClient.get<{ date_of_birth: string | null }[]>(
+        `/v_customers?id=eq.${m.id}&select=date_of_birth&limit=1`,
+      );
+      dob = rows[0]?.date_of_birth ?? null;
+    } catch { /* DOB optional */ }
+    setSelected({
+      id: m.id, id_type: m.id_type, id_number: m.id_number, prefix: m.prefix,
+      first_name: m.first_name, last_name: m.last_name, full_name: m.full_name,
+      tel: m.tel, tel2: m.tel2, date_of_birth: dob,
+    });
+    setIdType(m.id_type);
+    setIdNumber(m.id_number);
+    setPrefix(m.prefix ?? '');
+    setFirstName(m.first_name);
+    setLastName(m.last_name);
+    setDateOfBirth(dob ?? '');
+    setTel(m.tel ?? '');
+    setTel2(m.tel2 ?? '');
     setError('');
   };
 
@@ -195,7 +226,7 @@ export function CustomerPickerModal({ open, title, excludeCustomerIds = [], onCl
         : t('workspace.citizenIdInvalid', { defaultValue: 'Invalid citizen ID — checksum does not match' }));
       return;
     }
-    if (!canRegisterAndPick) return;
+    if (blocked || !canRegisterAndPick) return;
     setSubmitting(true); setError('');
     try {
       const res = await apiClient.rpc<CustomerRegisterResult>('fn_customer_register_or_update', {
@@ -232,19 +263,13 @@ export function CustomerPickerModal({ open, title, excludeCustomerIds = [], onCl
   };
 
   return (
-    <Modal open={open} onClose={onClose} maxWidth="36rem" width="100%">
+    <Modal open={open} onClose={handleClose} maxWidth="36rem" width="100%">
       <div className="flex flex-col overflow-hidden">
         <div className="modal-header">
           <h2 className="modal-title">{title}</h2>
-          <button type="button" className="modal-close-btn" onClick={onClose} aria-label="Close">&times;</button>
+          <button type="button" className="modal-close-btn" onClick={handleClose} aria-label="Close">&times;</button>
         </div>
         <div className="modal-content">
-          {error && (
-            <div className="alert alert-danger mb-3">
-              <XCircle size={16} />
-              <span>{error}</span>
-            </div>
-          )}
 
           {!selected && (
             <div className="mb-3">
@@ -366,40 +391,22 @@ export function CustomerPickerModal({ open, title, excludeCustomerIds = [], onCl
             </Button>
           </div>
 
-          {hasSearched && (
-            <div className="mt-3">
-              {results.length > 0 ? (
-                <div className="border border-line rounded-lg divide-y divide-line overflow-hidden max-h-48 overflow-y-auto better-scroll">
-                  {results.map(c => (
-                    <button
-                      key={c.id}
-                      className={`w-full text-left px-4 py-2.5 hover:bg-surface-hover transition-colors cursor-pointer flex items-center justify-between bg-transparent border-none ${
-                        selected?.id === c.id ? 'bg-primary-soft border-l-2 border-l-primary' : ''
-                      }`}
-                      onClick={() => handleSelectExisting(c)}
-                    >
-                      <div>
-                        <div className="font-medium text-sm">{c.full_name}</div>
-                        <div className="text-xs text-subtle">{c.id_type}: {c.id_number} {c.tel ? `· ${c.tel}` : ''}</div>
-                      </div>
-                      {selected?.id === c.id && <CheckCircle size={14} className="text-primary-fg" />}
-                    </button>
-                  ))}
-                </div>
-              ) : !searching ? (
-                <div className="text-sm text-subtle text-center py-2">
-                  {t('workspace.noCustomerFound', { defaultValue: 'No customer found — fill the form to register a new one' })}
-                </div>
-              ) : null}
-            </div>
+          {hasSearched && !searching && matchResult && (
+            <CustomerMatchResults
+              result={matchResult}
+              selectedId={selected?.id ?? null}
+              onSelect={(c) => { void handleSelectExisting(c); }}
+              disabledReason={disabledReason ? (c) => disabledReason(c.id) : undefined}
+            />
           )}
         </div>
+        <ModalErrorBand message={error || searchError} />
         <div className="modal-footer">
-          <Button onClick={onClose}>{t('common.cancel')}</Button>
+          <Button onClick={handleClose}>{t('common.cancel')}</Button>
           <Button
             color="primary"
             onClick={handleConfirm}
-            disabled={submitting || (!isExisting && !canRegisterAndPick)}
+            disabled={submitting || searching || (!isExisting && !canRegisterAndPick)}
             startIcon={submitting ? <Loader2 size={14} className="animate-spin" /> : undefined}
           >
             {submitting

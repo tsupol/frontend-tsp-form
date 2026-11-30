@@ -329,7 +329,7 @@ export function SwapPrimaryCustomerModal({
       <CustomerPickerModal
         open={pickerOpen}
         title={t('contract.swapPickTransferee', { defaultValue: 'Select the new lessee' })}
-        excludeCustomerIds={currentCustomerId != null ? [currentCustomerId] : []}
+        disabledReason={(id) => (id === currentCustomerId ? t('workspace.customerIsCurrentLessee') : null)}
         onClose={() => setPickerOpen(false)}
         onPick={handleTransfereePicked}
       />

@@ -1863,6 +1863,9 @@ function CustomersTab({ contractId, customerId, customerName, contractCode, t, o
     // Post-INITIAL auto-creates an ADD_CO_LESSEE ADDENDUM (2026-06-12).
     queryClient.invalidateQueries({ queryKey: ['contract-signings', contractId] });
     queryClient.invalidateQueries({ queryKey: ['contract-signing-parties', contractId] });
+    // On an ACTIVE contract the add button must flip to blocked
+    // (co_lessee_addendum_pending) right away.
+    queryClient.invalidateQueries({ queryKey: ['contract-actions', contractId] });
     successSnack(t('contract.added_co_lessee', { defaultValue: `Added ${fullName} as co-lessee`, customer: fullName }));
   };
 
@@ -2155,14 +2158,17 @@ function CustomersTab({ contractId, customerId, customerName, contractCode, t, o
             ? t('contract.attachCustomer', { defaultValue: 'Attach customer' })
             : t('contract.addCoLessee', { defaultValue: 'Add co-lessee' })
         }
-        excludeCustomerIds={
-          pickerMode === 'attach'
-            ? (customerId != null ? [customerId] : [])
-            : [
-                ...(customerId != null ? [customerId] : []),
-                ...coLesseeList.map(g => g.customer_id),
-              ]
-        }
+        disabledReason={(id) => {
+          if (id === customerId) {
+            return pickerMode === 'co_lessee'
+              ? t('workspace.coLesseeCannotBeSelf')
+              : t('workspace.customerIsCurrentLessee');
+          }
+          if (pickerMode === 'co_lessee' && coLesseeList.some(g => g.customer_id === id)) {
+            return t('workspace.coLesseeAlreadyAttached');
+          }
+          return null;
+        }}
         onClose={() => setPickerMode(null)}
         onPick={async (cid, name) => {
           if (pickerMode === 'attach') await handleAttach(cid, name);

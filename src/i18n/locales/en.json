@@ -10982,6 +10982,7 @@
     "customerMatch": {
       "idMismatch": "This ID belongs to {{name}} ({{cid}}, {{count}} contract(s)) — not the name entered. Re-check the ID against the physical card.",
       "noMatch": "No existing customer — a new one will be created.",
+      "searchFailed": "Customer search failed, so it is not known whether this customer exists — check the connection and search again ({{detail}})",
       "contractsCount": "{{count}} contract(s)",
       "hint_ID_EXACT_MATCH": "Existing customer — ID and name match.",
       "hint_NAME_EXACT_MATCH": "Same name found (the ID entered may be mistyped) — pick the right person, or register new.",
@@ -11003,6 +11004,7 @@
     "addCoLessee": "Add Co-lessee",
     "coLesseeAlreadyAttached": "This co-lessee is already attached to this contract",
     "coLesseeCannotBeSelf": "The contract customer cannot be their own co-lessee",
+    "customerIsCurrentLessee": "This customer is already the lessee on this contract",
     "needsDraft": "Create draft first to upload documents",
     "docIdPhoto": "ID Card / Passport Photo",
     "docContractAndSignature": "Contract & signature",

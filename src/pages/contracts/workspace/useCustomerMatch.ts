@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useRef } from 'react';
 import { apiClient } from '../../../lib/api';
 
 /*
@@ -50,31 +50,45 @@ export function useCustomerMatch() {
   const [result, setResult] = useState<MatchResult | null>(null);
   const [matching, setMatching] = useState(false);
   const [error, setError] = useState('');
+  // The caught error itself, so a caller can run it through translateApiError.
+  // A failed call is NOT "no customer found" — never show noMatch for it.
+  const [errorObj, setErrorObj] = useState<unknown>(null);
+  // Each run / reset bumps this; a reply that comes back after a newer run or a
+  // reset (fields edited, modal closed) is dropped instead of shown.
+  const seqRef = useRef(0);
 
   const runMatch = useCallback(async (input: { idNumber?: string; firstName?: string; lastName?: string }) => {
+    const seq = ++seqRef.current;
     setMatching(true);
     setError('');
+    setErrorObj(null);
     try {
       const res = await apiClient.rpc<MatchResult>('fn_customer_match', {
         p_id_number: input.idNumber?.trim() || null,
         p_first_name: input.firstName?.trim() || null,
         p_last_name: input.lastName?.trim() || null,
       });
+      if (seq !== seqRef.current) return null;
       setResult(res);
       return res;
     } catch (err) {
+      if (seq !== seqRef.current) return null;
       setResult(null);
       setError(err instanceof Error ? err.message : String(err));
+      setErrorObj(err);
       return null;
     } finally {
-      setMatching(false);
+      if (seq === seqRef.current) setMatching(false);
     }
   }, []);
 
-  const reset = useCallback(() => { setResult(null); setError(''); }, []);
+  const reset = useCallback(() => {
+    seqRef.current++;
+    setResult(null); setError(''); setErrorObj(null); setMatching(false);
+  }, []);
 
   // The CID collides with a different-named customer — must not register/overwrite.
   const blocked = result?.verdict === 'ID_MATCH_NAME_MISMATCH';
 
-  return { result, matching, error, runMatch, reset, blocked };
+  return { result, matching, error, errorObj, runMatch, reset, blocked };
 }
