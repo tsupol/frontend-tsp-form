@@ -1249,6 +1249,9 @@
   "PARTNER.VALIDATION.REASON_REQUIRED": "Pick a reason, and write at least 3 characters when a note is required.",
   "PARTNER.VALIDATION.REASON_CODE_INVALID": "That reason is no longer available. Reload the list and pick again.",
   "blockingReason": {
+    "company_owned": "Company-owned device — cannot be sold from the fund warehouse",
+    "not_for_fund": "The fund does not sell to outside branches",
+    "self_approval": "You requested this sale or set its latest price — another admin must approve",
     "not_in_pool": "You are not in this shop's reviewer group.",
     "not_ready": "The shop has not finished its close-out yet.",
     "already_checked": "Already marked as reviewed.",
@@ -1615,5 +1618,20 @@
   "core.state.fund_account_has_branch_accounts": "{{branch_account_count}} branch account(s) still pay into this account — point them elsewhere first",
   "core.validation.fund_account_link_required": "A fund’s branch account must choose the fund account its money goes to",
   "core.validation.fund_account_link_invalid": "The selected fund account is no longer valid — reload the choices",
-  "core.validation.fund_account_not_allowed": "Fund companies only"
+  "core.validation.fund_account_not_allowed": "Fund companies only",
+  "SALE.VALIDATION.BUCKET_NOT_ALLOWED_FOR_PURPOSE": "The device is in a state that cannot be written off",
+  "PARTNER.VALIDATION.SLIP_IMAGE_REQUIRED": "Attach a slip image you uploaded to this contract yourself — pick the image again and resend",
+  "CONTRACT.VALIDATION.BLACKLIST_DECISION_INVALID": "The blacklist answer does not match the chosen reason — reload and try again",
+  "contract.validation.blacklist_decision_invalid_required": "Choose whether to blacklist the customer first",
+  "BLACKLIST.VALIDATION.NOTE_TOO_SHORT": "The blacklist note is too short",
+  "BLACKLIST.VALIDATION.REASON_CODE_INVALID": "That blacklist reason is no longer valid — reload the choices",
+  "INV.STATE.COMPANY_OWNED_ASSET": "This device belongs to {{owner_company_name}}, not the fund — it cannot be sold",
+  "INV.VALIDATION.OWNER_FIXED_FOR_FUND_WAREHOUSE": "A device at the fund warehouse always belongs to the company — it cannot be changed",
+  "INV.STATE.ACTION_NOT_FOR_FUND": "A fund company cannot use this kind of sale",
+  "INV.STATE.SELL_REQUEST_PRICE_CHANGED": "The price was changed to {{current_price}} THB — review it again before approving",
+  "INV.VALIDATION.EXPECTED_PRICE_REQUIRED": "Refresh and check the price before approving",
+  "inv.auth.self_approval_forbidden_requester": "You requested this sale or set its latest price — another admin must approve",
+  "inv.auth.self_approval_forbidden_price_setter": "You requested this sale or set its latest price — another admin must approve",
+  "INV.STATE.SELL_REQUEST_NOT_REPRICEABLE": "This request can no longer be repriced",
+  "INV.VALIDATION.PRICE_UNCHANGED": "The new price is the same as the current one"
 }

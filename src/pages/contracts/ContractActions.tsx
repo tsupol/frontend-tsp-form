@@ -54,6 +54,7 @@ import { useBillDatePreview, useBillDayConfirm } from '../../hooks/useBillDay';
 import { billDayDoneRow, type BillDay } from '../../lib/billDay';
 import { ContractFeeModal } from './ContractFeeModal';
 import { LateFeeCollectModal } from './LateFeeCollectModal';
+import { PartnerSlipSubmitModal } from './PartnerSlipSubmitModal';
 import { RescheduleDueDayModal } from './RescheduleDueDayModal';
 import { productName } from './contractUtils';
 import { AmendSignedTermsModal } from './AmendSignedTermsModal';
@@ -144,7 +145,8 @@ type ContractAction =
   | 'late_fee_collect'
   | 'reschedule_due_day'
   | 'amend_signed_terms'
-  | 'expire_draft';
+  | 'expire_draft'
+  | 'partner_slip_submit';
 
 // ── Action config ────────────────────────────────────────────────────────────
 
@@ -403,6 +405,19 @@ const ACTION_CONFIGS: Partial<Record<ContractAction, ActionConfig>> = {
     needsNewOwner: false,
     successKey: 'lateFee.done',
   },
+  partner_slip_submit: {
+    rpc: '', // handled by PartnerSlipSubmitModal (upload → fn_media_attach → fn_partner_slip_submit)
+    color: 'primary',
+    needsPin: false,
+    needsNote: false,
+    needsReason: false,
+    needsBranch: false,
+    needsDevice: false,
+    needsAmount: false,
+    needsCloseReason: false,
+    needsNewOwner: false,
+    successKey: 'partnerSlip.donePending',
+  },
   amend_signed_terms: {
     rpc: '', // handled by AmendSignedTermsModal (preview + commit in one RPC)
     color: 'primary',
@@ -600,6 +615,7 @@ const FE_TO_BACKEND_ACTION: Record<ContractAction, string> = {
   reschedule_due_day: 'RESCHEDULE_DUE_DAY',
   amend_signed_terms: 'AMEND_SIGNED_TERMS',
   expire_draft: 'EXPIRE_DRAFT',
+  partner_slip_submit: 'PARTNER_SLIP_SUBMIT',
 };
 
 const BACKEND_TO_FE_ACTION: Record<string, ContractAction> = {
@@ -632,6 +648,8 @@ const FOOTER_ACTION_ALLOWLIST: ReadonlySet<string> = new Set([
   'UPDATE_DELIVERY', 'ADD_NOTE',
   // PAYMENT
   'PAY_INSTALLMENT', 'EARLY_PAYOFF',
+  // mig 1827: a deal-partner shop sends the customer's slip to the fund
+  'PARTNER_SLIP_SUBMIT',
   // BILLING
   'ADD_ADDON',
   // WALLET
@@ -786,6 +804,10 @@ function getPrimaryActionCodes(contract: ContractForActions): string[] {
 
   // Always offer PAY_INSTALLMENT — customer can pay any time, even before due date
   codes.push('PAY_INSTALLMENT');
+
+  // A deal-partner shop cannot take an instalment (mig 1825) but can send the
+  // customer's slip to the fund (mig 1827) — the same spot in its footer.
+  codes.push('PARTNER_SLIP_SUBMIT');
 
   // A late fee still to bill: next to paying, not two clicks deep in "เพิ่มเติม" →
   // ค่าธรรมเนียม, where staff ending a contract could not find it (REQUEST 2026-11-09
@@ -968,6 +990,7 @@ export function ContractActionButtons({ contract, onRefresh, requestedAction, on
   const isReturnDeposit = activeAction === 'return_deposit';
   const isPause = activeAction === 'pause';
   const isResume = activeAction === 'resume';
+  const isPartnerSlip = activeAction === 'partner_slip_submit';
 
   // pin_required is per-user (BM=true, HQ=false) — read it off the evaluator
   // response for this specific action, never hard-code it.
@@ -1040,6 +1063,8 @@ export function ContractActionButtons({ contract, onRefresh, requestedAction, on
     // mig 1673: one button for the amend window — the down payment action shows on its own
     // only for someone who cannot amend the instalments (a shop manager).
     .filter(a => !(a.action_code === 'ADJUST_DOWN_PAYMENT' && downMerged))
+    // mig 1827: the slip button shows only when it can be used (both flags true).
+    .filter(a => a.action_code !== 'PARTNER_SLIP_SUBMIT' || a.is_available)
     // Buttons this document replaced: showing a dead "cancel contract" beside
     // "return the device" only asks the user to try the wrong one first. The
     // reason still reaches them — it is the sentence on the return button.
@@ -1482,6 +1507,11 @@ export function ContractActionButtons({ contract, onRefresh, requestedAction, on
           queryClient.invalidateQueries({ queryKey: ['contract-actions', contract.id] });
         }}
       />
+      <PartnerSlipSubmitModal
+        open={isPartnerSlip}
+        contract={contract}
+        onClose={() => setActiveAction(null)}
+      />
       <LateFeeCollectModal
         open={isLateFeeCollect}
         contract={contract}
@@ -1548,7 +1578,7 @@ export function ContractActionButtons({ contract, onRefresh, requestedAction, on
         onNavigateMoney={() => onNavigateTab?.('money')}
       />
       <ContractActionModal
-        open={!!activeAction && !isSavingDeposit && !isCancelSaving && !isEarlyPayoff && !isContinuePay && !isVoidBill && !isPayInstallment && !isComplete && !isTerminate && !isLoanAssign && !isLoanReturn && !isRepairRequest && !isAppointmentCreate && !isAppointmentCancel && !isTransferBranch && !isServiceCharge && !isLateFeeCollect && !isReschedule && !isAmendTerms && !isDepositDevice && !isReturnDeposit && !isPause && !isResume}
+        open={!!activeAction && !isSavingDeposit && !isCancelSaving && !isEarlyPayoff && !isContinuePay && !isVoidBill && !isPayInstallment && !isComplete && !isTerminate && !isLoanAssign && !isLoanReturn && !isRepairRequest && !isAppointmentCreate && !isAppointmentCancel && !isTransferBranch && !isServiceCharge && !isLateFeeCollect && !isReschedule && !isAmendTerms && !isDepositDevice && !isReturnDeposit && !isPause && !isResume && !isPartnerSlip}
         action={activeAction}
         contract={contract}
         onClose={() => setActiveAction(null)}

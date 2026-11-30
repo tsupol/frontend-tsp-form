@@ -1,4 +1,24 @@
 {
+  "partnerSlip": {
+    "explain": "กองทุนเป็นผู้ตรวจสลิป ร้านไม่ได้รับเงิน — กรอกยอดตามที่เห็นในสลิป",
+    "amount": "ยอดในสลิป",
+    "amountHint": "กรอกยอดเงินตามสลิปของลูกค้า",
+    "submit": "ส่งให้กองทุนตรวจ",
+    "donePending": "ส่งสลิปแล้ว รอกองทุนตรวจ",
+    "doneDuplicate": "สลิปนี้เคยส่งแล้ว",
+    "submissionCode": "เลขที่ใบส่งสลิป",
+    "sendAnother": "ส่งสลิปอีกใบ",
+    "listTitle": "สลิปที่ร้านส่งของสัญญานี้",
+    "listEmpty": "ร้านยังไม่เคยส่งสลิปของสัญญานี้",
+    "rejectReason": "เหตุผลที่ไม่ผ่าน",
+    "resend": "ส่งใหม่",
+    "status": {
+      "PENDING_REVIEW": "รอตรวจ",
+      "APPROVED": "อนุมัติแล้ว",
+      "REJECTED": "ไม่ผ่าน",
+      "CANCELLED": "ยกเลิก"
+    }
+  },
   "swapDevice": {
     "button": "สลับเครื่อง",
     "buttonCompany": "สลับเครื่อง (สำนักงานช่วยร้าน)",
@@ -1109,6 +1129,7 @@
     "type_ASSET_SELL_OUT": "ขายออก",
     "type_PO": "ใบสั่งซื้อ",
     "sellOut": {
+      "priceChanged": "ราคาถูกแก้เป็น <b>{{price}}</b> บาทแล้ว กรุณาดูใหม่ก่อนอนุมัติ",
       "proposedPrice": "ราคาเสนอ",
       "cost": "ทุน",
       "catalog": "catalog",
@@ -2051,6 +2072,7 @@
     "recentHistory": "ประวัติล่าสุด",
     "reason": "เหตุผล",
     "selectReason": "เลือกเหตุผล...",
+    "reasonsLoadFailed": "โหลดรายการเหตุผลไม่ได้",
     "note": "หมายเหตุ",
     "notePlaceholder": "หมายเหตุ (ไม่บังคับ)...",
     "action_quarantine_admit": "กักกัน",
@@ -3604,6 +3626,26 @@
     "moreInfo": "ข้อมูลเพิ่มเติม"
   },
   "contract": {
+    "terminate_reason_REPOSSESSED_CLOSED": "ยึดเครื่องแล้วปิด",
+    "terminateBlacklist": {
+      "manage": "ดูหรือจัดการ blacklist ของลูกค้า",
+      "question": "นำลูกค้าคนนี้เข้า blacklist ไหม",
+      "add": "เข้า blacklist",
+      "skip": "ไม่เข้า",
+      "reason": "เหตุผล blacklist",
+      "note": "หมายเหตุ blacklist",
+      "noteMin": "{{n}} / อย่างน้อย {{min}} ตัวอักษร",
+      "overdue": "ค้าง {{n}} งวด · {{amount}}",
+      "noOverdue": "ไม่มีงวดค้าง",
+      "already": "ลูกค้าคนนี้อยู่ใน blacklist แล้ว — ไม่ต้องตอบซ้ำ",
+      "alreadyBadge": "อยู่ใน blacklist",
+      "type_AUTO": "ระบบใส่ตามวันค้าง",
+      "type_MANUAL": "พนักงานใส่",
+      "doneLabel": "Blacklist",
+      "result_ADDED": "เข้า blacklist แล้ว",
+      "result_SKIPPED": "ไม่เข้า blacklist",
+      "result_ALREADY": "อยู่ใน blacklist อยู่แล้ว"
+    },
     "acceptAndSign": "ยอมรับและลงนาม",
     "actionCategory": {
       "lifecycle": "วงจรสัญญา",
@@ -4096,6 +4138,9 @@
     "removeCoLessee": "ถอดผู้เช่าออก",
     "removeCoLesseeConfirm": "ถอด {{name}} ออกจากสัญญา?",
     "setPrimary": {
+      "canSetBack": "ถ้ากดผิด ตั้งคนเดิมกลับได้โดยไม่ต้องเซ็นใหม่",
+      "companyReason": "เหตุผล (ร้านแจ้งทางไหน)",
+      "companyReasonPlaceholder": "เช่น ร้านโทรแจ้ง ลูกค้าขอเปลี่ยนผู้เช่าหลัก",
       "button": "ตั้งให้เป็นผู้เช่าหลัก",
       "title": "ตั้งให้เป็นผู้เช่าหลัก",
       "confirm": "ตั้ง {{name}} เป็นผู้เช่าหลัก · {{former}} จะกลายเป็นผู้เช่าร่วม",
@@ -7162,6 +7207,7 @@
     }
   },
   "ownerConfig": {
+    "cellFixed": "ระบบล็อกไว้ — เครื่องที่ลงทะเบียนที่คลังของกองทุนเป็นของ company เสมอ",
     "title": "ตั้งค่าเจ้าของสต๊อก",
     "description": "กำหนดเจ้าของ default (Holding / Company / สาขา) ของแต่ละช่องทางรับสต๊อกเข้า",
     "company": "บริษัท",
@@ -9606,6 +9652,24 @@
     "confirmCancel": "ยกเลิกการขาย"
   },
   "sellOut": {
+    "reprice": {
+      "button": "แก้ราคา (ส่งอนุมัติใหม่)",
+      "title": "แก้ราคา (ส่งอนุมัติใหม่)",
+      "current": "ราคาปัจจุบัน",
+      "newPrice": "ราคาใหม่",
+      "oldPrice": "ราคาเดิม",
+      "reason": "เหตุผลที่แก้ราคา",
+      "submit": "แก้ราคาและส่งอนุมัติใหม่",
+      "lockedHint": "ต้องอนุมัติใหม่ เครื่องยังล็อกอยู่ — ยังไม่มีบิล และเงินยังไม่ขยับ",
+      "done": "แก้ราคาแล้ว รออนุมัติใหม่",
+      "round": "รอบอนุมัติ"
+    },
+    "priceLog": {
+      "title": "ประวัติราคา",
+      "kind_DRAFT_EDIT": "แก้ราคาตอนร่าง",
+      "kind_REPRICE": "แก้ราคาแล้วส่งอนุมัติใหม่",
+      "prevApproved": "ราคาเดิมเคยอนุมัติโดย {{name}}"
+    },
     "title": "ขายออก",
     "doneTitle": "ส่งขออนุมัติเรียบร้อย",
     "draftTitle": "แนบรูป & ส่งขออนุมัติ",
@@ -12294,6 +12358,7 @@
     "bindHow": "เพิ่ม @{{bot}} เข้ากลุ่ม Telegram ของบริษัท แล้วพิมพ์คำสั่งนี้ในกลุ่ม",
     "featuresTitle": "Telegram · แจ้งเรื่องอะไรบ้าง",
     "feature": {
+      "LINE_DAILY_SEND": "งบเข้า LINE ยังไม่ยืนยันว่าส่งสำเร็จ",
       "CASE_SUBMITTED": "ร้านยื่นขออนุมัติ",
       "SETTLEMENT_SUBMITTED": "ร้านยื่นปิดงาน รอตรวจ",
       "CHAT_WAITING": "ลูกค้าทักแชท รอตอบ",
@@ -13025,6 +13090,8 @@
     "emptyFiltered": "ไม่มีสัญญาที่ตรงกับคำค้นหรือตัวกรอง"
   },
   "fundFees": {
+    "toCollect": "รอเก็บ",
+    "slipPending": "รอตรวจสลิป",
     "balanceSheetTitle": "งบดุลกองทุน",
     "feesTitle": "ค่าธรรมเนียมประจำเดือน",
     "settingsTitle": "ตั้งค่าค่าธรรมเนียม",

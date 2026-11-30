@@ -1,9 +1,9 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
-import { useTranslation } from 'react-i18next';
+import { Trans, useTranslation } from 'react-i18next';
 import { useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import {
   PageNav, PageNavPanel, DataTable, MobileHeader,
-  Badge, Select, Button, TextArea,
+  Badge, Select, Button, TextArea, Tooltip,
   useSnackbarContext,
 } from 'tsp-form';
 import { ArrowLeft, ArrowRightFromLine, CheckCircle, XCircle, Inbox, ImageOff } from 'lucide-react';
@@ -14,6 +14,7 @@ import { BuybackDetailPanel, type BuybackDetail } from '../inventory/BuybackPage
 import { useMediaUrl } from '../../hooks/useMediaUrl';
 import { normalizeKey } from '../../lib/mediaPath';
 import { fmtCurrency } from '../../lib/format';
+import { useSellRequestActions, SellOutPriceLog } from '../inventory/SellOutActionModals';
 import { translateApiError } from '../../lib/apiErrors';
 import { PartnerCaseDetailPanel } from '../partner-cases/PartnerCaseDetailPanel';
 import { usePartnerCaseDetail, usePartnerCaseMinorFlags } from '../partner-cases/usePartnerCases';
@@ -383,6 +384,7 @@ export function ApprovalsPage() {
                 ) : selected.type === 'ASSET_SELL_OUT' ? (
                   <SellOutApprovalPanel
                     row={selected}
+                    onStale={refresh}
                     onSuccess={action => {
                       clearSelection();
                       if (isMobile) goBack();
@@ -568,8 +570,15 @@ function SimpleApprovalPanel({
         // Buyback never routes here (handled by BuybackApprovalPanel).
         return { rpc: 'fn_inv_buyback_approve', params: { p_po_id: row.id } };
       case 'ASSET_SELL_OUT':
-        // Sell-out never routes here (handled by SellOutApprovalPanel).
-        return { rpc: 'fn_asset_sell_request_approve', params: { p_request_id: row.id } };
+        // Sell-out never routes here (handled by SellOutApprovalPanel). Should it
+        // ever, it still approves only the price this row shows (mig 1837).
+        return {
+          rpc: 'fn_asset_sell_request_approve',
+          params: {
+            p_request_id: row.id,
+            p_expected_price: Number((row.payload_snapshot as { proposed_price?: unknown } | null)?.proposed_price ?? row.amount ?? 0) || null,
+          },
+        };
       case 'DEAL_PARTNER':
         // Deal-partner credit requests are decided on their own panel, which
         // calls fn_partner_case_approve / _return with the case id. There is no
@@ -749,15 +758,18 @@ interface SellOutPayload {
 }
 
 function SellOutApprovalPanel({
-  row, onSuccess,
+  row, onSuccess, onStale,
 }: {
   row: ApprovalRow;
   onSuccess: (action: 'approve' | 'reject') => void;
+  /** The price moved while this was open: reload the list, keep the panel. */
+  onStale?: () => void;
 }) {
   const { t } = useTranslation();
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState<'approve' | 'reject' | null>(null);
-  const [errorMessage, setErrorMessage] = useState('');
+  // ReactNode: the price-changed refusal shows the new price in bold (mig 1837).
+  const [errorMessage, setErrorMessage] = useState<React.ReactNode>('');
 
   const p = (row.payload_snapshot ?? {}) as unknown as SellOutPayload;
   const requestId = p.request_id ?? row.id;
@@ -773,17 +785,43 @@ function SellOutApprovalPanel({
   useEffect(() => { setNote(''); setErrorMessage(''); }, [row.id]);
 
   const isPending = row.status === 'PENDING';
+  // The approve button follows the request's own evaluator: a fund admin who
+  // requested or last priced it gets it blocked with self_approval (mig 1837).
+  const { actionOf } = useSellRequestActions(isPending ? requestId : null);
+  const approveAction = actionOf('APPROVE');
+  const approveBlocked = !!approveAction && !approveAction.is_available;
 
   const handleAction = async (action: 'approve' | 'reject') => {
     if (action === 'reject' && !note.trim()) return;
     setBusy(action);
     setErrorMessage('');
     try {
-      const rpc = action === 'approve' ? 'fn_asset_sell_request_approve' : 'fn_asset_sell_request_reject';
-      await apiClient.rpc(rpc, { p_request_id: requestId, p_note: note.trim() || null });
+      if (action === 'approve') {
+        // The price on screen right now — never a freshly fetched one (mig 1837 §5).
+        await apiClient.rpc('fn_asset_sell_request_approve', {
+          p_request_id: requestId, p_note: note.trim() || null, p_expected_price: proposed,
+        });
+      } else {
+        await apiClient.rpc('fn_asset_sell_request_reject', { p_request_id: requestId, p_note: note.trim() || null });
+      }
       onSuccess(action);
     } catch (err) {
-      if (err instanceof ApiError) {
+      if (err instanceof ApiError && (err.code === 'INV.STATE.SELL_REQUEST_PRICE_CHANGED'
+        || err.code === 'INV.VALIDATION.EXPECTED_PRICE_REQUIRED')) {
+        // Show the new price; the person reads it and presses again themselves.
+        onStale?.();
+      }
+      const newPrice = err instanceof ApiError && err.code === 'INV.STATE.SELL_REQUEST_PRICE_CHANGED'
+        ? Number(err.messageParams?.current_price) : NaN;
+      if (Number.isFinite(newPrice)) {
+        setErrorMessage(
+          <Trans
+            i18nKey="approvals.sellOut.priceChanged"
+            values={{ price: fmtCurrency(newPrice) }}
+            components={{ b: <span className="font-semibold text-fg" /> }}
+          />,
+        );
+      } else if (err instanceof ApiError) {
         const translated = translateApiError(err, t);
         setErrorMessage(translated || err.message);
       } else {
@@ -840,6 +878,9 @@ function SellOutApprovalPanel({
           )}
         </div>
 
+        {/* Price history — old → new, why, who (mig 1837) */}
+        <div className="mt-4 empty:hidden"><SellOutPriceLog requestId={requestId} /></div>
+
         {/* Condition photos */}
         {photos.length > 0 && (
           <div className="mt-4">
@@ -873,13 +914,28 @@ function SellOutApprovalPanel({
               disabled={!!busy}
             />
             <div className="flex gap-2 w-full">
-              <Button color="success" size="md" className="flex-1" disabled={!!busy} onClick={() => handleAction('approve')}>
-                {busy === 'approve' ? t('common.loading') : t('approvals.approve')}
-              </Button>
+              <Tooltip
+                content={approveBlocked && approveAction?.blocking_reason
+                  ? t(`blockingReason.${approveAction.blocking_reason}`, { ns: 'apiErrors', defaultValue: approveAction.blocking_reason })
+                  : t('approvals.approve')}
+                placement="top"
+              >
+                <span className="flex-1 inline-flex">
+                  <Button color="success" size="md" className="flex-1" disabled={!!busy || approveBlocked} onClick={() => handleAction('approve')}
+                    data-action="APPROVE" data-blocked-reason={approveBlocked ? approveAction?.blocking_reason ?? '' : undefined}>
+                    {busy === 'approve' ? t('common.loading') : t('approvals.approve')}
+                  </Button>
+                </span>
+              </Tooltip>
               <Button color="danger" size="md" className="flex-1" disabled={!!busy || !note.trim()} onClick={() => handleAction('reject')}>
                 {busy === 'reject' ? t('common.loading') : t('approvals.reject')}
               </Button>
             </div>
+            {approveBlocked && approveAction?.blocking_reason && (
+              <div className="text-xs text-subtle">
+                {t(`blockingReason.${approveAction.blocking_reason}`, { ns: 'apiErrors', defaultValue: approveAction.blocking_reason })}
+              </div>
+            )}
           </div>
         </div>
       )}

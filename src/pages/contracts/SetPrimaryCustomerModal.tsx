@@ -9,6 +9,10 @@
 // now. The backend refuses while the co-lessee's addendum is still collecting
 // signatures (SALE.STATE.CO_LESSEE_NOT_SIGNED) — the band then offers the
 // signing tab.
+//
+// mig 1826: the fund's credit team / company admin does it for a deal-partner
+// shop (SET_PRIMARY_CUSTOMER_COMPANY, picked by the caller from the capability
+// RPC — never from role). Same RPC, no PIN (p_pin null), the reason is required.
 
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -42,6 +46,7 @@ export function SetPrimaryCustomerModal({
   contractCode,
   currentPrimaryName,
   onGoToSigning,
+  asCompany = false,
 }: {
   /** The co-lessee to promote; null = closed. */
   target: SetPrimaryTarget | null;
@@ -51,6 +56,8 @@ export function SetPrimaryCustomerModal({
   currentPrimaryName: string | null;
   /** Jump the detail panel to the Signing tab when the addendum is not signed yet. */
   onGoToSigning?: () => void;
+  /** The fund's office acting for the shop: no PIN, reason required (mig 1826). */
+  asCompany?: boolean;
 }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
@@ -90,7 +97,7 @@ export function SetPrimaryCustomerModal({
         p_customer_id: target.customer_id,
         p_reason: reason.trim() || null,
         p_note: null,
-        p_pin: pin,
+        p_pin: asCompany ? null : pin,
       });
       // Applies at once: the primary, the header and the action list all change.
       queryClient.invalidateQueries({ queryKey: ['contract-customers', contractId] });
@@ -141,13 +148,24 @@ export function SetPrimaryCustomerModal({
               <p className="text-sm mt-3 mb-1">
                 {t('contract.setPrimary.confirm', { name, former })}
               </p>
-              <p className="text-xs text-subtle mb-4">{t('contract.setPrimary.hint')}</p>
+              <p className="text-xs text-subtle mb-4">
+                {t('contract.setPrimary.hint')}
+                {asCompany && <> · {t('contract.setPrimary.canSetBack')}</>}
+              </p>
               <div className="form-grid gap-3">
                 <div className="flex flex-col">
-                  <label className="form-label">{t('contract.reason', { defaultValue: 'Reason (optional)' })}</label>
-                  <Input value={reason} onChange={(e) => setReason(e.target.value)} className="w-full" />
+                  <label className="form-label">
+                    {asCompany ? t('contract.setPrimary.companyReason') : t('contract.reason', { defaultValue: 'Reason (optional)' })}
+                    {asCompany && <span className="text-danger"> *</span>}
+                  </label>
+                  <Input
+                    value={reason}
+                    onChange={(e) => setReason(e.target.value)}
+                    placeholder={asCompany ? t('contract.setPrimary.companyReasonPlaceholder') : undefined}
+                    className="w-full"
+                  />
                 </div>
-                <BranchPinInput value={pin} onChange={setPin} required />
+                {!asCompany && <BranchPinInput value={pin} onChange={setPin} required />}
               </div>
             </div>
             <ModalErrorBand message={error} onDismiss={() => setError('')} />
@@ -162,7 +180,8 @@ export function SetPrimaryCustomerModal({
               <Button
                 color="primary"
                 onClick={submit}
-                disabled={submitting || pin.length !== 6}
+                disabled={submitting || (asCompany ? reason.trim() === '' : pin.length !== 6)}
+                data-action={asCompany ? 'SET_PRIMARY_CUSTOMER_COMPANY' : 'SET_PRIMARY_CUSTOMER'}
                 startIcon={submitting ? <Loader2 size={14} className="animate-spin" /> : undefined}
               >
                 {submitting ? t('common.saving') : t('contract.setPrimary.submit')}

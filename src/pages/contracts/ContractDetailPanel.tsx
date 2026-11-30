@@ -1782,7 +1782,15 @@ function CustomersTab({ contractId, customerId, customerName, contractCode, t, o
     staleTime: 30 * 1000,
   });
   const capOf = (code: string) => (actionsResp?.actions ?? []).find(a => a.action_code === code);
-  const setPrimaryCap = capOf('SET_PRIMARY_CUSTOMER');
+  // mig 1826: which button (UI_FEEDBACK/2026-11-30_IMPLEMENT_fund_set_primary_lessee_1826.md §2):
+  // 1. SET_PRIMARY_CUSTOMER permitted → the shop/branch way (PIN) — unchanged;
+  // 2. else SET_PRIMARY_CUSTOMER_COMPANY available + permitted → the fund's way
+  //    (no PIN, reason required); 3. else no button. Never from role or can().
+  const shopSetPrimaryCap = capOf('SET_PRIMARY_CUSTOMER');
+  const companySetPrimaryCap = capOf('SET_PRIMARY_CUSTOMER_COMPANY');
+  const setPrimaryAsCompany = !(shopSetPrimaryCap && shopSetPrimaryCap.is_permitted !== false)
+    && !!companySetPrimaryCap && companySetPrimaryCap.is_available && companySetPrimaryCap.is_permitted !== false;
+  const setPrimaryCap = setPrimaryAsCompany ? companySetPrimaryCap : shopSetPrimaryCap;
   const canSetPrimary = !!setPrimaryCap && setPrimaryCap.is_permitted !== false;
   const detachCap = capOf('DETACH_CUSTOMER');
   // Until the capability answers, no detach button: the old state-only guess let
@@ -1962,7 +1970,7 @@ function CustomersTab({ contractId, customerId, customerName, contractCode, t, o
                       startIcon={<UserCheck size={14} />}
                       disabled={blocked}
                       onClick={() => setSetPrimaryTarget({ customer_id: c.customer_id, customer_name: c.customer_name })}
-                      data-action="set-primary-customer"
+                      data-action={setPrimaryAsCompany ? 'SET_PRIMARY_CUSTOMER_COMPANY' : 'set-primary-customer'}
                     >
                       {t('contract.setPrimary.button')}
                     </Button>
@@ -2217,6 +2225,7 @@ function CustomersTab({ contractId, customerId, customerName, contractCode, t, o
         contractCode={contractCode}
         currentPrimaryName={customerName ?? primaryDetail?.full_name ?? null}
         onGoToSigning={onGoToSigning}
+        asCompany={setPrimaryAsCompany}
       />
     </div>
   );

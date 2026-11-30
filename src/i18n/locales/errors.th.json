@@ -1249,6 +1249,9 @@
   "PARTNER.VALIDATION.REASON_REQUIRED": "ระบุเหตุผล และกรอกข้อความอย่างน้อย 3 ตัวอักษรเมื่อเหตุผลนั้นบังคับ",
   "PARTNER.VALIDATION.REASON_CODE_INVALID": "เหตุผลนี้ถูกปิดใช้แล้ว โหลดตัวเลือกใหม่",
   "blockingReason": {
+    "company_owned": "เครื่องของ company — ขายจากคลังกองทุนไม่ได้",
+    "not_for_fund": "กองทุนไม่มีการขายให้สาขาภายนอก",
+    "self_approval": "คุณเป็นผู้ขอหรือเป็นคนตั้งราคาล่าสุด ต้องให้แอดมินคนอื่นอนุมัติ",
     "not_in_pool": "คุณไม่ได้อยู่ในกลุ่มผู้ตรวจของร้านนี้",
     "not_ready": "ร้านยังทำปิดงานไม่ครบ",
     "already_checked": "ติ๊กตรวจแล้ว",
@@ -1616,5 +1619,20 @@
   "core.state.fund_account_has_branch_accounts": "ยังมีบัญชีสาขาชี้มาที่บัญชีนี้ {{branch_account_count}} ใบ — เปลี่ยนการชี้ก่อน",
   "core.validation.fund_account_link_required": "บัญชีสาขาของกองทุนต้องเลือกบัญชีกองทุนที่เงินเข้า",
   "core.validation.fund_account_link_invalid": "บัญชีที่เลือกใช้ไม่ได้แล้ว — โหลดตัวเลือกใหม่",
-  "core.validation.fund_account_not_allowed": "ใช้ได้เฉพาะบริษัทกองทุน"
+  "core.validation.fund_account_not_allowed": "ใช้ได้เฉพาะบริษัทกองทุน",
+  "SALE.VALIDATION.BUCKET_NOT_ALLOWED_FOR_PURPOSE": "เครื่องอยู่ในสถานะที่ตัดบัญชีไม่ได้",
+  "PARTNER.VALIDATION.SLIP_IMAGE_REQUIRED": "ต้องแนบรูปสลิปที่คุณอัปโหลดกับสัญญานี้เอง — เลือกรูปใหม่แล้วส่งอีกครั้ง",
+  "CONTRACT.VALIDATION.BLACKLIST_DECISION_INVALID": "คำตอบเรื่อง blacklist ไม่ตรงกับเหตุผลที่เลือก — โหลดใหม่แล้วลองอีกครั้ง",
+  "contract.validation.blacklist_decision_invalid_required": "ต้องเลือกก่อนว่าจะนำลูกค้าเข้า blacklist หรือไม่",
+  "BLACKLIST.VALIDATION.NOTE_TOO_SHORT": "หมายเหตุ blacklist สั้นเกินไป",
+  "BLACKLIST.VALIDATION.REASON_CODE_INVALID": "เหตุผล blacklist นี้ใช้ไม่ได้แล้ว — โหลดตัวเลือกใหม่",
+  "INV.STATE.COMPANY_OWNED_ASSET": "เครื่องนี้เป็นของ {{owner_company_name}} ไม่ใช่ของกองทุน — ขายไม่ได้",
+  "INV.VALIDATION.OWNER_FIXED_FOR_FUND_WAREHOUSE": "เครื่องที่คลังของกองทุนเป็นของ company เสมอ เปลี่ยนไม่ได้",
+  "INV.STATE.ACTION_NOT_FOR_FUND": "บริษัทกองทุนใช้การขายแบบนี้ไม่ได้",
+  "INV.STATE.SELL_REQUEST_PRICE_CHANGED": "ราคาถูกแก้เป็น {{current_price}} บาทแล้ว กรุณาดูใหม่ก่อนอนุมัติ",
+  "INV.VALIDATION.EXPECTED_PRICE_REQUIRED": "กรุณารีเฟรชแล้วตรวจราคาก่อนอนุมัติ",
+  "inv.auth.self_approval_forbidden_requester": "คุณเป็นผู้ขอหรือเป็นคนตั้งราคาล่าสุด ต้องให้แอดมินคนอื่นอนุมัติ",
+  "inv.auth.self_approval_forbidden_price_setter": "คุณเป็นผู้ขอหรือเป็นคนตั้งราคาล่าสุด ต้องให้แอดมินคนอื่นอนุมัติ",
+  "INV.STATE.SELL_REQUEST_NOT_REPRICEABLE": "ใบนี้แก้ราคาไม่ได้แล้ว",
+  "INV.VALIDATION.PRICE_UNCHANGED": "ราคาใหม่เท่าราคาเดิม"
 }

@@ -407,6 +407,14 @@ export function FundBalanceSheetPage() {
                           value={sheet.has.receivables.face}
                           sub={t('fundFees.receivablesSub', { count: sheet.has.receivables.contracts })}
                         />
+                        {/* The receivable's two parts (mig 1836), both the RPC's own
+                            figures — hidden together when the month predates them. */}
+                        {sheet.has.receivables.to_collect != null && sheet.has.receivables.slip_pending != null && (
+                          <div className="ml-6 mr-3 border-l-2 border-line" data-testid="receivables-split">
+                            <Line label={<span className="text-xs">{t('fundFees.toCollect')}</span>} value={sheet.has.receivables.to_collect} />
+                            <Line label={<span className="text-xs">{t('fundFees.slipPending')}</span>} value={sheet.has.receivables.slip_pending} />
+                          </div>
+                        )}
                         <Line indent label={t('fundFees.expectedAt', { pct: sheet.has.receivables.expected_percent })} value={sheet.has.receivables.expected} />
                         <Line indent label={t('fundFees.overdue')} value={sheet.has.receivables.overdue} />
                         {(sheet.has.receivables.by_due_month ?? []).map(d => (

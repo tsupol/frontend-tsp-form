@@ -206,6 +206,11 @@ export interface FundBalanceSheet {
       expected_percent: number;
       overdue: number;
       by_due_month?: { month: string; installments: number; amount: number }[] | null;
+      /** mig 1836: the two parts of `face` — still to collect + slips waiting
+       *  for review. to_collect + slip_pending = face. Both null on a month
+       *  closed before mig 1836 (not stored) → the two lines are hidden. */
+      to_collect?: number | null;
+      slip_pending?: number | null;
     };
   };
   owed: FundOwed;

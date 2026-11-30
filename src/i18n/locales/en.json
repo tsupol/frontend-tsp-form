@@ -1,4 +1,24 @@
 {
+  "partnerSlip": {
+    "explain": "The fund checks the slip; the shop does not take the money — enter the amount shown on the slip",
+    "amount": "Amount on the slip",
+    "amountHint": "Enter the amount on the customer's slip",
+    "submit": "Send to the fund",
+    "donePending": "Slip sent — waiting for the fund to check",
+    "doneDuplicate": "This slip was sent before",
+    "submissionCode": "Submission no.",
+    "sendAnother": "Send another slip",
+    "listTitle": "Slips this shop sent for the contract",
+    "listEmpty": "The shop has not sent a slip for this contract yet",
+    "rejectReason": "Reason not accepted",
+    "resend": "Send again",
+    "status": {
+      "PENDING_REVIEW": "Pending review",
+      "APPROVED": "Approved",
+      "REJECTED": "Not accepted",
+      "CANCELLED": "Cancelled"
+    }
+  },
   "swapDevice": {
     "button": "Swap device",
     "buttonCompany": "Swap device (office helps shop)",
@@ -1109,6 +1129,7 @@
     "type_ASSET_SELL_OUT": "Sell out",
     "type_PO": "Purchase Order",
     "sellOut": {
+      "priceChanged": "The price was changed to <b>{{price}}</b> THB — review it again before approving",
       "proposedPrice": "Proposed",
       "cost": "Cost",
       "catalog": "Catalog",
@@ -2051,6 +2072,7 @@
     "recentHistory": "Recent History",
     "reason": "Reason",
     "selectReason": "Select reason...",
+    "reasonsLoadFailed": "Could not load the reason list.",
     "note": "Note",
     "notePlaceholder": "Optional note...",
     "action_quarantine_admit": "Quarantine",
@@ -3608,6 +3630,26 @@
     "moreInfo": "More info"
   },
   "contract": {
+    "terminate_reason_REPOSSESSED_CLOSED": "Closed after repossession",
+    "terminateBlacklist": {
+      "manage": "View or manage the customer's blacklist",
+      "question": "Add this customer to the blacklist?",
+      "add": "Blacklist",
+      "skip": "Don't blacklist",
+      "reason": "Blacklist reason",
+      "note": "Blacklist note",
+      "noteMin": "{{n}} / at least {{min}} characters",
+      "overdue": "{{n}} instalments overdue · {{amount}}",
+      "noOverdue": "Nothing overdue",
+      "already": "This customer is already on the blacklist — nothing to answer",
+      "alreadyBadge": "On the blacklist",
+      "type_AUTO": "Added by the system (days overdue)",
+      "type_MANUAL": "Added by staff",
+      "doneLabel": "Blacklist",
+      "result_ADDED": "Added to the blacklist",
+      "result_SKIPPED": "Not blacklisted",
+      "result_ALREADY": "Already on the blacklist"
+    },
     "acceptAndSign": "Accept & sign",
     "actionCategory": {
       "lifecycle": "Lifecycle",
@@ -4100,6 +4142,9 @@
     "remaining": "remaining",
     "removeCoLessee": "Remove lessee",
     "setPrimary": {
+      "canSetBack": "If this is a mistake, the former primary can be set back without signing again",
+      "companyReason": "Reason (how the shop asked)",
+      "companyReasonPlaceholder": "e.g. the shop phoned, the customer asked to change the primary lessee",
       "button": "Make primary lessee",
       "title": "Make primary lessee",
       "confirm": "Make {{name}} the primary lessee · {{former}} becomes a co-lessee",
@@ -7172,6 +7217,7 @@
     }
   },
   "ownerConfig": {
+    "cellFixed": "Locked by the system — a device registered at the fund warehouse always belongs to the company",
     "title": "Stock Owner Settings",
     "description": "Set the default owner (Holding / Company / Branch) for each intake channel.",
     "company": "Company",
@@ -9638,6 +9684,24 @@
     "confirmCancel": "Cancel sale"
   },
   "sellOut": {
+    "reprice": {
+      "button": "Change price (approve again)",
+      "title": "Change price (approve again)",
+      "current": "Current price",
+      "newPrice": "New price",
+      "oldPrice": "Old price",
+      "reason": "Why the price changes",
+      "submit": "Change price and send for approval",
+      "lockedHint": "Needs approval again; the device stays locked — no bill yet, no money moves",
+      "done": "Price changed — waiting for approval again",
+      "round": "Approval round"
+    },
+    "priceLog": {
+      "title": "Price history",
+      "kind_DRAFT_EDIT": "Changed while a draft",
+      "kind_REPRICE": "Changed, sent for approval again",
+      "prevApproved": "The old price was approved by {{name}}"
+    },
     "title": "Sell out",
     "doneTitle": "Submitted for approval",
     "draftTitle": "Attach photos & submit",
@@ -12351,6 +12415,7 @@
     "bindHow": "Add @{{bot}} to the company's Telegram group, then type this command in the group",
     "featuresTitle": "Telegram · What it reports",
     "feature": {
+      "LINE_DAILY_SEND": "Daily LINE report not confirmed",
       "CASE_SUBMITTED": "Shop submitted a request",
       "SETTLEMENT_SUBMITTED": "Shop submitted a close-out",
       "CHAT_WAITING": "Customer chat waiting",
@@ -13082,6 +13147,8 @@
     "emptyFiltered": "No contracts match the search or filter"
   },
   "fundFees": {
+    "toCollect": "To collect",
+    "slipPending": "Slips pending review",
     "balanceSheetTitle": "Fund balance sheet",
     "feesTitle": "Monthly fees",
     "settingsTitle": "Fee settings",

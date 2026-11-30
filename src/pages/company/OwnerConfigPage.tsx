@@ -15,8 +15,8 @@
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Select, Switch, Button, MobileHeader, useSnackbarContext } from 'tsp-form';
-import { ArrowRightFromLine, CheckCircle, XCircle, RotateCcw, Info } from 'lucide-react';
+import { Select, Switch, Button, MobileHeader, IconText, useSnackbarContext } from 'tsp-form';
+import { ArrowRightFromLine, CheckCircle, XCircle, RotateCcw, Info, Lock } from 'lucide-react';
 import { apiClient, ApiError } from '../../lib/api';
 import { useAuth } from '../../contexts/AuthContext';
 import { translateApiError } from '../../lib/apiErrors';
@@ -31,7 +31,9 @@ interface BranchLookup { id: number; name: string; branch_type: BranchType; comp
 interface RefOwnerType { code: OwnerType; name_th: string; name_en: string; sort_order: number; is_active: boolean; }
 
 interface TemplateCell { branch_type: BranchType; channel: IntakeChannel; default_owner_type: OwnerType; allow_user_override: boolean; }
-interface BranchCell { channel: IntakeChannel; default_owner_type: OwnerType; allow_user_override: boolean; }
+// is_fixed (mig 1831): the system locks this cell (today: ASSET_REGISTER at a
+// fund warehouse = COMPANY) — shown read-only, nothing to save.
+interface BranchCell { channel: IntakeChannel; default_owner_type: OwnerType; allow_user_override: boolean; is_fixed?: boolean; }
 interface BranchConfig {
   branch_id: number;
   branch_type: BranchType;
@@ -347,6 +349,9 @@ export function OwnerConfigPage() {
                       override={cell?.allow_user_override ?? false}
                       busy={busy}
                       disabled={!canEdit || !cell}
+                      fixed={!!cell?.is_fixed}
+                      fixedLabel={t('ownerConfig.cellFixed')}
+                      fixedOwnerLabel={cell ? ownerLabel(cell.default_owner_type) : ''}
                       overrideLabel={t('ownerConfig.allowOverride')}
                       onOwnerChange={(v) => cell && saveBranchCell(ch, v, cell.allow_user_override)}
                       onOverrideChange={(next) => cell && saveBranchCell(ch, cell.default_owner_type, next)}
@@ -366,7 +371,7 @@ export function OwnerConfigPage() {
 // Stacks vertically inside a branch-type card so it never needs horizontal scroll.
 function ChannelRow({
   label, ownerOptions, ownerType, override, busy, disabled, overrideLabel,
-  onOwnerChange, onOverrideChange,
+  onOwnerChange, onOverrideChange, fixed = false, fixedLabel, fixedOwnerLabel,
 }: {
   label: string;
   ownerOptions: { value: string; label: string }[];
@@ -377,7 +382,20 @@ function ChannelRow({
   overrideLabel: string;
   onOwnerChange: (v: OwnerType) => void;
   onOverrideChange: (next: boolean) => void;
+  /** Locked by the system: read-only value, no controls. */
+  fixed?: boolean;
+  fixedLabel?: string;
+  fixedOwnerLabel?: string;
 }) {
+  if (fixed) {
+    return (
+      <div className="flex flex-col gap-2" data-testid="owner-cell-fixed">
+        <div className="text-sm font-medium">{label}</div>
+        <IconText startIcon={<Lock />} className="text-sm">{fixedOwnerLabel}</IconText>
+        <div className="text-xs text-subtle">{fixedLabel}</div>
+      </div>
+    );
+  }
   return (
     <div className={`flex flex-col gap-2 ${busy ? 'opacity-50' : ''}`}>
       <div className="text-sm font-medium">{label}</div>

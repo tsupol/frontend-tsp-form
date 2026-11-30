@@ -91,7 +91,9 @@ export function prepareErrorParams(
     'min_down_amount', 'max_down_amount', 'rounded_down', 'rounded_up',
     'used_retail_min', 'used_retail_max',
     // Adjustable commission: the typed-installment errors name the allowed range.
-    'min_installment', 'max_installment', 'nearest_below', 'nearest_above'] as const) {
+    'min_installment', 'max_installment', 'nearest_below', 'nearest_above',
+    // mig 1837 SELL_REQUEST_PRICE_CHANGED: the price the approver saw vs now.
+    'current_price', 'expected_price'] as const) {
     if (typeof params[k] === 'number') params[k] = fmtCurrency(params[k] as number);
   }
   // mig 1357 IDENTIFIER_FORMAT_INVALID ships `reason` (IMEI_FORMAT, APPLE_SERIAL_FORMAT, …) —

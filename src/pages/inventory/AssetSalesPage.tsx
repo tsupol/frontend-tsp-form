@@ -14,7 +14,11 @@ import { EntityCodeLink } from '../../components/EntityCodeLink';
 import { CopyButton } from '../../components/CopyButton';
 import { fmtCurrency } from '../../lib/format';
 import { codeDisplay } from './inventoryUtils';
-import { SellOutCancelModal, SellOutCommitModal, SellOutEditDraftModal, useSellRequestActions, sellRequestActionsKey } from './SellOutActionModals';
+import {
+  SellOutCancelModal, SellOutCommitModal, SellOutEditDraftModal, SellOutRepriceModal, SellOutPriceLog,
+  useSellRequestActions, sellRequestActionsKey, sellRequestPriceLogKey,
+} from './SellOutActionModals';
+import { useBranchIsPartner } from '../../hooks/useAllowedPaymentMethods';
 import { SellOutConditionPhotos } from './SellOutPhotos';
 
 // ============================================================================
@@ -73,6 +77,7 @@ export interface AssetSaleRow {
   reversed_at: string | null;
   branch_id: number;
   branch_name: string;
+  company_id: number;
 }
 
 // ── status / sale-type presentation ──
@@ -314,23 +319,31 @@ function AssetSaleDetailPanel({
   const [cancelOpen, setCancelOpen] = useState(false);
   const [commitOpen, setCommitOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
+  const [repriceOpen, setRepriceOpen] = useState(false);
   const [submitError, setSubmitError] = useState('');
 
   const isSellOut = row.sale_type === 'SELL_OUT';
 
   // Backend-driven button gating — which actions this user can take on this
   // request. Never infer from status; each action carries its own is_available.
-  const { can } = useSellRequestActions(isSellOut ? row.id : null);
+  const { can, actionOf } = useSellRequestActions(isSellOut ? row.id : null);
   const canEdit = can('EDIT');
   const canSubmit = can('SUBMIT');
   const canCancel = can('CANCEL');
   const canCommit = can('COMMIT');
   const canUploadPhoto = can('UPLOAD_PHOTO'); // photos editable while this holds
+  // mig 1837: fund requests only — the row exists only there.
+  const canReprice = can('REPRICE');
+  // Closing a fund sale: no PIN (COMMIT's require_pin), transfer into the fund's
+  // PAY account only. A branch of a FINANCIER company is the fund's.
+  const commitRequirePin = actionOf('COMMIT')?.require_pin ?? true;
+  const { isFundBranch } = useBranchIsPartner(isSellOut ? row.branch_id : null);
 
   // Refresh the ledger AND re-evaluate the action set after any lifecycle change.
   const refreshAll = () => {
     onRefresh();
     queryClient.invalidateQueries({ queryKey: sellRequestActionsKey(row.id) });
+    queryClient.invalidateQueries({ queryKey: sellRequestPriceLogKey(row.id) });
   };
 
   // Submit a resumed DRAFT for approval — locks the asset, freezes photos.
@@ -416,6 +429,13 @@ function AssetSaleDetailPanel({
           </section>
         )}
 
+        {/* Price history (mig 1837) — nothing when the price never changed. */}
+        {isSellOut && (
+          <section className="px-4 py-2.5 border-b border-line empty:hidden">
+            <SellOutPriceLog requestId={row.id} />
+          </section>
+        )}
+
         {/* Condition photos — editable (add / QR / remove) only while a SELL_OUT
             request is DRAFT; read-only otherwise (BE freezes on submit). The
             shared component returns null when read-only with no photos → the
@@ -444,7 +464,7 @@ function AssetSaleDetailPanel({
       </div>
 
       {/* Actions — driven off the evaluator (can(...)), not status. */}
-      {(canEdit || canSubmit || canCommit || canCancel) && (
+      {(canEdit || canSubmit || canCommit || canCancel || canReprice) && (
         <div className="flex-none border-t border-line px-4 py-3 flex flex-col gap-2">
           {canSubmit && (
             <div className="alert alert-info">
@@ -471,6 +491,11 @@ function AssetSaleDetailPanel({
             {canCommit && (
               <Button color="primary" size="sm" onClick={() => setCommitOpen(true)}>
                 {t('assetSales.confirmSale')}
+              </Button>
+            )}
+            {canReprice && (
+              <Button variant="outline" size="sm" onClick={() => setRepriceOpen(true)} data-action="REPRICE">
+                {t('sellOut.reprice.button')}
               </Button>
             )}
             {canEdit && (
@@ -503,6 +528,16 @@ function AssetSaleDetailPanel({
         onSaved={() => { setEditOpen(false); refreshAll(); }}
       />
 
+      <SellOutRepriceModal
+        open={repriceOpen}
+        onClose={() => setRepriceOpen(false)}
+        requestId={row.id}
+        code={row.code_display}
+        branchId={row.branch_id}
+        currentPrice={row.proposed_price}
+        onRepriced={refreshAll}
+      />
+
       <SellOutCancelModal
         open={cancelOpen}
         onClose={() => setCancelOpen(false)}
@@ -523,6 +558,8 @@ function AssetSaleDetailPanel({
         code={row.code_display}
         branchId={row.branch_id}
         approvedPrice={row.proposed_price}
+        requirePin={commitRequirePin}
+        fundCompanyId={isFundBranch ? row.company_id : null}
         onCommitted={() => {
           // Refresh the ledger behind the modal only — the modal stays open on
           // its success step (bill code + Download/Print) until the user closes it.

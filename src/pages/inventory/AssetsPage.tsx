@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useSearchParams, useParams, useNavigate, Link } from 'react-router-dom';
 import { useQuery, useQueryClient, useMutation, keepPreviousData } from '@tanstack/react-query';
 import { PageNav, PageNavPanel, MobileHeader, Badge, Select, Input, Button, Modal, TextArea, DataTable, PopOver, Tooltip, Switch, MaskedInput, InputDatePicker, LabeledCheckbox, FormErrorMessage, useSnackbarContext } from 'tsp-form';
-import { ArrowLeft, ArrowRightFromLine, Box, SlidersHorizontal, XCircle, ChevronDown, ExternalLink, Wrench, Printer, Plus, CheckCircle, Pencil, Cloud, CloudOff, MoreVertical, Package, Keyboard, AlertTriangle, Lock } from 'lucide-react';
+import { ArrowLeft, ArrowRightFromLine, Box, SlidersHorizontal, XCircle, ChevronDown, ExternalLink, Wrench, Printer, Plus, CheckCircle, Pencil, Cloud, CloudOff, MoreVertical, Package, Keyboard, AlertTriangle, Lock, RefreshCw } from 'lucide-react';
 import JsBarcode from 'jsbarcode';
 import { apiClient, ApiError } from '../../lib/api';
 import { DateTime } from '../../components/DateTime';
@@ -265,7 +265,13 @@ type ExtraField =
 type SimpleActionConfig = {
   rpc: string;
   color?: 'primary' | 'danger';
-  hasReason?: { options: { value: string; labelKey: string }[]; required: boolean };
+  // Reason list read from v_ref_adjustment_reasons for the given direction —
+  // the backend's own codes (BE RESPONSE 2026-11-30 §4: a list kept in the page
+  // drifted, 3 of its codes didn't exist).
+  hasReason?: { adjustmentDirection: 'LOSS'; required: boolean };
+  /** The RPC's p_note has no default: send null when the note is empty, or
+   *  PostgREST finds no function (PGRST202). */
+  noteAlwaysSent?: boolean;
   /** Extra fields injected into the params object. */
   extraFields?: ExtraField[];
   /**
@@ -281,20 +287,6 @@ type SimpleActionConfig = {
   successKey: string;
 };
 
-const QUARANTINE_REASON_OPTIONS = [
-  { value: 'DAMAGED', labelKey: 'option.quarantineReason.DAMAGED' },
-  { value: 'SUSPECT', labelKey: 'option.quarantineReason.SUSPECT' },
-  { value: 'INSPECTION', labelKey: 'option.quarantineReason.INSPECTION' },
-  { value: 'RETURNED_FROM_REPAIR', labelKey: 'option.quarantineReason.RETURNED_FROM_REPAIR' },
-  { value: 'OTHER', labelKey: 'option.quarantineReason.OTHER' },
-];
-
-const WRITE_OFF_REASON_OPTIONS = [
-  { value: 'MISSING', labelKey: 'option.writeOffReason.MISSING' },
-  { value: 'THEFT', labelKey: 'option.writeOffReason.THEFT' },
-  { value: 'DAMAGED_BEYOND_USE', labelKey: 'option.writeOffReason.DAMAGED_BEYOND_USE' },
-];
-
 // Condition grades for revalue (asset condition can change after refurbishment, etc.)
 const REVALUE_CONDITION_OPTIONS = [
   { value: 'NEW', labelKey: 'translation:inventory.conditionNEW' },
@@ -304,9 +296,10 @@ const REVALUE_CONDITION_OPTIONS = [
 ];
 
 const SIMPLE_ACTIONS: Record<string, SimpleActionConfig> = {
+  // Note only, no reason (BE RESPONSE 2026-11-30 §3: quarantine is a holding
+  // basket before stock; p_reason_code is not sent).
   ASSET_QUARANTINE_ADMIT: {
     rpc: 'fn_inv_quarantine_admit',
-    hasReason: { options: QUARANTINE_REASON_OPTIONS, required: true },
     successKey: 'success.quarantine_admit',
   },
   ASSET_QUARANTINE_RELEASE: {
@@ -317,7 +310,8 @@ const SIMPLE_ACTIONS: Record<string, SimpleActionConfig> = {
     rpc: 'fn_inv_write_off_journal',
     color: 'danger',
     paramShape: 'asset_no_dedupe',
-    hasReason: { options: WRITE_OFF_REASON_OPTIONS, required: true },
+    hasReason: { adjustmentDirection: 'LOSS', required: true },
+    noteAlwaysSent: true,
     successKey: 'success.write_off_journal',
   },
   ASSET_INTERNAL_USE_ASSIGN: {
@@ -2901,10 +2895,10 @@ function AssetActionBar({
   // to role_code if capabilities aren't loaded.
   const canSellExternal = can('INVENTORY.SELL_EXTERNAL') || user?.role_code === 'BRANCH_MANAGER';
 
-  // Sell-out (ขายออก) is BRANCH_MANAGER-only (INVENTORY.SELL_REQUEST). Same as
-  // B2B: fn_asset_available_actions reports bucket availability but not permission,
-  // so hide for non-BM (RPC is the backstop).
-  const canSellOut = can('INVENTORY.SELL_REQUEST') || user?.role_code === 'BRANCH_MANAGER';
+  // Sell-out (ขายออก) follows the backend's is_permitted alone (mig 1837): a
+  // fund's sale request comes from credit-team membership, which can()/role
+  // cannot see — a role check hid the menu from the fund's credit team, and
+  // showed it to a warehouse manager who may not sell the fund's device.
 
   const { data: actionsResp } = useQuery({
     queryKey: ['asset-actions', asset.asset_id],
@@ -2920,11 +2914,9 @@ function AssetActionBar({
   // use it (rather than it silently vanishing). Maps action_code → i18n reason key.
   const permissionGate: Record<string, boolean> = {
     ASSET_SELL_B2B: canSellExternal,
-    ASSET_SELL_OUT: canSellOut,
   };
   const gateReasonKey: Record<string, string> = {
     ASSET_SELL_B2B: 'requiresBranchManager',
-    ASSET_SELL_OUT: 'requiresBranchManager',
   };
 
   const allowedActions = (actionsResp?.actions ?? [])
@@ -3134,6 +3126,27 @@ function AssetActionModal({
     [reasonCodes],
   );
 
+  // Same request (and cache entry) as the stock write-off modal.
+  const adjustmentDirection = config?.hasReason?.adjustmentDirection;
+  const adjustmentReasonsQuery = useQuery({
+    queryKey: ['adjustment-reasons', adjustmentDirection],
+    queryFn: () => apiClient.get<{ code: string; name_th: string; name_en: string }[]>(
+      `/v_ref_adjustment_reasons?direction=eq.${adjustmentDirection}&is_active=eq.true&order=sort_order`,
+    ),
+    enabled: open && !!adjustmentDirection,
+    staleTime: 5 * 60 * 1000,
+  });
+  const adjustmentReasonOptions = useMemo(
+    () => (adjustmentReasonsQuery.data ?? []).map(r => ({
+      value: r.code,
+      label: i18n.language === 'th' ? r.name_th : r.name_en,
+    })),
+    [adjustmentReasonsQuery.data, i18n.language],
+  );
+  // Nothing to pick from (failed or empty list) → the confirm button stays off.
+  const adjustmentReasonsMissing = !!adjustmentDirection && !adjustmentReasonsQuery.isLoading
+    && adjustmentReasonOptions.length === 0;
+
   const { data: branches = [] } = useQuery({
     queryKey: ['branches-active'],
     queryFn: () => apiClient.get<{ id: number; name: string }[]>('/v_branches?is_active=is.true&order=name'),
@@ -3223,6 +3236,7 @@ function AssetActionModal({
       // Always send the asset's branch_id — branch users get the same value they'd derive from JWT.
       params.p_branch_id = asset.branch_id;
       if (note.trim()) params.p_note = note.trim();
+      else if (config.noteAlwaysSent) params.p_note = null;
       if (config.hasReason && reason) params.p_reason_code = reason;
 
       config.extraFields?.forEach(f => {
@@ -3339,15 +3353,28 @@ function AssetActionModal({
               <div className="flex flex-col">
                 <label className="form-label">{t('asset.reason')}{config.hasReason.required ? ' *' : ''}</label>
                 <Select
-                  options={config.hasReason.options.map(o => ({
-                    value: o.value,
-                    label: t(o.labelKey, { ns: 'assetActions', defaultValue: o.value }),
-                  }))}
+                  options={adjustmentReasonOptions}
                   value={reason}
                   onChange={(val) => setReason((val as string) || null)}
-                  placeholder={t('asset.selectReason')}
+                  placeholder={adjustmentReasonsQuery.isLoading ? t('common.loading') : t('asset.selectReason')}
+                  disabled={adjustmentReasonsMissing}
+                  searchable={false}
                   showChevron
                 />
+                {adjustmentReasonsMissing && (
+                  <div className="flex items-center gap-2 mt-2 text-sm text-danger-fg">
+                    <span>{t('asset.reasonsLoadFailed')}</span>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      startIcon={<RefreshCw />}
+                      onClick={() => adjustmentReasonsQuery.refetch()}
+                      disabled={adjustmentReasonsQuery.isFetching}
+                    >
+                      {t('common.retry')}
+                    </Button>
+                  </div>
+                )}
               </div>
             )}
             {config.extraFields?.map(f => {

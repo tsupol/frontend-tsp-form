@@ -50,7 +50,7 @@ interface LiftResult {
 }
 
 /** Reason list for one kind, labelled in the active language. */
-function useReasonOptions(kind: 'ADD' | 'LIFT') {
+export function useReasonOptions(kind: 'ADD' | 'LIFT') {
   const { i18n } = useTranslation();
   const { data = [] } = useQuery({
     queryKey: ['blacklist-reasons'],
@@ -66,7 +66,7 @@ function useReasonOptions(kind: 'ADD' | 'LIFT') {
 }
 
 /** Invalidate everything that renders a blacklist flag, from either entry point. */
-function useBlacklistInvalidation() {
+export function useBlacklistInvalidation() {
   const queryClient = useQueryClient();
   return () => {
     queryClient.invalidateQueries({ queryKey: ['blacklist'] });

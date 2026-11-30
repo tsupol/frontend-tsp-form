@@ -21,6 +21,8 @@ import { LateFeeCollectModal } from './LateFeeCollectModal';
 import { useContractInvalidate } from './useContractInvalidate';
 import { blockingReasonText, translateApiError } from '../../lib/apiErrors';
 import { ModalErrorBand } from '../../components/ModalErrorBand';
+import { TerminateBlacklistQuestion, type TerminateOptions, type BlacklistDecision } from './TerminateBlacklistQuestion';
+import { useBlacklistInvalidation } from '../customers/BlacklistModals';
 import { useAllowedPaymentMethods, useBranchIsPartner } from '../../hooks/useAllowedPaymentMethods';
 
 // ── Types ────────────────────────────────────────────────────────────────────
@@ -180,6 +182,9 @@ interface TerminateResult {
   state: 'TERMINATED';
   close_reason: string;
   installments_terminated?: number;
+  /** mig 1832: ADDED · SKIPPED · ALREADY · null (the reason did not ask). */
+  blacklist_result?: 'ADDED' | 'SKIPPED' | 'ALREADY' | null;
+  blacklist_id?: number | null;
 }
 
 // Snapshot of contract state at modal-open for before/after diffing
@@ -228,15 +233,9 @@ const WALLET_LABEL_KEY: Record<WalletType, string> = {
   INSURANCE: 'wallet.insurance',
 };
 
-// Backend enums per fn_contract_terminate spec
-const TERMINATE_REASONS = [
-  'CUSTOMER_REQUEST',
-  'DEATH',
-  'DEVICE_DAMAGED',
-  'MUTUAL_AGREEMENT',
-  'OTHER',
-] as const;
-type TerminateReason = typeof TERMINATE_REASONS[number];
+// Terminate reasons come from fn_contract_terminate_options (mig 1832) — the
+// list, which one needs a note and which one asks about the blacklist.
+type TerminateReason = string;
 
 // ── Modal ────────────────────────────────────────────────────────────────────
 
@@ -261,6 +260,11 @@ export function CompleteContractModal({ open, contract, action, onClose, onSucce
   const [note, setNote] = useState('');
   const [pin, setPin] = useState('');
   const [terminateReason, setTerminateReason] = useState<TerminateReason>('CUSTOMER_REQUEST');
+  // mig 1832: the blacklist answer given with a repossession close. No default.
+  const [blDecision, setBlDecision] = useState<BlacklistDecision | null>(null);
+  const [blReason, setBlReason] = useState<string | null>(null);
+  const [blNote, setBlNote] = useState('');
+  const invalidateBlacklist = useBlacklistInvalidation();
   const [error, setError] = useState('');
   /** BE error code + params — drive the "go fix it" hint links under the alert
    *  (mig 1158 ships params.hint_code on the close blockers). */
@@ -297,6 +301,9 @@ export function CompleteContractModal({ open, contract, action, onClose, onSucce
       setNote('');
       setPin('');
       setTerminateReason('CUSTOMER_REQUEST');
+      setBlDecision(null);
+      setBlReason(null);
+      setBlNote('');
       setError('');
       setErrorCode(null);
       setPayments([{ method: '', amount: 0, bank_account_id: null }]);
@@ -327,6 +334,41 @@ export function CompleteContractModal({ open, contract, action, onClose, onSucce
     }
     setErrorKey(k => k + 1);
   };
+
+  // ── Terminate: reasons + blacklist question (mig 1832). Asked once, when the
+  // box opens — never ahead of time on the contract page. ──
+  const terminateOptionsQuery = useQuery({
+    queryKey: ['contract-terminate-options', contract.id],
+    queryFn: () => apiClient.rpc<TerminateOptions>('fn_contract_terminate_options', {
+      p_contract_id: contract.id,
+    }),
+    enabled: open && action.kind === 'terminate',
+    staleTime: 0,
+    gcTime: 0,
+  });
+  const terminateOptions = terminateOptionsQuery.data ?? null;
+  const selectedTerminateReason = terminateOptions?.reasons.find(r => r.code === terminateReason) ?? null;
+  const asksBlacklist = !!selectedTerminateReason?.asks_blacklist;
+  // Keep the chosen reason one the backend offers (CUSTOMER_REQUEST if it is there).
+  useEffect(() => {
+    if (!terminateOptions || terminateOptions.reasons.length === 0) return;
+    if (terminateOptions.reasons.some(r => r.code === terminateReason)) return;
+    setTerminateReason(terminateOptions.reasons[0].code);
+  }, [terminateOptions, terminateReason]);
+  const chooseTerminateReason = (code: TerminateReason) => {
+    setTerminateReason(code);
+    // A new reason asks afresh: an answer given for another reason is not carried over.
+    setBlDecision(null);
+    setBlReason(null);
+    setBlNote('');
+  };
+  const chooseBlDecision = (d: BlacklistDecision) => {
+    setBlDecision(d);
+    if (d === 'ADD' && !blReason) setBlReason(selectedTerminateReason?.default_blacklist_reason ?? null);
+  };
+  const blacklistAnswered = !asksBlacklist || blDecision === 'SKIP'
+    || (blDecision === 'ADD' && !!blReason
+      && blNote.trim().length >= (terminateOptions?.blacklist_note_min_length ?? 0));
 
   // ── Early-payoff: preview + bank accounts (only when entering payoff view) ──
   const { data: preview, isFetching: previewLoading, error: previewError } = useQuery({
@@ -561,6 +603,12 @@ export function CompleteContractModal({ open, contract, action, onClose, onSucce
           p_close_reason: terminateReason,
           p_note: note.trim() || undefined,
           p_pin: pin,
+          // Only when this reason asks: sending ADD/SKIP with another reason is an error.
+          ...(asksBlacklist ? {
+            p_blacklist_decision: blDecision,
+            p_blacklist_reason_code: blDecision === 'ADD' ? blReason : null,
+            p_blacklist_note: blDecision === 'ADD' ? blNote.trim() : null,
+          } : {}),
         });
       }
     },
@@ -568,10 +616,18 @@ export function CompleteContractModal({ open, contract, action, onClose, onSucce
       setCompleteResult(result);
       setView('done');
       invalidate();
+      if ((result as TerminateResult).blacklist_result === 'ADDED') invalidateBlacklist();
       // Note: parent onSuccess (which would add a snackbar) is intentionally not called.
       // The done view replaces that feedback — parent state is refreshed via invalidation.
     },
-    onError: setApiError,
+    onError: (err) => {
+      setApiError(err);
+      // The blacklist entry may have been lifted while the box sat open: the
+      // question is back, so ask the backend again.
+      if (err instanceof ApiError && err.code === 'CONTRACT.VALIDATION.BLACKLIST_DECISION_INVALID') {
+        terminateOptionsQuery.refetch();
+      }
+    },
   });
 
   // The way out of a close blocker, shared by the refusal band and the notice
@@ -796,7 +852,38 @@ export function CompleteContractModal({ open, contract, action, onClose, onSucce
               pin={pin}
               onPinChange={setPin}
               terminateReason={terminateReason}
-              onTerminateReasonChange={setTerminateReason}
+              onTerminateReasonChange={chooseTerminateReason}
+              terminateOptions={terminateOptions}
+              terminateOptionsLoading={terminateOptionsQuery.isLoading}
+              terminateOptionsFailed={terminateOptionsQuery.isError}
+              onRetryTerminateOptions={() => terminateOptionsQuery.refetch()}
+              blacklistAnswered={blacklistAnswered}
+              blacklistSlot={terminateOptions && action.kind === 'terminate' && (
+                asksBlacklist ? (
+                  <TerminateBlacklistQuestion
+                    options={terminateOptions}
+                    mode="ask"
+                    decision={blDecision}
+                    onDecision={chooseBlDecision}
+                    reasonCode={blReason}
+                    onReasonCode={setBlReason}
+                    note={blNote}
+                    onNote={setBlNote}
+                    disabled={submitMutation.isPending}
+                  />
+                ) : terminateOptions.is_blacklisted && selectedTerminateReason?.default_blacklist_reason ? (
+                  <TerminateBlacklistQuestion
+                    options={terminateOptions}
+                    mode="already"
+                    decision={null}
+                    onDecision={() => {}}
+                    reasonCode={null}
+                    onReasonCode={() => {}}
+                    note=""
+                    onNote={() => {}}
+                  />
+                ) : null
+              )}
               onBack={() => setView('wallets')}
               onConfirm={() => {
                 setError('');
@@ -952,6 +1039,14 @@ function DoneView({
     rows.push({
       label: t('contract.complete_done_insuranceApplied', { defaultValue: 'Insurance auto-applied' }),
       value: fmtCurrency(insuranceAmount),
+    });
+  }
+  const blacklistResult = !isComplete ? (completeResult as TerminateResult).blacklist_result : null;
+  if (blacklistResult) {
+    rows.push({
+      label: t('contract.terminateBlacklist.doneLabel'),
+      value: t(`contract.terminateBlacklist.result_${blacklistResult}`),
+      emphasis: blacklistResult === 'ADDED',
     });
   }
   if (!isComplete && (completeResult as TerminateResult).installments_terminated != null) {
@@ -1261,6 +1356,12 @@ function ConfirmView({
   onPinChange,
   terminateReason,
   onTerminateReasonChange,
+  terminateOptions,
+  terminateOptionsLoading,
+  terminateOptionsFailed,
+  onRetryTerminateOptions,
+  blacklistAnswered,
+  blacklistSlot,
   onBack,
   onConfirm,
   isPending,
@@ -1272,15 +1373,26 @@ function ConfirmView({
   onPinChange: (v: string) => void;
   terminateReason: TerminateReason;
   onTerminateReasonChange: (v: TerminateReason) => void;
+  terminateOptions: TerminateOptions | null;
+  terminateOptionsLoading: boolean;
+  terminateOptionsFailed: boolean;
+  onRetryTerminateOptions: () => void;
+  /** The blacklist question (when the reason asks) is answered completely. */
+  blacklistAnswered: boolean;
+  /** Blacklist question / status, under the reason (owner: same page, before the button). */
+  blacklistSlot?: React.ReactNode;
   onBack: () => void;
   onConfirm: () => void;
   isPending: boolean;
 }) {
   const { t } = useTranslation();
 
-  // OTHER reason demands an explanatory note
-  const noteRequired = action.kind === 'terminate' && terminateReason === 'OTHER';
-  const submittable = pin.length === 6 && !isPending && (!noteRequired || note.trim());
+  // The backend says which reason needs an explanatory note (today: OTHER).
+  const isTerminate = action.kind === 'terminate';
+  const noteRequired = isTerminate
+    && !!terminateOptions?.reasons.find(r => r.code === terminateReason)?.requires_note;
+  const submittable = pin.length === 6 && !isPending && (!noteRequired || note.trim())
+    && (!isTerminate || (!!terminateOptions && blacklistAnswered));
 
   return (
     <div className="form-grid">
@@ -1309,16 +1421,25 @@ function ConfirmView({
         <div className="flex flex-col">
           <label className="form-label">{t('contract.terminate_reason', { defaultValue: 'Reason' })} *</label>
           <Select
-            options={TERMINATE_REASONS.map(r => ({
-              value: r,
-              label: t(`contract.terminate_reason_${r}`, { defaultValue: r }),
+            options={(terminateOptions?.reasons ?? []).map(r => ({
+              value: r.code,
+              label: t(`contract.terminate_reason_${r.code}`, { defaultValue: r.code }),
             }))}
-            value={terminateReason}
-            onChange={v => onTerminateReasonChange(v as TerminateReason)}
+            value={terminateOptions ? terminateReason : null}
+            onChange={v => { if (v) onTerminateReasonChange(v as TerminateReason); }}
+            placeholder={terminateOptionsLoading ? t('common.loading') : t('asset.selectReason')}
+            disabled={!terminateOptions}
             searchable={false}
           />
+          {terminateOptionsFailed && (
+            <div className="flex items-center gap-2 mt-2 text-sm text-danger-fg">
+              <span>{t('asset.reasonsLoadFailed')}</span>
+              <Button size="sm" variant="outline" onClick={onRetryTerminateOptions}>{t('common.retry')}</Button>
+            </div>
+          )}
         </div>
       )}
+      {isTerminate && blacklistSlot}
 
       <div className="flex flex-col">
         <label className="form-label">
