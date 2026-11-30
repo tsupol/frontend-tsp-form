@@ -897,17 +897,21 @@ function SellOutApprovalPanel({
             </div>
           </div>
         )}
+      </div>
 
-        {errorMessage && (
-          <div className="alert alert-danger animate-pop-in mt-4">
+      {/* Outside the scroller, right above the buttons: an error after pressing
+          approve must be seen without scrolling past the price history. */}
+      {errorMessage && (
+        <div className="flex-none border-t border-line px-4 pt-3 bg-bg">
+          <div className="alert alert-danger animate-pop-in" data-testid="sell-out-approval-error">
             <XCircle size={16} />
             <div><div className="alert-description text-xs">{errorMessage}</div></div>
           </div>
-        )}
-      </div>
+        </div>
+      )}
 
       {isPending && (
-        <div className="flex-none border-t border-line px-4 py-3 bg-bg">
+        <div className={`flex-none px-4 py-3 bg-bg ${errorMessage ? '' : 'border-t border-line'}`}>
           <div className="space-y-2 w-full">
             <TextArea
               size="md"
