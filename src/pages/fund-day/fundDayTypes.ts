@@ -45,9 +45,34 @@ export interface FundDayGroupTotal {
 // fn_fund_day_summary
 // ---------------------------------------------------------------------------
 
+/**
+ * The three parts the money groups fall into (mig 1838): the business itself,
+ * the fund's owners, money moving inside the fund. UNGROUPED = a kind of money
+ * nobody has given a group yet — still counted, shown as a warning.
+ */
+export type FundMoneySection = 'ACTIVITY' | 'FUNDING' | 'INTERNAL' | 'UNGROUPED';
+export const FUND_MONEY_SECTIONS: FundMoneySection[] = ['ACTIVITY', 'FUNDING', 'INTERNAL', 'UNGROUPED'];
+
+/** One row of v_ref_fund_money_groups — a money group's name and its section. */
+export interface FundMoneyGroupRef {
+  code: string;
+  section: FundMoneySection;
+  name_th: string;
+  name_en: string;
+  description: string | null;
+  counts_in_net: boolean;
+  sort_order: number;
+}
+
 /** One row of the "by category" axis — what today's money was for. */
 export interface FundDayCategory {
   category_group: string;
+  section: FundMoneySection;
+  /**
+   * false = the same money as a row in another group (the paired transfer of a
+   * fee). Shown so the bank side can be checked, but in no total.
+   */
+  counts_in_net: boolean;
   source: FundSource;
   category_code: string;
   /**
@@ -108,6 +133,10 @@ export interface FundDaySummary {
   internal: FundDayGroupTotal;
   category_net: number;
   money_net: number;
+  /** Counted total of each section; the four always add up to category_net. */
+  sections: Record<FundMoneySection, number>;
+  /** The rows with counts_in_net = false: shown, in no total. */
+  not_counted: FundDayGroupTotal;
   /** false = the two axes disagree. A warning band, never a reason to block saving. */
   balanced: boolean;
   // mig 1405 — closing the fund's day.

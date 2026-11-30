@@ -14,6 +14,7 @@ import type {
   FundDayCloseCreateResult,
   FundDayCloseRow,
   FundDaySummary,
+  FundMoneyGroupRef,
   FundMoneyLine,
   FundReconHistoryRow,
   FundReconOverview,
@@ -21,6 +22,16 @@ import type {
   FundReconSaveResult,
   FundReconVersionRow,
 } from './fundDayTypes';
+
+/** The money groups' names and sections (mig 1838) — a settings table, rarely changes. */
+export function useFundMoneyGroups() {
+  const query = useQuery({
+    queryKey: ['ref', 'fund-money-groups'],
+    queryFn: () => apiClient.get<FundMoneyGroupRef[]>('/v_ref_fund_money_groups?order=sort_order'),
+    staleTime: 60 * 60 * 1000,
+  });
+  return query.data ?? [];
+}
 
 /** The company whose money these pages show — always the caller's own. */
 export function useFundCompanyId(): number | null {

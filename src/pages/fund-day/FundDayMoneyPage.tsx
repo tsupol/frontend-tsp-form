@@ -37,11 +37,11 @@ import { FundDayCloseBlockers } from './FundDayCloseBlockers';
 import { reconPendingAccounts } from './fundDayCloseUtils';
 import { FundDayCloseModal } from './FundDayCloseModal';
 import {
-  useFundBankLines, useFundCompanyId, useFundDayCloseCheck, useFundDaySummary, useFundMoneyLines,
+  useFundBankLines, useFundCompanyId, useFundDayCloseCheck, useFundDaySummary, useFundMoneyGroups, useFundMoneyLines,
 } from './useFundDay';
 import {
-  INTERNAL_GROUP_KEY, UNSPECIFIED_ACCOUNT, WALLET_GROUP_KEY, fundTodayISO,
-  type FundDayAccount, type FundDayCategory, type FundDayCloseCheck,
+  FUND_MONEY_SECTIONS, INTERNAL_GROUP_KEY, UNSPECIFIED_ACCOUNT, WALLET_GROUP_KEY, fundTodayISO,
+  type FundDayAccount, type FundDayCategory, type FundDayCloseCheck, type FundMoneySection,
 } from './fundDayTypes';
 
 /** What the user typed into one account card before pressing save. */
@@ -58,17 +58,23 @@ function toNumber(raw: string): number {
   return Number.isFinite(n) ? n : 0;
 }
 
-/** categories[] grouped group → source → code, in the order the doc describes. */
+/**
+ * categories[] grouped section → group → source → rows. Groups keep the order
+ * the RPC sends (already sorted by the money-group table, mig 1838).
+ */
 function groupCategories(categories: FundDayCategory[]) {
-  const groups = new Map<string, Map<string, FundDayCategory[]>>();
+  const sections = new Map<FundMoneySection, Map<string, Map<string, FundDayCategory[]>>>();
   for (const row of categories) {
+    const section = row.section ?? 'UNGROUPED';
+    let groups = sections.get(section);
+    if (!groups) { groups = new Map(); sections.set(section, groups); }
     let bySource = groups.get(row.category_group);
     if (!bySource) { bySource = new Map(); groups.set(row.category_group, bySource); }
     const list = bySource.get(row.source) ?? [];
     list.push(row);
     bySource.set(row.source, list);
   }
-  return groups;
+  return sections;
 }
 
 export function FundDayMoneyPage() {
@@ -142,6 +148,14 @@ export function FundDayMoneyPage() {
   const canSave = !permsLoading && hasPermission('FUND.RECON_SAVE');
 
   const grouped = useMemo(() => groupCategories(summary?.categories ?? []), [summary?.categories]);
+  const moneyGroups = useFundMoneyGroups();
+  /** A money group's name from v_ref_fund_money_groups in the screen's language. */
+  const groupName = (code: string) => {
+    if (code === 'UNGROUPED') return t('fundDay.groupUngrouped');
+    const ref = moneyGroups.find(g => g.code === code);
+    if (ref) return i18n.language.startsWith('th') ? ref.name_th : ref.name_en;
+    return t(`fundDay.group.${code}`, { defaultValue: code });
+  };
 
   /** Accounts the user actually filled in. UNSPECIFIED can never be one. */
   const drafts: FundReconDraft[] = useMemo(() => {
@@ -584,73 +598,107 @@ export function FundDayMoneyPage() {
                           <div className="text-sm text-subtler">{t('fundDay.noMoney')}</div>
                         ) : (
                           <div className="border border-line rounded-lg overflow-hidden">
-                            {[...grouped.entries()].map(([group, bySource]) => (
-                              <div key={group}>
-                                <div className="px-4 py-2 bg-surface border-b border-line font-medium text-sm">
-                                  {t(`fundDay.group.${group}`, { defaultValue: group })}
-                                </div>
-                                {[...bySource.entries()].map(([source, rows]) => (
-                                  <div key={`${group}-${source}`}>
-                                    <div className="px-4 py-1.5 text-xs text-subtle border-b border-line-subtle">
-                                      {t(`fundDay.source.${source}`, { defaultValue: source })}
-                                    </div>
-                                    {rows.map((row) => {
-                                      // One category can be several rows, one per party (mig 1445).
-                                      const key = `${row.source}|${row.category_code}|${row.party_type ?? ''}`;
-                                      const expanded = openCategory === key;
-                                      return (
-                                        <div key={key} className="border-b border-line-subtle">
-                                          {/* The whole row toggles; the amount stays clean and the
-                                           *  chevron rides the count on the right, like every other
-                                           *  expander on this page. */}
-                                          <button
-                                            type="button"
-                                            onClick={() => setOpenCategory(expanded ? null : key)}
-                                            className="w-full text-left px-4 py-2 flex items-center gap-3 cursor-pointer hover:bg-surface-hover"
-                                          >
-                                            <div className="flex-1 min-w-0 text-sm">
-                                              <div>
-                                                {t(`fundDay.category.${row.category_code}`, { defaultValue: row.category_code })}
-                                                {row.party_type && (
-                                                  <span className="text-subtle">
-                                                    {' '}{row.direction === 'OUT' ? '→' : '←'}{' '}
-                                                    {t(`fundDay.party.${row.party_type}`, { defaultValue: row.party_type })}
-                                                  </span>
-                                                )}
-                                              </div>
-                                              {row.category_code === 'COMMISSION' && row.party_type === 'COMPANY' && (
-                                                <div className="text-xs text-subtle">{t('fundDay.commissionToCompanyNote')}</div>
+                            {FUND_MONEY_SECTIONS.filter(section => grouped.has(section)).map(section => {
+                              const ungrouped = section === 'UNGROUPED';
+                              return (
+                                <div key={section}>
+                                  {/* Section heading + its counted total (sections.<s>, never
+                                   *  summed here: the rows include the not-counted pairs). */}
+                                  <div className={`px-4 py-2.5 border-b border-line flex items-center justify-between gap-3 text-base font-semibold ${
+                                    ungrouped ? 'bg-warning-soft text-warning-fg' : 'bg-surface'
+                                  }`}>
+                                    <span className="inline-flex items-center gap-1.5">
+                                      {ungrouped && <AlertTriangle size={14} className="shrink-0" />}
+                                      {t(`fundDay.section.${section}`)}
+                                    </span>
+                                    <span className="tabular-nums">{fmtCurrency(summary.sections?.[section] ?? 0)}</span>
+                                  </div>
+                                  {[...grouped.get(section)!.entries()].map(([group, bySource]) => (
+                                    <div key={group}>
+                                      <div className={`px-4 py-2 border-b border-line-subtle font-medium text-sm ${
+                                        group === 'UNGROUPED' ? 'text-warning-fg' : ''
+                                      }`}>
+                                        {groupName(group)}
+                                      </div>
+                                      {[...bySource.entries()].map(([source, rows]) => (
+                                        <div key={`${group}-${source}`}>
+                                          <div className="px-4 py-1.5 text-xs text-subtle border-b border-line-subtle">
+                                            {t(`fundDay.source.${source}`, { defaultValue: source })}
+                                          </div>
+                                        {rows.map((row) => {
+                                          // One category can be several rows, one per party (mig 1445).
+                                          const key = `${row.source}|${row.category_code}|${row.party_type ?? ''}`;
+                                          const expanded = openCategory === key;
+                                          // Same money as a row in another group: shown for the
+                                          // bank check, in no total, so it reads quieter.
+                                          const notCounted = row.counts_in_net === false;
+                                          return (
+                                            <div key={key} className="border-b border-line-subtle">
+                                              {/* The whole row toggles; the amount stays clean and the
+                                               *  chevron rides the count on the right, like every other
+                                               *  expander on this page. */}
+                                              <button
+                                                type="button"
+                                                onClick={() => setOpenCategory(expanded ? null : key)}
+                                                className="w-full text-left px-4 py-2 flex items-center gap-3 cursor-pointer hover:bg-surface-hover"
+                                              >
+                                                <div className={`flex-1 min-w-0 text-sm ${notCounted ? 'text-subtle' : ''}`}>
+                                                  <div>
+                                                    {t(`fundDay.category.${row.category_code}`, { defaultValue: row.category_code })}
+                                                    {row.party_type && (
+                                                      <span className="text-subtle">
+                                                        {' '}{row.direction === 'OUT' ? '→' : '←'}{' '}
+                                                        {t(`fundDay.party.${row.party_type}`, { defaultValue: row.party_type })}
+                                                      </span>
+                                                    )}
+                                                    {notCounted && (
+                                                      <span className="text-subtle"> ({t('fundDay.notCountedTag')})</span>
+                                                    )}
+                                                  </div>
+                                                  {row.category_code === 'COMMISSION' && row.party_type === 'COMPANY' && (
+                                                    <div className="text-xs text-subtle">{t('fundDay.commissionToCompanyNote')}</div>
+                                                  )}
+                                                </div>
+                                                <span className="text-xs text-subtle shrink-0">
+                                                  {t(`fundDay.direction.${row.direction}`)}
+                                                </span>
+                                                <span className={`text-sm tabular-nums font-medium shrink-0 ${
+                                                  notCounted ? 'text-subtle' : row.direction === 'IN' ? 'text-success-fg' : 'text-danger-fg'
+                                                }`}>
+                                                  {row.direction === 'IN' ? '+' : '−'}{fmtCurrency(row.amount)}
+                                                </span>
+                                                <span className="inline-flex items-center gap-1 text-primary-fg text-xs shrink-0 w-24 justify-end">
+                                                  {t('fundDay.itemCount', { count: row.item_count })}
+                                                  {expanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                                                </span>
+                                              </button>
+                                              {expanded && (
+                                                <div className="border-t border-line-subtle bg-surface-shallow">
+                                                  <FundLinesTable lines={moneyLines.data} loading={moneyLines.isLoading} />
+                                                </div>
                                               )}
                                             </div>
-                                            <span className="text-xs text-subtle shrink-0">
-                                              {t(`fundDay.direction.${row.direction}`)}
-                                            </span>
-                                            <span className={`text-sm tabular-nums font-medium shrink-0 ${
-                                              row.direction === 'IN' ? 'text-success-fg' : 'text-danger-fg'
-                                            }`}>
-                                              {row.direction === 'IN' ? '+' : '−'}{fmtCurrency(row.amount)}
-                                            </span>
-                                            <span className="inline-flex items-center gap-1 text-primary-fg text-xs shrink-0 w-24 justify-end">
-                                              {t('fundDay.itemCount', { count: row.item_count })}
-                                              {expanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
-                                            </span>
-                                          </button>
-                                          {expanded && (
-                                            <div className="border-t border-line-subtle bg-surface-shallow">
-                                              <FundLinesTable lines={moneyLines.data} loading={moneyLines.isLoading} />
-                                            </div>
-                                          )}
+                                          );
+                                        })}
                                         </div>
-                                      );
-                                    })}
-                                  </div>
-                                ))}
-                              </div>
-                            ))}
+                                      ))}
+                                    </div>
+                                  ))}
+                                </div>
+                              );
+                            })}
                             <div className="px-4 py-2 flex items-center justify-between font-medium text-sm">
                               <span>{t('fundDay.categoryNet')}</span>
                               <span className="tabular-nums">{fmtCurrency(summary.category_net)}</span>
                             </div>
+                            {(summary.not_counted?.item_count ?? 0) > 0 && (
+                              <div className="px-4 pb-2 -mt-1 text-xs text-subtle">
+                                {t('fundDay.notCountedNote', {
+                                  amount: fmtCurrency(summary.not_counted.amount),
+                                  count: summary.not_counted.item_count,
+                                })}
+                              </div>
+                            )}
                           </div>
                         )}
                       </section>

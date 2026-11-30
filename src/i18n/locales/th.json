@@ -6023,6 +6023,9 @@
       "DOWN_PAYMENT": "เงินดาวน์",
       "EARLY_CLOSE": "ปิดก่อนกำหนด",
       "FEE": "ค่าธรรมเนียม",
+      "FEE_CARRY_FORWARD": "ยอดยกมาจากเดือนก่อน",
+      "FEE_ON_COLLECTION": "ค่าธรรมเนียมตามค่างวดที่รับ",
+      "FEE_PER_CONTRACT": "ค่าธรรมเนียมตามจำนวนสัญญาที่เปิด",
       "INSTALLMENT": "ค่างวด",
       "OPERATING_EXPENSE": "ค่าใช้จ่ายกองทุน",
       "PENALTY": "ค่าปรับ",
@@ -6057,13 +6060,15 @@
     "editReasonHint": "มีบัญชีที่เคยบันทึกผลไว้แล้ว จึงต้องระบุเหตุผล · ของเดิมไม่หาย",
     "editReasonPlaceholder": "เหตุที่บันทึกผลของวันนี้ใหม่",
     "firstUnsaved": "วันเก่าสุดที่ยังไม่บันทึก",
-    "group": {
-      "ASSET_MONEY": "เงินจากการขายเครื่อง",
-      "CONTRACT_MONEY": "เงินจากสัญญา",
-      "FUND_CAPITAL": "เงินทุนกองทุน",
-      "SHOP_ADJUST": "ปรับยอดกับร้าน",
-      "SHOP_PAYOUT": "จ่ายเงินร้าน"
+    "groupUngrouped": "ยังไม่จัดหมวด (แจ้งผู้ดูแลระบบ)",
+    "section": {
+      "ACTIVITY": "ธุรกิจ",
+      "FUNDING": "เจ้าของเงิน",
+      "INTERNAL": "ภายใน",
+      "UNGROUPED": "ยังไม่จัดหมวด"
     },
+    "notCountedTag": "ไม่นับซ้ำ",
+    "notCountedNote": "ไม่รวม {{amount}} ที่ไม่นับซ้ำ ({{count}} รายการ) เพราะเป็นเงินก้อนเดียวกับรายการอื่น",
     "itemCount": "{{count}} รายการ",
     "lineAmount": "เข้า/ออก",
     "lineDate": "วันที่",

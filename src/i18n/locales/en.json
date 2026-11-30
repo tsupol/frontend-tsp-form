@@ -6028,6 +6028,9 @@
       "DOWN_PAYMENT": "Down payment",
       "EARLY_CLOSE": "Early settlement",
       "FEE": "Fee",
+      "FEE_CARRY_FORWARD": "Carried forward from last month",
+      "FEE_ON_COLLECTION": "Fee on installments collected",
+      "FEE_PER_CONTRACT": "Fee per contract opened",
       "INSTALLMENT": "Instalment",
       "OPERATING_EXPENSE": "Fund expense",
       "PENALTY": "Late fee",
@@ -6062,13 +6065,15 @@
     "editReasonHint": "At least one of these accounts was already recorded, so a reason is required. The earlier version is kept.",
     "editReasonPlaceholder": "Why this day is being recorded again",
     "firstUnsaved": "Oldest uncounted day",
-    "group": {
-      "ASSET_MONEY": "Device sales",
-      "CONTRACT_MONEY": "Contract money",
-      "FUND_CAPITAL": "Fund capital",
-      "SHOP_ADJUST": "Shop adjustments",
-      "SHOP_PAYOUT": "Shop payouts"
+    "groupUngrouped": "Not grouped yet (tell the admin)",
+    "section": {
+      "ACTIVITY": "Business",
+      "FUNDING": "Owners' money",
+      "INTERNAL": "Internal",
+      "UNGROUPED": "Not grouped yet"
     },
+    "notCountedTag": "not counted again",
+    "notCountedNote": "Excludes {{amount}} not counted again ({{count}} item(s)) — the same money as another row",
     "itemCount": "{{count}} item(s)",
     "lineAmount": "In / out",
     "lineDate": "Date",
