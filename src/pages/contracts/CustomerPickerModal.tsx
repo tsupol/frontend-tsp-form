@@ -80,7 +80,7 @@ export function CustomerPickerModal({ open, title, disabledReason, onClose, onPi
   // Search = fn_customer_match (unmasked CID + verdict), same as the contract
   // workspace. It used to filter v_customers directly, whose id_number is
   // masked, so a 13-digit ID found nobody (BUG 2026-11-30 co-lessee search).
-  const { result: matchResult, matching: searching, errorObj: searchErrorObj, runMatch, reset: resetMatch, blocked } = useCustomerMatch();
+  const { result: matchResult, matching: searching, errorObj: searchErrorObj, runMatch, checkBeforeRegister, reset: resetMatch, blocked } = useCustomerMatch();
   const [hasSearched, setHasSearched] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
@@ -169,7 +169,7 @@ export function CustomerPickerModal({ open, title, disabledReason, onClose, onPi
 
   const handleSearch = async () => {
     setSelected(null); setHasSearched(true); setError('');
-    await runMatch({ idNumber, firstName, lastName });
+    await runMatch({ idType, idNumber, firstName, lastName });
   };
 
   // fn_customer_match has no date_of_birth — fetch it by id (optional: a
@@ -228,6 +228,14 @@ export function CustomerPickerModal({ open, title, disabledReason, onClose, onPi
     }
     if (blocked || !canRegisterAndPick) return;
     setSubmitting(true); setError('');
+    // Check again right before registering, with the exact values about to be
+    // saved: the register RPC keys on the ID alone and would overwrite whoever
+    // owns it. A stop shows the result list (or the error) instead.
+    setHasSearched(true);
+    if (await checkBeforeRegister({ idType, idNumber, firstName, lastName }) === 'stop') {
+      setSubmitting(false);
+      return;
+    }
     try {
       const res = await apiClient.rpc<CustomerRegisterResult>('fn_customer_register_or_update', {
         p_id_type: idType,

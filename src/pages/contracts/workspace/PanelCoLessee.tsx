@@ -93,7 +93,7 @@ export function PanelCoLessee({ onClose: _onClose }: Props) {
   const [submitting, setSubmitting] = useState(false);
   const [apiError, setApiError] = useState('');
   const [result, setResult] = useState<CustomerRegisterResult | null>(null);
-  const { result: matchResult, matching: searching, runMatch, reset: resetMatch, blocked: idNameMismatch } = useCustomerMatch();
+  const { result: matchResult, matching: searching, errorObj: matchErrorObj, runMatch, checkBeforeRegister, reset: resetMatch, blocked: idNameMismatch } = useCustomerMatch();
   const [hasSearched, setHasSearched] = useState(false);
 
   // Pending scanned ID card image — uploaded to backend once we have a customer_id.
@@ -111,6 +111,16 @@ export function PanelCoLessee({ onClose: _onClose }: Props) {
     if (hasSearched && !selectedCustomer) { resetMatch(); setHasSearched(false); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [idNumber, firstName, lastName]);
+
+  // A failed fn_customer_match is not "no customer found": show why it failed.
+  useEffect(() => {
+    if (!matchErrorObj) return;
+    setApiError(matchErrorObj instanceof ApiError
+      ? (translateApiError(matchErrorObj, t) || matchErrorObj.code || matchErrorObj.message)
+      : t('workspace.customerMatch.searchFailed', {
+          detail: matchErrorObj instanceof Error ? matchErrorObj.message : String(matchErrorObj),
+        }));
+  }, [matchErrorObj, t]);
 
   const resetForm = () => {
     setIdType('CITIZEN_ID'); setIdNumber(''); setPrefix(''); setFirstName('');
@@ -170,7 +180,7 @@ export function PanelCoLessee({ onClose: _onClose }: Props) {
   const handleSearch = async () => {
     setHasSearched(true);
     setSelectedCustomer(null);
-    await runMatch({ idNumber, firstName, lastName });
+    await runMatch({ idType, idNumber, firstName, lastName });
   };
 
   // fn_customer_match omits date_of_birth — fetch it by id to complete the form.
@@ -245,6 +255,14 @@ export function PanelCoLessee({ onClose: _onClose }: Props) {
     }
     if (!idNumber.trim() || !firstName.trim() || !lastName.trim() || !tel.trim() || !dateOfBirth) return;
     setSubmitting(true);
+    // Check again right before registering, with the exact values about to be
+    // saved: the register RPC keys on the ID alone and would overwrite whoever
+    // owns it (BUG 2026-11-30 §5). A stop shows the result list or the error.
+    setHasSearched(true);
+    if (await checkBeforeRegister({ idType, idNumber, firstName, lastName }) === 'stop') {
+      setSubmitting(false);
+      return;
+    }
     try {
       const res = await apiClient.rpc<CustomerRegisterResult>('fn_customer_register_or_update', {
         p_id_type: idType, p_id_number: idNumber.trim(), p_prefix: prefix || null,
@@ -420,7 +438,7 @@ export function PanelCoLessee({ onClose: _onClose }: Props) {
               <Button variant="outline" onClick={handleSearch} disabled={searching || !canSearch} startIcon={searching ? <Loader2 size={14} className="animate-spin" /> : <Search size={14} />}>
                 {t('workspace.checkCustomer')}
               </Button>
-              <Button color={isExisting ? 'primary' : undefined} variant={isExisting ? undefined : 'outline'} onClick={handleUseOrRegister} disabled={submitting || idNameMismatch || !idNumber.trim() || !firstName.trim() || !lastName.trim() || !tel.trim() || !dateOfBirth} startIcon={submitting ? <Loader2 size={14} className="animate-spin" /> : undefined}>
+              <Button color={isExisting ? 'primary' : undefined} variant={isExisting ? undefined : 'outline'} onClick={handleUseOrRegister} disabled={submitting || searching || idNameMismatch || !idNumber.trim() || !firstName.trim() || !lastName.trim() || !tel.trim() || !dateOfBirth} startIcon={submitting ? <Loader2 size={14} className="animate-spin" /> : undefined}>
                 {submitting ? t('common.saving') : buttonLabel}
               </Button>
             </div>

@@ -46,6 +46,13 @@ export interface MatchResult {
   customers: MatchedCustomer[];
 }
 
+export interface MatchInput { idType?: string; idNumber?: string; firstName?: string; lastName?: string }
+
+/** The values a check was made with — register only with the same set (BUG 2026-11-30 §5). */
+const matchKey = (v: MatchInput) => JSON.stringify([
+  v.idType ?? '', (v.idNumber ?? '').replace(/[\s-]/g, ''), (v.firstName ?? '').trim(), (v.lastName ?? '').trim(),
+]);
+
 export function useCustomerMatch() {
   const [result, setResult] = useState<MatchResult | null>(null);
   const [matching, setMatching] = useState(false);
@@ -56,8 +63,10 @@ export function useCustomerMatch() {
   // Each run / reset bumps this; a reply that comes back after a newer run or a
   // reset (fields edited, modal closed) is dropped instead of shown.
   const seqRef = useRef(0);
+  // The value set whose result list the user has already seen.
+  const shownKeyRef = useRef<string | null>(null);
 
-  const runMatch = useCallback(async (input: { idNumber?: string; firstName?: string; lastName?: string }) => {
+  const runMatch = useCallback(async (input: MatchInput) => {
     const seq = ++seqRef.current;
     setMatching(true);
     setError('');
@@ -70,6 +79,7 @@ export function useCustomerMatch() {
       });
       if (seq !== seqRef.current) return null;
       setResult(res);
+      shownKeyRef.current = matchKey(input);
       return res;
     } catch (err) {
       if (seq !== seqRef.current) return null;
@@ -82,13 +92,34 @@ export function useCustomerMatch() {
     }
   }, []);
 
+  /**
+   * Run before EVERY fn_customer_register_or_update (no existing customer picked),
+   * even right after "check customer": that RPC keys on the ID number alone and
+   * silently overwrites the name + phone of whoever owns it.
+   *  - call failed / ID_MATCH_NAME_MISMATCH / ID_EXACT_MATCH → 'stop' (result is shown)
+   *  - NAME_EXACT_MATCH / PARTIAL_MATCH → 'stop' the first time this value set is
+   *    shown; pressing register again with the same values confirms a new person
+   *  - NO_MATCH → 'register'
+   */
+  const checkBeforeRegister = useCallback(async (input: MatchInput): Promise<'register' | 'stop'> => {
+    const shownBefore = shownKeyRef.current;
+    const res = await runMatch(input);
+    if (!res) return 'stop';
+    if (res.verdict === 'NO_MATCH') return 'register';
+    if (res.verdict === 'NAME_EXACT_MATCH' || res.verdict === 'PARTIAL_MATCH') {
+      return shownBefore === matchKey(input) ? 'register' : 'stop';
+    }
+    return 'stop';
+  }, [runMatch]);
+
   const reset = useCallback(() => {
     seqRef.current++;
+    shownKeyRef.current = null;
     setResult(null); setError(''); setErrorObj(null); setMatching(false);
   }, []);
 
   // The CID collides with a different-named customer — must not register/overwrite.
   const blocked = result?.verdict === 'ID_MATCH_NAME_MISMATCH';
 
-  return { result, matching, error, errorObj, runMatch, reset, blocked };
+  return { result, matching, error, errorObj, runMatch, checkBeforeRegister, reset, blocked };
 }

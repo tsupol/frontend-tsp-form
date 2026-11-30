@@ -155,7 +155,7 @@ export function PanelCustomer({ onClose: _onClose }: Props) {
       })
       .catch(() => {});
   }, [workspace.customerId]); // eslint-disable-line react-hooks/exhaustive-deps
-  const { result: matchResult, matching: searching, runMatch, reset: resetMatch, blocked: idNameMismatch } = useCustomerMatch();
+  const { result: matchResult, matching: searching, errorObj: matchErrorObj, runMatch, checkBeforeRegister, reset: resetMatch, blocked: idNameMismatch } = useCustomerMatch();
   const [hasSearched, setHasSearched] = useState(false);
   const [confirmData, setConfirmData] = useState<FieldComparison[] | null>(null);
   const [editAddressType, setEditAddressType] = useState<'HOME' | 'WORK' | 'SHIPPING' | null>(null);
@@ -204,6 +204,16 @@ export function PanelCustomer({ onClose: _onClose }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [idNumber, firstName, lastName]);
 
+  // A failed fn_customer_match is not "no customer found": show why it failed.
+  useEffect(() => {
+    if (!matchErrorObj) return;
+    setApiError(matchErrorObj instanceof ApiError
+      ? (translateApiError(matchErrorObj, t) || matchErrorObj.code || matchErrorObj.message)
+      : t('workspace.customerMatch.searchFailed', {
+          detail: matchErrorObj instanceof Error ? matchErrorObj.message : String(matchErrorObj),
+        }));
+  }, [matchErrorObj, t]);
+
   // ── Dedupe check (fn_customer_match) ─────────────────────────────────────
   // Was an id_number.ilike on v_customers, but that view masks the CID so an ID
   // search always returned nothing. fn_customer_match searches the unmasked id
@@ -212,7 +222,7 @@ export function PanelCustomer({ onClose: _onClose }: Props) {
   const handleSearch = async () => {
     setHasSearched(true);
     setSelectedCustomer(null);
-    await runMatch({ idNumber, firstName, lastName });
+    await runMatch({ idType, idNumber, firstName, lastName });
   };
 
   // ── Select existing customer ────────────────────────────────────────────
@@ -290,6 +300,14 @@ export function PanelCustomer({ onClose: _onClose }: Props) {
   const doRegister = async () => {
     setSubmitting(true);
     setApiError('');
+    // Check again right before registering, with the exact values about to be
+    // saved: the register RPC keys on the ID alone and would overwrite whoever
+    // owns it (BUG 2026-11-30 §5). A stop shows the result list or the error.
+    setHasSearched(true);
+    if (await checkBeforeRegister({ idType, idNumber, firstName, lastName }) === 'stop') {
+      setSubmitting(false);
+      return;
+    }
     try {
       const res = await apiClient.rpc<CustomerRegisterResult>('fn_customer_register_or_update', {
         p_id_type: idType, p_id_number: idNumber.trim(), p_prefix: prefix || null,
@@ -610,7 +628,7 @@ export function PanelCustomer({ onClose: _onClose }: Props) {
           color={hasInfoChanges || isExisting ? 'primary' : undefined}
           variant={hasInfoChanges || isExisting ? undefined : 'outline'}
           onClick={handleUseOrRegister}
-          disabled={submitting || buttonNoop || idNameMismatch || !idNumber.trim() || !firstName.trim() || !lastName.trim() || !tel.trim() || !dateOfBirth}
+          disabled={submitting || searching || buttonNoop || idNameMismatch || !idNumber.trim() || !firstName.trim() || !lastName.trim() || !tel.trim() || !dateOfBirth}
           startIcon={submitting ? <Loader2 size={14} className="animate-spin" /> : undefined}
         >
           {submitting ? t('common.saving') : buttonLabel}
