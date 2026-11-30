@@ -6,6 +6,7 @@ import { ChevronRight, ClipboardCheck, X } from 'lucide-react';
 import { apiClient } from '../lib/api';
 import { wsClient } from '../lib/api/ws';
 import { ownCountersChannel } from '../lib/scope';
+import { sellRequestPriceLogKey, sellRequestActionsKey } from '../pages/inventory/SellOutActionModals';
 import { useAuth } from '../contexts/AuthContext';
 import {
   approvalLineOf, contractCodeOf, customerNameOf, deeplinkFor, detailFor, resolveCategory, titleFor, useReasonName,
@@ -54,6 +55,8 @@ export function ApprovalNotices() {
 
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const countRef = useRef(0);
+  // Notices already handled — a sell-out notice refreshes the approval once, when it first appears.
+  const seenRef = useRef<Set<number>>(new Set());
 
   const channel = ownCountersChannel(user);
 
@@ -74,6 +77,23 @@ export function ApprovalNotices() {
       countRef.current = rows.length;
       queryClient.invalidateQueries({ queryKey: ['notif', 'panel-list'] });
       queryClient.invalidateQueries({ queryKey: ['nav', 'notif-unread-summary'] });
+    }
+    // A new sell-out notice (a request submitted, or repriced: mig 1837 sends
+    // the approvers a fresh one) → an approval left open on screen shows the
+    // new price, history and approve state without a reload.
+    const fresh = rows.filter(r => !seenRef.current.has(r.notification_id));
+    rows.forEach(r => seenRef.current.add(r.notification_id));
+    const sellOutIds = fresh
+      .filter(r => r.event_type === 'sell_out_approval_required_staff')
+      .map(r => Number(r.payload?.request_id))
+      .filter(id => Number.isFinite(id));
+    if (sellOutIds.length > 0) {
+      queryClient.invalidateQueries({ queryKey: ['approvals-all'] });
+      queryClient.invalidateQueries({ queryKey: ['approvals-one'] });
+      for (const id of sellOutIds) {
+        queryClient.invalidateQueries({ queryKey: sellRequestPriceLogKey(id) });
+        queryClient.invalidateQueries({ queryKey: sellRequestActionsKey(id) });
+      }
     }
     setPending(rows);
   }, [queryClient]);

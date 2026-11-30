@@ -14,7 +14,7 @@ import { BuybackDetailPanel, type BuybackDetail } from '../inventory/BuybackPage
 import { useMediaUrl } from '../../hooks/useMediaUrl';
 import { normalizeKey } from '../../lib/mediaPath';
 import { fmtCurrency } from '../../lib/format';
-import { useSellRequestActions, SellOutPriceLog } from '../inventory/SellOutActionModals';
+import { useSellRequestActions, SellOutPriceLog, sellRequestPriceLogKey, sellRequestActionsKey } from '../inventory/SellOutActionModals';
 import { translateApiError } from '../../lib/apiErrors';
 import { PartnerCaseDetailPanel } from '../partner-cases/PartnerCaseDetailPanel';
 import { usePartnerCaseDetail, usePartnerCaseMinorFlags } from '../partner-cases/usePartnerCases';
@@ -770,6 +770,7 @@ function SellOutApprovalPanel({
   const [busy, setBusy] = useState<'approve' | 'reject' | null>(null);
   // ReactNode: the price-changed refusal shows the new price in bold (mig 1837).
   const [errorMessage, setErrorMessage] = useState<React.ReactNode>('');
+  const queryClient = useQueryClient();
 
   const p = (row.payload_snapshot ?? {}) as unknown as SellOutPayload;
   const requestId = p.request_id ?? row.id;
@@ -809,7 +810,11 @@ function SellOutApprovalPanel({
       if (err instanceof ApiError && (err.code === 'INV.STATE.SELL_REQUEST_PRICE_CHANGED'
         || err.code === 'INV.VALIDATION.EXPECTED_PRICE_REQUIRED')) {
         // Show the new price; the person reads it and presses again themselves.
+        // The history (the new row) and the approve button (self_approval if
+        // this admin set the price) are fetched again with it.
         onStale?.();
+        queryClient.invalidateQueries({ queryKey: sellRequestPriceLogKey(requestId) });
+        queryClient.invalidateQueries({ queryKey: sellRequestActionsKey(requestId) });
       }
       const newPrice = err instanceof ApiError && err.code === 'INV.STATE.SELL_REQUEST_PRICE_CHANGED'
         ? Number(err.messageParams?.current_price) : NaN;
