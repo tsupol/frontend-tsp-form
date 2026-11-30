@@ -21,6 +21,7 @@
 
 import Tesseract, { PSM, OEM } from 'tesseract.js';
 import { detect, type LineHit, type Selected } from './anchorDetection';
+import { parseScannedThaiName } from './thaiName';
 import {
   TEMPLATE_OCR_ROIS,
   templateToPhoto,
@@ -359,46 +360,6 @@ export type ScanResult = {
   dobIso: string | null;
 };
 
-const THAI_PREFIXES = ['เด็กชาย', 'เด็กหญิง', 'นาย', 'นาง', 'นางสาว'];
-
-function splitThaiName(full: string): { prefix: string | null; first: string | null; last: string | null } {
-  let prefix: string | null = null;
-  let rest = full.replace(/\s+/g, ' ').trim();
-  for (const p of THAI_PREFIXES) {
-    if (rest.startsWith(p)) {
-      prefix = p;
-      rest = rest.slice(p.length).trim();
-      break;
-    }
-  }
-  // Tesseract may insert a space inside the prefix (e.g. "นา ย"). Try a relaxed match
-  // by stripping spaces and re-comparing.
-  if (!prefix) {
-    const compact = rest.replace(/\s+/g, '');
-    for (const p of THAI_PREFIXES) {
-      if (compact.startsWith(p)) {
-        prefix = p;
-        // Best-effort cut: skip equivalent chars in the spaced form.
-        let cut = 0, seen = 0;
-        for (let i = 0; i < rest.length && seen < p.length; i++) {
-          if (rest[i] === ' ') { cut = i + 1; continue; }
-          if (rest[i] === p[seen]) { seen++; cut = i + 1; }
-          else { prefix = null; break; }
-        }
-        if (prefix) rest = rest.slice(cut).trim();
-        break;
-      }
-    }
-  }
-  const parts = rest.split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return { prefix, first: null, last: null };
-  if (parts.length === 1) return { prefix, first: parts[0], last: null };
-  // Last name = last token; first name = everything in between joined.
-  const last = parts[parts.length - 1];
-  const first = parts.slice(0, -1).join(' ');
-  return { prefix, first, last };
-}
-
 export type ProgressEvent =
   | { phase: 'load' }
   | { phase: 'upscale' }
@@ -573,6 +534,8 @@ export async function scanIdCard(file: Blob, opts: ScanOptions = {}): Promise<Sc
     const url = cropToDataUrl(canvas, bbox);
     // Whitelist = Thai consonants + vowels + tone marks + space. Built from the
     // Thai Unicode block so Tesseract can't drift into Latin/digit suggestions.
+    // Adding '.' (for น.ส.) was measured on 142 DEV cards 2026-11-30: no gain —
+    // the dotted prefixes are handled by splitScannedName's skeleton match instead.
     const thaiChars = (() => {
       let s = ' ';
       for (let cp = 0x0e01; cp <= 0x0e3a; cp++) s += String.fromCodePoint(cp);
@@ -587,13 +550,14 @@ export async function scanIdCard(file: Blob, opts: ScanOptions = {}): Promise<Sc
       return worker.recognize(url);
     });
     tick();
-    const text = (r.data?.text ?? '').replace(/\s+/g, ' ').trim();
-    if (text) {
-      out.fullNameTh = text;
-      const split = splitThaiName(text);
-      out.prefixTh = split.prefix;
-      out.firstNameTh = split.first;
-      out.lastNameTh = split.last;
+    // parseScannedThaiName joins sara am (the tha model reads it as nikhahit +
+    // sara aa) before anything else sees the name.
+    const parsed = parseScannedThaiName(r.data?.text ?? '');
+    if (parsed) {
+      out.fullNameTh = parsed.fullNameTh;
+      out.prefixTh = parsed.prefix;
+      out.firstNameTh = parsed.first;
+      out.lastNameTh = parsed.last;
     }
   }
 
