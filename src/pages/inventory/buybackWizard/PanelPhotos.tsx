@@ -11,7 +11,6 @@ import { useMediaUrl } from '../../../hooks/useMediaUrl';
 import { mimeFromKey } from '../../../lib/upload';
 import {
   beMediaUpload,
-  beMediaDelete,
   BUYBACK_CONDITION_TYPE,
   BUYBACK_CONDITION_RESIZE,
   BUYBACK_CONDITION_MAX,
@@ -53,14 +52,6 @@ function pickThumbKey(m: EntityMedia): string | null {
 function pickFullKey(m: EntityMedia): string | null {
   const v = m.variants_json ?? {};
   return v.original || v.lg || v.md || v.sm || m.storage_path || null;
-}
-function collectMediaKeys(m: EntityMedia): string[] {
-  const keys: string[] = [];
-  if (m.storage_path) keys.push(m.storage_path);
-  for (const v of Object.values(m.variants_json ?? {})) {
-    if (typeof v === 'string' && v) keys.push(v);
-  }
-  return keys;
 }
 
 export function PanelPhotos({
@@ -114,17 +105,8 @@ export function PanelPhotos({
 
   const remove = useMutation({
     mutationFn: async (m: EntityMedia) => {
-      // Detach DB row first — source of truth. If R2 delete fails afterwards,
-      // we leave an orphan in R2 but the UI is consistent. Inverse order would
-      // leave a DB row pointing at a missing file on partial failure.
+      // Hides the photo; the file stays (DELETE /media retired 2026-12-01, 410).
       await apiClient.rpc('fn_media_detach', { p_entity_media_id: m.entity_media_id });
-      const keys = collectMediaKeys(m);
-      if (keys.length > 0) {
-        // Don't block the UI on R2 cleanup — log and move on.
-        beMediaDelete(keys).catch((err) => {
-          console.warn('R2 cleanup failed for', keys, err);
-        });
-      }
     },
     onSuccess: () => { setError(''); setConfirmRemove(null); refresh(); },
     onError: (err) => setError(formatApiError(err, t)),
@@ -358,32 +340,25 @@ function AddPhotoModal({
         params: { po_line_id: lineId, idx: sortOrder },
       });
 
-      try {
-        // Private bucket → RESTRICTED (entity parties only). The table
-        // constraint requires variant values to be PUBLIC paths, so private
-        // single-file uploads pass null variants.
-        await apiClient.rpc('fn_media_attach', {
-          p_holding_id: user.holding_id,
-          p_storage_path: toStoragePath(uploaded.key),
-          p_variants_json: null,
-          p_media_type: 'IMAGE',
-          p_access_level: 'RESTRICTED',
-          p_mime_type: mimeFromKey(uploaded.key),
-          p_file_size_bytes: null,
-          p_original_filename: null,
-          p_entity_type: ENTITY_TYPE,
-          p_entity_id: lineId,
-          p_usage_type: USAGE_TYPE,
-          p_sort_order: sortOrder,
-          p_caption: caption.trim() || null,
-        });
-      } catch (err) {
-        // Attach failed → the uploaded R2 object is an orphan. Sweep it.
-        beMediaDelete([uploaded.key]).catch((cleanupErr) => {
-          console.warn('R2 orphan cleanup failed for', uploaded.key, cleanupErr);
-        });
-        throw err;
-      }
+      // A failed attach leaves the uploaded file unused; nothing deletes it (DELETE /media retired 2026-12-01, 410).
+      // Private bucket → RESTRICTED (entity parties only). The table
+      // constraint requires variant values to be PUBLIC paths, so private
+      // single-file uploads pass null variants.
+      await apiClient.rpc('fn_media_attach', {
+        p_holding_id: user.holding_id,
+        p_storage_path: toStoragePath(uploaded.key),
+        p_variants_json: null,
+        p_media_type: 'IMAGE',
+        p_access_level: 'RESTRICTED',
+        p_mime_type: mimeFromKey(uploaded.key),
+        p_file_size_bytes: null,
+        p_original_filename: null,
+        p_entity_type: ENTITY_TYPE,
+        p_entity_id: lineId,
+        p_usage_type: USAGE_TYPE,
+        p_sort_order: sortOrder,
+        p_caption: caption.trim() || null,
+      });
     },
     onSuccess: () => onAdded(),
     onError: (err) => setError(formatApiError(err, t)),

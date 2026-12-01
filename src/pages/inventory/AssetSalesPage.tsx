@@ -20,6 +20,7 @@ import {
 } from './SellOutActionModals';
 import { useBranchIsPartner } from '../../hooks/useAllowedPaymentMethods';
 import { SellOutConditionPhotos } from './SellOutPhotos';
+import { SellOutSlips } from './SellOutSlips';
 
 // ============================================================================
 // Asset-sale ledger (ประวัติการขาย asset) — unified list of every asset sale:
@@ -326,7 +327,7 @@ function AssetSaleDetailPanel({
 
   // Backend-driven button gating — which actions this user can take on this
   // request. Never infer from status; each action carries its own is_available.
-  const { can, actionOf } = useSellRequestActions(isSellOut ? row.id : null);
+  const { can, actionOf, data: actionsData } = useSellRequestActions(isSellOut ? row.id : null);
   const canEdit = can('EDIT');
   const canSubmit = can('SUBMIT');
   const canCancel = can('CANCEL');
@@ -334,6 +335,10 @@ function AssetSaleDetailPanel({
   const canUploadPhoto = can('UPLOAD_PHOTO'); // photos editable while this holds
   // mig 1837: fund requests only — the row exists only there.
   const canReprice = can('REPRICE');
+  // mig 1850: the buyer's transfer slips — seen by whom the backend says, attached
+  // while UPLOAD_SLIP holds (fund requests, approved or completed). No PIN.
+  const canViewSlips = actionsData?.can_view_slips === true;
+  const canUploadSlip = can('UPLOAD_SLIP');
   // Closing a fund sale: no PIN (COMMIT's require_pin), transfer into the fund's
   // PAY account only. A branch of a FINANCIER company is the fund's.
   const commitRequirePin = actionOf('COMMIT')?.require_pin ?? true;
@@ -448,6 +453,21 @@ function AssetSaleDetailPanel({
             compact
           />
         </section>
+
+        {/* Buyer's transfer slips (fund sales, mig 1850) — its own album, apart
+            from the condition photos; renders nothing for anyone the backend
+            doesn't let see them, or when there is nothing to show or add. */}
+        {isSellOut && (
+          <section className="px-4 py-2.5 border-b border-line empty:hidden">
+            <SellOutSlips
+              requestId={row.id}
+              code={row.code_display}
+              canView={canViewSlips}
+              canUpload={canUploadSlip}
+              onRequestChanged={refreshAll}
+            />
+          </section>
+        )}
 
         {/* Timeline */}
         <section className="px-4 py-2.5 border-b border-line">

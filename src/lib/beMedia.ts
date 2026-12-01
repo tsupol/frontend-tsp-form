@@ -319,8 +319,10 @@ export async function beMediaRepoContractPdf(contractId: number): Promise<Blob> 
   return postContractPdf('/repo/pdf/contract', { contract_id: contractId });
 }
 
-// Batch delete. Failures (per-key) come back in `failed`; harmless — the
-// sweeper picks them up. Callers should log if non-empty.
+// RETIRED 2026-12-01: be-media answers 410 MEDIA.DELETE.RETIRED to everyone and
+// deletes nothing (removing a photo only hides it — fn_media_detach). Do not
+// call. Kept only for ContractDetailPanel's last call, which sits in a file
+// another piece of work has open; delete this with that call.
 export async function beMediaDelete(keys: string[]): Promise<{ failed: string[] | null }> {
   const clean = keys.filter((k) => k && k.length > 0);
   if (clean.length === 0) return { failed: null };
@@ -362,6 +364,8 @@ export function beMediaCanPresign(key: string): boolean {
     /^private\/assets\/\d+\/evidence-/.test(k) ||
     /^private\/asset_check\/\d+\/photo-/.test(k) ||
     /^private\/sell_out\/\d+\/condition-/.test(k) ||
+    // the buyer's transfer slip on a fund sale (mig 1850/1852, be-media sell_out_slip).
+    /^private\/sell_out\/\d+\/slip-/.test(k) ||
     // fund payment slips (mig 1293 / 1420): staff and the shop on the row can
     // view; be-media presigns the shape (checked 2026-10-12 as a shop user).
     // Missing here meant privateMediaUrl threw before the request was made.
@@ -542,6 +546,18 @@ export const SELL_OUT_CONDITION_RESIZE: ResizeOptions = {
   maxWidth: 1280, maxHeight: 1280, mode: 'contain', format: 'webp', quality: 0.82,
 };
 
+// ── sell_out_slip — hardcoded spec (single lg=1800, PRIVATE) ──────────
+// The BUYER's transfer slip on a fund's sell-out request (ASSET_SELL_REQUEST /
+// SALE_SLIP, mig 1850/1852): proof only — no money moves, no OCR, not an
+// instalment slip. One lg frame wide enough to read the figures; be-media mints
+// the leaf (slip-<n>-lg.<ext>) itself, so no idx is sent and the returned key is
+// the only name ever used. WebP or JPEG; the whole request must stay under 8 MB.
+export const SELL_OUT_SLIP_TYPE = 'sell_out_slip';
+export const SELL_OUT_SLIP_MAX = 10;
+export const SELL_OUT_SLIP_RESIZE: ResizeOptions = {
+  maxWidth: 1800, maxHeight: 1800, mode: 'contain', format: 'webp', quality: 0.82,
+};
+
 // ── repair_attachment_bridge — hardcoded spec (single md=1280, PRIVATE) ─
 // Repair photo album (REPAIR_ORDER / ATTACHMENT) — device condition on intake,
 // work-in-progress, and return handover. Both the mobile QR bridge (entity_type
@@ -668,6 +684,10 @@ export const UPLOAD_SPECS: Record<string, BeMediaSpec> = {
     type: 'sell_out_condition_bridge', privacy: 'private', resize_mode: 'contain', quality: 0.82,
     sizes: [{ label: 'md', width: 1280 }], max_files: 10,
     path_params: ['request_id', 'idx'],
+  },
+  sell_out_slip: {
+    type: 'sell_out_slip', privacy: 'private', resize_mode: 'contain', quality: 0.82,
+    sizes: [{ label: 'lg', width: 1800 }], max_files: 10, path_params: ['request_id'],
   },
   repair_attachment_bridge: {
     // mig 633: repair photo album. DB required_path_params = ['repair_order_id'] ONLY.

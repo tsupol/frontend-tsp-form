@@ -15,7 +15,7 @@ import {
   toLocalDateStr, parseLocalDate, makeDatePickerFormat,
 } from '../../lib/format';
 import {
-  uploadBranchExpenseSlipFromFile, beMediaDelete,
+  uploadBranchExpenseSlipFromFile,
   BRANCH_EXPENSE_SLIP_MAX,
   type BranchExpenseImage,
 } from '../../lib/beMedia';
@@ -141,14 +141,12 @@ export function CreateExpenseModal({ open, onClose, onSaved, items, branches, fi
           const slot = await uploadBranchExpenseSlipFromFile(created.id, i, pendingPhotos[i]);
           gallery.push(slot);
         }
-        const attach = await apiClient.rpc<AttachResponse>('fn_branch_expense_photos_attach', {
+        // deleted_keys in the answer is no longer acted on: clients can't delete
+        // stored files (DELETE /media retired 2026-12-01, 410).
+        await apiClient.rpc<AttachResponse>('fn_branch_expense_photos_attach', {
           p_id: created.id,
           p_images: gallery,
         });
-        // Defensive: drop any keys the attach RPC reported as superseded.
-        if (attach.deleted_keys && attach.deleted_keys.length > 0) {
-          beMediaDelete(attach.deleted_keys).catch(() => { /* sweeper backstop */ });
-        }
       }
 
       // Enrich the create result with the picked item's display names for the

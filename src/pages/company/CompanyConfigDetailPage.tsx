@@ -830,13 +830,11 @@ const EMPTY_DOC_FIELDS: CompanyDocumentFields = {
 // ── Bill-line owner override ───────────────────────────────────────────────────
 // One boolean (mig 546): override_owner_to_holding. On = force every bill line of
 // the company to HOLDING; off (default) = each line keeps its natural owner, like
-// TPA. Toggling off IS the "back to default" — there's no stored COMPANY state.
+// TPA. Read-only since mig 1846: flipping it after the company has bills puts
+// credit-note money on the wrong side, so only the system team changes it and
+// fn_company_set_owner_override answers CORE.STATE.OWNER_OVERRIDE_LOCKED.
 function ChargeOwnerSection({ companyId }: { companyId: number }) {
   const { t } = useTranslation();
-  const queryClient = useQueryClient();
-  const { addSnackbar } = useSnackbarContext();
-  const [error, setError] = useState('');
-  const [saving, setSaving] = useState(false);
 
   const { data: override = false, isLoading } = useQuery({
     queryKey: ['company-owner-override', companyId],
@@ -848,43 +846,15 @@ function ChargeOwnerSection({ companyId }: { companyId: number }) {
     },
   });
 
-  const setOverride = async (next: boolean) => {
-    setSaving(true);
-    setError('');
-    try {
-      await apiClient.rpc('fn_company_set_owner_override', {
-        p_company_id: companyId,
-        p_override: next,
-      });
-      await queryClient.invalidateQueries({ queryKey: ['company-owner-override', companyId] });
-      addSnackbar({
-        message: (
-          <div className="alert alert-success"><CheckCircle size={16} /><span className="alert-description">{t('settings.config.saved')}</span></div>
-        ),
-        type: 'success',
-      });
-    } catch (err) {
-      if (err instanceof ApiError) {
-        setError(translateApiError(err, t) || err.message);
-      }
-    } finally {
-      setSaving(false);
-    }
-  };
-
   return (
     <SettingsBox title={t('settings.config.groupOwner')} hint={t('settings.config.ownerHint')}>
-      {error && (
-        <div className="alert alert-danger mb-3"><XCircle size={16} /><div><div className="alert-description text-xs">{error}</div></div></div>
-      )}
-      <div className="flex items-center justify-between gap-3 py-1">
-        <span className="text-sm">{t('settings.config.ownerAllHolding')}</span>
-        <Switch
-          size="sm"
-          checked={override}
-          disabled={isLoading || saving}
-          onChange={(e) => setOverride((e.target as HTMLInputElement).checked)}
-        />
+      <div className="flex flex-col gap-0.5 py-1">
+        <span className="text-sm font-medium">
+          {isLoading
+            ? '—'
+            : override ? t('settings.config.ownerAllHolding') : t('settings.config.ownerDefault')}
+        </span>
+        <span className="text-xs text-subtle">{t('settings.config.ownerLockedHint')}</span>
       </div>
     </SettingsBox>
   );

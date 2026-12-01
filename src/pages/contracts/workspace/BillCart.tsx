@@ -341,15 +341,19 @@ export function BillCart({ branchId, systemLines, lines, onChange, rowAction, fl
         </div>
         <div className="modal-content">
           <div className="form-grid">
-            <div className="flex flex-col">
-              <label className="form-label">{t('workspace.cart_lineDescription')}</label>
-              <Input
-                size="sm"
-                className="w-full"
-                value={freeFormDesc}
-                onChange={(e) => setFreeFormDesc(e.target.value)}
-              />
-            </div>
+            {/* RETAIL_EXTRA is named on the bill by the DB (mig 1845) — typed text
+                would be dropped, so there is nothing to type. */}
+            {freeForm?.chargeType !== 'RETAIL_EXTRA' && (
+              <div className="flex flex-col">
+                <label className="form-label">{t('workspace.cart_lineDescription')}</label>
+                <Input
+                  size="sm"
+                  className="w-full"
+                  value={freeFormDesc}
+                  onChange={(e) => setFreeFormDesc(e.target.value)}
+                />
+              </div>
+            )}
             <div className="flex flex-col">
               <label className="form-label">{t('contract.amount')}</label>
               <MaskedInput

@@ -33,6 +33,8 @@ import { SubTabPause } from './mdm/SubTabPause';
 import { MdmDangerZone } from './mdm/MdmDangerZone';
 import { SubTabLifeEnd } from './mdm/SubTabLifeEnd';
 import { useMdmLifeEnd } from './mdm/useMdmLifeEnd';
+import { useAuth } from '../../contexts/AuthContext';
+import { canOpenWallpaperPage } from '../settings/settingsNavItems';
 import { useMyPermissions } from '../../hooks/useMyPermissions';
 import { DeviceLocationButton } from '../../components/deviceLocation/DeviceLocationDialog';
 import type { AssetMdmStatus } from './mdm/mdmApi';
@@ -87,6 +89,9 @@ export function AssetMdmTab({ assetId, onRefresh, onAddSerial }: {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const goToWallpaperSettings = () => navigate('/admin/settings/branch-wallpaper');
+  // The link to the pictures page only for those who may open it (WO 528 §2.3/§5).
+  const { can, isDealPartner } = useAuth();
+  const canOpenWallpaper = canOpenWallpaperPage(can, isDealPartner);
   const { data: status, isLoading, isFetching, refetch } = useMdmStatus(assetId);
 
   // Manual refresh (§0.25 — every tab must offer one). Refetch the shared status
@@ -230,7 +235,7 @@ export function AssetMdmTab({ assetId, onRefresh, onAddSerial }: {
             onReliefChanged={() => { refetchRelief(); refetch(); }}
             onAck={() => refetch()}
             onNotEnrolled={goToEnroll}
-            onGoToWallpaperSettings={goToWallpaperSettings}
+            onGoToWallpaperSettings={canOpenWallpaper ? goToWallpaperSettings : undefined}
           />
         )}
 
@@ -239,7 +244,7 @@ export function AssetMdmTab({ assetId, onRefresh, onAddSerial }: {
             status={status}
             onAck={() => refetch()}
             onNotEnrolled={goToEnroll}
-            onGoToWallpaperSettings={goToWallpaperSettings}
+            onGoToWallpaperSettings={canOpenWallpaper ? goToWallpaperSettings : undefined}
           />
         )}
 

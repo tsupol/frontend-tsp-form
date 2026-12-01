@@ -10,7 +10,7 @@ import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 import { Button, Modal } from 'tsp-form';
 import { Image as ImageIcon, ImageOff, ArrowRight, Send } from 'lucide-react';
-import { setWallpaperFromLibrary, fetchBranchWallpapers, type AssetMdmStatus } from './mdmApi';
+import { setWallpaperFromLibrary, fetchUsableDunningWallpapers, type AssetMdmStatus } from './mdmApi';
 import { useMdmCommand } from './useMdmCommand';
 import { MDM_NO_CACHE } from './useMdmStatus';
 import { MdmErrorAlert, CommandAckNote } from './MdmSharedBits';
@@ -32,8 +32,10 @@ export function SubTabWallpaper({
   const cmd = useMdmCommand({ onAck, onNotEnrolled });
 
   const { data: wallpapers = [], isLoading } = useQuery({
-    queryKey: ['branch-mdm-wallpapers', status.branch_id],
-    queryFn: () => fetchBranchWallpapers(status.branch_id),
+    queryKey: ['mdm-usable-wallpapers', status.branch_id],
+    // The pictures this device's branch may use: its own, or its fund's set
+    // (v_branch_mdm_wallpaper_usable, WO 528 §5) — dunning only.
+    queryFn: () => fetchUsableDunningWallpapers(status.branch_id),
     ...MDM_NO_CACHE,
   });
 

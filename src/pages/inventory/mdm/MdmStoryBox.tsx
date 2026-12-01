@@ -26,7 +26,7 @@ import { useTranslation } from 'react-i18next';
 import { Badge, PopOver, Tooltip } from 'tsp-form';
 import {
   ShieldOff, PauseCircle, Loader2, ShieldAlert, WifiOff, CheckCircle2,
-  Image as ImageIcon, Lock, AlertTriangle, Clock, LogIn,
+  Image as ImageIcon, Lock, AlertTriangle, Clock, LogIn, LocateFixed,
 } from 'lucide-react';
 import type { AssetMdmStory, MdmStoryStatusCode } from './mdmApi';
 
@@ -48,6 +48,9 @@ const STATUS: Record<MdmStoryStatusCode, { icon: typeof ShieldAlert; tone: Tone;
   // did nothing wrong — informational blue, never the dunning red/orange.
   WAITING_LOGIN: { icon: LogIn,     tone: 'info' },
   NOT_IN_MDM: { icon: ShieldOff,    tone: 'neutral' },
+  // The phone sits in Lost Mode (nnf-mdm 531) — the customer can't use it at all,
+  // stuck or not. Same box and chat-header chip; the words stay status_th.
+  LOST_MODE:  { icon: LocateFixed,  tone: 'danger' },
 };
 
 // tsp-form .alert has no neutral variant — info is the closest muted tone.

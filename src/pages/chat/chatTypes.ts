@@ -95,6 +95,24 @@ export interface ChatInboxRow {
   overdue_amount?: number | null;
   last_payment_date?: string | null;
   appointment_date?: string | null;
+  /** An ACTIVE appointment exists (appointment_date is its day) — the chat's
+   *  appointment button label. Stays true after the customer pays; never read
+   *  "is it due" from it — that is promise_state. */
+  has_appointment?: boolean | null;
+  appointment_note?: string | null;
+
+  // Promise on the row (mig 1853, UI 66 §5b). The DB decides the state and the
+  // day counts; the screen only words them. null state = nothing to show (also
+  // when the due installment is already paid). Never recomputed from dates.
+  promise_state?: 'UPCOMING' | 'TODAY' | 'PAST' | null;
+  promise_date?: string | null;
+  /** UPCOMING ≥ 1 · TODAY 0 · PAST null. Can run to hundreds — never cut. */
+  promise_days_left?: number | null;
+  /** PAST ≥ 1 · otherwise null. */
+  promise_days_past?: number | null;
+  promise_note?: string | null;
+  /** A slip awaiting review covers what is owed → "มีสลิปรอตรวจ" beside the promise. */
+  promise_slip_waiting?: boolean | null;
 
   /** true = an installment is past due and not fully paid → the row shows
    *  "ค้าง N งวด · D วัน · ฿X" (owner 11-15, UI 66 §5b). null = not collecting.

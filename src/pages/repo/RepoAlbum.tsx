@@ -21,7 +21,7 @@ import { translateApiError } from '../../lib/apiErrors';
 import { toStoragePath, normalizeKey } from '../../lib/mediaPath';
 import { privateMediaUrl } from '../../lib/upload';
 import {
-  beMediaUpload, beMediaDelete, CONTRACT_REPO_EVIDENCE_TYPE, CONTRACT_REPO_EVIDENCE_RESIZE,
+  beMediaUpload, CONTRACT_REPO_EVIDENCE_TYPE, CONTRACT_REPO_EVIDENCE_RESIZE,
 } from '../../lib/beMedia';
 import { MultiImageUploader, type MultiImageItem } from '../../components/MultiImageUploader';
 import { MediaLightboxKeyGallery } from '../../components/MediaLightbox';
@@ -83,37 +83,32 @@ export function RepoAlbum({ contractId, contractCode, canEdit }: {
         const idx = `${Date.now()}${Math.random().toString(36).slice(2, 5)}`;
         const variants = await resizeToVariants(file, CONTRACT_REPO_EVIDENCE_RESIZE);
         const keys: Record<string, string> = {};
-        try {
-          for (const size of ['sm', 'lg'] as const) {
-            const f = variants[size]?.file;
-            if (!f) continue;
-            const r = await beMediaUpload({
-              type: CONTRACT_REPO_EVIDENCE_TYPE, file: f, size, params: { contract_id: contractId, idx },
-            });
-            keys[size] = r.key;
-          }
-          const primary = keys.lg ?? keys.sm;
-          if (!primary) throw new Error('Upload returned no key');
-          await apiClient.rpc('fn_media_attach', {
-            p_holding_id: user.holding_id,
-            p_storage_path: toStoragePath(primary),
-            p_variants_json: Object.fromEntries(Object.entries(keys).map(([k, v]) => [k, toStoragePath(v)])),
-            p_media_type: 'IMAGE',
-            p_access_level: 'CONFIDENTIAL',
-            p_mime_type: variants.lg?.file.type ?? file.type,
-            p_file_size_bytes: variants.lg?.file.size ?? file.size,
-            p_original_filename: file.name || null,
-            p_entity_type: 'CONTRACT',
-            p_entity_id: contractId,
-            p_usage_type: 'REPO_ATTACHMENT',
-            p_sort_order: sort++,
-            p_caption: null,
+        // A failed attach leaves the uploaded file unused; nothing deletes it (DELETE /media retired 2026-12-01, 410).
+        for (const size of ['sm', 'lg'] as const) {
+          const f = variants[size]?.file;
+          if (!f) continue;
+          const r = await beMediaUpload({
+            type: CONTRACT_REPO_EVIDENCE_TYPE, file: f, size, params: { contract_id: contractId, idx },
           });
-        } catch (err) {
-          // Don't leave this file's objects behind when the attach failed.
-          if (Object.keys(keys).length) beMediaDelete(Object.values(keys)).catch(() => {});
-          throw err;
+          keys[size] = r.key;
         }
+        const primary = keys.lg ?? keys.sm;
+        if (!primary) throw new Error('Upload returned no key');
+        await apiClient.rpc('fn_media_attach', {
+          p_holding_id: user.holding_id,
+          p_storage_path: toStoragePath(primary),
+          p_variants_json: Object.fromEntries(Object.entries(keys).map(([k, v]) => [k, toStoragePath(v)])),
+          p_media_type: 'IMAGE',
+          p_access_level: 'CONFIDENTIAL',
+          p_mime_type: variants.lg?.file.type ?? file.type,
+          p_file_size_bytes: variants.lg?.file.size ?? file.size,
+          p_original_filename: file.name || null,
+          p_entity_type: 'CONTRACT',
+          p_entity_id: contractId,
+          p_usage_type: 'REPO_ATTACHMENT',
+          p_sort_order: sort++,
+          p_caption: null,
+        });
       }
     } catch (err) {
       setError(errText(err, t));

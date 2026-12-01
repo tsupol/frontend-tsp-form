@@ -12,7 +12,7 @@ import {
 import { ChatThreadPanel } from '../pages/chat/ChatThreadPanel';
 import { ChatDockList } from './ChatDockList';
 import { MediaLightbox } from './MediaLightbox';
-import { ForbearanceHistoryButton } from './ForbearanceHistory';
+import { ChatAppointmentButton } from '../pages/chat/ChatAppointment';
 import type { ChatInboxRow } from '../pages/chat/chatTypes';
 
 /** Pointer travel (px) past which a press counts as a drag, not a click. A few
@@ -206,11 +206,12 @@ export function ChatDock() {
                 )}
               </div>
               {!listView && contractId !== null && (
-                // UI 173 — the chat window carries the history too; fetched only on press.
-                // Its window is a React child of this drag handle (portals still bubble),
-                // so pointer-downs stop here and never start a drag.
+                // The appointment button (history inside it, UI 173); nothing is
+                // fetched until pressed. Its windows are React children of this drag
+                // handle (portals still bubble), so pointer-downs stop here and never
+                // start a drag.
                 <span className="shrink-0 inline-flex" onPointerDown={(e) => e.stopPropagation()}>
-                  <ForbearanceHistoryButton contractId={contractId} iconOnly />
+                  <ChatAppointmentButton contractId={contractId} row={inboxRow} iconOnly />
                 </span>
               )}
               {!listView && contractId !== null && (

@@ -25,11 +25,13 @@ export interface ServiceFeeByTypeSheetProps {
   title: string;
   subtitle: string;
   rows: ServiceTypeSheetRow[];
+  /** The page's label — a single company's own name for the type (iCloud, …). */
+  typeLabel?: (svc: string) => string;
 }
 
-export function ServiceFeeByTypeSheet({ title, subtitle, rows }: ServiceFeeByTypeSheetProps) {
+export function ServiceFeeByTypeSheet({ title, subtitle, rows, typeLabel: typeLabelProp }: ServiceFeeByTypeSheetProps) {
   const { t } = useTranslation();
-  const typeLabel = (svc: string) => t(`serviceFee.svcType.${svc}`, { defaultValue: svc });
+  const typeLabel = typeLabelProp ?? ((svc: string) => t(`serviceFee.svcType.${svc}`, { defaultValue: svc }));
 
   const totals = rows.reduce(
     (acc, r) => {

@@ -14,7 +14,6 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useMediaUrl } from '../../hooks/useMediaUrl';
 import {
   beMediaUploadFromImage,
-  beMediaDelete,
   ASSET_EVIDENCE_TYPE,
   ASSET_EVIDENCE_RESIZE,
 } from '../../lib/beMedia';
@@ -688,18 +687,13 @@ function AddEvidenceModal({ open, onClose, assetId, slot, onChanged, onAdded }: 
     try {
       for (const item of staged) {
         const up = await uploadEvidenceFile(assetId, slot.slot, item.file);
-        try {
-          await apiClient.rpc('fn_asset_evidence_attach', {
-            p_asset_id: assetId,
-            p_slot: slot.slot,
-            p_storage_keys: up.sm ? { lg: up.lg, sm: up.sm } : { lg: up.lg },
-            p_caption: null,
-          });
-        } catch (err) {
-          // Don't leave this photo's objects behind when the attach failed.
-          beMediaDelete(up.sm ? [up.lg, up.sm] : [up.lg]).catch(() => {});
-          throw err;
-        }
+        // A failed attach leaves the uploaded file unused; nothing deletes it (DELETE /media retired 2026-12-01, 410).
+        await apiClient.rpc('fn_asset_evidence_attach', {
+          p_asset_id: assetId,
+          p_slot: slot.slot,
+          p_storage_keys: up.sm ? { lg: up.lg, sm: up.sm } : { lg: up.lg },
+          p_caption: null,
+        });
         done++;
         setProgress(done);
         setAddedCount(c => c + 1);

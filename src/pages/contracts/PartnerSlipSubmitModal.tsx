@@ -12,7 +12,6 @@ import { mimeFromKey } from '../../lib/upload';
 import { toStoragePath } from '../../lib/mediaPath';
 import {
   beMediaUploadFromImage,
-  beMediaDelete,
   CONTRACT_PAYMENT_SLIP_TYPE,
   CONTRACT_PAYMENT_SLIP_SIZES,
   CONTRACT_PAYMENT_SLIP_RESIZE,
@@ -197,13 +196,9 @@ export function PartnerSlipSubmitModal({ open, contract, onClose }: {
   const isDirty = view === 'form' && (!!slipKey || amount !== '' || note.trim() !== '');
   const canSubmit = !!slipKey && parsedAmount > 0 && !uploading && !submitting;
 
-  // An uploaded image nobody attached is an orphan in R2 — delete it on the way out.
-  const dropUnattachedUpload = () => {
-    if (slipKey && attachedMediaId.current == null) beMediaDelete([slipKey]).catch(() => {});
-  };
-
+  // An uploaded image nobody attached stays unused in storage; clients can't
+  // delete stored files (DELETE /media retired 2026-12-01, 410).
   const forceClose = () => {
-    if (view === 'form') dropUnattachedUpload();
     onClose();
   };
   const handleClose = () => {
@@ -214,7 +209,6 @@ export function PartnerSlipSubmitModal({ open, contract, onClose }: {
 
   const handleUpload = async (images: UploadedImage[]) => {
     if (images.length === 0) return;
-    dropUnattachedUpload();
     if (slipPreviewUrl) URL.revokeObjectURL(slipPreviewUrl);
     attachedMediaId.current = null;
     setUploading(true);
@@ -245,7 +239,6 @@ export function PartnerSlipSubmitModal({ open, contract, onClose }: {
   };
 
   const handleRemove = () => {
-    dropUnattachedUpload();
     if (slipPreviewUrl) URL.revokeObjectURL(slipPreviewUrl);
     attachedMediaId.current = null;
     setSlipKey(null);

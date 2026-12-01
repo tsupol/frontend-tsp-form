@@ -12,7 +12,6 @@ import { useMediaUrl } from '../../../hooks/useMediaUrl';
 import { mimeFromKey } from '../../../lib/upload';
 import {
   beMediaUpload,
-  beMediaDelete,
   REPAIR_CONDITION_TYPE,
   REPAIR_CONDITION_RESIZE,
   REPAIR_CONDITION_MAX,
@@ -71,14 +70,6 @@ function pickThumbKey(m: RepairEntityMedia): string | null {
   const v = m.variants_json ?? {};
   return v.md || v.lg || v.sm || v.original || m.storage_path || null;
 }
-function collectMediaKeys(m: RepairEntityMedia): string[] {
-  const keys: string[] = [];
-  if (m.storage_path) keys.push(m.storage_path);
-  for (const v of Object.values(m.variants_json ?? {})) {
-    if (typeof v === 'string' && v) keys.push(v);
-  }
-  return keys;
-}
 
 /**
  * Self-contained repair condition-photo album. Owns its own add/QR modal state.
@@ -125,11 +116,8 @@ export function RepairConditionPhotos({
 
   const remove = useMutation({
     mutationFn: async (m: RepairEntityMedia) => {
+      // Hides the photo; the file stays (DELETE /media retired 2026-12-01, 410).
       await apiClient.rpc('fn_media_detach', { p_entity_media_id: m.entity_media_id });
-      const keys = collectMediaKeys(m);
-      if (keys.length > 0) {
-        beMediaDelete(keys).catch((err) => console.warn('R2 cleanup failed for', keys, err));
-      }
     },
     onSuccess: () => { setError(''); setConfirmRemove(null); refresh(); },
     onError: (err) => setError(translateErr(err, t)),
@@ -324,26 +312,22 @@ export function RepairAddPhotoModal({
         params: { repair_order_id: repairOrderId, idx: Date.now() },
       });
 
-      try {
-        await apiClient.rpc('fn_media_attach', {
-          p_holding_id: user.holding_id,
-          p_storage_path: toStoragePath(uploaded.key),
-          p_variants_json: null,
-          p_media_type: 'IMAGE',
-          p_access_level: 'RESTRICTED',
-          p_mime_type: mimeFromKey(uploaded.key),
-          p_file_size_bytes: null,
-          p_original_filename: null,
-          p_entity_type: ENTITY_TYPE,
-          p_entity_id: repairOrderId,
-          p_usage_type: USAGE_TYPE,
-          p_sort_order: sortOrder,
-          p_caption: null,
-        });
-      } catch (err) {
-        beMediaDelete([uploaded.key]).catch((cleanupErr) => console.warn('R2 orphan cleanup failed', cleanupErr));
-        throw err;
-      }
+      // A failed attach leaves the uploaded file unused; nothing deletes it (DELETE /media retired 2026-12-01, 410).
+      await apiClient.rpc('fn_media_attach', {
+        p_holding_id: user.holding_id,
+        p_storage_path: toStoragePath(uploaded.key),
+        p_variants_json: null,
+        p_media_type: 'IMAGE',
+        p_access_level: 'RESTRICTED',
+        p_mime_type: mimeFromKey(uploaded.key),
+        p_file_size_bytes: null,
+        p_original_filename: null,
+        p_entity_type: ENTITY_TYPE,
+        p_entity_id: repairOrderId,
+        p_usage_type: USAGE_TYPE,
+        p_sort_order: sortOrder,
+        p_caption: null,
+      });
     },
     onSuccess: () => onAdded(),
     onError: (err) => setError(translateErr(err, t)),

@@ -25,6 +25,8 @@ const PAGE_SIZE = 10;
 // The 5 money-contact event types (i18n key = event_type). Others won't appear.
 type EventType =
   | 'payment_due_soon_customer'
+  // mig 1854: the due-day reminder has its own type (was the -2 type before).
+  | 'payment_due_today_customer'
   | 'payment_overdue_customer'
   | 'promise_today'
   | 'promise_tomorrow_customer'

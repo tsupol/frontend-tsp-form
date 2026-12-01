@@ -12,8 +12,13 @@ export interface SettingsNavItem {
   icon: LucideIcon;
 }
 
+/** Who gets the on-device pictures page (menu, route and the device-page link). */
+export function canOpenWallpaperPage(can: (p: string) => boolean, isDealPartner: boolean): boolean {
+  return !isDealPartner && can('MDM.WALLPAPER');
+}
+
 export function useSettingsNavItems(): SettingsNavItem[] {
-  const { user, can } = useAuth();
+  const { user, can, isDealPartner } = useAuth();
   const role = user?.role_code ?? '';
   const canManageOrg = ['HOLDING_ADMIN', 'SYSTEM_DEV'].includes(role);
   // Slip auto-reply config is a COMPANY_ADMIN feature (RPC resolves company from
@@ -29,7 +34,9 @@ export function useSettingsNavItems(): SettingsNavItem[] {
       { path: '/admin/settings/linked-accounts', labelKey: 'nav.linkedAccounts', icon: Users },
     ] : []),
     { path: '/admin/settings/my-assets', labelKey: 'nav.myAssets', icon: Smartphone },
-    ...(can('MDM.WALLPAPER') ? [
+    // Partner shops hold MDM.WALLPAPER but their DB role can't read this page's
+    // views or call its RPCs (WO 528 §2.3) — hide it from them.
+    ...(canOpenWallpaperPage(can, isDealPartner) ? [
       { path: '/admin/settings/branch-wallpaper', labelKey: 'branchWallpaper.navLabel', icon: ImageIcon },
     ] : []),
     { path: '/admin/settings/appearance', labelKey: 'appearance.title', icon: Palette },

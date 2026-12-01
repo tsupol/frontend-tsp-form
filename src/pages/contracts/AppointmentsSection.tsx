@@ -154,13 +154,13 @@ export function AppointmentsSection({ contractId }: { contractId: number }) {
       <AppointmentCreateModal
         open={createOpen}
         onClose={() => setCreateOpen(false)}
-        onSuccess={() => { refresh(); setCreateOpen(false); }}
+        onSuccess={refresh}
         contractId={contractId}
       />
       <AppointmentCancelModal
         open={cancelOpen}
         onClose={() => { refresh(); setCancelOpen(false); }}
-        onSuccess={() => { refresh(); }}
+        onSuccess={refresh}
         contractId={contractId}
       />
     </div>

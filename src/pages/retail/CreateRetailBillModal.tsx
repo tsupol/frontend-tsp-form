@@ -6,7 +6,7 @@ import {
 } from 'tsp-form';
 import {
   Plus, Trash2, ShoppingCart, Truck, Percent, ChevronsRight,
-  AlertCircle, XCircle, Pencil,
+  AlertCircle, XCircle, Pencil, CirclePlus,
 } from 'lucide-react';
 import { apiClient, ApiError } from '../../lib/api';
 import { useAuth } from '../../contexts/AuthContext';
@@ -21,7 +21,15 @@ import { translateApiError } from '../../lib/apiErrors';
  * Types — match fn_bill_retail_preview / fn_bill_retail_submit (doc 38 §0)
  * ─────────────────────────────────────────────────────────────────────────── */
 
-interface Branch { id: number; name: string }
+interface Branch { id: number; name: string; company_id: number }
+
+/** v_company_charge_types row — per-company name + whether the type is on (mig 1845). */
+interface CompanyChargeType {
+  charge_type: string;
+  name_th: string;
+  name_en: string;
+  is_available: boolean;
+}
 
 type PaymentMethod = 'CASH' | 'TRANSFER';
 
@@ -32,7 +40,9 @@ interface PaymentRow {
 }
 
 interface CartLine {
-  charge_type: 'RETAIL_SALE' | 'SHIPPING_FEE' | 'RETAIL_DISCOUNT';
+  /** RETAIL_EXTRA (mig 1845): a priced line with no product — the company's own
+      money, no stock. Its name on the bill comes from the DB, so it has no description. */
+  charge_type: 'RETAIL_SALE' | 'RETAIL_EXTRA' | 'SHIPPING_FEE' | 'RETAIL_DISCOUNT';
   /** Unit price for RETAIL_SALE (× qty for the line total); line amount otherwise. */
   amount: number;
   qty?: number;
@@ -139,6 +149,7 @@ export function CreateRetailBillModal({ open, onClose, onSuccess }: CreateRetail
 
   const [productPickerOpen, setProductPickerOpen] = useState(false);
   const [shippingOpen, setShippingOpen] = useState(false);
+  const [extraOpen, setExtraOpen] = useState(false);
   const [discountForLineIdx, setDiscountForLineIdx] = useState<number | null>(null);
   const [priceEditIdx, setPriceEditIdx] = useState<number | null>(null);
 
@@ -152,6 +163,7 @@ export function CreateRetailBillModal({ open, onClose, onSuccess }: CreateRetail
       setSubmitError('');
       setProductPickerOpen(false);
       setShippingOpen(false);
+      setExtraOpen(false);
       setDiscountForLineIdx(null);
       setPriceEditIdx(null);
       setConfirmClose(false);
@@ -181,10 +193,45 @@ export function CreateRetailBillModal({ open, onClose, onSuccess }: CreateRetail
     }
   }, [open, branches, branchId, ownBranchId]);
 
-  // `catalog_price` and `target_line_index` are this screen's own bookkeeping
-  // (strike-through original price / which line a discount targets). Neither is
-  // part of the line-item contract, so strip them rather than posting unknown
-  // fields the server has to ignore.
+  // The selected branch's company drives which charge types exist and what they
+  // are called (v_company_charge_types, mig 1845). Read by company id rather than
+  // the token's company, so a holding user picking a branch gets that company's.
+  const companyId = branches.find(b => b.id === branchId)?.company_id ?? null;
+  const { data: chargeTypes = [] } = useQuery({
+    queryKey: ['company-charge-types', companyId, 'RETAIL'],
+    queryFn: () => apiClient.get<CompanyChargeType[]>(
+      `/v_company_charge_types?company_id=eq.${companyId}&bill_purpose=eq.RETAIL&order=sort_order`,
+    ),
+    enabled: companyId != null,
+  });
+  // Company accepts discounts tied to one line only (mig 1847). Such a company
+  // rejects any discount on fn_bill_retail_submit, so a discount always goes the
+  // approval path there.
+  const { data: discountLineOnly = false } = useQuery({
+    queryKey: ['company-retail-discount-line-only', companyId],
+    queryFn: async () => {
+      const rows = await apiClient.get<{ retail_discount_line_only: boolean }[]>(
+        `/v_company_config?company_id=eq.${companyId}&select=retail_discount_line_only`,
+      );
+      return rows[0]?.retail_discount_line_only ?? false;
+    },
+    enabled: companyId != null,
+  });
+  const extraType = chargeTypes.find(c => c.charge_type === 'RETAIL_EXTRA' && c.is_available) ?? null;
+  const chargeLabel = useCallback((code: string) => {
+    const row = chargeTypes.find(c => c.charge_type === code);
+    if (!row) return code;
+    return (i18n.language.startsWith('th') ? row.name_th || row.name_en : row.name_en || row.name_th) || code;
+  }, [chargeTypes, i18n.language]);
+
+  // `catalog_price` is this screen's own bookkeeping (strike-through original
+  // price) — not part of the line-item contract, so it is stripped. The preview
+  // gets `target_line_index` (mig 1847 ties a discount to its line with it); the
+  // submit path doesn't need it — the approval path links discounts by line id.
+  const toPreviewLineItems = useCallback(
+    (rows: CartLine[]) => rows.map(({ catalog_price: _c, ...line }) => line),
+    [],
+  );
   const toLineItems = useCallback(
     (rows: CartLine[]) => rows.map(({ catalog_price: _c, target_line_index: _t, ...line }) => line),
     [],
@@ -197,14 +244,14 @@ export function CreateRetailBillModal({ open, onClose, onSuccess }: CreateRetail
   const previewParams = useMemo(() => ({
     p_branch_id: branchId,
     p_customer_id: null,
-    p_line_items: toLineItems(lines),
+    p_line_items: toPreviewLineItems(lines),
     p_payment_method: 'CASH' as PaymentMethod,
     p_payment_amount: lines.reduce((s, l) => {
       const sign = l.charge_type === 'RETAIL_DISCOUNT' ? -1 : 1;
       return s + sign * l.amount * (l.qty ?? 1);
     }, 0),
     p_bank_account_id: null,
-  }), [branchId, lines, toLineItems]);
+  }), [branchId, lines, toPreviewLineItems]);
 
   // Returns the fresh preview so a PREVIEW_STALE retry can chain straight off
   // it instead of racing the `preview` state update.
@@ -241,6 +288,12 @@ export function CreateRetailBillModal({ open, onClose, onSuccess }: CreateRetail
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, branchId, lines]);
 
+  // A line-only-discount company refuses every discount on fn_bill_retail_submit
+  // (it can't tie the discount to its line), so a cart with a discount there
+  // takes the approval path even if the preview ever stops asking for approval.
+  const needsApproval = !!preview?.approvals?.any_required
+    || (discountLineOnly && lines.some(l => l.charge_type === 'RETAIL_DISCOUNT'));
+
   /**
    * Submission strategy:
    *  - No discount needing approval → ONE atomic call, fn_bill_retail_submit
@@ -265,7 +318,7 @@ export function CreateRetailBillModal({ open, onClose, onSuccess }: CreateRetail
       billId: number;
       paymentBreakdown: Array<{ method: string; amount: number }>;
     }> => {
-      if (!preview?.approvals?.any_required) {
+      if (!needsApproval) {
         // Amounts must sum to the bill total exactly — the server records no
         // change (DELIVERY §2), so we send only what enters the drawer and the
         // cashier hands back the difference at the counter.
@@ -397,6 +450,7 @@ export function CreateRetailBillModal({ open, onClose, onSuccess }: CreateRetail
           p_bill_id: billId,
           p_line_type: 'DISCOUNT',
           p_charge_type: 'RETAIL_DISCOUNT',
+          // Never empty: the discount box requires a reason (see DiscountModal).
           p_description: line.description ?? null,
           p_amount: line.amount,
           p_quantity: 1,
@@ -481,6 +535,12 @@ export function CreateRetailBillModal({ open, onClose, onSuccess }: CreateRetail
     setShippingOpen(false);
   };
 
+  // qty is always 1 and no product/description — the bill names the line itself.
+  const addExtra = (amount: number) => {
+    setLines(prev => [...prev, { charge_type: 'RETAIL_EXTRA', amount, qty: 1 }]);
+    setExtraOpen(false);
+  };
+
   const addDiscount = (targetIdx: number, amount: number, reason: string) => {
     setLines(prev => [...prev, {
       charge_type: 'RETAIL_DISCOUNT',
@@ -537,7 +597,6 @@ export function CreateRetailBillModal({ open, onClose, onSuccess }: CreateRetail
   const removePaymentRow = (idx: number) =>
     setPayments(prev => prev.filter((_, i) => i !== idx));
 
-  const needsApproval = !!preview?.approvals?.any_required;
 
   // Guards and blockers ship both languages (mig 1057) — read the one the user
   // is looking at, fall back to the other, then to the bare code.
@@ -601,14 +660,18 @@ export function CreateRetailBillModal({ open, onClose, onSuccess }: CreateRetail
     setConfirmClose(true);
   };
 
-  const saleLines = lines
+  // Lines a discount may target: products and the Extra line (the DB accepts a
+  // discount on either; shipping has never been discountable here).
+  const discountTargets = lines
     .map((l, i) => ({ ...l, idx: i }))
-    .filter(l => l.charge_type === 'RETAIL_SALE');
+    .filter(l => l.charge_type === 'RETAIL_SALE' || l.charge_type === 'RETAIL_EXTRA');
 
-  // Display order: products first, then SHIPPING_FEE, then RETAIL_DISCOUNT.
+  // Display order: products, Extra, shipping, then discounts.
   // Original idx is preserved so removeLine / preview lookups still match.
-  const displayOrder = (ct: CartLine['charge_type']) =>
-    ct === 'RETAIL_SALE' ? 0 : ct === 'SHIPPING_FEE' ? 1 : 2;
+  const DISPLAY_ORDER: Record<CartLine['charge_type'], number> = {
+    RETAIL_SALE: 0, RETAIL_EXTRA: 1, SHIPPING_FEE: 2, RETAIL_DISCOUNT: 3,
+  };
+  const displayOrder = (ct: CartLine['charge_type']) => DISPLAY_ORDER[ct];
   const sortedLines = lines
     .map((line, idx) => ({ line, idx }))
     .sort((a, b) => displayOrder(a.line.charge_type) - displayOrder(b.line.charge_type));
@@ -692,11 +755,11 @@ export function CreateRetailBillModal({ open, onClose, onSuccess }: CreateRetail
                       }`}
                     >
                       <Badge size="sm" color={isDiscount ? 'warning' : line.charge_type === 'SHIPPING_FEE' ? 'info' : 'default'}>
-                        {line.charge_type}
+                        {chargeLabel(line.charge_type)}
                       </Badge>
                       <div className="flex-1 min-w-0">
                         <div className="text-sm font-medium truncate">
-                          {line.description || previewLine?.description || line.charge_type}
+                          {line.description || previewLine?.description || chargeLabel(line.charge_type)}
                         </div>
                         {previewLine?.capability.requires_approval && (
                           <div className="text-xs text-warning-fg flex items-center gap-1 mt-0.5">
@@ -762,8 +825,8 @@ export function CreateRetailBillModal({ open, onClose, onSuccess }: CreateRetail
               variant="outline"
               size="sm"
               startIcon={<Percent size={14} />}
-              onClick={() => setDiscountForLineIdx(saleLines[0]?.idx ?? -1)}
-              disabled={saleLines.length === 0}
+              onClick={() => setDiscountForLineIdx(discountTargets[0]?.idx ?? -1)}
+              disabled={discountTargets.length === 0}
             >
               {t('retail.create.addDiscount')}
             </Button>
@@ -775,6 +838,17 @@ export function CreateRetailBillModal({ open, onClose, onSuccess }: CreateRetail
             >
               {t('retail.create.addShipping')}
             </Button>
+            {/* Shown only when the company has the Extra type on (the view says so). */}
+            {extraType && (
+              <Button
+                variant="outline"
+                size="sm"
+                startIcon={<CirclePlus size={14} />}
+                onClick={() => setExtraOpen(true)}
+              >
+                {chargeLabel('RETAIL_EXTRA')}
+              </Button>
+            )}
           </div>
 
           {/* Server-side stops — guards + blockers, shown before the click so the
@@ -915,9 +989,22 @@ export function CreateRetailBillModal({ open, onClose, onSuccess }: CreateRetail
         onClose={() => setShippingOpen(false)}
         onSave={addShipping}
       />
+      <ShippingModal
+        open={extraOpen}
+        title={chargeLabel('RETAIL_EXTRA')}
+        withDescription={false}
+        hint={t('retail.create.extraHint')}
+        onClose={() => setExtraOpen(false)}
+        onSave={(amount) => addExtra(amount)}
+      />
       <DiscountModal
         open={discountForLineIdx !== null && discountForLineIdx >= 0}
-        saleLines={saleLines.map(l => ({ idx: l.idx, label: l.description ?? '', amount: l.amount * (l.qty ?? 1) }))}
+        saleLines={discountTargets.map(l => ({
+          idx: l.idx,
+          label: l.description || chargeLabel(l.charge_type),
+          amount: l.amount * (l.qty ?? 1),
+        }))}
+        lineOnlyNote={discountLineOnly}
         initialTargetIdx={discountForLineIdx ?? -1}
         onClose={() => setDiscountForLineIdx(null)}
         onSave={addDiscount}
@@ -955,8 +1042,14 @@ export function CreateRetailBillModal({ open, onClose, onSuccess }: CreateRetail
  * Shipping modal
  * ─────────────────────────────────────────────────────────────────────────── */
 
-function ShippingModal({ open, onClose, onSave }: {
+// Also the Extra box (RETAIL_EXTRA): same price box, no description — the DB
+// names that line on the bill itself.
+function ShippingModal({ open, title, withDescription = true, hint, onClose, onSave }: {
   open: boolean;
+  title?: string;
+  withDescription?: boolean;
+  /** One line under the amount saying what this charge is (the Extra box). */
+  hint?: string;
   onClose: () => void;
   onSave: (amount: number, description: string) => void;
 }) {
@@ -975,7 +1068,7 @@ function ShippingModal({ open, onClose, onSave }: {
     <Modal open={open} onClose={onClose} maxWidth="24rem" width="100%" ariaLabel="Add Shipping">
       <div className="flex flex-col overflow-hidden">
         <div className="modal-header">
-          <h2 className="modal-title">{t('retail.create.addShipping')}</h2>
+          <h2 className="modal-title">{title ?? t('retail.create.addShipping')}</h2>
           <button type="button" className="modal-close-btn" onClick={onClose} aria-label="Close">×</button>
         </div>
         <div className="modal-content form-grid">
@@ -991,8 +1084,9 @@ function ShippingModal({ open, onClose, onSave }: {
               className="w-full"
               autoFocus
             />
+            {hint && <div className="text-xs text-subtle mt-1">{hint}</div>}
           </div>
-          <div className="flex flex-col">
+          {withDescription && <div className="flex flex-col">
             <label className="form-label">{t('retail.create.descriptionLabel')}</label>
             <TextArea
               value={description}
@@ -1002,7 +1096,7 @@ function ShippingModal({ open, onClose, onSave }: {
               rows={3}
               className="w-full"
             />
-          </div>
+          </div>}
         </div>
         <div className="modal-footer">
           <Button onClick={onClose}>{t('common.cancel')}</Button>
@@ -1019,9 +1113,11 @@ function ShippingModal({ open, onClose, onSave }: {
  * Discount modal
  * ─────────────────────────────────────────────────────────────────────────── */
 
-function DiscountModal({ open, saleLines, initialTargetIdx, onClose, onSave }: {
+function DiscountModal({ open, saleLines, lineOnlyNote, initialTargetIdx, onClose, onSave }: {
   open: boolean;
   saleLines: { idx: number; label: string; amount: number }[];
+  /** The company takes discounts on one item at a time (mig 1847) — say so up front. */
+  lineOnlyNote: boolean;
   initialTargetIdx: number;
   onClose: () => void;
   onSave: (targetIdx: number, amount: number, reason: string) => void;
@@ -1041,7 +1137,11 @@ function DiscountModal({ open, saleLines, initialTargetIdx, onClose, onSave }: {
 
   const amountNum = parseFloat(amount) || 0;
   const targetLine = saleLines.find(l => l.idx === targetIdx);
-  const valid = amountNum > 0 && targetLine != null && amountNum <= targetLine.amount;
+  // Reason is required: every retail discount goes for approval, and both
+  // fn_bill_line_item_add (description NOT NULL) and _submit_approval ("ต้องระบุ
+  // เหตุผลที่ขอส่วนลด") refuse an empty one — after fn_bill_create has already
+  // made the bill, leaving a half-made OPEN bill behind (measured 2026-12-01).
+  const valid = amountNum > 0 && targetLine != null && amountNum <= targetLine.amount && reason.trim() !== '';
 
   return (
     <Modal open={open} onClose={onClose} maxWidth="24rem" width="100%" ariaLabel="Add Discount">
@@ -1064,6 +1164,9 @@ function DiscountModal({ open, saleLines, initialTargetIdx, onClose, onSave }: {
               showChevron
               searchable={false}
             />
+            {lineOnlyNote && (
+              <div className="text-xs text-subtle mt-1">{t('retail.create.discountLineOnlyNote')}</div>
+            )}
           </div>
           <div className="flex flex-col">
             <label className="form-label">{t('retail.create.amount')}</label>
@@ -1082,7 +1185,7 @@ function DiscountModal({ open, saleLines, initialTargetIdx, onClose, onSave }: {
             )}
           </div>
           <div className="flex flex-col">
-            <label className="form-label">{t('retail.create.discountReason')}</label>
+            <label className="form-label">{t('retail.create.discountReason')} <span className="text-danger-fg">*</span></label>
             <Input
               value={reason}
               onChange={(e) => setReason(e.target.value)}

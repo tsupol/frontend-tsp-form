@@ -290,7 +290,7 @@ export function fetchMdmStatus(assetId: number): Promise<AssetMdmStatus | null> 
 // branch list costs ~2ms; no need to lazy-load it per device.
 
 export type MdmStoryStatusCode =
-  | 'MDM_REMOVED' | 'NOT_IN_MDM' | 'PAUSED' | 'CHANGING' | 'SILENT'
+  | 'MDM_REMOVED' | 'NOT_IN_MDM' | 'LOST_MODE' | 'PAUSED' | 'CHANGING' | 'SILENT'
   | 'WAITING_LOGIN' | 'HARD' | 'MEDIUM' | 'WALLPAPER' | 'NORMAL';
 
 export interface AssetMdmStory {
@@ -312,7 +312,10 @@ export interface AssetMdmStory {
   /** Empty string = no reason to show; hide the line rather than print blank. */
   reason_th: string;
 
-  next_code: 'WILL_ESCALATE' | 'RELEASE_ON_PAYMENT' | 'HOLD_UNTIL' | 'RELEASE_ON_LOGIN' | 'RELIEF_ENDS' | 'NONE';
+  // nnf-mdm 531: LOST_MODE_RELEASE (how a Lost Mode lock ends) · NO_DUNNING_IMAGE
+  // (the branch has no dunning picture, so none is sent; next_date null).
+  next_code: 'WILL_ESCALATE' | 'RELEASE_ON_PAYMENT' | 'HOLD_UNTIL' | 'RELEASE_ON_LOGIN' | 'RELIEF_ENDS'
+    | 'LOST_MODE_RELEASE' | 'NO_DUNNING_IMAGE' | 'NONE';
   /** End of a running 24-hour relief (nnf-mdm mig 385); null = none. */
   relief_until?: string | null;
   next_date: string | null;
@@ -748,14 +751,15 @@ export interface BranchWallpaper {
   image_bytes: number | null;
 }
 
-export function fetchBranchWallpapers(branchId: number): Promise<BranchWallpaper[]> {
-  return apiClient.get<BranchWallpaper[]>(`/v_branch_mdm_wallpaper_config?branch_id=eq.${branchId}`);
-}
+// v_branch_mdm_wallpaper_config is retired (WO 528 §5): the page reads
+// v_mdm_wallpaper_slots / _library, the device cards v_branch_mdm_wallpaper_usable.
 
 // Branch wallpaper CRUD (§10). Base64 must be RAW (no data: prefix). p_where:
 // 1 lock / 2 home / 3 both. First image auto-becomes default; ≤3 per branch.
 export function createBranchWallpaper(p: {
   p_branch_id: number; p_label: string; p_image_b64: string; p_thumb_b64?: string | null; p_where?: number | null;
+  /** Always send it — the DB records DUNNING when it is missing (WO 528 §3.4). */
+  p_purpose: string;
 }): Promise<{ wallpaper_asset_id: number; branch_id: number; is_default: boolean }> {
   return apiClient.rpc('fn_branch_mdm_wallpaper_create', p);
 }
@@ -769,6 +773,105 @@ export function setBranchWallpaperDefault(wallpaperAssetId: number): Promise<{ w
 }
 export function retireBranchWallpaper(wallpaperAssetId: number, reason?: string): Promise<{ wallpaper_asset_id: number; retired: boolean; promoted_default_id: number | null }> {
   return apiClient.rpc('fn_branch_mdm_wallpaper_retire', { p_wallpaper_asset_id: wallpaperAssetId, p_reason: reason ?? null });
+}
+
+// ── On-device pictures (nnf-mdm 528/529, IMPLEMENT 2026-12-01 wallpaper_fund_promise_config_528)
+// The page is drawn from v_mdm_wallpaper_slots: one row per owner × picture type,
+// rows exist even with no picture. owner_level decides who owns a picture and
+// which RPC adds one: BRANCH (operating companies, per branch) · COMPANY (a fund,
+// one set for every shop) · HOLDING (the system's pictures, SYSTEM_DEV, replace only).
+// Never decide operating vs fund, or the buttons, from the role or company here.
+
+export type WallpaperOwnerLevel = 'BRANCH' | 'COMPANY' | 'HOLDING';
+
+export interface MdmWallpaperSlot {
+  owner_level: WallpaperOwnerLevel;
+  holding_id: number | null;
+  company_id: number | null;
+  company_name: string | null;
+  branch_id: number | null;
+  branch_name: string | null;
+  category: string;
+  category_sort: number;
+  purpose: string;
+  purpose_sort: number;
+  max_images: number;
+  used_images: number;
+  default_image_id: number | null;
+  can_manage: boolean;
+  /** May add now (rights and room left). Always false for HOLDING. */
+  can_add: boolean;
+  can_send_manually: boolean;
+  /** false = pictures can be uploaded ahead, but the system doesn't pick this type yet. */
+  engine_live: boolean;
+}
+
+export interface MdmWallpaperLibraryRow {
+  id: number;
+  owner_level: WallpaperOwnerLevel;
+  holding_id: number | null;
+  company_id: number | null;
+  branch_id: number | null;
+  category: string;
+  purpose: string;
+  label: string;
+  is_default: boolean;
+  where_default: number | null;
+  thumb_b64: string | null;
+  can_manage: boolean;
+  image_bytes: number | null;
+  created_at: string | null;
+  updated_at: string | null;
+}
+
+export function fetchWallpaperSlots(): Promise<MdmWallpaperSlot[]> {
+  return apiClient.get<MdmWallpaperSlot[]>(
+    '/v_mdm_wallpaper_slots?order=owner_level,company_name,branch_name,category_sort,purpose_sort',
+  );
+}
+
+/** One owner's pictures of one type. Filters exactly as WO 528 §3.3 per owner_level. */
+export function fetchWallpaperLibrary(slot: Pick<MdmWallpaperSlot, 'owner_level' | 'company_id' | 'branch_id' | 'purpose'>): Promise<MdmWallpaperLibraryRow[]> {
+  const owner = slot.owner_level === 'BRANCH' ? `&branch_id=eq.${slot.branch_id}`
+    : slot.owner_level === 'COMPANY' ? `&company_id=eq.${slot.company_id}`
+    : '';
+  return apiClient.get<MdmWallpaperLibraryRow[]>(
+    `/v_mdm_wallpaper_library?owner_level=eq.${slot.owner_level}${owner}&purpose=eq.${encodeURIComponent(slot.purpose)}&order=is_default.desc,id.desc`,
+  );
+}
+
+/** Dunning pictures a device's branch may use — its branch's own, or its fund's
+ *  set (owner_level COMPANY). branch_id here is the branch ASKED about, not the owner. */
+export function fetchUsableDunningWallpapers(branchId: number): Promise<(BranchWallpaper & { owner_level: WallpaperOwnerLevel })[]> {
+  return apiClient.get(`/v_branch_mdm_wallpaper_usable?branch_id=eq.${branchId}&purpose=eq.DUNNING&order=is_default.desc,label`);
+}
+
+/** A fund's picture (one set for every shop). */
+export function createCompanyWallpaper(p: {
+  p_company_id: number; p_label: string; p_image_b64: string; p_thumb_b64?: string | null; p_where?: number | null; p_purpose: string;
+}): Promise<{ wallpaper_asset_id: number; company_id: number; is_default: boolean }> {
+  return apiClient.rpc('fn_company_mdm_wallpaper_create', p);
+}
+
+export interface CompanyPromiseWallpaper {
+  company_id: number;
+  company_code: string | null;
+  company_name: string | null;
+  image_owner_level: 'BRANCH' | 'COMPANY';
+  enabled: boolean;
+  can_change: boolean;
+  engine_live: boolean;
+  updated_at: string | null;
+  updated_by: { user_id: number; username: string | null } | null;
+  shops: { branch_id: number; branch_name: string; has_image: boolean }[];
+  history: { enabled: boolean; changed_at: string; changed_by: { user_id: number; username: string | null } | null }[];
+}
+
+export function getCompanyPromiseWallpaper(companyId: number): Promise<CompanyPromiseWallpaper> {
+  return apiClient.rpc('fn_company_promise_wallpaper_get', { p_company_id: companyId });
+}
+export function setCompanyPromiseWallpaper(companyId: number, enabled: boolean): Promise<{ company_id: number; enabled: boolean; changed: boolean; engine_live: boolean }> {
+  return apiClient.rpc('fn_company_promise_wallpaper_set', { p_company_id: companyId, p_enabled: enabled });
 }
 
 // ── Sub-tab 4: wallpaper (single push, no lock; §6) ─────────────────────────

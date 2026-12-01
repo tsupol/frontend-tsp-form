@@ -7,6 +7,7 @@ import { fmtCurrency } from '../../lib/format';
 import { collectorColor, situationColor, situationText } from '../../lib/situation';
 import { contractStateLabel } from './chatStatus';
 import type { ChatInboxRow } from './chatTypes';
+import { promiseText } from './ChatAppointment';
 
 const baht = (n: number | null | undefined) => `${fmtCurrency(n ?? 0)} ฿`;
 
@@ -53,6 +54,13 @@ export function ChatSituationFlag({ row, t }: { row: ChatInboxRow; t: TFunction 
         <p className="text-xs text-subtle">{t(`situation.desc.${code ?? 'NONE'}`)}</p>
         <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
           <SituationFacts row={row} t={t} />
+          {/* The promise as the row words it, under every flag colour (mig 1853) —
+              not appointment_date, which outlives payment and drops a passed one. */}
+          {row.promise_date && promiseText(row, t) && (
+            <Fact label={t('situation.fact.appointment')}>
+              <DateTime value={row.promise_date} showTime={false} /> · {promiseText(row, t)}
+            </Fact>
+          )}
           {row.collector_name && (
             <Fact label={t('situation.fact.collector')}>
               <span className="inline-flex items-center gap-1" style={{ color: collectorColor(code) }}>
@@ -138,9 +146,6 @@ function SituationFacts({ row, t }: { row: ChatInboxRow; t: TFunction }) {
           </Fact>
           {row.next_due_date && (
             <Fact label={t('situation.fact.since')}><DateTime value={row.next_due_date} showTime={false} /></Fact>
-          )}
-          {row.appointment_date && (
-            <Fact label={t('situation.fact.appointment')}><DateTime value={row.appointment_date} showTime={false} /></Fact>
           )}
           {lastPaid}
         </>

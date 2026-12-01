@@ -102,6 +102,31 @@ export function ServiceFeeByTypeReportPage() {
     }),
   });
 
+  // One company in view → name each fee type the way that company does (SBY's
+  // SERVICE_CHARGE is "iCloud", mig 1845). Several companies → the shared label,
+  // since each calls it something else.
+  const selectedBranchCompany = branches.find((b) => String(b.id) === branchId)?.company_id;
+  const singleCompanyId = companyId
+    ? Number(companyId)
+    : (user?.company_id ?? selectedBranchCompany ?? null);
+  const { data: companyFeeTypes = [] } = useQuery({
+    queryKey: ['company-charge-types', singleCompanyId, 'CONTRACT_FEE'],
+    queryFn: () => apiClient.get<{ charge_type: string; name_th: string; name_en: string }[]>(
+      `/v_company_charge_types?company_id=eq.${singleCompanyId}&bill_purpose=eq.CONTRACT_FEE&order=sort_order`,
+    ),
+    enabled: singleCompanyId != null,
+  });
+  // Only SERVICE_CHARGE is named per company (work order 1845 §3.4). The view
+  // also carries long catalogue names for the other fee types, which would
+  // replace this report's short labels — so they keep theirs.
+  const typeLabel = useCallback((svc: string) => {
+    const row = singleCompanyId != null && svc === 'SERVICE_CHARGE'
+      ? companyFeeTypes.find((c) => c.charge_type === svc)
+      : undefined;
+    const name = row && (i18n.language.startsWith('th') ? row.name_th || row.name_en : row.name_en || row.name_th);
+    return name || t(`serviceFee.svcType.${svc}`, { defaultValue: svc });
+  }, [singleCompanyId, companyFeeTypes, i18n.language, t]);
+
   const totals = useMemo(() => rows.reduce(
     (acc, r) => {
       acc.fee_qty += r.fee_qty;
@@ -117,7 +142,7 @@ export function ServiceFeeByTypeReportPage() {
   // Bar length scales by fee_amount (฿) — the same unit the row's ฿ and % show.
   const barRows = useMemo<HBarRow[]>(() => rows.map((r) => ({
     key: r.svc_type,
-    label: t(`serviceFee.svcType.${r.svc_type}`, { defaultValue: r.svc_type }),
+    label: typeLabel(r.svc_type),
     value: Number(r.fee_amount) || 0,
     endLabel: (
       <span>
@@ -126,7 +151,7 @@ export function ServiceFeeByTypeReportPage() {
         <span className="text-subtler"> ({r.fee_pct}%)</span>
       </span>
     ),
-  })), [rows, t]);
+  })), [rows, t, typeLabel]);
 
   const hasData = rows.some((r) => r.fee_qty > 0 || r.refund_qty > 0);
 
@@ -142,7 +167,7 @@ export function ServiceFeeByTypeReportPage() {
   const handleExportCsv = useCallback(() => {
     if (rows.length === 0) return;
     const csvRows = rows.map((r) => ({
-      svc_type: t(`serviceFee.svcType.${r.svc_type}`, { defaultValue: r.svc_type }),
+      svc_type: typeLabel(r.svc_type),
       fee_qty: r.fee_qty,
       fee_amount: r.fee_amount,
       fee_pct: r.fee_pct,
@@ -162,7 +187,7 @@ export function ServiceFeeByTypeReportPage() {
       { key: 'net_qty', label: t('serviceFee.col.netQty') },
     ];
     downloadCsv(csvRows, columns, `service-fee-by-type_${fromDate}_${toDate}.csv`);
-  }, [rows, fromDate, toDate, t]);
+  }, [rows, fromDate, toDate, t, typeLabel]);
 
   const handlePrint = useCallback(() => {
     setPrintRows(rows.map((r) => ({
@@ -331,6 +356,7 @@ export function ServiceFeeByTypeReportPage() {
             title={t('serviceFeeByType.title')}
             subtitle={reportSubtitle}
             rows={printRows}
+            typeLabel={typeLabel}
           />
         </div>,
         document.body,

@@ -31,6 +31,17 @@ export function situationColor(code: string | null | undefined): string {
   return (code && SITUATION_COLOR[code]) || GREY;
 }
 
+/** The payment promise on a chat row / room header (mig 1853), in the flag's palette so
+ *  it reads with the flag and the "ค้าง …" line beside it: red once past, yellow on the
+ *  day, grey ahead of it — and orange whenever a slip waits for review (money was sent,
+ *  check it before chasing; still needs someone, so never grey). */
+export function promiseColor(state: string | null | undefined, slipWaiting: boolean | null | undefined): string {
+  if (slipWaiting) return SITUATION_COLOR.IN_GRACE;
+  if (state === 'PAST') return SITUATION_COLOR.OVERDUE;
+  if (state === 'TODAY') return SITUATION_COLOR.DUE_TODAY;
+  return GREY;
+}
+
 /** The collector's name/icon: the flag's colour, except muted grey on a green row. */
 export function collectorColor(code: string | null | undefined): string {
   return code === 'CURRENT' ? COLLECTOR_MUTED : situationColor(code);

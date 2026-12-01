@@ -860,14 +860,18 @@ export function ContractAddonModal({ open, contract, onClose, onSuccess }: {
         </div>
         <div className="modal-content">
           <div className="form-grid">
-            <div className="flex flex-col">
-              <label className="form-label">{t('contractAddon.lineDescription')}</label>
-              <TextArea
-                value={freeFormDesc}
-                onChange={(e) => setFreeFormDesc(e.target.value)}
-                rows={2}
-              />
-            </div>
+            {/* RETAIL_EXTRA is named on the bill by the DB (mig 1845) — typed text
+                would be dropped, so there is nothing to type. */}
+            {freeForm?.charge_type !== 'RETAIL_EXTRA' && (
+              <div className="flex flex-col">
+                <label className="form-label">{t('contractAddon.lineDescription')}</label>
+                <TextArea
+                  value={freeFormDesc}
+                  onChange={(e) => setFreeFormDesc(e.target.value)}
+                  rows={2}
+                />
+              </div>
+            )}
             <div className="flex flex-col">
               <label className="form-label">{t('contract.amount')}</label>
               <MaskedInput

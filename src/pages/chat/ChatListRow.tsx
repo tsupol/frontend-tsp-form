@@ -3,6 +3,7 @@ import { Badge, Tooltip } from 'tsp-form';
 import { Image as ImageIcon, Pin } from 'lucide-react';
 import { formatSmart } from '../../lib/format';
 import { ChatCollectorName, ChatOverdueLine, ChatSituationFlag } from './ChatSituationFlag';
+import { ChatPromiseLine, promiseText } from './ChatAppointment';
 import { chatStatusBadgeColor, contractStateBadgeColor, contractStateLabel } from './chatStatus';
 import type { ChatInboxRow } from './chatTypes';
 
@@ -99,9 +100,14 @@ export function ChatListRow({ row, selected, onSelect, showBranch, lang, t, comp
       </div>
 
       {/* What is owed, on the row itself so staff can scan the list without
-          opening each flag (owner 11-15, UI 66 §5b). */}
-      {row.is_overdue === true && (
-        <div className="text-[11px] truncate mt-0.5"><ChatOverdueLine row={row} t={t} /></div>
+          opening each flag (owner 11-15, UI 66 §5b) — and, on the same line, the
+          payment promise ("นัดอีก 3 วัน" / "เลยนัด 2 วัน", mig 1853). Money facts
+          read together; a narrow rail wraps the promise under the amount. */}
+      {(row.is_overdue === true || promiseText(row, t)) && (
+        <div className="text-[11px] mt-0.5 flex items-center flex-wrap gap-x-2 gap-y-0.5 min-w-0">
+          {row.is_overdue === true && <span className="truncate min-w-0"><ChatOverdueLine row={row} t={t} /></span>}
+          <ChatPromiseLine row={row} t={t} />
+        </div>
       )}
 
       <div className="text-xs text-subtle truncate mt-0.5">

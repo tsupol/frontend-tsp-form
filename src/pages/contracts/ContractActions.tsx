@@ -22,7 +22,6 @@ import { useChatDock } from '../../contexts/ChatDockContext';
 import { mimeFromKey } from '../../lib/upload';
 import {
   beMediaUploadFromImage,
-  beMediaDelete,
   CONTRACT_PAYMENT_SLIP_TYPE,
   CONTRACT_PAYMENT_SLIP_SIZES,
   CONTRACT_PAYMENT_SLIP_RESIZE,
@@ -1481,17 +1480,23 @@ export function ContractActionButtons({ contract, onRefresh, requestedAction, on
         }}
         onNavigateRepair={(repairOrderId) => navigate(`/admin/inventory/repairs/${repairOrderId}`)}
       />
+      {/* Both end on their own done step — refresh only, never close. */}
       <AppointmentCreateModal
         open={isAppointmentCreate}
         contractId={contract.id}
+        contractCode={contract.code_display ?? contract.code}
         onClose={() => setActiveAction(null)}
-        onSuccess={handleSuccess}
+        onSuccess={() => {
+          onRefresh();
+          queryClient.invalidateQueries({ queryKey: ['contract-actions', contract.id] });
+        }}
       />
       <AppointmentCancelModal
         open={isAppointmentCancel}
         contractId={contract.id}
+        contractCode={contract.code_display ?? contract.code}
         onClose={() => setActiveAction(null)}
-        onSuccess={handleSuccess}
+        onSuccess={onRefresh}
       />
       <TransferBranchModal
         open={isTransferBranch}
@@ -3633,10 +3638,7 @@ function PayInstallmentModal({ open, contract, onClose }: {
 
   const handleSlipUpload = async (images: UploadedImage[]) => {
     if (images.length === 0) return;
-    // Replace any previous orphan upload in this session before re-uploading.
-    if (slipKey) {
-      beMediaDelete([slipKey]).catch(() => {});
-    }
+    // A replaced upload stays unused; nothing deletes it (DELETE /media retired 2026-12-01).
     if (slipPreviewUrl) {
       URL.revokeObjectURL(slipPreviewUrl);
     }
@@ -3667,9 +3669,6 @@ function PayInstallmentModal({ open, contract, onClose }: {
   };
 
   const handleSlipClear = () => {
-    if (slipKey) {
-      beMediaDelete([slipKey]).catch(() => {});
-    }
     if (slipPreviewUrl) {
       URL.revokeObjectURL(slipPreviewUrl);
     }
@@ -3679,10 +3678,8 @@ function PayInstallmentModal({ open, contract, onClose }: {
   };
 
   const handleCloseWithCleanup = () => {
-    // If the user uploaded a slip but never submitted, the R2 object is an orphan.
-    if (view === 'form' && slipKey) {
-      beMediaDelete([slipKey]).catch(() => {});
-    }
+    // A slip uploaded but never submitted stays unused in storage; clients can't
+    // delete stored files (DELETE /media retired 2026-12-01, 410).
     onClose();
   };
 

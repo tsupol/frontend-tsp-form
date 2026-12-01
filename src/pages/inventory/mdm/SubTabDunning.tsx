@@ -19,7 +19,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Button, Modal } from 'tsp-form';
 import { ShieldAlert, Unlock, ImageOff, ArrowRight } from 'lucide-react';
 import {
-  enforceDunning, releaseDunning, fetchBranchWallpapers,
+  enforceDunning, releaseDunning, fetchUsableDunningWallpapers,
   type AssetMdmStatus, type MdmReliefStatus,
 } from './mdmApi';
 import { MdmReliefPanel } from './MdmReliefPanel';
@@ -55,8 +55,10 @@ export function SubTabDunning({
   // Branch wallpaper library — to show WHICH image enforce will push, and to
   // disable enforce when the branch has no default set (§12: link to settings).
   const { data: wallpapers = [], isLoading: wpLoading } = useQuery({
-    queryKey: ['branch-mdm-wallpapers', status.branch_id],
-    queryFn: () => fetchBranchWallpapers(status.branch_id),
+    queryKey: ['mdm-usable-wallpapers', status.branch_id],
+    // The pictures this device's branch may use: its own, or its fund's set
+    // (v_branch_mdm_wallpaper_usable, WO 528 §5) — dunning only.
+    queryFn: () => fetchUsableDunningWallpapers(status.branch_id),
     ...MDM_NO_CACHE,
   });
   const defaultWp = wallpapers.find((w) => w.is_default) ?? null;

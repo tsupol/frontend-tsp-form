@@ -40,7 +40,9 @@ export type SellRequestActionCode =
   | 'EDIT' | 'SUBMIT' | 'UPLOAD_PHOTO'
   | 'APPROVE' | 'REJECT' | 'COMMIT' | 'CANCEL'
   // mig 1837: fund requests only — change the price while waiting, approve again.
-  | 'REPRICE';
+  | 'REPRICE'
+  // mig 1850: fund requests only — attach / remove the buyer's transfer slip.
+  | 'UPLOAD_SLIP';
 
 export interface SellRequestAction {
   action_code: SellRequestActionCode;
@@ -60,6 +62,10 @@ interface SellRequestActionsData {
   request_id: number;
   /** mig 1837: goes up by one at each reprice (fund requests). */
   approval_round?: number | null;
+  /** mig 1850: whether this user may see the buyer's slips. Missing = false.
+   *  The only gate for the slip section — never the role or the company type,
+   *  and never UPLOAD_SLIP's blocking_reason (status is checked before rights). */
+  can_view_slips?: boolean;
   actions: SellRequestAction[];
 }
 
