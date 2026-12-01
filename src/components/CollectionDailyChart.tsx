@@ -8,8 +8,8 @@ import { DateTime } from './DateTime';
 import { fmtCompact } from './ContractsOpenedChart';
 import {
   COLOR_CLOSED, COLOR_COLLECTED, COLOR_NOT_DUE, COLOR_PROMISED, COLOR_SLIP, COLOR_UNPAID,
-  GROUP_CODES, GROUP_COLOR, collectedLabelKey, segmentsOf,
-  type CollectionDay, type CollectionFigures, type GroupCode,
+  collectedLabelKey, segmentsOf,
+  type CollectionDay, type CollectionFigures,
 } from '../pages/accounting/collectionDailyTypes';
 
 /* ───────────────────────────────────────────────────────────────────────────
@@ -46,13 +46,11 @@ type BarPoint = Record<SegmentKey, number> & {
 
 const PCT_LABEL_STYLE = { fontSize: 9, fontWeight: 600, fill: 'var(--color-subtle)' };
 
-export const CollectionDailyChart = memo(function CollectionDailyChart({ days, onDayClick, showBranches, isTouch }: {
+export const CollectionDailyChart = memo(function CollectionDailyChart({ days, onDayClick, isTouch }: {
   days: CollectionDay[];
   /** Mouse: opens the day's contract list. Touch: selects the day (the page
    *  then shows its figures and a "ดูรายสัญญา" button — no hover on touch). */
   onDayClick: (day: CollectionDay) => void;
-  /** Several branches in play → the hover gets the per-branch table. */
-  showBranches: boolean;
   isTouch: boolean;
 }) {
   const points = useMemo<BarPoint[]>(() => days.map(d => {
@@ -110,10 +108,8 @@ export const CollectionDailyChart = memo(function CollectionDailyChart({ days, o
           // card under the chart instead. The tooltip stays live (it is what
           // tells onClick which day was tapped — forcing it inactive made
           // every tap land on day 1) but draws nothing.
-          allowEscapeViewBox={{ x: false, y: showBranches }}
-          position={showBranches ? { y: 0 } : undefined}
           wrapperStyle={{ zIndex: 20 }}
-          content={isTouch ? () => null : <ChartTooltip showBranches={showBranches} />}
+          content={isTouch ? () => null : <ChartTooltip />}
         />
         {SEGMENT_KEYS.map((key, i) => (
           <Bar
@@ -143,11 +139,11 @@ export const CollectionDailyChart = memo(function CollectionDailyChart({ days, o
 });
 
 interface TooltipPayloadItem { payload: BarPoint }
-function ChartTooltip({ active, payload, showBranches }: { active?: boolean; payload?: TooltipPayloadItem[]; showBranches: boolean }) {
+function ChartTooltip({ active, payload }: { active?: boolean; payload?: TooltipPayloadItem[] }) {
   if (!active || !payload || payload.length === 0) return null;
   return (
     <div className="rounded-md border border-line bg-surface shadow-md px-3 py-2 text-xs">
-      <CollectionDayBreakdown day={payload[0].payload.src} showBranches={showBranches} />
+      <CollectionDayTip day={payload[0].payload.src} />
     </div>
   );
 }
@@ -176,102 +172,55 @@ export function CollectionLegend({ totals }: { totals: CollectionFigures }) {
   );
 }
 
-/** One day's figures — the bar hover, the calendar hover and the touch card.
- *  Colour is never the only cue: every coloured line carries its label and
- *  amount (§3). */
-export function CollectionDayBreakdown({ day, showBranches }: { day: CollectionDay; showBranches: boolean }) {
+/** One day in two lines — the bar hover, the calendar hover and the touch
+ *  card. The full detail sits at the top of the day's list (§4), so a hover
+ *  never needs to be reached into. */
+export function CollectionDayTip({ day }: { day: CollectionDay }) {
   const { t } = useTranslation();
-  const g = (c: GroupCode) => day.groups[c] ?? { installments: 0, remaining: 0 };
-  const lines: { key: string; color: string; label: string; value: number }[] = [
-    { key: 'collected', color: COLOR_COLLECTED, label: t(collectedLabelKey(day)), value: day.collected_total },
-    { key: 'SLIP_PENDING', color: COLOR_SLIP, label: t('collectionDaily.group.SLIP_PENDING'), value: g('SLIP_PENDING').remaining },
-    { key: 'PROMISED', color: COLOR_PROMISED, label: t('collectionDaily.group.PROMISED'), value: g('PROMISED').remaining },
-    { key: 'BROKEN', color: COLOR_UNPAID, label: t('collectionDaily.group.BROKEN'), value: g('BROKEN').remaining },
-    { key: 'NO_PROMISE', color: COLOR_UNPAID, label: t('collectionDaily.group.NO_PROMISE'), value: g('NO_PROMISE').remaining },
-    { key: 'NOT_DUE', color: COLOR_NOT_DUE, label: t('collectionDaily.group.NOT_DUE'), value: g('NOT_DUE').remaining },
-    { key: 'CLOSED', color: COLOR_CLOSED, label: t('collectionDaily.group.CLOSED'), value: g('CLOSED').remaining },
-  ];
-  const branches = showBranches && day.by_branch.length > 1 ? day.by_branch : null;
-
   return (
-    <div className="min-w-56">
-      <div className="font-semibold flex items-center gap-2">
+    <div className="tabular-nums">
+      <div className="font-semibold">
         <DateTime value={day.day} showTime={false} />
-        {day.is_today && <span className="text-primary-fg">{t('collectionDaily.today')}</span>}
+        {day.is_today && <span className="text-primary-fg"> · {t('collectionDaily.today')}</span>}
+        {day.expected_total > 0 && (
+          <span className="font-normal"> · {t('collectionDaily.contractsPaidOfDue', { paid: day.contracts_paid, due: day.contracts_due })}</span>
+        )}
       </div>
-      {day.expected_total === 0 ? (
-        <div className="text-subtle mt-1">{t('collectionDaily.noDue')}</div>
-      ) : (
-        <>
-          <div className="text-subtle mb-1.5 tabular-nums">
-            {t('collectionDaily.contractsPaidOfDue', { paid: day.contracts_paid, due: day.contracts_due })}
-          </div>
-          <TipLine label={t('collectionDaily.expected')} value={`฿${fmtCurrency(day.expected_total)}`} strong />
-          {lines.filter(l => l.key === 'collected' || l.value > 0).map(l => (
-            <TipLine key={l.key} dot={l.color} label={l.label} value={`฿${fmtCurrency(l.value)}`} />
-          ))}
-          <TipLine label={t('collectionDaily.pct')} value={day.collection_pct == null ? '-' : `${day.collection_pct}%`} strong />
-          {/* Detail of the green part — not colours in the bar. */}
-          {day.collected_total > 0 && (
-            <div className="mt-1 pt-1 border-t border-line">
-              <TipLine label={t('collectionDaily.collectedOnTime')} value={`฿${fmtCurrency(day.collected_on_time)}`} muted />
-              <TipLine label={t('collectionDaily.collectedLate')} value={`฿${fmtCurrency(day.collected_late)}`} muted />
-            </div>
-          )}
-          {/* Today: "ยังไม่จ่าย". A future day has no unpaid figure at all —
-              its grey part is "ยังไม่ถึงกำหนด", never an amount owed. */}
-          {!day.is_future && day.outstanding_total > 0 && (
-            <TipLine
-              label={t(day.is_today ? 'collectionDaily.unpaidToday' : 'collectionDaily.outstanding')}
-              value={`฿${fmtCurrency(day.outstanding_total)}`}
-              muted
-            />
-          )}
-          {/* All seven groups by installment count. */}
-          <div className="mt-1.5 pt-1 border-t border-line grid grid-cols-2 gap-x-4">
-            {GROUP_CODES.map(c => (
-              <TipLine key={c} dot={GROUP_COLOR[c]} label={t(`collectionDaily.group.${c}`)} value={String(g(c).installments)} muted={g(c).installments === 0} />
-            ))}
-          </div>
-          {branches && (
-            <table className="w-full tabular-nums mt-2">
-              <thead>
-                <tr className="text-subtle border-b border-line">
-                  <th className="text-left font-normal pb-1 pr-3">{t('collectionDaily.colBranch')}</th>
-                  <th className="text-right font-normal pb-1 pl-2">{t('collectionDaily.colContracts')}</th>
-                  <th className="text-right font-normal pb-1 pl-3">{t('collectionDaily.expected')}</th>
-                  <th className="text-right font-normal pb-1 pl-3">{t(collectedLabelKey(day))}</th>
-                  <th className="text-right font-normal pb-1 pl-3">%</th>
-                </tr>
-              </thead>
-              <tbody className="[&>tr:first-child>td]:pt-1">
-                {branches.map(b => (
-                  <tr key={b.branch_id}>
-                    <td className="text-left py-0.5 pr-3 whitespace-nowrap">{b.branch_name}</td>
-                    <td className="text-right py-0.5 pl-2">{b.contracts_paid}/{b.contracts_due}</td>
-                    <td className="text-right py-0.5 pl-3">{fmtCurrency(b.expected_total)}</td>
-                    <td className="text-right py-0.5 pl-3">{fmtCurrency(b.collected_total)}</td>
-                    <td className="text-right py-0.5 pl-3">{b.collection_pct == null ? '-' : b.collection_pct}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </>
-      )}
+      <div className="text-subtle">
+        {day.expected_total === 0
+          ? t('collectionDaily.noDue')
+          : `${t(collectedLabelKey(day))} ฿${fmtCurrency(day.collected_total)} / ฿${fmtCurrency(day.expected_total)} · ${day.collection_pct == null ? '-' : `${day.collection_pct}%`}`}
+      </div>
     </div>
   );
 }
 
-function TipLine({ label, value, strong, muted, dot }: { label: string; value: string; strong?: boolean; muted?: boolean; dot?: string }) {
+/** One day split by branch — the folded part of the day list's header. */
+export function CollectionBranchTable({ day }: { day: CollectionDay }) {
+  const { t } = useTranslation();
   return (
-    <div className={`flex items-center justify-between gap-4 ${muted ? 'text-subtler' : ''}`}>
-      <span className={`inline-flex items-center gap-1.5 min-w-0 ${muted ? '' : 'text-subtle'}`}>
-        {dot && <span className="w-2 h-2 rounded-sm shrink-0" style={{ background: dot }} />}
-        <span className="truncate">{label}</span>
-      </span>
-      <span className={`tabular-nums ${strong ? 'font-semibold' : ''}`}>{value}</span>
-    </div>
+    <table className="w-full tabular-nums text-xs">
+      <thead>
+        <tr className="text-subtle border-b border-line">
+          <th className="text-left font-normal pb-1 pr-3">{t('collectionDaily.colBranch')}</th>
+          <th className="text-right font-normal pb-1 pl-2">{t('collectionDaily.colContracts')}</th>
+          <th className="text-right font-normal pb-1 pl-3">{t('collectionDaily.expected')}</th>
+          <th className="text-right font-normal pb-1 pl-3">{t(collectedLabelKey(day))}</th>
+          <th className="text-right font-normal pb-1 pl-3">%</th>
+        </tr>
+      </thead>
+      <tbody className="[&>tr:first-child>td]:pt-1">
+        {day.by_branch.map(b => (
+          <tr key={b.branch_id}>
+            <td className="text-left py-0.5 pr-3 whitespace-nowrap">{b.branch_name}</td>
+            <td className="text-right py-0.5 pl-2">{b.contracts_paid}/{b.contracts_due}</td>
+            <td className="text-right py-0.5 pl-3">{fmtCurrency(b.expected_total)}</td>
+            <td className="text-right py-0.5 pl-3">{fmtCurrency(b.collected_total)}</td>
+            <td className="text-right py-0.5 pl-3">{b.collection_pct == null ? '-' : b.collection_pct}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }
 

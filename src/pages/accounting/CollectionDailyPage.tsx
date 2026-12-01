@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
-import { Badge, Button, MobileHeader, PopOver, Select } from 'tsp-form';
+import { Badge, Button, MobileHeader, PageNav, PageNavPanel, PopOver, Select } from 'tsp-form';
 import {
   AlertTriangle, ArrowRightFromLine, BarChart3, CalendarDays, Info, ListChecks, Lock, RefreshCw,
 } from 'lucide-react';
@@ -14,7 +14,7 @@ import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { MonthPicker } from '../../components/MonthPicker';
 import { DateTime } from '../../components/DateTime';
 import { OpenedMetricStrip, monthStartIso, type DayHoliday, type OpenedMetricCell } from '../../components/ContractsOpenedChart';
-import { CollectionDailyChart, CollectionDayBreakdown, CollectionLegend, CollectionStrip } from '../../components/CollectionDailyChart';
+import { CollectionDailyChart, CollectionDayTip, CollectionLegend, CollectionStrip } from '../../components/CollectionDailyChart';
 import { CollectionDailyCalendar } from '../../components/CollectionDailyCalendar';
 import { CollectionDayListPanel } from './CollectionDayListPanel';
 import {
@@ -132,7 +132,8 @@ export function CollectionDailyPage() {
     queryFn: () => apiClient.get<HolidayRow[]>(
       `/v_company_holidays?holiday_date=gte.${monthIso}&holiday_date=lte.${monthEndIso}&order=holiday_date`,
     ),
-    enabled: view === 'calendar',
+    // A deal-partner shop gets no page at all — not even the holiday labels.
+    enabled: view === 'calendar' && !isDealPartner,
   });
   const pickedCompanyId = branchId ? data?.branches.find(b => String(b.branch_id) === branchId)?.company_id : undefined;
   const holidaysByDay = useMemo(() => {
@@ -152,7 +153,28 @@ export function CollectionDailyPage() {
   const showBranches = !branchId && branches.length > 1;
   const branchWord = isFundCompany ? 'shop' : 'branch';
   const todayRow = data?.days.find(d => d.is_today);
-  const openDayRow = openDay ? data?.days.find(d => d.day === openDay) : undefined;
+  // The open list stays open while the user flips months (to compare, then
+  // come back), so its day may sit in another month than the one shown. Its
+  // figures then come from that month's call — same key, so it is the cached
+  // one when the user has just been there.
+  // While the list slides away on a narrow screen it keeps showing the day it
+  // had, instead of going blank mid-animation.
+  const lastOpenDay = useRef(openDay);
+  if (openDay) lastOpenDay.current = openDay;
+  const shownDay = openDay ?? lastOpenDay.current;
+  const openMonthIso = shownDay ? `${shownDay.slice(0, 8)}01` : null;
+  const openMonthQ = useQuery({
+    queryKey: ['collection-daily', openMonthIso, branchId],
+    queryFn: () => apiClient.rpc<CollectionDaily>('fn_installments_collection_daily', {
+      p_month: openMonthIso,
+      p_company_id: null,
+      p_branch_id: branchId ? Number(branchId) : null,
+    }),
+    staleTime: 0,
+    enabled: !isDealPartner && !!openMonthIso && openMonthIso !== monthIso,
+  });
+  const openMonthData = openMonthIso === monthIso ? data : openMonthQ.data;
+  const openDayRow = shownDay ? openMonthData?.days.find(d => d.day === shownDay) : undefined;
 
   const openList = (day: string) => {
     setTouchDay(null);
@@ -167,7 +189,7 @@ export function CollectionDailyPage() {
   const monthPicker = (
     <MonthPicker
       value={month}
-      onChange={(m) => { setTouchDay(null); patch({ m: monthStartIso(m).slice(0, 7), d: null, g: null, p: null }); }}
+      onChange={(m) => { setTouchDay(null); patch({ m: monthStartIso(m).slice(0, 7) }); }}
       lang={i18n.language}
     />
   );
@@ -214,11 +236,15 @@ export function CollectionDailyPage() {
   );
 
   const listOpen = !!openDay;
-  const listPanel = openDay && (
+  // No right to this page: only the title and the notice. Pickers, view switch
+  // and refresh would do nothing and suggest figures are coming.
+  const denied = isDealPartner || (q.isError && !data && isNoPermission(q.error));
+  const listPanel = shownDay && (
     <CollectionDayListPanel
-      day={openDay}
+      day={shownDay}
       dayInfo={openDayRow}
       branchId={branchId}
+      showBranches={showBranches}
       group={group}
       pageIndex={pageIndex}
       pageSize={pageSize}
@@ -230,109 +256,123 @@ export function CollectionDailyPage() {
   );
 
   return (
-    <div className="flex flex-col h-dvh overflow-hidden">
-      <MobileHeader className="mobile-header-bordered md:hidden">
-        <div className="mobile-header-start">
-          <button
-            className="flex items-center justify-center w-nav h-nav cursor-pointer bg-transparent border-none text-current"
-            aria-label="Open menu"
-            onClick={() => window.dispatchEvent(new CustomEvent('sidemenu:open'))}
-          >
-            <ArrowRightFromLine size={18} />
-          </button>
-        </div>
-        <div className="mobile-header-title mobile-header-title-truncate">{t('collectionDaily.title')}</div>
-        <div className="mobile-header-end w-nav" />
-      </MobileHeader>
-
-      {/* Phone: the open list takes the whole screen. */}
-      {isNarrow && listOpen ? (
-        <div className="flex-1 min-h-0">{listPanel}</div>
-      ) : (
+    // Two panels (report → day list). Wide screens show them side by side;
+    // below 1024px the list slides over the report like every other PageNav
+    // page. Which panel shows is the URL's `d`, so the panel and the address
+    // never disagree.
+    <PageNav
+      panels={['report', 'list']}
+      activePanel={openDay ? 'list' : 'report'}
+      mobileBreakpoint={1024}
+      className="h-dvh overflow-hidden"
+    >
+      {({ isMobile }) => (
         <>
-          {/* Desktop header */}
-          <div className="flex-none px-4 py-2.5 border-b border-line flex flex-col gap-2 max-md:hidden">
-            <div className="flex items-center gap-2">
-              <h1 className="heading-2 whitespace-nowrap">{t('collectionDaily.title')}</h1>
-              <DefinitionsInfo />
+          <MobileHeader className="mobile-header-bordered md:hidden">
+            <div className="mobile-header-start">
+              <button
+                className="flex items-center justify-center w-nav h-nav cursor-pointer bg-transparent border-none text-current"
+                aria-label="Open menu"
+                onClick={() => window.dispatchEvent(new CustomEvent('sidemenu:open'))}
+              >
+                <ArrowRightFromLine size={18} />
+              </button>
             </div>
-            <div className="flex items-center gap-3 flex-wrap">
-              <div style={{ width: '13rem' }}>{monthPicker}</div>
-              {branchPicker && <div style={{ width: '14rem' }}>{branchPicker}</div>}
-              {viewSwitch}
-              {refreshButton}
-            </div>
-          </div>
+            <div className="mobile-header-title mobile-header-title-truncate">{t('collectionDaily.title')}</div>
+            <div className="mobile-header-end w-nav" />
+          </MobileHeader>
 
-          {/* Mobile pickers */}
-          <div className="flex-none p-2 border-b border-line flex items-center gap-2 md:hidden">
-            <div className="flex-1 min-w-0">{monthPicker}</div>
-            {branchPicker && <div className="flex-1 min-w-0">{branchPicker}</div>}
-            <div className="shrink-0">{viewSwitch}</div>
-            <DefinitionsInfo />
-          </div>
+          <div className={isMobile ? 'pagenav-panels flex-1 min-h-0' : 'flex flex-1 min-h-0'}>
+            <PageNavPanel id="report" className="flex-1 min-w-0 min-h-0 flex flex-col" mobileClassName="flex flex-col">
+              {/* Desktop header */}
+              <div className="flex-none px-4 py-2.5 border-b border-line flex flex-col gap-2 max-md:hidden">
+                <div className="flex items-center gap-2">
+                  <h1 className="heading-2 whitespace-nowrap">{t('collectionDaily.title')}</h1>
+                  {!denied && <DefinitionsInfo />}
+                </div>
+                {!denied && (
+                  <div className="flex items-center gap-3 flex-wrap">
+                    <div style={{ width: '13rem' }}>{monthPicker}</div>
+                    {branchPicker && <div style={{ width: '14rem' }}>{branchPicker}</div>}
+                    {viewSwitch}
+                    {refreshButton}
+                  </div>
+                )}
+              </div>
 
-          <div className="flex-1 min-h-0 flex">
-            <div className={`flex-1 min-w-0 overflow-auto better-scroll ${q.isFetching && data ? 'opacity-60 transition-opacity' : 'transition-opacity'}`}>
-              {(isDealPartner || (q.isError && !data)) ? (
-                <div className="p-4 max-w-3xl mx-auto">
-                  {isDealPartner || isNoPermission(q.error) ? (
-                    <div className="alert alert-warning" data-testid="collection-daily-denied">
-                      <Lock size={16} />
-                      <div>{t('collectionDaily.noPermission')}</div>
+              {/* Mobile pickers */}
+              {!denied && (
+                <div className="flex-none p-2 border-b border-line flex items-center gap-2 md:hidden">
+                  <div className="flex-1 min-w-0">{monthPicker}</div>
+                  {branchPicker && <div className="flex-1 min-w-0">{branchPicker}</div>}
+                  <div className="shrink-0">{viewSwitch}</div>
+                  <DefinitionsInfo />
+                </div>
+              )}
+
+                <div className={`flex-1 min-w-0 overflow-auto better-scroll ${q.isFetching && data ? 'opacity-60 transition-opacity' : 'transition-opacity'}`}>
+                  {(isDealPartner || (q.isError && !data)) ? (
+                    <div className="p-4 max-w-3xl mx-auto">
+                      {isDealPartner || isNoPermission(q.error) ? (
+                        <div className="alert alert-warning" data-testid="collection-daily-denied">
+                          <Lock size={16} />
+                          <div>{t('collectionDaily.noPermission')}</div>
+                        </div>
+                      ) : (
+                        <div className="alert alert-danger" data-testid="collection-daily-error">
+                          <AlertTriangle size={16} />
+                          <div className="flex-1">{translateApiError(q.error, t)}</div>
+                          <Button size="sm" variant="outline" onClick={() => q.refetch()}>{t('collectionDaily.retry')}</Button>
+                        </div>
+                      )}
                     </div>
+                  ) : !data ? (
+                    <div className="p-8 text-center text-subtle text-sm">{t('common.loading')}</div>
                   ) : (
-                    <div className="alert alert-danger" data-testid="collection-daily-error">
-                      <AlertTriangle size={16} />
-                      <div className="flex-1">{translateApiError(q.error, t)}</div>
-                      <Button size="sm" variant="outline" onClick={() => q.refetch()}>{t('collectionDaily.retry')}</Button>
+                    <div className="flex flex-col">
+                      <MonthStrip data={data} />
+                      <div className="p-3 sm:p-4 flex flex-col gap-3 max-w-6xl w-full mx-auto">
+                        {todayRow && <TodayCard day={todayRow} onOpen={() => openList(todayRow.day)} />}
+                        <CollectionLegend totals={data.totals} />
+                        {view === 'calendar' ? (
+                          <CollectionDailyCalendar
+                            month={month}
+                            days={data.days}
+                            holidaysByDay={holidaysByDay}
+                            showCompany={showHolidayCompany}
+                            selectedDay={openDay}
+                            onDayClick={onDayClick}
+                          />
+                        ) : (
+                          <>
+                            <div className="h-[380px]">
+                              <CollectionDailyChart days={data.days} onDayClick={onDayClick} isTouch={isTouch} />
+                            </div>
+                            {touchRow && (
+                              <div className="rounded-md border border-line p-3 text-xs flex flex-col gap-2" data-testid="collection-touch-day">
+                                <CollectionDayTip day={touchRow} />
+                                <Button size="sm" color="primary" startIcon={<ListChecks />} onClick={() => openList(touchRow.day)} className="self-start">
+                                  {t('collectionDaily.viewContracts')}
+                                </Button>
+                              </div>
+                            )}
+                          </>
+                        )}
+                      </div>
                     </div>
                   )}
                 </div>
-              ) : !data ? (
-                <div className="p-8 text-center text-subtle text-sm">{t('common.loading')}</div>
-              ) : (
-                <div className="flex flex-col">
-                  <MonthStrip data={data} />
-                  <div className="p-3 sm:p-4 flex flex-col gap-3 max-w-6xl w-full mx-auto">
-                    {todayRow && <TodayCard day={todayRow} onOpen={() => openList(todayRow.day)} />}
-                    <CollectionLegend totals={data.totals} />
-                    {view === 'calendar' ? (
-                      <CollectionDailyCalendar
-                        month={month}
-                        days={data.days}
-                        holidaysByDay={holidaysByDay}
-                        showCompany={showHolidayCompany}
-                        showBranches={showBranches}
-                        selectedDay={openDay}
-                        onDayClick={onDayClick}
-                      />
-                    ) : (
-                      <>
-                        <div className="h-[380px]">
-                          <CollectionDailyChart days={data.days} onDayClick={onDayClick} showBranches={showBranches} isTouch={isTouch} />
-                        </div>
-                        {touchRow && (
-                          <div className="rounded-md border border-line p-3 text-xs flex flex-col gap-2" data-testid="collection-touch-day">
-                            <CollectionDayBreakdown day={touchRow} showBranches={showBranches} />
-                            <Button size="sm" color="primary" startIcon={<ListChecks />} onClick={() => openList(touchRow.day)} className="self-start">
-                              {t('collectionDaily.viewContracts')}
-                            </Button>
-                          </div>
-                        )}
-                      </>
-                    )}
-                  </div>
-                </div>
-              )}
-            </div>
-            {!isNarrow && listOpen && (
-              <aside className="w-[32rem] max-w-[50%] shrink-0 border-l border-line min-h-0">{listPanel}</aside>
-            )}
+            </PageNavPanel>
+            <PageNavPanel
+              id="list"
+              className={listOpen ? 'w-[24rem] max-w-[45%] shrink-0 border-l border-line min-h-0' : 'hidden'}
+            >
+              {listPanel}
+            </PageNavPanel>
           </div>
         </>
       )}
-    </div>
+    </PageNav>
   );
 }
 

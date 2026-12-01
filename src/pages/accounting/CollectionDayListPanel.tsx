@@ -1,16 +1,18 @@
-import { useTranslation } from 'react-i18next';
+import { useState } from 'react';
+import { Trans, useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from 'react-router-dom';
 import { Badge, Button, DataTable, IconText } from 'tsp-form';
-import { AlertTriangle, ArrowLeft, Inbox, MessageSquare, Phone, RefreshCw, X } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, ChevronRight, Inbox, MessageSquare, Phone, RefreshCw, X } from 'lucide-react';
 import { apiClient } from '../../lib/api';
 import { translateApiError } from '../../lib/apiErrors';
 import { fmtCurrency, formatTel } from '../../lib/format';
 import { DateTime } from '../../components/DateTime';
 import { ForbearanceHistoryButton } from '../../components/ForbearanceHistory';
+import { CollectionBranchTable } from '../../components/CollectionDailyChart';
 import { useChatDock } from '../../contexts/ChatDockContext';
 import {
-  GROUP_COLOR,
+  GROUP_COLOR, collectedLabelKey,
   type CollectionDay, type CollectionDayList, type DayListRow, type GroupCode,
 } from './collectionDailyTypes';
 
@@ -22,6 +24,10 @@ import {
  * order — never re-sorted or filtered on screen, the data is paged.
  * Day / group / page live in the URL, so coming back from a contract lands on
  * the same list.
+ * The header carries the day's detail that the hover no longer shows: one
+ * line of money (collected split on time / late, what is still unpaid) and,
+ * when several branches are in play, a per-branch table folded by default —
+ * its open/closed state is kept while moving between days.
  * ─────────────────────────────────────────────────────────────────────────── */
 
 const BADGE: Record<GroupCode, { color: 'success' | 'warning' | 'danger' | 'default' | 'secondary'; variant: 'solid' | 'outline' }> = {
@@ -34,16 +40,20 @@ const BADGE: Record<GroupCode, { color: 'success' | 'warning' | 'danger' | 'defa
   CLOSED: { color: 'secondary', variant: 'outline' },
 };
 
+const BRANCHES_OPEN_KEY = 'collectionDaily.branchesOpen';
+
 export const dayListKey = (day: string, branchId: string, group: string, offset: number, limit: number) =>
   ['collection-day-list', day, branchId, group, offset, limit];
 
 export function CollectionDayListPanel({
-  day, dayInfo, branchId, group, pageIndex, pageSize, isMobile, onGroup, onPage, onClose,
+  day, dayInfo, branchId, showBranches, group, pageIndex, pageSize, isMobile, onGroup, onPage, onClose,
 }: {
   day: string;
   /** The day's row from the month RPC — its figures name the empty case. */
   dayInfo: CollectionDay | undefined;
   branchId: string;
+  /** Several branches in play → the header offers the per-branch table. */
+  showBranches: boolean;
   group: GroupCode | '';
   pageIndex: number;
   pageSize: number;
@@ -83,6 +93,13 @@ export function CollectionDayListPanel({
   };
 
   const isToday = dayInfo?.is_today ?? data?.day === data?.today;
+  const [branchesOpen, setBranchesOpen] = useState(() => localStorage.getItem(BRANCHES_OPEN_KEY) === '1');
+  const toggleBranches = () => setBranchesOpen(v => {
+    localStorage.setItem(BRANCHES_OPEN_KEY, v ? '0' : '1');
+    return !v;
+  });
+  const branchRows = showBranches && dayInfo && dayInfo.expected_total > 0 && dayInfo.by_branch.length > 1
+    ? dayInfo : null;
 
   return (
     <div className="flex flex-col h-full min-h-0 bg-surface" data-testid="collection-day-list">
@@ -97,11 +114,31 @@ export function CollectionDayListPanel({
             {isToday && <Badge color="primary" size="xs">{t('collectionDaily.today')}</Badge>}
             {data?.is_future && <Badge color="default" variant="outline" size="xs">{t('collectionDaily.futureDay')}</Badge>}
           </div>
+          {/* Labels grey, figures in the text colour — one grey line is hard to read. */}
           {dayInfo && dayInfo.expected_total > 0 && (
             <div className="text-xs text-subtle tabular-nums">
-              {t('collectionDaily.contractsPaidOfDue', { paid: dayInfo.contracts_paid, due: dayInfo.contracts_due })}
-              {' · '}{t('collectionDaily.expected')} ฿{fmtCurrency(dayInfo.expected_total)}
-              {' · '}{dayInfo.collection_pct == null ? '-' : `${dayInfo.collection_pct}%`}
+              <Trans
+                i18nKey="collectionDaily.contractsPaidOfDueRich"
+                values={{ paid: dayInfo.contracts_paid, due: dayInfo.contracts_due }}
+                components={{ n: <Fig /> }}
+              />
+              {' · '}{t('collectionDaily.expected')} <Fig>฿{fmtCurrency(dayInfo.expected_total)}</Fig>
+              {' · '}<Fig>{dayInfo.collection_pct == null ? '-' : `${dayInfo.collection_pct}%`}</Fig>
+            </div>
+          )}
+          {dayInfo && dayInfo.expected_total > 0 && (
+            <div className="text-xs text-subtle tabular-nums" data-testid="collection-day-money">
+              {t(collectedLabelKey(dayInfo))} <Fig>฿{fmtCurrency(dayInfo.collected_total)}</Fig>
+              {dayInfo.collected_total > 0 && (
+                <>
+                  {' · '}{t('collectionDaily.collectedOnTime')} <Fig>฿{fmtCurrency(dayInfo.collected_on_time)}</Fig>
+                  {' · '}{t('collectionDaily.collectedLate')} <Fig>฿{fmtCurrency(dayInfo.collected_late)}</Fig>
+                </>
+              )}
+              {/* A future day has no unpaid figure — its grey part is "ยังไม่ถึงกำหนด". */}
+              {!dayInfo.is_future && dayInfo.outstanding_total > 0 && (
+                <>{' · '}{t(dayInfo.is_today ? 'collectionDaily.unpaidToday' : 'collectionDaily.outstanding')} <Fig>฿{fmtCurrency(dayInfo.outstanding_total)}</Fig></>
+              )}
             </div>
           )}
         </div>
@@ -110,6 +147,25 @@ export function CollectionDayListPanel({
           <Button size="sm" variant="ghost" className="btn-icon-sm" startIcon={<X />} onClick={onClose} aria-label={t('common.close')} />
         )}
       </div>
+
+      {branchRows && (
+        <div className="flex-none px-3 py-1 border-b border-line" data-testid="collection-day-branches">
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={toggleBranches}
+            aria-expanded={branchesOpen}
+            startIcon={<ChevronRight className={`transition-transform ${branchesOpen ? 'rotate-90' : ''}`} />}
+          >
+            {t('collectionDaily.branchesToggle', { count: branchRows.by_branch.length })}
+          </Button>
+          {branchesOpen && (
+            <div className="px-2 pb-2">
+              <CollectionBranchTable day={branchRows} />
+            </div>
+          )}
+        </div>
+      )}
 
       {noneDue ? (
         <EmptyState text={isToday ? t('collectionDaily.noDueToday') : t('collectionDaily.noDueOnDay')} />
@@ -173,8 +229,6 @@ export function CollectionDayListPanel({
                 rowCount={data?.total_rows ?? 0}
                 onPageChange={({ pageIndex: pi, pageSize: ps }) => onPage(pi, ps)}
                 controlSize="sm"
-                enableKeyboardNav={!isMobile}
-                onRowActivate={(row) => openContract(row.original)}
                 renderRow={(row) => (
                   <DayRow
                     r={row.original}
@@ -189,6 +243,11 @@ export function CollectionDayListPanel({
       )}
     </div>
   );
+}
+
+/** A figure inside a grey summary line. */
+function Fig({ children }: { children?: React.ReactNode }) {
+  return <span className="text-fg font-medium">{children}</span>;
 }
 
 function EmptyState({ text, children }: { text: string; children?: React.ReactNode }) {

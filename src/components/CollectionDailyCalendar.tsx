@@ -3,7 +3,7 @@ import { flushSync } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { PopOver } from 'tsp-form';
 import { fmtCompact, type DayHoliday } from './ContractsOpenedChart';
-import { CollectionDayBreakdown, CollectionStrip } from './CollectionDailyChart';
+import { CollectionDayTip, CollectionStrip } from './CollectionDailyChart';
 import { ACTION_GROUPS, GROUP_COLOR, type CollectionDay } from '../pages/accounting/collectionDailyTypes';
 
 /* ───────────────────────────────────────────────────────────────────────────
@@ -13,7 +13,8 @@ import { ACTION_GROUPS, GROUP_COLOR, type CollectionDay } from '../pages/account
  * a horizontal strip (full strip = expected_total) · the RPC's % · a count per
  * action group (slip / promised / broken / no promise) when above 0. A day
  * with no installment stays blank. Weekends shaded, company holidays named.
- * Mouse: hover shows the day's breakdown, click opens its contract list.
+ * Mouse: hover shows a two-line tip, click opens its contract list (the
+ * full detail heads that list).
  * Touch: a tap opens the list straight away (the cell already carries the
  * figures; there is no hover to wait for).
  * Today is the RPC's `is_today`, never the device clock.
@@ -25,12 +26,11 @@ function isoDate(y: number, m: number, d: number): string {
 
 interface Cell { iso: string; dayNum: number; inMonth: boolean; weekend: boolean }
 
-export function CollectionDailyCalendar({ month, days, holidaysByDay, showCompany, showBranches, selectedDay, onDayClick }: {
+export function CollectionDailyCalendar({ month, days, holidaysByDay, showCompany, selectedDay, onDayClick }: {
   month: Date;
   days: CollectionDay[];
   holidaysByDay: Map<string, DayHoliday[]>;
   showCompany: boolean;
-  showBranches: boolean;
   selectedDay: string | null;
   onDayClick: (day: CollectionDay) => void;
 }) {
@@ -63,14 +63,15 @@ export function CollectionDailyCalendar({ month, days, holidaysByDay, showCompan
       new Date(2023, 0, 1 + i).toLocaleDateString(locale, { weekday: 'short' }));
   }, [i18n.language]);
 
-  // One hover card for the grid, anchored to the day under the mouse.
+  // One hover tip for the grid, anchored to the day under the mouse. Nothing
+  // in it is reachable, so it closes as soon as the pointer leaves the day.
   const [hoverDay, setHoverDay] = useState<string | null>(null);
   const anchorRef = useRef<HTMLElement | null>(null);
   const closeTimer = useRef<number | undefined>(undefined);
   const cancelClose = () => window.clearTimeout(closeTimer.current);
   const scheduleClose = () => {
     cancelClose();
-    closeTimer.current = window.setTimeout(() => setHoverDay(null), 200);
+    closeTimer.current = window.setTimeout(() => setHoverDay(null), 80);
   };
   const openAt = (el: HTMLElement, iso: string) => {
     cancelClose();
@@ -106,7 +107,7 @@ export function CollectionDailyCalendar({ month, days, holidaysByDay, showCompan
                 role={interactive ? 'button' : undefined}
                 tabIndex={interactive ? 0 : undefined}
                 data-day={c.iso}
-                className={`h-full min-h-16 sm:min-h-[6.25rem] rounded-md border px-1 sm:px-1.5 py-1 flex flex-col gap-0.5 min-w-0 bg-surface
+                className={`@container h-full min-h-16 sm:min-h-[6.25rem] rounded-md border px-1 sm:px-1.5 py-1 flex flex-col gap-0.5 min-w-0 bg-surface
                   ${isToday ? 'border-primary border-2' : 'border-line-subtle'}
                   ${interactive ? 'cursor-pointer hover:border-primary' : ''}
                   ${selectedDay === c.iso ? 'border-primary bg-primary-soft' : ''}
@@ -142,7 +143,8 @@ export function CollectionDailyCalendar({ month, days, holidaysByDay, showCompan
                   <div className="mt-auto flex flex-col gap-0.5 min-w-0">
                     <span className="text-xs sm:text-sm font-semibold tabular-nums leading-tight">
                       {d.contracts_paid}/{d.contracts_due}
-                      <span className="font-normal text-subtle max-sm:hidden"> {t('collectionDaily.contractsUnit')}</span>
+                      {/* The unit drops out when the cell is narrow (list open beside it). */}
+                      <span className="font-normal text-subtle max-sm:hidden @max-[6rem]:hidden"> {t('collectionDaily.contractsUnit')}</span>
                     </span>
                     <span className="text-[10px] tabular-nums text-subtle leading-tight max-sm:hidden">
                       {fmtCompact(d.collected_total)}/{fmtCompact(d.expected_total)}
@@ -172,17 +174,15 @@ export function CollectionDailyCalendar({ month, days, holidaysByDay, showCompan
         triggerRef={anchorRef}
         placement="bottom"
         align="center"
-        maxWidth="30rem"
-        maxHeight="70vh"
-        minWidth="12rem"
+        maxWidth="22rem"
       >
-        <div className="p-3 text-xs" onMouseEnter={cancelClose} onMouseLeave={scheduleClose}>
+        <div className="px-3 py-2 text-xs pointer-events-none">
           {hoverPoint && (
             <>
               {holidaysByDay.get(hoverPoint.day)?.map((h, i) => (
                 <div key={i} className="text-warning-fg mb-1">{showCompany ? `${h.company_name}: ${h.description}` : h.description}</div>
               ))}
-              <CollectionDayBreakdown day={hoverPoint} showBranches={showBranches} />
+              <CollectionDayTip day={hoverPoint} />
             </>
           )}
         </div>
