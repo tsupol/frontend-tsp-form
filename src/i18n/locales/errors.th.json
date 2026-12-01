@@ -1250,6 +1250,8 @@
   "blockingReason.co_lessee_addendum_pending": "มีใบแนบท้ายเพิ่มผู้เช่าร่วม {{signing_code}} รอเซ็นอยู่ — ให้เซ็นให้ครบหรือยกเลิกก่อน",
   "partner.state.co_lessee_remove_needs_financier": "ถอดผู้เช่าร่วมที่เซ็นแล้วต้องให้สำนักงานทำ — โทร/แชทแจ้งสำนักงาน",
   "blockingReason.co_lessee_remove_needs_financier": "ถอดผู้เช่าร่วมที่เซ็นแล้วต้องให้สำนักงานทำ — โทร/แชทแจ้งสำนักงาน",
+  "partner.state.set_primary_needs_financier": "เปลี่ยนผู้เช่าหลักต้องให้สำนักงานทำ — โทร/แชทแจ้งสำนักงาน",
+  "blockingReason.set_primary_needs_financier": "เปลี่ยนผู้เช่าหลักต้องให้สำนักงานทำ — โทร/แชทแจ้งสำนักงาน",
   "partner.state.no_open_case": "ไม่มีคำขอที่ทำรายการนี้ได้ กรุณารีเฟรชหน้า",
   "partner.state.action_not_allowed": "คำขออยู่ในสถานะที่ทำรายการนี้ไม่ได้",
   "partner.state.open_bill_must_be_voided": "ต้องยกเลิกบิลเปิดสัญญาก่อน",

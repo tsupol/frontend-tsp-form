@@ -1250,6 +1250,8 @@
   "blockingReason.co_lessee_addendum_pending": "Co-lessee addendum {{signing_code}} is still waiting for signatures — finish signing it or void it first",
   "partner.state.co_lessee_remove_needs_financier": "A co-lessee who has signed can only be removed by the office — call or chat the office",
   "blockingReason.co_lessee_remove_needs_financier": "A co-lessee who has signed can only be removed by the office — call or chat the office",
+  "partner.state.set_primary_needs_financier": "The primary lessee can only be changed by the office — call or chat the office",
+  "blockingReason.set_primary_needs_financier": "The primary lessee can only be changed by the office — call or chat the office",
   "partner.state.no_open_case": "There's no open request to act on — refresh the page.",
   "partner.state.action_not_allowed": "The request isn't in a state where you can do that.",
   "partner.state.open_bill_must_be_voided": "Void the contract's open bill first.",

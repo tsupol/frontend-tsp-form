@@ -1812,6 +1812,10 @@ function CustomersTab({ contractId, customerId, customerName, contractCode, t, o
   const removeCap = capOf('REMOVE_CO_LESSEE');
   const canRemoveCoLessee = removeAsCompany || !removeCap || removeCap.is_permitted !== false;
   const removeBlocked = canRemoveCoLessee && !removeAsCompany && !!removeCap && !removeCap.is_available;
+  const removeBlockedText = removeBlocked && removeCap!.blocking_reason ? blockingReasonText(removeCap!, t) : '';
+  const setPrimaryBlockedText = canSetPrimary && !setPrimaryCap!.is_available && setPrimaryCap!.blocking_reason
+    ? blockingReasonText(setPrimaryCap!, t) : '';
+  const setPrimaryBlockedLine = setPrimaryBlockedText !== removeBlockedText ? setPrimaryBlockedText : '';
   const [blacklistAdd, setBlacklistAdd] = useState<{ id: number; full_name: string } | null>(null);
   const [blacklistLift, setBlacklistLift] = useState<{ blacklistId: number; customerName: string } | null>(null);
 
@@ -1971,6 +1975,7 @@ function CustomersTab({ contractId, customerId, customerName, contractCode, t, o
                       disabled={blocked}
                       onClick={() => setSetPrimaryTarget({ customer_id: c.customer_id, customer_name: c.customer_name })}
                       data-action={setPrimaryAsCompany ? 'SET_PRIMARY_CUSTOMER_COMPANY' : 'set-primary-customer'}
+                      data-blocked-reason={blocked ? (setPrimaryCap!.blocking_reason ?? undefined) : undefined}
                     >
                       {t('contract.setPrimary.button')}
                     </Button>
@@ -2144,6 +2149,14 @@ function CustomersTab({ contractId, customerId, customerName, contractCode, t, o
         {coLesseeList.length > 0 && removeBlocked && removeCap!.blocking_reason && (
           <div className="text-xs text-subtle" data-blocked-reason={removeCap!.blocking_reason}>
             {blockingReasonText(removeCap!, t)}
+          </div>
+        )}
+        {/* The set-primary reason too, so a phone user (no hover) reads it —
+            e.g. a deal-partner shop must ask the office (mig 1842). Skipped
+            when it says the same as the remove line above. */}
+        {coLesseeList.length > 0 && setPrimaryBlockedLine && (
+          <div className="text-xs text-subtle" data-blocked-reason={setPrimaryCap!.blocking_reason ?? undefined}>
+            {setPrimaryBlockedLine}
           </div>
         )}
         {coLesseeList.length === 0 ? (
