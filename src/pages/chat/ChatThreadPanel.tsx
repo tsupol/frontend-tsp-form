@@ -30,7 +30,7 @@ import {
   ChatStatusBadge, ChatStatusSetterLine, ChatThreadActionsMenu, ChatPinnedNoteRow,
 } from './ChatStatusHeader';
 import { ChatMdmStatusButton } from '../inventory/mdm/ContractMdmStory';
-import { ChatAppointmentButton, ChatPromiseLine } from './ChatAppointment';
+import { ChatAppointmentButton, ChatPromiseLine, promiseText } from './ChatAppointment';
 import { ChatCollectorName, ChatOverdueLine, ChatSituationFlag } from './ChatSituationFlag';
 import { contractStateBadgeColor, contractStateLabel, lesseeRoleLabel } from './chatStatus';
 import { EmojiPicker } from './EmojiPicker';
@@ -792,14 +792,18 @@ export function ChatThreadPanel({
   // also opens threads from the pool's other branches — label those.
   const showBranch = !user?.branch_id || (inboxRow != null && inboxRow.branch_id !== user.branch_id);
 
-  // Two lines, in the list row's order (owner 12-01: the first line was crowded,
-  // the second nearly empty):
-  //   1 · flag, name, status badges ............ MDM · appointment · ⋯
-  //   2 · contract code, who holds it, what is owed, the promise · messages · branch
+  // Header (Ton 12-01):
+  //   1 · flag, name, status badges, collector ........ MDM · appointment · ⋯
+  //   2 · contract code · messages | who set the status · when · branch
+  //   3 · what is owed · the promise — its own line, it is long
+  // The buttons sit on line 1 only: a right-hand column spanning every line
+  // squeezed the lines under it. The status setter gets an icon and a divider so
+  // it doesn't run together with the grey message count.
   // Same v_branch_chat_list row the panel already reads (owner 11-15, mig 1853).
   const headerFlag = inboxRow && !inboxRow.is_stub ? <ChatSituationFlag row={inboxRow} t={t} /> : null;
-  const factsLine = inboxRow ? (
-    <div className="text-xs flex items-center flex-wrap gap-x-3 gap-y-1 min-w-0" data-testid="chat-header-situation">
+  const hasSetter = !!inboxRow?.chat_status && !!inboxRow?.chat_status_set_at;
+  const codeLine = inboxRow ? (
+    <div className="text-xs flex items-center flex-wrap gap-x-3 gap-y-1 min-w-0">
       <Link
         to={`/admin/contracts/search/${contractId}`}
         onClick={handleContractLinkClick}
@@ -808,45 +812,53 @@ export function ChatThreadPanel({
         {inboxRow.contract_code_display}
         <ExternalLink size={12} />
       </Link>
-      <ChatOverdueLine row={inboxRow} t={t} />
-      <ChatPromiseLine row={inboxRow} t={t} withNote />
       <span className="text-subtle">{t('chat.messageCount', { count: inboxRow.total_messages })}</span>
+      {hasSetter && <span aria-hidden className="h-3 border-l border-line" />}
+      <ChatStatusSetterLine row={inboxRow} lang={i18n.language} />
       {showBranch && inboxRow.branch_name && (
         <Badge size="xs" color="secondary">{inboxRow.branch_name}</Badge>
       )}
+    </div>
+  ) : null;
+  const moneyLine = inboxRow && (inboxRow.is_overdue === true || promiseText(inboxRow, t)) ? (
+    <div className="text-xs flex items-center flex-wrap gap-x-3 gap-y-1 min-w-0" data-testid="chat-header-situation">
+      <ChatOverdueLine row={inboxRow} t={t} />
+      {/* Same divider as the setter's on line 2: what is owed | the promise. */}
+      {inboxRow.is_overdue === true && promiseText(inboxRow, t) && <span aria-hidden className="h-3 border-l border-line" />}
+      <ChatPromiseLine row={inboxRow} t={t} withNote />
     </div>
   ) : null;
 
   return (
     <div className="flex-1 min-h-0 flex flex-col h-full relative">
       {!hideDesktopHeader && (
-        <div className="flex-none hidden md:flex items-start justify-between gap-3 px-4 py-3 border-b border-line">
-          <div className="min-w-0 flex-1 flex flex-col gap-1">
-            <div className="flex items-center gap-2 min-w-0 flex-wrap">
+        <div className="flex-none hidden md:flex flex-col gap-1 px-4 py-3 border-b border-line">
+          <div className="flex items-center justify-between gap-3 min-w-0">
+            <div className="flex items-center gap-2 min-w-0 flex-1 flex-wrap">
               {headerFlag}
               <span className="text-sm font-medium truncate">{title}</span>
               {inboxRow && <ChatStatusBadge row={inboxRow} />}
               {inboxRow && <ContractStateBadge row={inboxRow} />}
               {inboxRow && <ChatCollectorName row={inboxRow} className="text-xs" />}
             </div>
-            {factsLine}
-            {inboxRow && <ChatStatusSetterLine row={inboxRow} lang={i18n.language} />}
-            {inboxRow && <ChatCustomerRoster row={inboxRow} />}
+            <div className="flex items-center gap-2 shrink-0">
+              {/* The customer's phone, at a glance: its MDM status as the button's
+                  label; pressing it opens the full story (nnf-mdm 523). One request,
+                  for this open chat only — never for the chat list. */}
+              {inboxRow && <ChatMdmStatusButton contractId={contractId} />}
+              {/* Book / move / cancel the payment appointment from the chat; the
+                  history (UI 173) moved inside its window. Nothing is fetched until
+                  pressed — the label comes from this row. A room with no chat row
+                  yet still gets it, labelled "นัดชำระ" until pressed. */}
+              <ChatAppointmentButton contractId={contractId} row={inboxRow} />
+              {inboxRow && (
+                <ChatThreadActionsMenu contractId={contractId} inboxRow={inboxRow} />
+              )}
+            </div>
           </div>
-          <div className="flex items-center gap-2 shrink-0">
-            {/* The customer's phone, at a glance: its MDM status as the button's
-                label; pressing it opens the full story (nnf-mdm 523). One request,
-                for this open chat only — never for the chat list. */}
-            {inboxRow && <ChatMdmStatusButton contractId={contractId} />}
-            {/* Book / move / cancel the payment appointment from the chat; the
-                history (UI 173) moved inside its window. Nothing is fetched until
-                pressed — the label comes from this row. A room with no chat row
-                yet still gets it, labelled "นัดชำระ" until pressed. */}
-            <ChatAppointmentButton contractId={contractId} row={inboxRow} />
-            {inboxRow && (
-              <ChatThreadActionsMenu contractId={contractId} inboxRow={inboxRow} />
-            )}
-          </div>
+          {codeLine}
+          {moneyLine}
+          {inboxRow && <ChatCustomerRoster row={inboxRow} />}
         </div>
       )}
 
@@ -864,8 +876,8 @@ export function ChatThreadPanel({
                 <ContractStateBadge row={inboxRow} />
                 <ChatCollectorName row={inboxRow} className="text-xs" />
               </div>
-              {factsLine}
-              <ChatStatusSetterLine row={inboxRow} lang={i18n.language} />
+              {codeLine}
+              {moneyLine}
               {/* Same query key as the desktop header's button: still one request. */}
               <div className="flex items-center gap-2 flex-wrap">
                 <ChatMdmStatusButton contractId={contractId} />

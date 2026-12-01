@@ -14,11 +14,11 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
-  Badge, Button, MenuItem, Modal, PopOver, TextArea, useSnackbarContext,
+  Badge, Button, IconText, MenuItem, Modal, PopOver, TextArea, useSnackbarContext,
 } from 'tsp-form';
 import {
   CheckCircle, ClipboardCheck, History, Mail, MessageSquareWarning, MoreHorizontal,
-  Pencil, Pin, PinOff, Wallet, Wrench, XCircle,
+  Pencil, Pin, PinOff, UserPen, Wallet, Wrench, XCircle,
 } from 'lucide-react';
 import { apiClient, ApiError } from '../../lib/api';
 import { useAuth } from '../../contexts/AuthContext';
@@ -55,13 +55,15 @@ export function ChatStatusSetterLine({ row, lang }: { row: ChatInboxRow; lang: s
   const user = isSystem ? t('chat.setStatus.setBySystem') : (row.chat_status_set_by_username ?? '');
   const when = formatSmart(row.chat_status_set_at, lang);
   return (
-    <span className="text-[11px] text-subtle truncate">
+    // An icon so "who set the status" reads apart from the grey message count
+    // beside it in the header (Ton 12-01).
+    <IconText startIcon={<UserPen />} className="text-[11px] text-subtle min-w-0">
       {/* A set-by user whose username didn't come back leaves nothing to put
           before the separator — show the date alone rather than "· 27 มิ.ย.". */}
       {user
         ? t('chat.setStatus.setByLine', { user, when })
         : t('chat.setStatus.setAtLine', { when })}
-    </span>
+    </IconText>
   );
 }
 
