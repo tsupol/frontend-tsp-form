@@ -62,6 +62,8 @@ import {
   KeySquare,
   // Fund company — cash position, passbook, daily money summary + reconciliation history
   CalendarClock, History, PiggyBank, BookOpenText,
+  // Accounting — เก็บค่างวด(รายวัน)
+  CalendarRange,
   // Bank SMS phones
   MessageSquareText,
   // Who may view device locations
@@ -85,6 +87,7 @@ import { UserAvatar } from './components/UserAvatar';
 import { canUseUserLinks, useMyUserLinks, workplaceLabel, type MyUserLink } from './lib/userLinks';
 import { isLocalDev } from './lib/devEnv';
 import { useNavCounts, NAV_COUNT_CAP } from './hooks/useNavCounts';
+import { useCanSeeCollectionDaily } from './hooks/useCanSeeCollectionDaily';
 import { useMyCommercialModels } from './hooks/useMyCommercialModels';
 import { useMyPermissions } from './hooks/useMyPermissions';
 import { useApprovalScope, useScopedPendingApprovalCount } from './hooks/useApprovalScope';
@@ -341,6 +344,8 @@ export const AppSideNav = () => {
   const canSeeFundFees = isFundCompany && !isDealPartner
     && (hasPermission('FUND.BALANCE_SHEET.READ') || hasPermission('PARTNER.PAYOUT_APPROVE'));
   const canSeeFundMoney = canSeeFundDayMoney || canSeeFundCash || canSeeFundBalanceSheet || canSeeFundFees;
+  // บัญชี → เก็บค่างวด(รายวัน) — its own audience (work order 1857 §2).
+  const canSeeCollectionDaily = useCanSeeCollectionDaily();
   const { visible: dockVisible, toggleDock } = useChatDock();
 
   const {
@@ -794,6 +799,9 @@ export const AppSideNav = () => {
         }]),
         { type: 'group', key: 'grp-acct-reports', label: t('nav.groupReports') },
         { key: 'branch-balance', icon: <Scale size="1rem" />, label: t('nav.branchBalance'), path: '/admin/accounting/balance' },
+        ...(canSeeCollectionDaily ? [
+          { key: 'collection-daily', icon: <CalendarRange size="1rem" />, label: t('nav.collectionDaily'), path: '/admin/accounting/collection-daily' },
+        ] : []),
         ...(['BRANCH_MANAGER', 'COMPANY_ADMIN', 'COMPANY_ACCOUNTANT', 'COMPANY_INVENTORY', 'HOLDING_ADMIN', 'SYSTEM_DEV'].includes(role) ? [
           { key: 'contracts-opened', icon: <TrendingUp size="1rem" />, label: t('nav.contractsOpened'), path: '/admin/accounting/contracts-opened' },
           { key: 'opened-by-model', icon: <Package size="1rem" />, label: t('nav.openedByModel'), path: '/admin/accounting/opened-by-model' },

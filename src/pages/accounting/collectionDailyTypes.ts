@@ -1,0 +1,160 @@
+/* ───────────────────────────────────────────────────────────────────────────
+ * เก็บค่างวด(รายวัน) — shapes of fn_installments_collection_daily /
+ * fn_installments_collection_day_list (mig 1857) and the one colour table the
+ * whole page draws from (bars, calendar strips, today card, filter chips,
+ * row badges). Spec: UI_FEEDBACK/2026-12-01_IMPLEMENT_collection_daily_1857.md
+ *
+ * ⛔ Every figure is the RPC's. Nothing here adds, subtracts or works out a %:
+ * each bar segment is ONE RPC field (§3 "สีในแท่ง"), and the segments add up
+ * to `expected_total` because the database guarantees it, not because we sum.
+ * ─────────────────────────────────────────────────────────────────────────── */
+
+/** The seven follow-up groups, in the RPC's order (§4). */
+export const GROUP_CODES = ['NO_PROMISE', 'BROKEN', 'PROMISED', 'SLIP_PENDING', 'NOT_DUE', 'PAID', 'CLOSED'] as const;
+export type GroupCode = typeof GROUP_CODES[number];
+
+export interface GroupFigure { installments: number; remaining: number }
+
+/** Fields shared by `totals`, `to_date` and every `days[]` row. */
+export interface CollectionFigures {
+  contracts_due: number;
+  contracts_paid: number;
+  installments_due: number;
+  installments_paid: number;
+  expected_total: number;
+  collected_on_time: number;
+  collected_late: number;
+  outstanding_total: number;
+  collected_total: number;
+  collection_pct: number | null;
+  groups: Partial<Record<GroupCode, GroupFigure>>;
+}
+
+export interface DayBranchRow {
+  branch_id: number;
+  branch_code: string;
+  branch_name: string;
+  contracts_due: number;
+  contracts_paid: number;
+  expected_total: number;
+  collected_total: number;
+  outstanding_total: number;
+  collection_pct: number | null;
+  no_promise_installments: number;
+}
+
+export interface CollectionDay extends CollectionFigures {
+  day: string;
+  is_today: boolean;
+  is_future: boolean;
+  by_branch: DayBranchRow[];
+}
+
+export interface CollectionBranch { branch_id: number; branch_code: string; branch_name: string; company_id: number }
+
+export interface CollectionDaily {
+  month: string;
+  today: string;
+  branch_id: number | null;
+  branches: CollectionBranch[];
+  totals: CollectionFigures;
+  to_date: CollectionFigures | null;
+  days: CollectionDay[];
+}
+
+export interface DayGroupSummary {
+  code: GroupCode;
+  installments: number;
+  contracts: number;
+  expected: number;
+  collected: number;
+  remaining: number;
+}
+
+export interface DayListRow {
+  installment_id: number;
+  contract_id: number;
+  contract_code_display: string;
+  contract_state: string;
+  customer_id: number;
+  customer_name: string | null;
+  tel: string | null;
+  company_id: number;
+  branch_id: number;
+  branch_name: string;
+  pay_no: number;
+  total_installments: number;
+  due_date: string;
+  due_amount: number;
+  paid_amount: number;
+  remaining_amount: number;
+  is_paid: boolean;
+  paid_at: string | null;
+  is_late: boolean;
+  group_code: GroupCode;
+  pending_slip_amount: number;
+  promise_date: string | null;
+  promise_note: string | null;
+  overdue_days: number;
+  collector_user_id: number | null;
+  collector_name: string | null;
+}
+
+export interface CollectionDayList {
+  day: string;
+  today: string;
+  is_future: boolean;
+  group: GroupCode | null;
+  limit: number;
+  offset: number;
+  total_rows: number;
+  groups: DayGroupSummary[];
+  rows: DayListRow[];
+}
+
+/* ── Colours (§3 — tone and order are fixed by the owner) ──────────────────
+ * Solid fills from the theme's semantic tokens, so dark mode follows. The two
+ * red groups share one colour on purpose: they draw as one red block. */
+export const COLOR_COLLECTED = 'var(--color-success)';
+export const COLOR_SLIP = 'color-mix(in oklab, var(--color-success) 45%, var(--color-bg))';
+export const COLOR_PROMISED = 'var(--color-warning)';
+export const COLOR_UNPAID = 'var(--color-danger)';
+export const COLOR_NOT_DUE = 'var(--chart-neutral)';
+export const COLOR_CLOSED = 'color-mix(in oklab, var(--chart-neutral) 55%, var(--color-fg))';
+
+export const GROUP_COLOR: Record<GroupCode, string> = {
+  NO_PROMISE: COLOR_UNPAID,
+  BROKEN: COLOR_UNPAID,
+  PROMISED: COLOR_PROMISED,
+  SLIP_PENDING: COLOR_SLIP,
+  NOT_DUE: COLOR_NOT_DUE,
+  PAID: COLOR_COLLECTED,
+  CLOSED: COLOR_CLOSED,
+};
+
+/** A bar/strip segment: one RPC field each, bottom → top (left → right). */
+export interface Segment { key: string; value: number; color: string }
+
+/** The §3 stack for one day (or a month total). `PAID.remaining` is always 0
+ *  and lives inside the green, so it is never drawn. */
+export function segmentsOf(f: CollectionFigures): Segment[] {
+  const g = (c: GroupCode) => f.groups[c]?.remaining ?? 0;
+  return [
+    { key: 'collected', value: f.collected_total, color: COLOR_COLLECTED },
+    { key: 'SLIP_PENDING', value: g('SLIP_PENDING'), color: COLOR_SLIP },
+    { key: 'PROMISED', value: g('PROMISED'), color: COLOR_PROMISED },
+    { key: 'BROKEN', value: g('BROKEN'), color: COLOR_UNPAID },
+    { key: 'NO_PROMISE', value: g('NO_PROMISE'), color: COLOR_UNPAID },
+    { key: 'NOT_DUE', value: g('NOT_DUE'), color: COLOR_NOT_DUE },
+    { key: 'CLOSED', value: g('CLOSED'), color: COLOR_CLOSED },
+  ];
+}
+
+/** The four groups a collector acts on — counted on the calendar cell and the
+ *  today card (§5.2, §10 "แต่ละวันเห็นจำนวนสลิป / นัด / ผิดนัด / ยังไม่มีนัด"). */
+export const ACTION_GROUPS: GroupCode[] = ['SLIP_PENDING', 'PROMISED', 'BROKEN', 'NO_PROMISE'];
+
+/** Label key of the green part: a future day's money came in early. */
+export function collectedLabelKey(day: { is_future?: boolean } | null | undefined): string {
+  return day?.is_future ? 'collectionDaily.paidAhead' : 'collectionDaily.collected';
+}

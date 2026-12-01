@@ -1,0 +1,270 @@
+import { useTranslation } from 'react-i18next';
+import { useQuery } from '@tanstack/react-query';
+import { Link, useNavigate } from 'react-router-dom';
+import { Badge, Button, DataTable, IconText } from 'tsp-form';
+import { AlertTriangle, ArrowLeft, Inbox, MessageSquare, Phone, RefreshCw, X } from 'lucide-react';
+import { apiClient } from '../../lib/api';
+import { translateApiError } from '../../lib/apiErrors';
+import { fmtCurrency, formatTel } from '../../lib/format';
+import { DateTime } from '../../components/DateTime';
+import { ForbearanceHistoryButton } from '../../components/ForbearanceHistory';
+import { useChatDock } from '../../contexts/ChatDockContext';
+import {
+  GROUP_COLOR,
+  type CollectionDay, type CollectionDayList, type DayListRow, type GroupCode,
+} from './collectionDailyTypes';
+
+/* ───────────────────────────────────────────────────────────────────────────
+ * เก็บค่างวด(รายวัน) → one day's contracts (§4). fn_installments_collection_day_list
+ * is called only for the day that was clicked, paged in the database
+ * (p_limit / p_offset until total_rows). The group buttons come from the
+ * RPC's `groups[]` (they do not follow the filter); the rows keep the RPC's
+ * order — never re-sorted or filtered on screen, the data is paged.
+ * Day / group / page live in the URL, so coming back from a contract lands on
+ * the same list.
+ * ─────────────────────────────────────────────────────────────────────────── */
+
+const BADGE: Record<GroupCode, { color: 'success' | 'warning' | 'danger' | 'default' | 'secondary'; variant: 'solid' | 'outline' }> = {
+  NO_PROMISE: { color: 'danger', variant: 'outline' },
+  BROKEN: { color: 'danger', variant: 'solid' },
+  PROMISED: { color: 'warning', variant: 'solid' },
+  SLIP_PENDING: { color: 'success', variant: 'outline' },
+  NOT_DUE: { color: 'default', variant: 'outline' },
+  PAID: { color: 'success', variant: 'solid' },
+  CLOSED: { color: 'secondary', variant: 'outline' },
+};
+
+export const dayListKey = (day: string, branchId: string, group: string, offset: number, limit: number) =>
+  ['collection-day-list', day, branchId, group, offset, limit];
+
+export function CollectionDayListPanel({
+  day, dayInfo, branchId, group, pageIndex, pageSize, isMobile, onGroup, onPage, onClose,
+}: {
+  day: string;
+  /** The day's row from the month RPC — its figures name the empty case. */
+  dayInfo: CollectionDay | undefined;
+  branchId: string;
+  group: GroupCode | '';
+  pageIndex: number;
+  pageSize: number;
+  isMobile: boolean;
+  onGroup: (g: GroupCode | '') => void;
+  onPage: (pageIndex: number, pageSize: number) => void;
+  onClose: () => void;
+}) {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const { openChat } = useChatDock();
+  const offset = pageIndex * pageSize;
+  // A day with nothing due needs no call: the month RPC already says 0.
+  const noneDue = dayInfo != null && dayInfo.expected_total === 0;
+
+  const q = useQuery({
+    queryKey: dayListKey(day, branchId, group, offset, pageSize),
+    queryFn: () => apiClient.rpc<CollectionDayList>('fn_installments_collection_day_list', {
+      p_day: day,
+      p_company_id: null,
+      p_branch_id: branchId ? Number(branchId) : null,
+      p_group: group || null,
+      p_limit: pageSize,
+      p_offset: offset,
+    }),
+    enabled: !noneDue,
+    staleTime: 0,
+    refetchOnMount: 'always',
+    placeholderData: (prev) => prev,
+  });
+  const data = q.data && q.data.day === day ? q.data : undefined;
+
+  const openContract = (r: DayListRow) => navigate(`/admin/contracts/search/${r.contract_id}`);
+  const openChatFor = (contractId: number) => {
+    if (window.matchMedia('(min-width: 768px)').matches) openChat(contractId);
+    else navigate(`/admin/chat?contract=${contractId}`);
+  };
+
+  const isToday = dayInfo?.is_today ?? data?.day === data?.today;
+
+  return (
+    <div className="flex flex-col h-full min-h-0 bg-surface" data-testid="collection-day-list">
+      {/* Header */}
+      <div className="flex-none flex items-center gap-2 px-3 py-2 border-b border-line">
+        {isMobile && (
+          <Button size="sm" variant="ghost" className="btn-icon-sm" startIcon={<ArrowLeft />} onClick={onClose} aria-label={t('common.back')} />
+        )}
+        <div className="flex-1 min-w-0">
+          <div className="font-semibold text-sm flex items-center gap-2">
+            <DateTime value={day} showTime={false} />
+            {isToday && <Badge color="primary" size="xs">{t('collectionDaily.today')}</Badge>}
+            {data?.is_future && <Badge color="default" variant="outline" size="xs">{t('collectionDaily.futureDay')}</Badge>}
+          </div>
+          {dayInfo && dayInfo.expected_total > 0 && (
+            <div className="text-xs text-subtle tabular-nums">
+              {t('collectionDaily.contractsPaidOfDue', { paid: dayInfo.contracts_paid, due: dayInfo.contracts_due })}
+              {' · '}{t('collectionDaily.expected')} ฿{fmtCurrency(dayInfo.expected_total)}
+              {' · '}{dayInfo.collection_pct == null ? '-' : `${dayInfo.collection_pct}%`}
+            </div>
+          )}
+        </div>
+        <Button size="sm" variant="ghost" className="btn-icon-sm" startIcon={<RefreshCw />} onClick={() => q.refetch()} aria-label={t('collectionDaily.refresh')} disabled={noneDue} />
+        {!isMobile && (
+          <Button size="sm" variant="ghost" className="btn-icon-sm" startIcon={<X />} onClick={onClose} aria-label={t('common.close')} />
+        )}
+      </div>
+
+      {noneDue ? (
+        <EmptyState text={isToday ? t('collectionDaily.noDueToday') : t('collectionDaily.noDueOnDay')} />
+      ) : q.isError && !data ? (
+        <div className="p-3">
+          <div className="alert alert-danger">
+            <AlertTriangle size={16} />
+            <div className="flex-1">{translateApiError(q.error, t)}</div>
+            <Button size="sm" variant="outline" onClick={() => q.refetch()}>{t('collectionDaily.retry')}</Button>
+          </div>
+        </div>
+      ) : (
+        <>
+          {/* Group filter — counts from the RPC's groups[], which do not follow the filter. */}
+          <div className="flex-none flex flex-wrap gap-1.5 px-3 py-2 border-b border-line">
+            <Button
+              size="sm"
+              variant={group === '' ? 'solid' : 'outline'}
+              color={group === '' ? 'primary' : 'default'}
+              onClick={() => onGroup('')}
+              className="shrink-0"
+            >
+              {t('collectionDaily.allGroups')}
+            </Button>
+            {(data?.groups ?? []).filter(g => g.installments > 0 || g.code === group).map(g => (
+              <Button
+                key={g.code}
+                size="sm"
+                variant={group === g.code ? 'solid' : 'outline'}
+                color={group === g.code ? 'primary' : 'default'}
+                onClick={() => onGroup(g.code)}
+                className="shrink-0"
+                data-group={g.code}
+                startIcon={<span className="w-2 h-2 rounded-full inline-block" style={{ background: GROUP_COLOR[g.code] }} />}
+              >
+                <span className="whitespace-nowrap">
+                  {t(`collectionDaily.group.${g.code}`)} {g.installments}
+                  {g.remaining > 0 && <span className="opacity-80 tabular-nums"> · ฿{fmtCurrency(g.remaining)}</span>}
+                </span>
+              </Button>
+            ))}
+          </div>
+
+          <div className={`flex-1 min-h-0 flex flex-col ${q.isFetching ? 'opacity-60 transition-opacity' : 'transition-opacity'}`}>
+            {data && data.total_rows === 0 ? (
+              group ? (
+                <EmptyState text={t('collectionDaily.noRowsInGroup')}>
+                  <Button size="sm" variant="outline" onClick={() => onGroup('')}>{t('collectionDaily.showAll')}</Button>
+                </EmptyState>
+              ) : (
+                <EmptyState text={isToday ? t('collectionDaily.noDueToday') : t('collectionDaily.noDueOnDay')} />
+              )
+            ) : (
+              <DataTable<DayListRow>
+                className="panel-datatable flex-1 min-h-0"
+                data={data?.rows ?? []}
+                enablePagination
+                pageIndex={pageIndex}
+                pageSize={pageSize}
+                pageSizeOptions={[50, 100, 200]}
+                rowCount={data?.total_rows ?? 0}
+                onPageChange={({ pageIndex: pi, pageSize: ps }) => onPage(pi, ps)}
+                controlSize="sm"
+                enableKeyboardNav={!isMobile}
+                onRowActivate={(row) => openContract(row.original)}
+                renderRow={(row) => (
+                  <DayRow
+                    r={row.original}
+                    onOpen={() => openContract(row.original)}
+                    onChat={() => openChatFor(row.original.contract_id)}
+                  />
+                )}
+              />
+            )}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+function EmptyState({ text, children }: { text: string; children?: React.ReactNode }) {
+  return (
+    <div className="flex-1 flex flex-col items-center justify-center gap-2 p-6 text-subtler">
+      <Inbox size={28} strokeWidth={1.5} />
+      <span className="text-sm text-center">{text}</span>
+      {children}
+    </div>
+  );
+}
+
+function DayRow({ r, onOpen, onChat }: { r: DayListRow; onOpen: () => void; onChat: () => void }) {
+  const { t } = useTranslation();
+  const b = BADGE[r.group_code];
+  return (
+    <div
+      className="w-full px-3 py-2.5 flex gap-3 cursor-pointer"
+      onClick={onOpen}
+      data-contract-id={r.contract_id}
+    >
+      <div className="flex-1 min-w-0 flex flex-col gap-0.5">
+        <div className="flex items-center gap-2 flex-wrap">
+          <Link
+            to={`/admin/contracts/search/${r.contract_id}`}
+            onClick={(e) => e.stopPropagation()}
+            className="text-sm font-medium text-primary-fg hover:underline"
+          >
+            {r.contract_code_display}
+          </Link>
+          <Badge color={b.color} variant={b.variant} size="xs">{t(`collectionDaily.group.${r.group_code}`)}</Badge>
+          {r.is_late && <Badge color="warning" variant="outline" size="xs">{t('collectionDaily.lateBadge')}</Badge>}
+        </div>
+        <div className="text-xs text-subtle truncate">
+          {r.customer_name ?? '-'} · {r.branch_name} · {t('collectionDaily.payNo', { no: r.pay_no, total: r.total_installments })}
+        </div>
+        {r.tel && (
+          <IconText
+            className="text-xs text-subtle"
+            endIcon={<Phone />}
+            endIconLabel={t('collectionDaily.call')}
+            onEndIconClick={() => { window.location.href = `tel:${r.tel}`; }}
+          >
+            {formatTel(r.tel)}
+          </IconText>
+        )}
+        {/* Follow-up facts — only the ones that are set. */}
+        <div className="text-xs text-subtle flex flex-wrap gap-x-3 gap-y-0.5">
+          {r.promise_date && (
+            <span>
+              {t(r.group_code === 'BROKEN' ? 'collectionDaily.brokenPromise' : 'collectionDaily.promiseDate')}{' '}
+              <DateTime value={r.promise_date} showTime={false} />
+              {r.promise_note && <span className="text-subtler"> · {r.promise_note}</span>}
+            </span>
+          )}
+          {r.pending_slip_amount > 0 && (
+            <span>{t('collectionDaily.pendingSlip')} ฿{fmtCurrency(r.pending_slip_amount)}</span>
+          )}
+          {r.overdue_days > 0 && <span>{t('collectionDaily.overdueDays', { count: r.overdue_days })}</span>}
+          {r.paid_at && (
+            <span>{t('collectionDaily.approvedAt')} <DateTime value={r.paid_at} showTime={true} /></span>
+          )}
+          <span>{t('collectionDaily.collector')}: {r.collector_name ?? '-'}</span>
+        </div>
+      </div>
+      <div className="shrink-0 flex flex-col items-end gap-1">
+        <div className="text-right text-xs tabular-nums leading-tight">
+          <div><span className="text-subtle">{t('collectionDaily.dueAmount')}</span> {fmtCurrency(r.due_amount)}</div>
+          {r.paid_amount > 0 && <div className="text-success-fg"><span className="text-subtle">{t('collectionDaily.paidAmount')}</span> {fmtCurrency(r.paid_amount)}</div>}
+          {r.remaining_amount > 0 && <div className="font-semibold"><span className="text-subtle font-normal">{t('collectionDaily.remainingAmount')}</span> {fmtCurrency(r.remaining_amount)}</div>}
+        </div>
+        <div className="flex items-center gap-0.5" onClick={(e) => e.stopPropagation()}>
+          <Button size="sm" variant="ghost" className="btn-icon-sm" startIcon={<MessageSquare />} onClick={onChat} aria-label={t('nav.chat')} />
+          <ForbearanceHistoryButton contractId={r.contract_id} iconOnly />
+        </div>
+      </div>
+    </div>
+  );
+}

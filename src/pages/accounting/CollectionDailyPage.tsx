@@ -1,0 +1,451 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useQuery } from '@tanstack/react-query';
+import { useSearchParams } from 'react-router-dom';
+import { Badge, Button, MobileHeader, PopOver, Select } from 'tsp-form';
+import {
+  AlertTriangle, ArrowRightFromLine, BarChart3, CalendarDays, Info, ListChecks, Lock, RefreshCw,
+} from 'lucide-react';
+import { apiClient, ApiError } from '../../lib/api';
+import { translateApiError } from '../../lib/apiErrors';
+import { fmtCurrency } from '../../lib/format';
+import { useAuth } from '../../contexts/AuthContext';
+import { useMediaQuery } from '../../hooks/useMediaQuery';
+import { MonthPicker } from '../../components/MonthPicker';
+import { DateTime } from '../../components/DateTime';
+import { OpenedMetricStrip, monthStartIso, type DayHoliday, type OpenedMetricCell } from '../../components/ContractsOpenedChart';
+import { CollectionDailyChart, CollectionDayBreakdown, CollectionLegend, CollectionStrip } from '../../components/CollectionDailyChart';
+import { CollectionDailyCalendar } from '../../components/CollectionDailyCalendar';
+import { CollectionDayListPanel } from './CollectionDayListPanel';
+import {
+  ACTION_GROUPS, GROUP_CODES, GROUP_COLOR,
+  type CollectionDaily, type CollectionDay, type CollectionFigures, type GroupCode,
+} from './collectionDailyTypes';
+
+/* ───────────────────────────────────────────────────────────────────────────
+ * บัญชี → เก็บค่างวด(รายวัน) — one month of instalments by due day: how much
+ * was due, how much came in, and where the rest stands (slip waiting,
+ * promised, broken, no promise, not due yet). Bars ⇄ calendar like
+ * รายงานเปิดสัญญา; click a day → its contracts (CollectionDayListPanel).
+ *
+ * One call of fn_installments_collection_daily feeds the bars, the calendar,
+ * the today card and the hovers; switching view never calls again (§6).
+ * Every number is the RPC's — the page adds, subtracts and divides nothing.
+ * "Today" is the RPC's `today`, not the device clock.
+ * Month / branch / day / group / page live in the URL so the back button
+ * from a contract lands on the same list.
+ * Spec: UI_FEEDBACK/2026-12-01_IMPLEMENT_collection_daily_1857.md
+ * ─────────────────────────────────────────────────────────────────────────── */
+
+type ReportView = 'bars' | 'calendar';
+const VIEW_KEY = 'collectionDaily.view';
+const DEFAULT_PAGE_SIZE = 100;
+
+function readView(): ReportView {
+  // §5.1 — the calendar first; the last view is remembered on this device.
+  try { return localStorage.getItem(VIEW_KEY) === 'bars' ? 'bars' : 'calendar'; } catch { return 'calendar'; }
+}
+
+interface HolidayRow { id: number; company_id: number; company_name: string; holiday_date: string; description: string }
+
+function monthFromParam(v: string | null): Date {
+  const m = v?.match(/^(\d{4})-(\d{2})$/);
+  if (m) return new Date(Number(m[1]), Number(m[2]) - 1, 1);
+  const now = new Date();
+  return new Date(now.getFullYear(), now.getMonth(), 1);
+}
+
+function isNoPermission(err: unknown): boolean {
+  return err instanceof ApiError
+    && (err.code === 'CORE.AUTH.PERMISSION_DENIED' || err.httpStatus === 403 || err.code === '42501');
+}
+
+export function CollectionDailyPage() {
+  const { t, i18n } = useTranslation();
+  const { isFundCompany, isDealPartner } = useAuth();
+  const [params, setParams] = useSearchParams();
+  const isTouch = useMediaQuery('(hover: none)');
+  const isNarrow = useMediaQuery('(max-width: 1023px)');
+
+  const month = monthFromParam(params.get('m'));
+  const monthIso = monthStartIso(month);
+  const branchId = params.get('b') ?? '';
+  const openDay = params.get('d');
+  const group = (GROUP_CODES as readonly string[]).includes(params.get('g') ?? '') ? params.get('g') as GroupCode : '';
+  const pageIndex = Math.max(0, Number(params.get('p') ?? 0) || 0);
+  const pageSize = [50, 100, 200].includes(Number(params.get('ps'))) ? Number(params.get('ps')) : DEFAULT_PAGE_SIZE;
+
+  /** Change URL state in place (no history entry per click). */
+  const patch = (next: Record<string, string | null>) => {
+    setParams(prev => {
+      const p = new URLSearchParams(prev);
+      for (const [k, v] of Object.entries(next)) {
+        if (v == null || v === '') p.delete(k); else p.set(k, v);
+      }
+      return p;
+    }, { replace: true });
+  };
+
+  const [view, setView] = useState<ReportView>(readView);
+  useEffect(() => {
+    try { localStorage.setItem(VIEW_KEY, view); } catch { /* private mode */ }
+  }, [view]);
+  // Touch, bars view: a tap selects the day; its card + "ดูรายสัญญา" show below.
+  const [touchDay, setTouchDay] = useState<string | null>(null);
+
+  const q = useQuery({
+    queryKey: ['collection-daily', monthIso, branchId],
+    queryFn: () => apiClient.rpc<CollectionDaily>('fn_installments_collection_daily', {
+      p_month: monthIso,
+      p_company_id: null,
+      p_branch_id: branchId ? Number(branchId) : null,
+    }),
+    // Back from a contract (a promise made, a slip approved): read again so
+    // the figures match the list, which also reads again (§6).
+    staleTime: 0,
+    refetchOnMount: 'always',
+    placeholderData: (prev) => prev,
+    // A deal-partner shop may not see this at all (§2) — the database refuses
+    // it anyway, so the page does not ask.
+    enabled: !isDealPartner,
+  });
+  const data = q.data && q.data.month === monthIso ? q.data : undefined;
+
+  // A remembered branch the caller may no longer open → clear it and ask once
+  // more for all branches (§7). Any other refusal is shown as "no permission".
+  const clearedBranch = useRef(false);
+  useEffect(() => {
+    if (q.isError && isNoPermission(q.error) && branchId && !clearedBranch.current) {
+      clearedBranch.current = true;
+      patch({ b: null, d: null, g: null, p: null });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [q.isError, q.error, branchId]);
+
+  // Company holidays for the calendar — labels only, never a figure.
+  const monthEndIso = useMemo(() => {
+    const end = new Date(month.getFullYear(), month.getMonth() + 1, 0);
+    return `${monthIso.slice(0, 8)}${String(end.getDate()).padStart(2, '0')}`;
+  }, [month, monthIso]);
+  const { data: holidayRows = [] } = useQuery({
+    queryKey: ['company-holidays', monthIso],
+    queryFn: () => apiClient.get<HolidayRow[]>(
+      `/v_company_holidays?holiday_date=gte.${monthIso}&holiday_date=lte.${monthEndIso}&order=holiday_date`,
+    ),
+    enabled: view === 'calendar',
+  });
+  const pickedCompanyId = branchId ? data?.branches.find(b => String(b.branch_id) === branchId)?.company_id : undefined;
+  const holidaysByDay = useMemo(() => {
+    const map = new Map<string, DayHoliday[]>();
+    for (const h of holidayRows) {
+      if (pickedCompanyId != null && h.company_id !== pickedCompanyId) continue;
+      const day = h.holiday_date.slice(0, 10);
+      const item = { company_name: h.company_name, description: h.description };
+      const list = map.get(day);
+      if (list) list.push(item); else map.set(day, [item]);
+    }
+    return map;
+  }, [holidayRows, pickedCompanyId]);
+  const showHolidayCompany = new Set(holidayRows.map(h => h.company_id)).size > 1 && pickedCompanyId == null;
+
+  const branches = data?.branches ?? [];
+  const showBranches = !branchId && branches.length > 1;
+  const branchWord = isFundCompany ? 'shop' : 'branch';
+  const todayRow = data?.days.find(d => d.is_today);
+  const openDayRow = openDay ? data?.days.find(d => d.day === openDay) : undefined;
+
+  const openList = (day: string) => {
+    setTouchDay(null);
+    patch({ d: day, g: null, p: null });
+  };
+  const onDayClick = (d: CollectionDay) => {
+    if (isTouch && view === 'bars') setTouchDay(d.day);
+    else openList(d.day);
+  };
+  const touchRow = touchDay ? data?.days.find(d => d.day === touchDay) : undefined;
+
+  const monthPicker = (
+    <MonthPicker
+      value={month}
+      onChange={(m) => { setTouchDay(null); patch({ m: monthStartIso(m).slice(0, 7), d: null, g: null, p: null }); }}
+      lang={i18n.language}
+    />
+  );
+
+  const branchPicker = branches.length > 1 && (
+    <Select
+      options={branches.map(b => ({ value: String(b.branch_id), label: b.branch_name }))}
+      value={branchId || null}
+      onChange={(v) => { clearedBranch.current = false; patch({ b: (v as string) ?? '', p: null }); }}
+      placeholder={t(`collectionDaily.all_${branchWord}`)}
+      size="sm"
+      clearable
+      showChevron
+    />
+  );
+
+  const viewSwitch = (
+    <div className="btn-group">
+      <Button
+        size="sm"
+        variant={view === 'calendar' ? 'solid' : 'outline'}
+        color={view === 'calendar' ? 'primary' : 'default'}
+        startIcon={<CalendarDays />}
+        onClick={() => setView('calendar')}
+        aria-pressed={view === 'calendar'}
+      >
+        <span className="max-sm:hidden">{t('contractsOpened.viewCalendar')}</span>
+      </Button>
+      <Button
+        size="sm"
+        variant={view === 'bars' ? 'solid' : 'outline'}
+        color={view === 'bars' ? 'primary' : 'default'}
+        startIcon={<BarChart3 />}
+        onClick={() => setView('bars')}
+        aria-pressed={view === 'bars'}
+      >
+        <span className="max-sm:hidden">{t('contractsOpened.viewBars')}</span>
+      </Button>
+    </div>
+  );
+
+  const refreshButton = (
+    <Button size="sm" variant="ghost" startIcon={<RefreshCw />} onClick={() => q.refetch()} aria-label={t('collectionDaily.refresh')} />
+  );
+
+  const listOpen = !!openDay;
+  const listPanel = openDay && (
+    <CollectionDayListPanel
+      day={openDay}
+      dayInfo={openDayRow}
+      branchId={branchId}
+      group={group}
+      pageIndex={pageIndex}
+      pageSize={pageSize}
+      isMobile={isNarrow}
+      onGroup={(g) => patch({ g, p: null })}
+      onPage={(pi, ps) => patch({ p: pi ? String(pi) : null, ps: ps !== DEFAULT_PAGE_SIZE ? String(ps) : null })}
+      onClose={() => patch({ d: null, g: null, p: null })}
+    />
+  );
+
+  return (
+    <div className="flex flex-col h-dvh overflow-hidden">
+      <MobileHeader className="mobile-header-bordered md:hidden">
+        <div className="mobile-header-start">
+          <button
+            className="flex items-center justify-center w-nav h-nav cursor-pointer bg-transparent border-none text-current"
+            aria-label="Open menu"
+            onClick={() => window.dispatchEvent(new CustomEvent('sidemenu:open'))}
+          >
+            <ArrowRightFromLine size={18} />
+          </button>
+        </div>
+        <div className="mobile-header-title mobile-header-title-truncate">{t('collectionDaily.title')}</div>
+        <div className="mobile-header-end w-nav" />
+      </MobileHeader>
+
+      {/* Phone: the open list takes the whole screen. */}
+      {isNarrow && listOpen ? (
+        <div className="flex-1 min-h-0">{listPanel}</div>
+      ) : (
+        <>
+          {/* Desktop header */}
+          <div className="flex-none px-4 py-2.5 border-b border-line flex flex-col gap-2 max-md:hidden">
+            <div className="flex items-center gap-2">
+              <h1 className="heading-2 whitespace-nowrap">{t('collectionDaily.title')}</h1>
+              <DefinitionsInfo />
+            </div>
+            <div className="flex items-center gap-3 flex-wrap">
+              <div style={{ width: '13rem' }}>{monthPicker}</div>
+              {branchPicker && <div style={{ width: '14rem' }}>{branchPicker}</div>}
+              {viewSwitch}
+              {refreshButton}
+            </div>
+          </div>
+
+          {/* Mobile pickers */}
+          <div className="flex-none p-2 border-b border-line flex items-center gap-2 md:hidden">
+            <div className="flex-1 min-w-0">{monthPicker}</div>
+            {branchPicker && <div className="flex-1 min-w-0">{branchPicker}</div>}
+            <div className="shrink-0">{viewSwitch}</div>
+            <DefinitionsInfo />
+          </div>
+
+          <div className="flex-1 min-h-0 flex">
+            <div className={`flex-1 min-w-0 overflow-auto better-scroll ${q.isFetching && data ? 'opacity-60 transition-opacity' : 'transition-opacity'}`}>
+              {(isDealPartner || (q.isError && !data)) ? (
+                <div className="p-4 max-w-3xl mx-auto">
+                  {isDealPartner || isNoPermission(q.error) ? (
+                    <div className="alert alert-warning" data-testid="collection-daily-denied">
+                      <Lock size={16} />
+                      <div>{t('collectionDaily.noPermission')}</div>
+                    </div>
+                  ) : (
+                    <div className="alert alert-danger" data-testid="collection-daily-error">
+                      <AlertTriangle size={16} />
+                      <div className="flex-1">{translateApiError(q.error, t)}</div>
+                      <Button size="sm" variant="outline" onClick={() => q.refetch()}>{t('collectionDaily.retry')}</Button>
+                    </div>
+                  )}
+                </div>
+              ) : !data ? (
+                <div className="p-8 text-center text-subtle text-sm">{t('common.loading')}</div>
+              ) : (
+                <div className="flex flex-col">
+                  <MonthStrip data={data} />
+                  <div className="p-3 sm:p-4 flex flex-col gap-3 max-w-6xl w-full mx-auto">
+                    {todayRow && <TodayCard day={todayRow} onOpen={() => openList(todayRow.day)} />}
+                    <CollectionLegend totals={data.totals} />
+                    {view === 'calendar' ? (
+                      <CollectionDailyCalendar
+                        month={month}
+                        days={data.days}
+                        holidaysByDay={holidaysByDay}
+                        showCompany={showHolidayCompany}
+                        showBranches={showBranches}
+                        selectedDay={openDay}
+                        onDayClick={onDayClick}
+                      />
+                    ) : (
+                      <>
+                        <div className="h-[380px]">
+                          <CollectionDailyChart days={data.days} onDayClick={onDayClick} showBranches={showBranches} isTouch={isTouch} />
+                        </div>
+                        {touchRow && (
+                          <div className="rounded-md border border-line p-3 text-xs flex flex-col gap-2" data-testid="collection-touch-day">
+                            <CollectionDayBreakdown day={touchRow} showBranches={showBranches} />
+                            <Button size="sm" color="primary" startIcon={<ListChecks />} onClick={() => openList(touchRow.day)} className="self-start">
+                              {t('collectionDaily.viewContracts')}
+                            </Button>
+                          </div>
+                        )}
+                      </>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+            {!isNarrow && listOpen && (
+              <aside className="w-[32rem] max-w-[50%] shrink-0 border-l border-line min-h-0">{listPanel}</aside>
+            )}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+/** Month figures — "ถึงวันนี้" leads, "ทั้งเดือน" under it (§5.3): counting
+ *  instalments not yet due would make the % look low. A month that has not
+ *  started has no `to_date` → "ทั้งเดือน" only. */
+function MonthStrip({ data }: { data: CollectionDaily }) {
+  const { t } = useTranslation();
+  const main = data.to_date ?? data.totals;
+  const scope = data.to_date ? t('collectionDaily.toDate') : t('collectionDaily.wholeMonth');
+  const sub = (f: (x: CollectionFigures) => string) => data.to_date ? `${t('collectionDaily.wholeMonth')} ${f(data.totals)}` : undefined;
+  const pct = (x: CollectionFigures) => (x.collection_pct == null ? '-' : `${x.collection_pct}%`);
+  const cells: OpenedMetricCell[] = [
+    {
+      key: 'contracts',
+      label: `${t('collectionDaily.contractsPaidLabel')} · ${scope}`,
+      value: `${main.contracts_paid}/${main.contracts_due} ${t('collectionDaily.contractsUnit')}`,
+      hint: sub(x => `${x.contracts_paid}/${x.contracts_due}`),
+    },
+    {
+      key: 'expected',
+      label: `${t('collectionDaily.expected')} · ${scope}`,
+      value: `฿${fmtCurrency(main.expected_total)}`,
+      hint: sub(x => `฿${fmtCurrency(x.expected_total)}`),
+    },
+    {
+      key: 'collected',
+      label: `${t('collectionDaily.collected')} · ${scope}`,
+      value: `฿${fmtCurrency(main.collected_total)}`,
+      hint: sub(x => `฿${fmtCurrency(x.collected_total)}`),
+      badge: <Badge size="xs" color="success" variant="outline">{pct(main)}</Badge>,
+    },
+  ];
+  return (
+    <div className="flex-none">
+      <OpenedMetricStrip cells={cells} oneRow />
+    </div>
+  );
+}
+
+/** §5.2 — today only: due / paid contracts, the three amounts, and how many
+ *  instalments sit in each group a collector acts on. */
+function TodayCard({ day, onOpen }: { day: CollectionDay; onOpen: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <div className="rounded-md border-2 border-primary p-3 flex flex-col gap-2" data-testid="collection-today-card">
+      <div className="flex items-center gap-2 flex-wrap">
+        <span className="font-semibold text-sm">{t('collectionDaily.today')}</span>
+        <span className="text-xs text-subtle"><DateTime value={day.day} showTime={false} /></span>
+        <div className="flex-1" />
+        <Button size="sm" color="primary" startIcon={<ListChecks />} onClick={onOpen} disabled={day.expected_total === 0}>
+          {t('collectionDaily.viewContracts')}
+        </Button>
+      </div>
+      {day.expected_total === 0 ? (
+        <div className="text-sm text-subtle">{t('collectionDaily.noDueToday')}</div>
+      ) : (
+        <>
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-x-4 gap-y-1.5 text-sm tabular-nums">
+            <Fig label={t('collectionDaily.contractsDue')} value={`${day.contracts_due} ${t('collectionDaily.contractsUnit')}`} />
+            <Fig label={t('collectionDaily.contractsPaid')} value={`${day.contracts_paid} ${t('collectionDaily.contractsUnit')}`} />
+            <Fig label={t('collectionDaily.expected')} value={`฿${fmtCurrency(day.expected_total)}`} />
+            <Fig label={t('collectionDaily.collected')} value={`฿${fmtCurrency(day.collected_total)}`} sub={day.collection_pct == null ? '-' : `${day.collection_pct}%`} />
+            <Fig label={t('collectionDaily.unpaidToday')} value={`฿${fmtCurrency(day.outstanding_total)}`} />
+          </div>
+          <CollectionStrip figures={day} className="h-2" />
+          <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-subtle">
+            {ACTION_GROUPS.map(g => (
+              <span key={g} className="inline-flex items-center gap-1.5 tabular-nums">
+                <span className="w-2 h-2 rounded-full" style={{ background: GROUP_COLOR[g] }} />
+                {t(`collectionDaily.group.${g}`)} <span className="font-semibold text-fg">{day.groups[g]?.installments ?? 0}</span>
+              </span>
+            ))}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+function Fig({ label, value, sub }: { label: string; value: string; sub?: string }) {
+  return (
+    <div className="min-w-0">
+      <div className="text-xs text-subtle truncate">{label}</div>
+      <div className="font-semibold">
+        {value}
+        {sub && <span className="ml-1.5 text-xs font-normal text-subtle">{sub}</span>}
+      </div>
+    </div>
+  );
+}
+
+/** ℹ️ — the three definitions the work order requires on screen (§3). */
+function DefinitionsInfo() {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  return (
+    <PopOver
+      isOpen={open}
+      onClose={() => setOpen(false)}
+      placement="bottom"
+      align="start"
+      maxWidth="24rem"
+      trigger={
+        <Button size="sm" variant="ghost" className="btn-icon-sm" startIcon={<Info />} onClick={() => setOpen(o => !o)} aria-label={t('collectionDaily.definitionsTitle')} />
+      }
+    >
+      <div className="p-3 text-xs flex flex-col gap-2 leading-relaxed">
+        <div className="font-semibold text-sm">{t('collectionDaily.definitionsTitle')}</div>
+        <p>{t('collectionDaily.defDueDay')}</p>
+        <p>{t('collectionDaily.defLate')}</p>
+        <p>{t('collectionDaily.defNoFee')}</p>
+      </div>
+    </PopOver>
+  );
+}

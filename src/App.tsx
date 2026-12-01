@@ -173,6 +173,7 @@ import { ServiceFeeByTypeReportPage } from './pages/accounting/ServiceFeeByTypeR
 import { LotIntakeMonthlyReportPage } from './pages/accounting/LotIntakeMonthlyReportPage';
 import { LotIntakeByModelReportPage } from './pages/accounting/LotIntakeByModelReportPage';
 import { CollectionMonthlyReportPage } from './pages/accounting/CollectionMonthlyReportPage';
+import { CollectionDailyPage } from './pages/accounting/CollectionDailyPage';
 import { CommissionMonthlyReportPage } from './pages/accounting/CommissionMonthlyReportPage';
 import { FinancierFormFeedPage } from './pages/accounting/FinancierFormFeedPage';
 import { BranchExpenseLayout } from './pages/branch-expense/BranchExpenseLayout';
@@ -1997,6 +1998,16 @@ function App() {
           <ProtectedRoute>
             <AdminLayout>
               <AccountingLayout><BranchRankingReportPage /></AccountingLayout>
+            </AdminLayout>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/admin/accounting/collection-daily"
+        element={
+          <ProtectedRoute>
+            <AdminLayout>
+              <AccountingLayout><CollectionDailyPage /></AccountingLayout>
             </AdminLayout>
           </ProtectedRoute>
         }

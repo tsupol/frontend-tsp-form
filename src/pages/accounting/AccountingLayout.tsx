@@ -6,12 +6,13 @@ import {
   CalendarCheck, Scale, Receipt, ShieldAlert, Banknote, FileSpreadsheet,
   ClipboardList, Coins, ArrowUpRight, TrendingUp, ListChecks, Package, Wallet,
   ShoppingBag, PieChart, Trophy, Store, Wrench, PackagePlus, Boxes,
-  Medal,
+  Medal, CalendarRange,
 } from 'lucide-react';
 import { useNavGuard } from '../../contexts/NavGuardContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { useNavCounts } from '../../hooks/useNavCounts';
 import { filterSubNavForShop } from '../../lib/shopMenu';
+import { useCanSeeCollectionDaily } from '../../hooks/useCanSeeCollectionDaily';
 
 type NavItem =
   | { type: 'link'; path: string; labelKey: string; icon: typeof CalendarCheck; badge?: number }
@@ -36,6 +37,8 @@ export function AccountingLayout({ children }: { children: ReactNode }) {
     'COMPANY_INVENTORY', 'SYSTEM_DEV',
   ].includes(user?.role_code ?? '');
   const { unclosedCount } = useNavCounts();
+  // บัญชี → เก็บค่างวด(รายวัน) — its own audience (work order 1857 §2).
+  const canSeeCollectionDaily = useCanSeeCollectionDaily();
 
   const allItems: NavItem[] = useMemo(() => [
     { type: 'group', labelKey: 'nav.groupDaily' },
@@ -50,6 +53,9 @@ export function AccountingLayout({ children }: { children: ReactNode }) {
     { type: 'link', path: '/admin/accounting/day-close', labelKey: 'nav.dayClose', icon: CalendarCheck, badge: unclosedCount },
     { type: 'group', labelKey: 'nav.groupReports' },
     { type: 'link', path: '/admin/accounting/balance', labelKey: 'nav.branchBalance', icon: Scale },
+    ...(canSeeCollectionDaily ? [
+      { type: 'link' as const, path: '/admin/accounting/collection-daily', labelKey: 'nav.collectionDaily', icon: CalendarRange },
+    ] : []),
     ...(canSeeReports ? [
       { type: 'link' as const, path: '/admin/accounting/contracts-opened', labelKey: 'nav.contractsOpened', icon: TrendingUp },
       { type: 'link' as const, path: '/admin/accounting/opened-by-model', labelKey: 'nav.openedByModel', icon: Package },
@@ -73,7 +79,7 @@ export function AccountingLayout({ children }: { children: ReactNode }) {
       { type: 'group' as const, labelKey: 'nav.groupAudit' },
       { type: 'link' as const, path: '/admin/accounting/audit-flags', labelKey: 'nav.auditFlags', icon: ShieldAlert },
     ] : []),
-  ], [canSeeAudit, canSeeReports, canSeeFinancier, unclosedCount]);
+  ], [canSeeAudit, canSeeReports, canSeeFinancier, canSeeCollectionDaily, unclosedCount]);
 
   // Deal-partner shops: bills only — no day close, remit, or holding reports
   // (dual-nav rule — mirrors AppSideNav, where this fan-out collapses to บิล).
