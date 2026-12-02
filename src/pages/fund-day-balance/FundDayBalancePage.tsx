@@ -7,11 +7,11 @@
 // ⛔ Every figure, change and direction is the backend's. The order of the lines
 // in the day's statement is the order of the LINE report — do not rearrange.
 
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, Navigate } from 'react-router-dom';
-import { Badge, Button, MobileHeader, PageNav, PageNavPanel } from 'tsp-form';
-import { AlertTriangle, ArrowRightFromLine, CalendarClock, Loader2, Lock } from 'lucide-react';
+import { Badge, Button, DataTable, MobileHeader, PageNav, PageNavPanel, type ColumnDef } from 'tsp-form';
+import { AlertTriangle, ArrowRightFromLine, CalendarClock, ChartLine, Loader2, Lock, Table2 } from 'lucide-react';
 import { Area, CartesianGrid, ComposedChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { useMyPermissions } from '../../hooks/useMyPermissions';
 import { translateApiError } from '../../lib/apiErrors';
@@ -23,8 +23,15 @@ import {
   type DayRow, type Mode, type RangeDays,
 } from './fundDayBalance';
 
-/** Table rows shown before "show all". */
-const TABLE_FIRST = 31;
+const DEFAULT_PAGE_SIZE = 50;
+type ReportView = 'chart' | 'table';
+const VIEW_KEY = 'fundDayBalance.view';
+
+/** The chart first; the last view is remembered on this device. */
+function readView(): ReportView {
+  try { return localStorage.getItem(VIEW_KEY) === 'table' ? 'table' : 'chart'; } catch { return 'chart'; }
+}
+
 const LINE_COLOR = 'var(--color-primary-fg)';
 
 function useEventLabel() {
@@ -184,57 +191,63 @@ function DayStatement({ row: r, mode }: { row: DayRow; mode: Mode }) {
   );
 }
 
-/** Every day's figures, newest first. */
+/** Every day's figures, newest first. Fills the screen and scrolls in itself:
+ *  the head, the date column and the pages stay in view. */
 function DayTable({ mode, rows }: { mode: Mode; rows: DayRow[] }) {
   const { t, i18n } = useTranslation();
   const eventLabel = useEventLabel();
-  const [all, setAll] = useState(false);
+  const [pageIndex, setPageIndex] = useState(0);
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
   const newest = useMemo(() => [...rows].reverse(), [rows]);
-  const list = all ? newest : newest.slice(0, TABLE_FIRST);
-  const cols: [string, (r: DayRow) => string][] = [
-    ['cash', r => fmtBaht(r.cash)],
-    ['receivables', r => fmtBaht(r.receivables)],
-    ['slip_pending', r => fmtBaht(r.slip_pending)],
-    ['owed_total', r => fmtBaht(r.owed_total)],
-    ['usable_cash', r => fmtBaht(r.usable_cash)],
-    ['owners_total', r => fmtBaht(r.owners_total)],
-    ['capital_in', r => fmtBaht(r.capital_in)],
-    mode === 'nav' ? ['remainder', r => fmtBaht(r.remainder)] : ['nav_per_unit', r => fmtNav(r.nav_per_unit)],
-    ['units', r => fmtBaht(r.units)],
+  const boxRef = useRef<HTMLDivElement>(null);
+  const num = (key: string, title: string, f: (r: DayRow) => ReactNode, className = ''): ColumnDef<DayRow> => ({
+    id: key,
+    header: () => <div className="text-right">{title}</div>,
+    cell: ({ row }) => <div className={`text-right tabular-nums whitespace-nowrap ${className}`}>{f(row.original)}</div>,
+  });
+  const baht = (key: 'cash' | 'receivables' | 'slip_pending' | 'owed_total' | 'usable_cash' | 'owners_total' | 'capital_in' | 'remainder' | 'units') =>
+    num(key, t(`fundDayBalance.line.${key}`), r => fmtBaht(r[key]));
+  const columns: ColumnDef<DayRow>[] = [
+    {
+      id: 'date',
+      header: t('fundDayBalance.col.date'),
+      cell: ({ row: { original: r } }) => (
+        <div className="whitespace-nowrap">
+          <span className="inline-flex items-center gap-2">{fmtDayShort(r.snap_date, i18n.language)} <SourceBadge row={r} /></span>
+          {r.capital_event && <div className="font-medium">{eventLabel(r)}</div>}
+        </div>
+      ),
+    },
+    num('value', t(`fundDayBalance.mode.${mode}`), r => fmtMode(mode, modeValue(mode, r)), 'font-semibold'),
+    num('change', t('fundDayBalance.col.change'), r => (r.change ? <Change mode={mode} row={r} /> : '—')),
+    baht('cash'),
+    baht('receivables'),
+    baht('slip_pending'),
+    baht('owed_total'),
+    baht('usable_cash'),
+    baht('owners_total'),
+    baht('capital_in'),
+    mode === 'nav' ? baht('remainder') : num('nav_per_unit', t('fundDayBalance.line.nav_per_unit'), r => fmtNav(r.nav_per_unit)),
+    baht('units'),
   ];
-  const th = 'font-medium text-subtle whitespace-nowrap px-3 py-2 border-b border-line';
-  const td = 'whitespace-nowrap px-3 py-1.5 border-b border-line-subtle';
   return (
-    <div className="flex flex-col gap-2">
-      <h2 className="text-sm font-medium">{t('fundDayBalance.tableTitle')}</h2>
-      <div className="rounded-lg border border-line overflow-x-auto better-scroll">
-        <table className="w-full text-xs tabular-nums border-separate border-spacing-0" data-testid="fund-day-table">
-          <thead>
-            <tr>
-              <th className={`${th} text-left sticky left-0 bg-bg`}>{t('fundDayBalance.col.date')}</th>
-              <th className={`${th} text-right`}>{t(`fundDayBalance.mode.${mode}`)}</th>
-              <th className={`${th} text-right`}>{t('fundDayBalance.col.change')}</th>
-              {cols.map(([k]) => <th key={k} className={`${th} text-right`}>{t(`fundDayBalance.line.${k}`)}</th>)}
-            </tr>
-          </thead>
-          <tbody>
-            {list.map(r => (
-              <tr key={r.snap_date} className={r.capital_event ? 'bg-surface' : undefined} data-day={r.snap_date}>
-                <td className={`${td} sticky left-0 ${r.capital_event ? 'bg-surface' : 'bg-bg'}`}>
-                  <span className="inline-flex items-center gap-2">{fmtDayShort(r.snap_date, i18n.language)} <SourceBadge row={r} /></span>
-                  {r.capital_event && <div className="font-medium">{eventLabel(r)}</div>}
-                </td>
-                <td className={`${td} text-right font-semibold`}>{fmtMode(mode, modeValue(mode, r))}</td>
-                <td className={`${td} text-right`}>{r.change ? <Change mode={mode} row={r} /> : '—'}</td>
-                {cols.map(([k, f]) => <td key={k} className={`${td} text-right`}>{f(r)}</td>)}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      {newest.length > list.length && (
-        <div><Button size="sm" variant="outline" onClick={() => setAll(true)}>{t('fundDayBalance.showAll', { count: newest.length })}</Button></div>
-      )}
+    <div ref={boxRef} className="flex-1 min-h-0" data-testid="fund-day-table">
+      <DataTable<DayRow>
+        outlined
+        data={newest}
+        columns={columns}
+        tableClassName="text-xs sticky-first-col"
+        enablePagination
+        pageIndex={pageIndex}
+        pageSize={pageSize}
+        pageSizeOptions={[20, 50, 100]}
+        onPageChange={p => {
+          setPageIndex(p.pageIndex);
+          setPageSize(p.pageSize);
+          // A new page is read from its first day.
+          boxRef.current?.querySelector('.data-table-content')?.scrollTo({ top: 0 });
+        }}
+      />
     </div>
   );
 }
@@ -247,6 +260,12 @@ export function FundDayBalancePage() {
   const [mode, setMode] = useState<Mode>('nav');
   const [days, setDays] = useState<RangeDays>(30);
   const [pointed, setPointed] = useState<string | null>(null);
+  const [reportView, setReportView] = useState<ReportView>(readView);
+  const pickView = (v: ReportView) => {
+    setPointed(null);
+    setReportView(v);
+    try { localStorage.setItem(VIEW_KEY, v); } catch { /* private window: not remembered */ }
+  };
   const { base, shown } = useFundDaySnapshots(days, allowed);
 
   if (!permsLoading && !allowed) return <Navigate to="/admin" replace />;
@@ -273,6 +292,13 @@ export function FundDayBalancePage() {
     </div>
   );
 
+  const shortNote = rows.length > 0 && view?.available && view.available.from > view.range.from && (
+    <p className="text-xs text-subtle mt-1" data-testid="fund-day-short">
+      {t('fundDayBalance.shortRange', { from: fmtDayLong(view.available.from, i18n.language) })}
+    </p>
+  );
+  const tableOn = reportView === 'table' && ready && rows.length > 0;
+
   const toggle = <V extends string | number>(label: string, value: V, options: V[], name: (v: V) => string, pick: (v: V) => void) => (
     <div className="btn-group" role="group" aria-label={label}>
       {options.map(o => (
@@ -287,6 +313,15 @@ export function FundDayBalancePage() {
     <div className="flex flex-wrap items-center gap-2">
       {toggle<Mode>(t('fundDayBalance.modeLabel'), mode, ['nav', 'remainder'], v => t(`fundDayBalance.mode.${v}`), setMode)}
       {toggle<RangeDays>(t('fundDayBalance.rangeLabel'), days, RANGES, v => t(`fundDayBalance.range.${v}`), setDays)}
+      <div className="btn-group" role="group" aria-label={t('fundDayBalance.viewLabel')}>
+        {(['chart', 'table'] as const).map(v => (
+          <Button key={v} size="sm" variant={v === reportView ? 'solid' : 'outline'} color={v === reportView ? 'primary' : 'default'}
+            startIcon={v === 'chart' ? <ChartLine /> : <Table2 />} aria-pressed={v === reportView} aria-label={t(`fundDayBalance.view.${v}`)}
+            onClick={() => pickView(v)}>
+            <span className="max-sm:hidden">{t(`fundDayBalance.view.${v}`)}</span>
+          </Button>
+        ))}
+      </div>
     </div>
   );
 
@@ -318,50 +353,51 @@ export function FundDayBalancePage() {
                 {controls}
               </div>
 
-              <div className="flex-1 min-h-0 overflow-auto better-scroll">
-                <div className="@container p-4 flex flex-col gap-4 max-w-7xl mx-auto min-w-0">
+              {tableOn ? (
+                <div className={`flex-1 min-h-0 p-4 flex flex-col gap-3 transition-opacity ${shown.isPlaceholderData ? 'opacity-60' : ''}`} aria-busy={shown.isFetching}>
                   {errorNotice}
+                  <DayTable key={days} mode={mode} rows={rows} />
+                  {shortNote}
+                </div>
+              ) : (
+                <div className="flex-1 min-h-0 overflow-auto better-scroll">
+                  <div className="@container p-4 flex flex-col gap-4 max-w-7xl mx-auto min-w-0">
+                    {errorNotice}
 
-                  {!data && !error && (
-                    <div className="p-8 flex items-center justify-center text-subtler text-sm">
-                      <Loader2 size={16} className="animate-spin mr-2" />{t('common.loading')}
-                    </div>
-                  )}
+                    {!data && !error && (
+                      <div className="p-8 flex items-center justify-center text-subtler text-sm">
+                        <Loader2 size={16} className="animate-spin mr-2" />{t('common.loading')}
+                      </div>
+                    )}
 
-                  {data && !ready && (
-                    <div className="py-16 flex flex-col items-center gap-2 text-center" data-testid="fund-day-empty">
-                      <CalendarClock size={32} strokeWidth={1.5} className="text-subtler" />
-                      <div className="font-medium">{t('fundDayBalance.empty.title')}</div>
-                      <div className="text-sm text-subtle max-w-md">{t('fundDayBalance.empty.body')}</div>
-                    </div>
-                  )}
+                    {data && !ready && (
+                      <div className="py-16 flex flex-col items-center gap-2 text-center" data-testid="fund-day-empty">
+                        <CalendarClock size={32} strokeWidth={1.5} className="text-subtler" />
+                        <div className="font-medium">{t('fundDayBalance.empty.title')}</div>
+                        <div className="text-sm text-subtle max-w-md">{t('fundDayBalance.empty.body')}</div>
+                      </div>
+                    )}
 
-                  {data?.latest && ready && (
-                    <>
-                      <Hero mode={mode} latest={data.latest} />
-                      {view && (
-                        <div className={`flex flex-col gap-4 min-w-0 transition-opacity ${shown.isPlaceholderData ? 'opacity-60' : ''}`} aria-busy={shown.isFetching}>
-                          <div className="grid grid-cols-1 @min-[58rem]:grid-cols-[minmax(0,1fr)_19rem] gap-4 items-start">
+                    {data?.latest && ready && (
+                      <>
+                        <Hero mode={mode} latest={data.latest} />
+                        {view && (
+                          <div className={`grid grid-cols-1 @min-[46rem]:grid-cols-[minmax(0,1fr)_18rem] gap-4 items-start min-w-0 transition-opacity ${shown.isPlaceholderData ? 'opacity-60' : ''}`} aria-busy={shown.isFetching}>
                             <div className="rounded-lg border border-line p-3 min-w-0">
                               {rows.length > 0
                                 ? <DayChart mode={mode} rows={rows} onDay={setPointed} />
                                 : <div className="py-16 text-center text-sm text-subtle" data-testid="fund-day-no-rows">{t('fundDayBalance.noRowsInRange')}</div>}
                               <p className="text-xs text-subtle mt-2">{t(`fundDayBalance.modeNote.${mode}`)}</p>
-                              {rows.length > 0 && view.available && view.available.from > view.range.from && (
-                                <p className="text-xs text-subtle mt-1" data-testid="fund-day-short">
-                                  {t('fundDayBalance.shortRange', { from: fmtDayLong(view.available.from, i18n.language) })}
-                                </p>
-                              )}
+                              {shortNote}
                             </div>
                             {statementRow && <DayStatement row={statementRow} mode={mode} />}
                           </div>
-                          {rows.length > 0 && <DayTable key={days} mode={mode} rows={rows} />}
-                        </div>
-                      )}
-                    </>
-                  )}
+                        )}
+                      </>
+                    )}
+                  </div>
                 </div>
-              </div>
+              )}
             </PageNavPanel>
           </div>
         </>

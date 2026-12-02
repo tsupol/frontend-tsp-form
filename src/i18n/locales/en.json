@@ -12028,6 +12028,8 @@
     "unchangedHint": "The account picked is the one already recorded, so nothing was written."
   },
   "fundDayBalance": {
+    "viewLabel": "View as",
+    "view": { "chart": "Chart", "table": "Table" },
     "button": "Daily Balance",
     "title": "Fund daily balance sheet",
     "asOfNine": "Balance sheet as of 09:00 each day",
@@ -12078,8 +12080,7 @@
     },
     "shortRange": "This fund has daily balances from {{from}}",
     "noRowsInRange": "No balance sheets in this period",
-    "chartAria": "Daily {{mode}} chart, {{count}} days (the table below lists every day)",
-    "tableTitle": "Daily balance as of 09:00 (newest first)",
+    "chartAria": "Daily {{mode}} chart, {{count}} days (the table view lists every day)",
     "col": {
       "date": "Date",
       "change": "vs previous day"
@@ -12089,8 +12090,7 @@
       "body": "The fund's balance sheet is captured every day at 09:00 — the first row appears after 09:00 tomorrow"
     },
     "backToDashboard": "Back to dashboard",
-    "backTo30": "Back to 30 days",
-    "showAll": "Show all ({{count}} days)"
+    "backTo30": "Back to 30 days"
   },
   "simulation": {
     "title": "Simulation",

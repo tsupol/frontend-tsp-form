@@ -1149,3 +1149,25 @@ div:has(> .checkbox-hidden) {
 @media (prefers-reduced-motion: reduce) {
     .live-number-settled { animation: none; }
 }
+
+/* A DataTable (outlined, columns) whose first column stays while the rest is
+   scrolled sideways: put it on `tableClassName`. The outer 1px shadows cover the
+   sliver scrolled text showed through at a fractional screen scale. */
+.sticky-first-col .table-header {
+  box-shadow: 0 -1px 0 var(--color-table-header-bg);
+}
+.sticky-first-col tr > :first-child {
+  position: sticky;
+  left: 0;
+  background-color: var(--color-bg);
+  box-shadow: -1px 0 0 var(--color-bg), inset -1px 0 0 var(--color-line);
+}
+.sticky-first-col .table-header tr > :first-child {
+  background-color: var(--color-table-header-bg);
+  box-shadow: -1px 0 0 var(--color-table-header-bg), inset -1px 0 0 var(--color-line);
+}
+@media (hover: hover) {
+  .sticky-first-col .table-body tr:hover > :first-child {
+    background-image: linear-gradient(var(--color-table-row-hover), var(--color-table-row-hover));
+  }
+}
