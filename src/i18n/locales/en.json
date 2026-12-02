@@ -1731,7 +1731,10 @@
         "eraseConfirm": "Erase for real",
         "eraseQueued": "Erase command sent to the device.",
         "revealButton": "Activation Lock codes",
-        "eraseInRepair": "Phone of contract {{contract}} · in repair {{repair}} — erasing removes the customer's data for good"
+        "eraseInRepair": "Phone of contract {{contract}} · in repair {{repair}} — erasing removes the customer's data for good",
+        "warning": {
+          "CONTRACT_PHONE_NOT_IN_ABM": "This phone is not in ABM — after the erase it will not come back into MDM by itself. Enroll it again (add it to ABM with Apple Configurator, then enroll) before returning it to the customer."
+        }
       },
       "refreshAll": "Refresh all",
       "appRemove": {
@@ -8262,7 +8265,11 @@
     "receiverNoMatch": "The merchant number on the slip matches no account of this branch — check the slip before approving",
     "receiverAmbiguous": "The slip matches more than one account — choose the account",
     "installmentAccountBadge": "Installment account",
-    "slipMatchBadge": "Slip paid into this"
+    "slipMatchBadge": "Slip paid into this",
+    "ocrSenderName": "Name on slip",
+    "matchedVia_SENDER_TYPED": "Matches the typed sender name",
+    "matchedVia_SENDER_SLIP": "Matches the name on the slip",
+    "matchedVia_STAFF_NOTE": "Matches the staff note"
   },
   "permissionGrants": {
     "title": "Permission grants",
@@ -13668,5 +13675,50 @@
     "paidContracts_other": "{{count}} paid in full",
     "infoLabel": "How instalments due today are counted",
     "info": "Counts instalments due today, including any paid in advance · not today's income (see the income card)"
+  },
+  "slipNote": {
+    "title": "Staff note",
+    "short": "Note",
+    "placeholder": "Type a staff note (anyone who can see this slip can edit it)",
+    "cellPlaceholder": "Note…",
+    "lastBy": "Last edited by {{name}}",
+    "delete": "Delete note",
+    "tooLong": "Note is longer than {{max}} characters"
+  },
+  "slipRecon": {
+    "title": "Match slips to bank",
+    "subtitle": "Go down the bank statement: see which money has a slip, tick it once it matches",
+    "checkedBy": "Ticked as matched by {{name}}",
+    "checkedShort": "Matched",
+    "alreadyChecked": "{{name}} already ticked this slip",
+    "alreadyUnchecked": "This slip was already unticked",
+    "tickHint": "Tick once you find this amount on the statement",
+    "basis_SLIP": "By slip time",
+    "basis_SUBMITTED": "By time sent",
+    "allStatuses": "All statuses",
+    "allAccounts": "All accounts",
+    "amountPlaceholder": "Amount",
+    "searchPlaceholder": "Search sender, customer, contract, slip no., note",
+    "checked_all": "All",
+    "checked_no": "Not ticked",
+    "checked_yes": "Ticked",
+    "rangeTooLong": "Pick at most {{max}} days — choose a new range",
+    "empty": "No slips in this range",
+    "emptyAmount": "No slip for this amount in the chosen range — the customer may not have sent one yet",
+    "noAccess": "You don't have access to this page",
+    "noPicture": "This slip has no picture",
+    "colChecked": "Matched",
+    "colTime": "Time",
+    "colAmount": "Amount",
+    "colSender": "Sender",
+    "colContract": "Contract / customer",
+    "colAccount": "Receiving account",
+    "accountHint": "The branch's account today — not the account on the slip",
+    "colSlip": "Slip",
+    "colNote": "Note",
+    "noTransferTime": "This slip has no transfer time — the time sent is used instead",
+    "onSlip": "On slip {{amount}}",
+    "staffSubmitted": "Sent by staff for the customer",
+    "viewSlip": "View slip picture"
   }
 }

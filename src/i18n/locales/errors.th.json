@@ -1689,5 +1689,17 @@
   "inv.auth.self_approval_forbidden_requester": "คุณเป็นผู้ขอหรือเป็นคนตั้งราคาล่าสุด ต้องให้แอดมินคนอื่นอนุมัติ",
   "inv.auth.self_approval_forbidden_price_setter": "คุณเป็นผู้ขอหรือเป็นคนตั้งราคาล่าสุด ต้องให้แอดมินคนอื่นอนุมัติ",
   "INV.STATE.SELL_REQUEST_NOT_REPRICEABLE": "ใบนี้แก้ราคาไม่ได้แล้ว",
-  "INV.VALIDATION.PRICE_UNCHANGED": "ราคาใหม่เท่าราคาเดิม"
+  "INV.VALIDATION.PRICE_UNCHANGED": "ราคาใหม่เท่าราคาเดิม",
+  "SALE.NOT_FOUND.PAYMENT_SUBMISSION": "ไม่พบสลิปนี้",
+  "sale.not_found.payment_submission": "ไม่พบสลิปนี้",
+  "SALE.VALIDATION.NOTE_TOO_LONG": "โน้ตยาวเกิน {{max}} ตัวอักษร",
+  "sale.validation.note_too_long": "โน้ตยาวเกิน {{max}} ตัวอักษร",
+  "CORE.VALIDATION.MISSING_DATE_RANGE": "กรุณาเลือกช่วงวันที่",
+  "core.validation.missing_date_range": "กรุณาเลือกช่วงวันที่",
+  "CORE.VALIDATION.INVALID_DATE_RANGE": "ช่วงวันที่ไม่ถูกต้อง — เลือกได้ไม่เกิน {{max_days}} วัน",
+  "core.validation.invalid_date_range": "ช่วงวันที่ไม่ถูกต้อง — เลือกได้ไม่เกิน {{max_days}} วัน",
+  "SALE.VALIDATION.INVALID_STATUS": "ค่าที่ส่งไปไม่ถูกต้อง",
+  "sale.validation.invalid_status": "ค่าที่ส่งไปไม่ถูกต้อง",
+  "CORE.AUTH.NOT_AUTHENTICATED": "กรุณาเข้าสู่ระบบใหม่",
+  "core.auth.not_authenticated": "กรุณาเข้าสู่ระบบใหม่"
 }

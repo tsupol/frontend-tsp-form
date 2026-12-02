@@ -1468,6 +1468,13 @@ export interface MdmErasePreview {
    *  and the repair that allows it (null when not bound). */
   contract_code?: string | null;
   repair_code?: string | null;
+  /** nnf-mdm 536: is the phone in our ABM — information only; the window
+   *  decides nothing from it (warning_code does that). */
+  in_abm?: boolean;
+  /** nnf-mdm 536: a warning to show in the erase window (does not block the
+   *  confirm). CONTRACT_PHONE_NOT_IN_ABM = a contract phone erased while in
+   *  repair that will not come back into MDM by itself. null = none. */
+  warning_code?: string | null;
 }
 
 export interface MdmEraseResult {

@@ -5,7 +5,7 @@ import { useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-quer
 import {
   PageNav, PageNavPanel, DataTable, MobileHeader, Badge, Select, Button, useSnackbarContext,
 } from 'tsp-form';
-import { ArrowLeft, ArrowRightFromLine, CheckCircle, ChevronLeft, ChevronRight, Inbox } from 'lucide-react';
+import { ArrowLeft, ArrowRightFromLine, CheckCircle, ChevronLeft, ChevronRight, Inbox, ListChecks, StickyNote } from 'lucide-react';
 import { apiClient } from '../lib/api';
 import { bangkokDaysAgo, bangkokTime, fmtCurrency, formatRelativeAgo } from '../lib/format';
 import { SlipSentDayTag } from '../components/SlipSentDay';
@@ -34,6 +34,9 @@ const COMPANY_TIER_ROLES = new Set([
 const STATUS_TABS = ['PENDING_REVIEW', 'APPROVED', 'REJECTED', 'CANCELLED'] as const satisfies readonly SubmissionStatus[];
 const DEFAULT_STATUS: SubmissionStatus = 'PENDING_REVIEW';
 const BASE_PATH = '/admin/payment-submissions';
+export const SLIP_RECONCILE_PATH = '/admin/slip-reconcile';
+// matched_via codes this screen has words for (mig 1867); others show nothing.
+const MATCHED_VIA = new Set(['SENDER_TYPED', 'SENDER_SLIP', 'STAFF_NOTE']);
 
 // fn_payment_submission_search (mig 1045). Rows carry the same columns as
 // v_payment_submissions, so SubmissionRow is reused as-is.
@@ -55,8 +58,27 @@ export function PaymentSubmissionsPage() {
   const { t, i18n } = useTranslation();
   const queryClient = useQueryClient();
   const { addSnackbar } = useSnackbarContext();
-  const { user } = useAuth();
+  const { user, isDealPartner } = useAuth();
   const navigate = useNavigate();
+  // ตรวจสลิปชนบัญชี (work order 1868): a separate page; ctrl / middle click
+  // opens it in a new tab. A deal-partner shop has no such page.
+  const openReconcile = (newTab: boolean) => {
+    if (newTab) window.open(SLIP_RECONCILE_PATH, '_blank');
+    else navigate(SLIP_RECONCILE_PATH);
+  };
+  const reconcileButton = isDealPartner ? null : (
+    <Button
+      size="sm"
+      variant="outline"
+      startIcon={<ListChecks />}
+      onClick={e => openReconcile(e.ctrlKey || e.metaKey)}
+      onAuxClick={e => { if (e.button === 1) { e.preventDefault(); openReconcile(true); } }}
+      className="shrink-0"
+      data-testid="slip-reconcile-open"
+    >
+      {t('slipRecon.title')}
+    </Button>
+  );
   const { submissionId: idParam } = useParams<{ submissionId?: string }>();
   const [searchParams] = useSearchParams();
 
@@ -241,6 +263,12 @@ export function PaymentSubmissionsPage() {
             <Badge size="xs" variant="outline" color="default">{row.submit_channel}</Badge>
           )}
           <Badge size="xs" color={row.is_staff_submitted ? 'info' : 'default'}>{byLabel}</Badge>
+          {row.recon_checked_at && (
+            <Badge size="xs" color="success">{t('slipRecon.checkedShort')}</Badge>
+          )}
+          {row.staff_last_note && (
+            <Badge size="xs" color="default" startIcon={<StickyNote />} data-testid="slip-row-note">{t('slipNote.short')}</Badge>
+          )}
         </div>
           {/* Which day the customer sent it, loud: today / yesterday / n days ago. */}
           <span className="shrink-0"><SlipSentDayTag submittedAt={row.submitted_at} /></span>
@@ -256,6 +284,14 @@ export function PaymentSubmissionsPage() {
         </div>
         {/* Renders nothing when the contract isn't active yet (mig 1186). */}
         <SubmissionContractInfoLine row={row} className="mt-1 text-xs text-subtle truncate" />
+        {/* Why a search found this row (mig 1867) — the database's answer, with
+            the text it matched; an unknown code shows nothing. */}
+        {row.matched_via && MATCHED_VIA.has(row.matched_via) && (
+          <div className="mt-1 text-xs text-primary-fg truncate" data-testid="slip-matched-via" data-code={row.matched_via}>
+            {t(`paymentSubmissions.matchedVia_${row.matched_via}`)}
+            {matchedText(row) ? `: ${matchedText(row)}` : ''}
+          </div>
+        )}
       </>
     );
   };
@@ -355,6 +391,7 @@ export function PaymentSubmissionsPage() {
             {!isMobile && (
               <div className="flex-none px-4 py-2.5 border-b border-line flex items-center gap-4">
                 <h1 className="heading-2 shrink-0">{t('paymentSubmissions.title')}</h1>
+                {reconcileButton && <div className="ml-auto">{reconcileButton}</div>}
               </div>
             )}
 
@@ -375,6 +412,9 @@ export function PaymentSubmissionsPage() {
                     )}
                   />
 
+                  {isMobile && reconcileButton && (
+                    <div className="flex-none px-2 pt-2">{reconcileButton}</div>
+                  )}
                   <FilterBar
                     className="flex-none p-2 border-b border-line"
                     leading={
@@ -459,4 +499,14 @@ export function PaymentSubmissionsPage() {
       }}
     </PageNav>
   );
+}
+
+/** The text a search matched, for the matched_via line. */
+function matchedText(row: SubmissionRow): string | null {
+  switch (row.matched_via) {
+    case 'SENDER_TYPED': return row.sender_account_name ?? null;
+    case 'SENDER_SLIP': return row.ocr_sender_name ?? null;
+    case 'STAFF_NOTE': return row.staff_last_note ?? null;
+    default: return null;
+  }
 }

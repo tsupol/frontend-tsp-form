@@ -85,6 +85,7 @@ import { SilentWatchPage } from './pages/nnf-extra/silentWatch/SilentWatchPage';
 import { LostModeStuckPage } from './pages/nnf-extra/LostModeStuckPage';
 import { DeviceWatchPage } from './pages/nnf-extra/deviceWatch/DeviceWatchPage';
 import { PaymentSubmissionsPage } from './pages/PaymentSubmissionsPage';
+import { SlipReconcilePage } from './pages/SlipReconcilePage';
 import { ContractsLayout } from './pages/contracts/ContractsLayout';
 import { ContractSearchPage } from './pages/contracts/ContractSearchPage';
 import { SavingContractsPage } from './pages/contracts/SavingContractsPage';
@@ -1404,6 +1405,17 @@ function App() {
           <ProtectedRoute>
             <AdminLayout>
               <PaymentSubmissionsPage />
+            </AdminLayout>
+          </ProtectedRoute>
+        }
+      />
+      {/* ตรวจสลิปชนบัญชี (work order 1868) */}
+      <Route
+        path="/admin/slip-reconcile"
+        element={
+          <ProtectedRoute>
+            <AdminLayout>
+              <SlipReconcilePage />
             </AdminLayout>
           </ProtectedRoute>
         }

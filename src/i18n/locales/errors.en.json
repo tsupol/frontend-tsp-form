@@ -1688,5 +1688,17 @@
   "inv.auth.self_approval_forbidden_requester": "You requested this sale or set its latest price — another admin must approve",
   "inv.auth.self_approval_forbidden_price_setter": "You requested this sale or set its latest price — another admin must approve",
   "INV.STATE.SELL_REQUEST_NOT_REPRICEABLE": "This request can no longer be repriced",
-  "INV.VALIDATION.PRICE_UNCHANGED": "The new price is the same as the current one"
+  "INV.VALIDATION.PRICE_UNCHANGED": "The new price is the same as the current one",
+  "SALE.NOT_FOUND.PAYMENT_SUBMISSION": "Slip not found",
+  "sale.not_found.payment_submission": "Slip not found",
+  "SALE.VALIDATION.NOTE_TOO_LONG": "Note is longer than {{max}} characters",
+  "sale.validation.note_too_long": "Note is longer than {{max}} characters",
+  "CORE.VALIDATION.MISSING_DATE_RANGE": "Please pick a date range",
+  "core.validation.missing_date_range": "Please pick a date range",
+  "CORE.VALIDATION.INVALID_DATE_RANGE": "Invalid date range — at most {{max_days}} days",
+  "core.validation.invalid_date_range": "Invalid date range — at most {{max_days}} days",
+  "SALE.VALIDATION.INVALID_STATUS": "The value sent is not valid",
+  "sale.validation.invalid_status": "The value sent is not valid",
+  "CORE.AUTH.NOT_AUTHENTICATED": "Please sign in again",
+  "core.auth.not_authenticated": "Please sign in again"
 }

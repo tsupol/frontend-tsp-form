@@ -72,16 +72,39 @@ function secondsUntil(iso: string | undefined): number {
   return ms <= 0 ? 0 : Math.ceil(ms / 1000);
 }
 
-/** nnf-mdm 535 §2.2: the erase window's warning line for a phone that is still
- *  on a contract but in for repair — what is about to be wiped, and whose.
- *  Nothing when the preview names no repair (not bound: the window as before). */
-export function EraseInRepairLine({ contractCode, repairCode }: { contractCode?: string | null; repairCode?: string | null }) {
+/** What the erase preview says about the phone, for the erase window.
+ *  `repair` (nnf-mdm 535): on a contract but in for repair — whose phone is
+ *  about to be wiped. `warning` (nnf-mdm 536): the preview's warning_code, e.g.
+ *  CONTRACT_PHONE_NOT_IN_ABM; shown only when the preview sends one, never
+ *  worked out from in_abm here, and it does not block the confirm. */
+export interface EraseNotes { contract: string | null; repair: string | null; warning: string | null }
+export const NO_ERASE_NOTES: EraseNotes = { contract: null, repair: null, warning: null };
+
+const KNOWN_ERASE_WARNINGS = new Set(['CONTRACT_PHONE_NOT_IN_ABM']);
+
+/** Nothing when the preview names neither (the window as before). An unknown
+ *  warning code is shown as the code itself, never hidden. */
+export function EraseNotesLines({ notes }: { notes: EraseNotes }) {
   const { t } = useTranslation();
-  if (!repairCode) return null;
+  if (!notes.repair && !notes.warning) return null;
   return (
-    <div className="alert alert-warning" data-testid="erase-in-repair">
-      <AlertTriangle size={16} className="shrink-0" />
-      <span>{t('asset.mdm.danger.eraseInRepair', { contract: contractCode ?? '—', repair: repairCode })}</span>
+    <div className="flex flex-col gap-2">
+      {notes.repair && (
+        <div className="alert alert-warning" data-testid="erase-in-repair">
+          <AlertTriangle size={16} className="shrink-0" />
+          <span>{t('asset.mdm.danger.eraseInRepair', { contract: notes.contract ?? '—', repair: notes.repair })}</span>
+        </div>
+      )}
+      {notes.warning && (
+        <div className="alert alert-warning" data-testid="erase-warning" data-code={notes.warning}>
+          <AlertTriangle size={16} className="shrink-0" />
+          <span>
+            {KNOWN_ERASE_WARNINGS.has(notes.warning)
+              ? t(`asset.mdm.danger.warning.${notes.warning}`)
+              : notes.warning}
+          </span>
+        </div>
+      )}
     </div>
   );
 }

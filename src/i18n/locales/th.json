@@ -1731,7 +1731,10 @@
         "eraseConfirm": "ล้างจริง",
         "eraseQueued": "ส่งคำสั่งล้างเครื่องแล้ว",
         "revealButton": "รหัสปลด Activation Lock",
-        "eraseInRepair": "เครื่องของสัญญา {{contract}} · อยู่ระหว่างซ่อม {{repair}} — ล้างแล้วข้อมูลลูกค้าในเครื่องหายถาวร"
+        "eraseInRepair": "เครื่องของสัญญา {{contract}} · อยู่ระหว่างซ่อม {{repair}} — ล้างแล้วข้อมูลลูกค้าในเครื่องหายถาวร",
+        "warning": {
+          "CONTRACT_PHONE_NOT_IN_ABM": "เครื่องนี้ไม่อยู่ใน ABM — ล้างแล้วจะไม่กลับเข้า MDM เอง ต้องลง MDM ใหม่ (เพิ่มเข้า ABM ด้วย Apple Configurator แล้วลงทะเบียน) ก่อนคืนลูกค้า"
+        }
       },
       "refreshAll": "รีเฟรชทั้งหมด",
       "appRemove": {
@@ -8247,7 +8250,11 @@
     "receiverNoMatch": "หมายเลขร้านค้าบนสลิปไม่ตรงบัญชีไหนของสาขา — ตรวจรูปสลิปก่อนอนุมัติ",
     "receiverAmbiguous": "สลิปตรงกับหลายบัญชี — เลือกบัญชีเอง",
     "installmentAccountBadge": "บัญชีค่างวด",
-    "slipMatchBadge": "สลิปโอนเข้าบัญชีนี้"
+    "slipMatchBadge": "สลิปโอนเข้าบัญชีนี้",
+    "ocrSenderName": "ชื่อบนสลิป",
+    "matchedVia_SENDER_TYPED": "ตรงกับชื่อผู้โอนที่กรอก",
+    "matchedVia_SENDER_SLIP": "ตรงกับชื่อบนสลิป",
+    "matchedVia_STAFF_NOTE": "ตรงกับโน้ตพนักงาน"
   },
   "permissionGrants": {
     "title": "สิทธิ์พิเศษรายคน",
@@ -13603,5 +13610,50 @@
     "paidContracts_other": "จ่ายครบ {{count}}",
     "infoLabel": "งวดครบกำหนดวันนี้นับอย่างไร",
     "info": "นับงวดที่ครบกำหนดวันนี้ รวมที่จ่ายล่วงหน้าแล้ว · ไม่ใช่รายรับของวันนี้ (ดูการ์ดรายรับ)"
+  },
+  "slipNote": {
+    "title": "โน้ตพนักงาน",
+    "short": "มีโน้ต",
+    "placeholder": "พิมพ์โน้ตของพนักงาน (ทุกคนที่เห็นสลิปนี้แก้ได้)",
+    "cellPlaceholder": "โน้ต…",
+    "lastBy": "แก้ล่าสุดโดย {{name}}",
+    "delete": "ลบโน้ต",
+    "tooLong": "โน้ตยาวเกิน {{max}} ตัวอักษร"
+  },
+  "slipRecon": {
+    "title": "ตรวจสลิปชนบัญชี",
+    "subtitle": "ไล่ตาม statement ธนาคาร: ดูว่ายอดไหนมีสลิปแล้ว แล้วติ๊กเมื่อตรง",
+    "checkedBy": "ติ๊กว่าตรงแล้ว โดย {{name}}",
+    "checkedShort": "ชนบัญชีแล้ว",
+    "alreadyChecked": "{{name}} ติ๊กสลิปนี้ไปแล้ว",
+    "alreadyUnchecked": "สลิปนี้ถูกเอาติ๊กออกไปแล้ว",
+    "tickHint": "ติ๊กเมื่อเจอยอดนี้ใน statement แล้ว",
+    "basis_SLIP": "ตามเวลาบนสลิป",
+    "basis_SUBMITTED": "ตามเวลาที่ส่งสลิป",
+    "allStatuses": "ทุกสถานะ",
+    "allAccounts": "ทุกบัญชี",
+    "amountPlaceholder": "ยอดเงิน",
+    "searchPlaceholder": "ค้นชื่อผู้โอน ชื่อลูกค้า เลขสัญญา เลขสลิป โน้ต",
+    "checked_all": "ทั้งหมด",
+    "checked_no": "ยังไม่ติ๊ก",
+    "checked_yes": "ติ๊กแล้ว",
+    "rangeTooLong": "เลือกช่วงได้ไม่เกิน {{max}} วัน — เลือกช่วงใหม่",
+    "empty": "ไม่มีสลิปในช่วงนี้",
+    "emptyAmount": "ไม่พบสลิปยอดนี้ในช่วงที่เลือก — ลูกค้าอาจยังไม่ส่งสลิป",
+    "noAccess": "คุณไม่มีสิทธิ์ดูหน้านี้",
+    "noPicture": "สลิปนี้ไม่มีรูป",
+    "colChecked": "ตรงแล้ว",
+    "colTime": "เวลา",
+    "colAmount": "ยอด",
+    "colSender": "ผู้โอน",
+    "colContract": "สัญญา / ลูกค้า",
+    "colAccount": "บัญชีรับ",
+    "accountHint": "บัญชีของสาขาในวันนี้ — ไม่ใช่บัญชีบนสลิป",
+    "colSlip": "สลิป",
+    "colNote": "โน้ต",
+    "noTransferTime": "สลิปนี้ไม่มีเวลาโอน — ใช้เวลาที่ส่งสลิปแทน",
+    "onSlip": "บนสลิป {{amount}}",
+    "staffSubmitted": "พนักงานส่งแทนลูกค้า",
+    "viewSlip": "ดูรูปสลิป"
   }
 }

@@ -28,7 +28,7 @@ import { ApiError } from '../../../lib/api';
 import { formatDateTime } from '../../../lib/format';
 import { DateTime } from '../../../components/DateTime';
 import { ActivationLockRevealModal } from '../../nnf-extra/ActivationLockRevealModal';
-import { EraseInRepairLine, MdmChallengeDialog } from './MdmChallengeDialog';
+import { EraseNotesLines, MdmChallengeDialog, NO_ERASE_NOTES, type EraseNotes } from './MdmChallengeDialog';
 import {
   erasePreview, eraseCommit, parseMdmError,
   type MdmChallenge, type MdmLifeEnd, type MdmLifeEndRow, type MdmLifeEndState,
@@ -65,7 +65,7 @@ export function SubTabLifeEnd({ data, loadFailed, onChanged }: {
   const [notice, setNotice] = useState<string | null>(null);
   const [revealOpen, setRevealOpen] = useState(false);
   /** nnf-mdm 535: whose phone, when it is on a contract and in for repair. */
-  const [eraseBound, setEraseBound] = useState<{ contract: string | null; repair: string | null }>({ contract: null, repair: null });
+  const [eraseNotes, setEraseNotes] = useState<EraseNotes>(NO_ERASE_NOTES);
 
   const serial = data.serial_number ?? null;
   const actorId = user?.user_id ?? null;
@@ -88,7 +88,7 @@ export function SubTabLifeEnd({ data, loadFailed, onChanged }: {
     setBusy(true); setPageError(null); setNotice(null); setDialogError(null);
     try {
       const res = await erasePreview(serial, actorId);
-      setEraseBound({ contract: res.contract_code ?? null, repair: res.repair_code ?? null });
+      setEraseNotes({ contract: res.contract_code ?? null, repair: res.repair_code ?? null, warning: res.warning_code ?? null });
       if (res.activation_lock && !res.has_bypass_key) {
         setPageError(t('asset.mdm.lifeEnd.err.wouldBrick'));
         return;
@@ -306,8 +306,8 @@ export function SubTabLifeEnd({ data, loadFailed, onChanged }: {
         confirmLabel={t('asset.mdm.danger.eraseConfirm')}
         tone="danger"
         note={null}
-        extraFields={eraseBound.repair
-          ? <EraseInRepairLine contractCode={eraseBound.contract} repairCode={eraseBound.repair} />
+        extraFields={(eraseNotes.repair || eraseNotes.warning)
+          ? <EraseNotesLines notes={eraseNotes} />
           : undefined}
         busy={busy}
         error={dialogError}

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Badge, Button,
 } from 'tsp-form';
@@ -29,6 +29,7 @@ import { SlipRejectModal } from './SlipRejectModal';
 import { BankAccountSelect } from './BankAccountSelect';
 import { SlipSentDayBand } from './SlipSentDay';
 import { ErrorWayOutLink } from './ApiErrorAlert';
+import { SlipStaffNoteBox } from './SlipStaffNote';
 
 export type SubmissionStatus = 'PENDING_REVIEW' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
 
@@ -134,6 +135,21 @@ export interface SubmissionRow {
   payoff_discount_amount?: number | null;
   payoff_discount_status?: string | null;
   payoff_phase?: PayoffPhase | null;
+  // mig 1867: the sender's name as read off the slip picture — a search aid,
+  // shown apart from the name the customer typed and never compared with it.
+  ocr_sender_name?: string | null;
+  // Search results only (mig 1867): why this row matched the keyword —
+  // SENDER_TYPED · SENDER_SLIP · STAFF_NOTE; null = no keyword or an older way.
+  matched_via?: string | null;
+  // mig 1868–1869: one staff note per slip, overwritten (fn_payment_submission_set_note).
+  staff_last_note?: string | null;
+  staff_last_note_at?: string | null;
+  staff_last_note_by?: number | null;
+  staff_last_note_by_name?: string | null;
+  // mig 1868: ticked against the bank statement on ตรวจสลิปชนบัญชี (null = not ticked).
+  recon_checked_at?: string | null;
+  recon_checked_by?: number | null;
+  recon_checked_by_name?: string | null;
 }
 
 /**
@@ -244,7 +260,8 @@ export function useSubmissionReview({
   row, active = true, onSuccess, onChanged, onStale, onNavigate, headerEnd, linkCode = false,
 }: SubmissionReviewProps): { panel: React.ReactNode; overlays: React.ReactNode } {
   const { t, i18n } = useTranslation();
-  const { user } = useAuth();
+  const { user, isReadOnlyViewer, isDealPartner } = useAuth();
+  const queryClient = useQueryClient();
   const { hasPermission } = useMyPermissions();
   const [bankAccountId, setBankAccountId] = useState<string>('');
   const [busy, setBusy] = useState<ReviewAction | null>(null);
@@ -605,6 +622,13 @@ export function useSubmissionReview({
               {t('paymentSubmissions.sender')}
             </div>
             <DetailRow label={t('paymentSubmissions.accountName')} value={row.sender_account_name ?? '—'} />
+            {/* Read off the picture (mig 1867): its own line, never merged into
+                the typed name and never flagged when the two differ. */}
+            {row.ocr_sender_name && (
+              <DetailRow label={t('paymentSubmissions.ocrSenderName')}>
+                <span className="text-right" data-testid="slip-ocr-sender-name">{row.ocr_sender_name}</span>
+              </DetailRow>
+            )}
             <DetailRow label={t('paymentSubmissions.bank')} value={row.sender_bank ?? '—'} />
             <DetailRow label={t('paymentSubmissions.accountNumber')} value={row.sender_account_no ?? '—'} />
             <div className="text-xs uppercase text-subtle tracking-wide mt-2">
@@ -618,6 +642,31 @@ export function useSubmissionReview({
               <>
                 <hr className="border-line my-2" />
                 <DetailRow label={t('paymentSubmissions.customerNote')} value={row.note} />
+              </>
+            )}
+
+            {/* The staff's own note — not the sender's note above (mig 1868–1869:
+                one field, written over). A deal-partner shop has none. */}
+            {!isDealPartner && (
+              <>
+                <hr className="border-line my-2" />
+                <div className="form-label">{t('slipNote.title')}</div>
+                <SlipStaffNoteBox
+                  submissionId={row.id}
+                  note={row.staff_last_note ?? null}
+                  noteAt={row.staff_last_note_at ?? null}
+                  noteBy={row.staff_last_note_by_name ?? null}
+                  readOnly={isReadOnlyViewer}
+                  onSaved={() => { void queryClient.invalidateQueries({ queryKey: ['payment-submissions'] }); }}
+                />
+                {row.recon_checked_at && (
+                  <div className="text-xs text-success-fg flex items-center gap-1" data-testid="slip-recon-checked">
+                    <CheckCircle size={12} className="shrink-0" />
+                    <span>
+                      {t('slipRecon.checkedBy', { name: row.recon_checked_by_name ?? '—' })} · <DateTime value={row.recon_checked_at} showTime />
+                    </span>
+                  </div>
+                )}
               </>
             )}
 
