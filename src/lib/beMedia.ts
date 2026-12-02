@@ -319,20 +319,6 @@ export async function beMediaRepoContractPdf(contractId: number): Promise<Blob> 
   return postContractPdf('/repo/pdf/contract', { contract_id: contractId });
 }
 
-// RETIRED 2026-12-01: be-media answers 410 MEDIA.DELETE.RETIRED to everyone and
-// deletes nothing (removing a photo only hides it — fn_media_detach). Do not
-// call. Kept only for ContractDetailPanel's last call, which sits in a file
-// another piece of work has open; delete this with that call.
-export async function beMediaDelete(keys: string[]): Promise<{ failed: string[] | null }> {
-  const clean = keys.filter((k) => k && k.length > 0);
-  if (clean.length === 0) return { failed: null };
-  return call<{ failed: string[] | null }>('/media', {
-    method: 'DELETE',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ keys: clean }),
-  });
-}
-
 // ── Private-media presign ─────────────────────────────────────────────
 // be-media's /media/url presigns a private object after PostgREST authz.
 // Accepts the key shapes in fn_media_url_check (per the 5-types REPLY):

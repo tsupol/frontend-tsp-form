@@ -16,7 +16,7 @@ import { getUploadSpec, mimeFromKey } from '../../lib/upload';
 import { printWithMarker } from '../../lib/printDoc';
 import { useBillPdfDownload } from '../../hooks/useBillPdfDownload';
 import { usePaidOpenBillConfirm } from '../../hooks/useBillSettle';
-import { beMediaUploadFromImage, beMediaDelete } from '../../lib/beMedia';
+import { beMediaUploadFromImage } from '../../lib/beMedia';
 import { toStoragePath, normalizeKey } from '../../lib/mediaPath';
 import { useAuth } from '../../contexts/AuthContext';
 import { useChatDock } from '../../contexts/ChatDockContext';
@@ -2805,16 +2805,8 @@ function DeliveryModal({ open, contract, onClose, onSuccess }: {
     setRemovingId(m.entity_media_id);
     setError('');
     try {
-      // Detach DB row first — source of truth. R2 cleanup after, best-effort.
+      // Only hides it: the file stays in storage.
       await apiClient.rpc('fn_media_detach', { p_entity_media_id: m.entity_media_id });
-      const keys: string[] = [];
-      if (m.storage_path) keys.push(m.storage_path);
-      for (const v of Object.values(m.variants_json ?? {})) {
-        if (typeof v === 'string' && v) keys.push(v);
-      }
-      if (keys.length > 0) {
-        beMediaDelete(keys).catch(() => {});
-      }
       refetchPhotos();
     } catch (err) {
       if (err instanceof ApiError) {
