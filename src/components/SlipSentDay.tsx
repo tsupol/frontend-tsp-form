@@ -1,4 +1,4 @@
-// Which day the customer sent a slip. The colour says how long the customer has
+// Which day a slip was sent, by the customer or by staff for them. The colour says how long the customer has
 // been waiting, so only a slip still waiting for review has one: today green,
 // yesterday orange, older red. On a reviewed slip nobody waits: plain grey, else
 // orange reads as a warning on an approved slip and green as passed on a rejected
@@ -70,7 +70,7 @@ export function SlipSentDayTag({ submittedAt, waiting }: SentDayProps) {
 
 /** A band with the word, the time and the date, for the top of the review panel.
  *  `end` stands at its right edge. */
-export function SlipSentDayBand({ submittedAt, waiting, end }: SentDayProps & { end?: ReactNode }) {
+export function SlipSentDayBand({ submittedAt, waiting, byStaff, end }: SentDayProps & { byStaff: boolean; end?: ReactNode }) {
   const { t, i18n } = useTranslation();
   const day = useSentDay(submittedAt, waiting);
   if (!day || !submittedAt) return end ? <div className="flex justify-end">{end}</div> : null;
@@ -80,7 +80,7 @@ export function SlipSentDayBand({ submittedAt, waiting, end }: SentDayProps & { 
       data-testid="slip-sent-day-band"
       data-sent-day={day.tone}
     >
-      <span className="text-sm">{t('paymentSubmissions.sentBy')}</span>
+      <span className="text-sm">{t(byStaff ? 'paymentSubmissions.sentByStaff' : 'paymentSubmissions.sentBy')}</span>
       <span className={`font-bold ${WORD[day.tone]}`}>{day.word}</span>
       <span className="text-sm tabular-nums">
         {bangkokTime(submittedAt)} · {formatDateTime(submittedAt, i18n.language, false)}

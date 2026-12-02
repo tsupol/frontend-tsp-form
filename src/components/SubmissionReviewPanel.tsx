@@ -522,6 +522,7 @@ export function useSubmissionReview({
           <SlipSentDayBand
             submittedAt={row.submitted_at}
             waiting={row.status === 'PENDING_REVIEW'}
+            byStaff={row.is_staff_submitted}
             end={isDealPartner ? null : staffNote.addButton}
           />
 
