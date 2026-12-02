@@ -9,7 +9,7 @@
  * ─────────────────────────────────────────────────────────────────────────── */
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, IconText, Input, Modal, TextArea, Tooltip } from 'tsp-form';
+import { Button, IconText, Modal, TextArea } from 'tsp-form';
 import { Pencil, StickyNote, XCircle } from 'lucide-react';
 import { apiClient } from '../lib/api';
 import { translateApiError } from '../lib/apiErrors';
@@ -54,7 +54,7 @@ function NoteByLine({ by, at }: { by: string | null; at: string | null }) {
   );
 }
 
-/** The staff note of one slip in the slip review panel. Most slips have none, so
+/** The staff note of one slip, in the slip review panel and on ตรวจสลิปชนบัญชี. Most slips have none, so
  *  with no note there is only `addButton`; with one, `box` shows the text and its
  *  own edit button. Either press turns the box into the editor in place and scrolls
  *  the panel to it. A failed save keeps what was typed. `readOnly` (a viewer) sees
@@ -98,12 +98,12 @@ export function useSlipStaffNote({ submissionId, note, noteAt, noteBy, readOnly,
     return () => window.removeEventListener('beforeunload', ask);
   }, [dirty]);
 
-  // The editor opens at the top of the panel, wherever the press came from, with
-  // the cursor after the note that is there already.
+  // The editor is brought into view, wherever the press came from, with the cursor
+  // after the note that is there already.
   const boxRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!editing) return;
-    boxRef.current?.closest('.better-scroll')?.scrollTo({ top: 0 });
+    boxRef.current?.scrollIntoView({ block: 'nearest' });
     const field = boxRef.current?.querySelector('textarea');
     if (!field) return;
     field.focus({ preventScroll: true });
@@ -211,67 +211,4 @@ export function useSlipStaffNote({ submissionId, note, noteAt, noteBy, readOnly,
   );
 
   return { addButton, box, dialog, guard, dirty };
-}
-
-/** The note in one row of the reconcile table: type, then Enter or leave the
- *  field to save; Esc puts the saved text back. A failed save puts the saved
- *  text back too and reports the error through `onError` (never leaves the
- *  row looking saved when it isn't). */
-export function SlipNoteCell({ submissionId, note, noteAt, noteBy, readOnly, onSaved, onError }: {
-  submissionId: number;
-  note: string | null;
-  noteAt: string | null;
-  noteBy: string | null;
-  readOnly: boolean;
-  onSaved: (r: SlipNoteResult) => void;
-  onError: (message: string) => void;
-}) {
-  const { t } = useTranslation();
-  const [draft, setDraft] = useState(note ?? '');
-  const [busy, setBusy] = useState(false);
-  const skipBlur = useRef(false);
-
-  useEffect(() => { setDraft(note ?? ''); }, [submissionId, note]);
-
-  const commit = async () => {
-    if (draft.trim() === (note ?? '')) { setDraft(note ?? ''); return; }
-    setBusy(true);
-    try {
-      onSaved(await setSlipNote(submissionId, draft));
-    } catch (e) {
-      setDraft(note ?? '');
-      onError(translateApiError(e, t));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const by = noteAt ? <NoteByLine by={noteBy} at={noteAt} /> : null;
-
-  if (readOnly) {
-    const text = <span className="block truncate text-sm">{note ?? '—'}</span>;
-    return by ? <Tooltip content={by}>{text}</Tooltip> : text;
-  }
-
-  const input = (
-    <Input
-      value={draft}
-      onChange={e => setDraft(e.target.value)}
-      onKeyDown={e => {
-        if (e.key === 'Enter') { e.preventDefault(); (e.target as HTMLInputElement).blur(); }
-        if (e.key === 'Escape') { skipBlur.current = true; setDraft(note ?? ''); (e.target as HTMLInputElement).blur(); }
-      }}
-      onBlur={() => {
-        if (skipBlur.current) { skipBlur.current = false; return; }
-        void commit();
-      }}
-      maxLength={SLIP_NOTE_MAX}
-      placeholder={t('slipNote.cellPlaceholder')}
-      size="sm"
-      className={`w-full ${busy ? 'opacity-60' : ''}`}
-      aria-label={t('slipNote.title')}
-      data-testid="slip-note-cell"
-    />
-  );
-  return by ? <Tooltip content={by}>{input}</Tooltip> : input;
 }

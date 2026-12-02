@@ -4,7 +4,8 @@
  * Staff who still keep the old system share the bank account with NNF; when
  * they go down a bank statement they need to know which money already has a
  * slip here. Pick a time window (≤ 31 days) → one row per slip in statement
- * order → look at the picture, tick "matched", write a note. Searching by the
+ * order, the open slip's picture large beside it → compare, tick "matched", write
+ * a note. Arrow keys move down the list, Space ticks. Searching by the
  * statement's amount finds a slip by the typed or the read amount; nothing found
  * = the customer has not sent one. The system never pairs anything itself.
  *
@@ -12,27 +13,27 @@
  * database — nothing here filters, searches or re-sorts loaded rows. A tick or a
  * note writes one RPC and puts its answer into the row; no polling.
  * ─────────────────────────────────────────────────────────────────────────── */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import {
   PageNav, PageNavPanel, MobileHeader, DataTable, Badge, Button, Checkbox, IconText, Select, Tooltip,
   InputDateRangePicker, MaskedInput, createDateRangePresets, useSnackbarContext,
 } from 'tsp-form';
-import { ArrowLeft, ExternalLink, Image as ImageIcon, Info, Keyboard, UserCog, XCircle } from 'lucide-react';
+import { ArrowLeft, Inbox, Keyboard, StickyNote, XCircle } from 'lucide-react';
 import { apiClient, ApiError } from '../lib/api';
 import { translateApiError } from '../lib/apiErrors';
 import { fmtCurrency, makeDateRangePickerFormat, parseLocalDate, toLocalDateStr } from '../lib/format';
-import { normalizeKey } from '../lib/mediaPath';
 import { useAuth } from '../contexts/AuthContext';
+import { useNavGuard } from '../contexts/NavGuardContext';
 import { DateTime } from '../components/DateTime';
 import { SearchInput } from '../components/SearchInput';
 import { FilterBar } from '../components/FilterBar';
-import { MediaLightboxKeyGallery } from '../components/MediaLightbox';
+import { SlipReconcileDetail, slipOnlyName } from '../components/SlipReconcileDetail';
 import { submissionStatusColor, type SubmissionStatus } from '../components/SubmissionReviewPanel';
 import {
-  SlipNoteCell, setSlipReconCheck, type SlipNoteResult, type SlipReconCheckResult,
+  setSlipReconCheck, useSlipStaffNote, type SlipNoteResult, type SlipReconCheckResult,
 } from '../components/SlipStaffNote';
 
 const STATUSES: SubmissionStatus[] = ['PENDING_REVIEW', 'APPROVED', 'REJECTED', 'CANCELLED'];
@@ -151,18 +152,21 @@ export function SlipReconcilePage() {
   const checked: CheckedFilter = params.get('c') === '1' ? 'yes' : params.get('c') === '0' ? 'no' : '';
   const keyword = params.get('q') ?? '';
   const amountParam = /^\d+(\.\d+)?$/.test(params.get('amt') ?? '') ? params.get('amt')! : '';
+  const selectedId = /^\d+$/.test(params.get('s') ?? '') ? Number(params.get('s')) : null;
   const pageIndex = Math.max(0, Number(params.get('p') ?? 0) || 0);
   const pageSize = PAGE_SIZES.includes(Number(params.get('ps'))) ? Number(params.get('ps')) : DEFAULT_PAGE_SIZE;
 
   const patch = (next: Record<string, string | null>, keepPage = false) => {
-    setParams(prev => {
-      const p = new URLSearchParams(prev);
-      for (const [k, v] of Object.entries(next)) {
-        if (v == null || v === '') p.delete(k); else p.set(k, v);
-      }
-      if (!keepPage) p.delete('p');
-      return p;
-    }, { replace: true });
+    // From the address as it is now: the search boxes write after a pause, and the
+    // params they were rendered with may miss a slip opened since.
+    const now = new URLSearchParams(window.location.search);
+    const p = new URLSearchParams(now);
+    for (const [k, v] of Object.entries(next)) {
+      if (v == null || v === '') p.delete(k); else p.set(k, v);
+    }
+    if (p.toString() === now.toString()) return;
+    if (!keepPage) p.delete('p');
+    setParams(p, { replace: true });
   };
 
   const [searchInput, setSearchInput] = useState(keyword);
@@ -258,27 +262,55 @@ export function SlipReconcilePage() {
     staff_last_note_by_name: r.staff_last_note_by_name,
   });
 
-  // ── Slip pictures: a gallery over the page; the list stays as it is ──
-  const [viewing, setViewing] = useState<number | null>(null);
-  const [galleryIndex, setGalleryIndex] = useState(0);
-  const { data: viewingKeys = [], isFetching: viewingLoading } = useQuery({
-    queryKey: ['payment-submission-slips', viewing, 'keys'],
-    queryFn: () => apiClient.get<{ storage_path: string; variants_json: Record<string, string> | null }[]>(
-      `/v_entity_media?entity_type=eq.PAYMENT_SUBMISSION&entity_id=eq.${viewing}&order=sort_order`,
-    ).then(ms => ms.map(m => {
-      const v = m.variants_json ?? {};
-      return normalizeKey(v.original || v.lg || v.md || m.storage_path);
-    })),
-    enabled: viewing != null,
+  // ── The open slip ──
+  // The panel only shows a slip the list holds. A slip that drops out of the list
+  // (search, filter, page) stays open while a note on it is typed and not saved.
+  const inList = selectedId != null ? rows.find(r => r.id === selectedId) ?? null : null;
+  const [noteTyped, setNoteTyped] = useState(false);
+  const lastOpen = useRef<ReconRow | null>(null);
+  if (inList) lastOpen.current = inList;
+  const open = inList ?? (noteTyped ? lastOpen.current : null);
+  const staffNote = useSlipStaffNote({
+    submissionId: open?.id ?? null,
+    note: open?.staff_last_note ?? null,
+    noteAt: open?.staff_last_note_at ?? null,
+    noteBy: open?.staff_last_note_by_name ?? null,
+    readOnly: isReadOnlyViewer,
+    onSaved: noteSaved,
   });
-  useEffect(() => {
-    if (viewing != null && !viewingLoading && viewingKeys.length === 0) {
-      setViewing(null);
-      addSnackbar({ type: 'warning', message: t('slipRecon.noPicture') });
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [viewing, viewingLoading, viewingKeys.length]);
-  const openPictures = (id: number) => { setGalleryIndex(0); setViewing(id); };
+  const guardNote = staffNote.guard;
+  useEffect(() => { setNoteTyped(staffNote.dirty); }, [staffNote.dirty]);
+  const noteDirtyRef = useRef(false);
+  noteDirtyRef.current = staffNote.dirty;
+  const navGuard = useNavGuard();
+  useEffect(() => { navGuard?.setDirtyRef(noteDirtyRef); }, [navGuard]);
+
+  const pick = (row: ReconRow, then?: () => void) => {
+    if (row.id === open?.id) { then?.(); return; }
+    guardNote(() => { patch({ s: String(row.id) }, true); then?.(); });
+  };
+
+  // Space ticks the open slip. The list itself would take Space as "open the row",
+  // which the arrows have done already.
+  const listRef = useRef<HTMLDivElement>(null);
+  const tickOnSpace = (e: React.KeyboardEvent) => {
+    if (e.key !== ' ' || !open || isReadOnlyViewer) return;
+    if ((e.target as HTMLElement).closest('input, textarea, select, button, a')) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (!e.repeat && !ticking.has(open.id)) void toggleTick(open);
+  };
+  const focusList = () => {
+    listRef.current?.querySelector<HTMLElement>('[role="listbox"]')?.focus({ preventScroll: true });
+  };
+  // A tick with the mouse leaves the focus on a box that goes disabled while it
+  // writes; give the arrows back to the list.
+  const tickRow = async (row: ReconRow) => {
+    await toggleTick(row);
+    const focused = document.activeElement;
+    if (focused && focused !== document.body && !focused.matches('[data-testid^="slip-recon-tick"]')) return;
+    focusList();
+  };
 
   const rangePresets = useMemo(
     () => createDateRangePresets({
@@ -389,7 +421,54 @@ export function SlipReconcilePage() {
   const activeCount = (status ? 1 : 0) + (branch != null ? 1 : 0) + (basis !== 'SLIP' ? 1 : 0) + (amountParam ? 1 : 0);
   const errorText = error ? translateApiError(error, t) : null;
   const emptyText = amountParam ? t('slipRecon.emptyAmount') : t('slipRecon.empty');
-  const goBack = () => navigate('/admin/payment-submissions');
+  const leave = () => guardNote(() => navigate('/admin/payment-submissions'));
+
+  const filters = (
+    <div className="flex flex-wrap items-center gap-2 p-2">
+      <div className="w-64 max-w-full">{dateFilter}</div>
+      {checkedSwitch}
+      <FilterBar
+        className="flex-1 min-w-72"
+        leading={
+          <SearchInput
+            value={searchInput}
+            onChange={setSearchInput}
+            onDebouncedChange={q => patch({ q: q || null })}
+            placeholder={t('slipRecon.searchPlaceholder')}
+            size="sm"
+            className="w-full"
+          />
+        }
+        leadingMinWidth={180}
+        items={[
+          { key: 'amount', width: 120, node: amountBox, priority: 20 },
+          { key: 'account', width: 240, node: accountSelect, priority: 15 },
+          { key: 'status', width: 140, node: statusSelect, priority: 10 },
+          { key: 'basis', width: 170, node: basisSelect, priority: 5 },
+        ]}
+        activeCount={activeCount}
+      />
+    </div>
+  );
+  const notices = (
+    <>
+      {!rangeOk && (
+        <div className="flex-none p-2">
+          <div className="alert alert-warning" data-testid="slip-recon-range">
+            <span>{t('slipRecon.rangeTooLong', { max: MAX_DAYS })}</span>
+          </div>
+        </div>
+      )}
+      {errorText && (
+        <div className="flex-none p-2">
+          <div className="alert alert-danger" data-testid="slip-recon-error">
+            <XCircle size={16} />
+            <span>{errorText}</span>
+          </div>
+        </div>
+      )}
+    </>
+  );
 
   if (isDealPartner) {
     return (
@@ -401,8 +480,12 @@ export function SlipReconcilePage() {
   }
 
   return (
-    <PageNav panels={['list']} className="h-dvh overflow-hidden">
-      {({ isMobile }) => (
+    <PageNav
+      panels={['list', 'detail']}
+      defaultPanel={selectedId != null ? 'detail' : undefined}
+      className="h-dvh overflow-hidden"
+    >
+      {({ isMobile, isRoot, goTo: goToPanel, goBack }) => (
         <>
           {isMobile && (
             <MobileHeader className="mobile-header-bordered">
@@ -410,294 +493,169 @@ export function SlipReconcilePage() {
                 <button
                   className="flex items-center justify-center w-nav h-nav cursor-pointer bg-transparent border-none text-current"
                   aria-label={t('common.back')}
-                  onClick={goBack}
+                  onClick={isRoot ? leave : () => guardNote(goBack)}
                 >
                   <ArrowLeft size={20} />
                 </button>
               </div>
-              <div className="mobile-header-title mobile-header-title-truncate">{t('slipRecon.title')}</div>
+              <div className="mobile-header-title mobile-header-title-truncate">
+                {isRoot ? t('slipRecon.title') : open?.code_display ?? t('slipRecon.title')}
+              </div>
               <div className="mobile-header-end w-nav" />
             </MobileHeader>
           )}
 
-          <PageNavPanel id="list" className="flex-1 min-h-0 flex flex-col @container">
-            {!isMobile && (
-              <div className="flex-none px-4 py-2.5 border-b border-line flex items-center gap-2 min-w-0">
-                <Button variant="ghost" size="sm" startIcon={<ArrowLeft />} onClick={goBack} aria-label={t('common.back')} />
-                <h1 className="heading-2 shrink-0">{t('slipRecon.title')}</h1>
-                <span className="text-xs text-subtle truncate">{t('slipRecon.subtitle')}</span>
-              </div>
-            )}
-            <div className="flex-none flex flex-wrap items-center gap-2 p-2 border-b border-line">
-              <div className="w-72 max-w-full">{dateFilter}</div>
-              {checkedSwitch}
+          {!isMobile && (
+            <div className="flex-none px-4 py-2.5 border-b border-line flex items-center gap-2 min-w-0">
+              <Button variant="ghost" size="sm" startIcon={<ArrowLeft />} onClick={leave} aria-label={t('common.back')} />
+              <h1 className="heading-2 shrink-0">{t('slipRecon.title')}</h1>
+              <span className="text-xs text-subtle truncate">{t('slipRecon.subtitle')}</span>
             </div>
-            <FilterBar
-              className="flex-none p-2 border-b border-line"
-              leading={
-                <SearchInput
-                  value={searchInput}
-                  onChange={setSearchInput}
-                  onDebouncedChange={q => patch({ q: q || null })}
-                  placeholder={t('slipRecon.searchPlaceholder')}
-                  size="sm"
-                  className="w-full"
-                />
-              }
-              leadingMinWidth={200}
-              items={[
-                { key: 'amount', width: 150, node: amountBox, priority: 20 },
-                { key: 'account', width: 260, node: accountSelect, priority: 15 },
-                { key: 'status', width: 160, node: statusSelect, priority: 10 },
-                { key: 'basis', width: 170, node: basisSelect, priority: 5 },
-              ]}
-              activeCount={activeCount}
-            />
+          )}
+          {!isMobile && <div className="flex-none border-b border-line">{filters}</div>}
+          {!isMobile && notices}
 
-            {!rangeOk && (
-              <div className="flex-none p-2">
-                <div className="alert alert-warning" data-testid="slip-recon-range">
-                  <span>{t('slipRecon.rangeTooLong', { max: MAX_DAYS })}</span>
-                </div>
-              </div>
-            )}
-            {errorText && (
-              <div className="flex-none p-2">
-                <div className="alert alert-danger" data-testid="slip-recon-error">
-                  <XCircle size={16} />
-                  <span>{errorText}</span>
-                </div>
-              </div>
-            )}
-
-            {rangeOk && !errorText && (
-              <DataTable<ReconRow>
-                data={rows}
-                renderHeader={() => <ReconHeader />}
-                renderRow={row => (
-                  <ReconRowView
-                    row={row.original}
-                    basis={basis}
-                    readOnly={isReadOnlyViewer}
-                    ticking={ticking.has(row.original.id)}
-                    onTick={() => { void toggleTick(row.original); }}
-                    onPictures={() => openPictures(row.original.id)}
-                    onNoteSaved={noteSaved}
-                    onNoteError={showError}
+          <div className={isMobile ? 'pagenav-panels' : 'flex flex-1 min-h-0'}>
+            {/* ── List ── */}
+            <PageNavPanel id="list" mobileClassName="flex flex-col" className={isMobile ? '' : 'w-5/12 min-w-80 border-r border-line flex flex-col'}>
+              {isMobile && <div className="flex-none border-b border-line">{filters}</div>}
+              {isMobile && notices}
+              {rangeOk && !errorText && (
+                <div ref={listRef} className="flex-1 min-h-0 flex flex-col" onKeyDownCapture={tickOnSpace}>
+                  <DataTable<ReconRow>
+                    data={rows}
+                    renderRow={row => (
+                      <ReconRowView
+                        row={row.original}
+                        basis={basis}
+                        selected={row.original.id === open?.id}
+                        readOnly={isReadOnlyViewer}
+                        ticking={ticking.has(row.original.id)}
+                        onPick={() => pick(row.original, isMobile ? () => goToPanel('detail') : undefined)}
+                        onTick={() => { void tickRow(row.original); }}
+                      />
+                    )}
+                    getRowProps={row => ({
+                      'data-state': row.original.id === open?.id ? 'selected' : undefined,
+                      'data-checked': row.original.recon_checked ? 'true' : undefined,
+                    })}
+                    enableKeyboardNav={!isMobile}
+                    onRowActivate={row => pick(row.original)}
+                    enablePagination
+                    pageIndex={pageIndex}
+                    pageSize={pageSize}
+                    pageSizeOptions={PAGE_SIZES}
+                    rowCount={data?.total_rows ?? 0}
+                    onPageChange={({ pageIndex: pi, pageSize: ps }) => patch({
+                      p: pi ? String(pi) : null,
+                      ps: ps === DEFAULT_PAGE_SIZE ? null : String(ps),
+                    }, ps === pageSize)}
+                    className={`flex-1 min-h-0 panel-datatable transition-opacity ${isFetching ? 'opacity-60' : ''}`}
+                    noResults={(
+                      <div className="p-8 text-center text-subtler" data-testid="slip-recon-empty">
+                        {data ? emptyText : t('common.loading')}
+                      </div>
+                    )}
                   />
-                )}
-                getRowProps={row => ({ 'data-checked': row.original.recon_checked ? 'true' : undefined })}
-                enablePagination
-                pageIndex={pageIndex}
-                pageSize={pageSize}
-                pageSizeOptions={PAGE_SIZES}
-                rowCount={data?.total_rows ?? 0}
-                onPageChange={({ pageIndex: pi, pageSize: ps }) => patch({
-                  p: pi ? String(pi) : null,
-                  ps: ps === DEFAULT_PAGE_SIZE ? null : String(ps),
-                }, ps === pageSize)}
-                className={`flex-1 min-h-0 panel-datatable transition-opacity ${isFetching ? 'opacity-60' : ''}`}
-                noResults={(
-                  <div className="p-8 text-center text-subtler" data-testid="slip-recon-empty">
-                    {data ? emptyText : t('common.loading')}
-                  </div>
-                )}
-              />
-            )}
-          </PageNavPanel>
+                </div>
+              )}
+            </PageNavPanel>
 
-          <MediaLightboxKeyGallery
-            open={viewing != null && viewingKeys.length > 0}
-            onClose={() => setViewing(null)}
-            mediaKeys={viewingKeys}
-            index={galleryIndex}
-            onIndexChange={setGalleryIndex}
-            alt={t('slipRecon.viewSlip')}
-          />
+            {/* ── The open slip ── */}
+            <PageNavPanel id="detail" mobileClassName="flex flex-col" className={isMobile ? '' : 'flex-1 min-w-0 flex flex-col'}>
+              {open ? (
+                <SlipReconcileDetail
+                  row={open}
+                  onPictureClosed={focusList}
+                  readOnly={isReadOnlyViewer}
+                  ticking={ticking.has(open.id)}
+                  onTick={() => { void tickRow(open); }}
+                  noteAddButton={staffNote.addButton}
+                  noteBox={staffNote.box}
+                />
+              ) : (
+                <div className="flex-1 h-full flex items-center justify-center text-subtler">
+                  <div className="text-center">
+                    <Inbox size={32} className="mx-auto mb-2" />
+                    {t('slipRecon.selectToView')}
+                  </div>
+                </div>
+              )}
+            </PageNavPanel>
+          </div>
+          {staffNote.dialog}
         </>
       )}
     </PageNav>
   );
 }
 
-// ── Table ──────────────────────────────────────────────────────────────────
-// One grid template for the header and every row so the columns line up
-// (fixed / minmax tracks, never `auto`). Three widths of the panel, which the side
-// menu also changes: 64rem and up = every column on one line; 47rem and up = the
-// receiving account and the note go to a second line; under that = a card in two
-// columns. 64rem / 47rem are the sums of the tracks, gaps, row padding and scrollbar: widen a
-// track, raise them.
-const COLS = `grid gap-x-3
-  @min-[47rem]:grid-cols-[1.5rem_8.25rem_6rem_minmax(7rem,1fr)_minmax(8.5rem,1fr)_9rem]
-  @min-[64rem]:grid-cols-[1.5rem_8.25rem_6rem_minmax(9rem,1.3fr)_minmax(8.5rem,1fr)_minmax(6.5rem,1fr)_9rem_minmax(7rem,1.2fr)]`;
-
-function ReconHeader() {
-  const { t } = useTranslation();
-  return (
-    <div className={`${COLS} @max-[47rem]:hidden px-4 py-2 text-xs text-subtle`}>
-      {/* sr-only is absolute — keep the grid cell, hide only the words. */}
-      <span><span className="sr-only">{t('slipRecon.colChecked')}</span></span>
-      <span>{t('slipRecon.colTime')}</span>
-      <span className="text-right">{t('slipRecon.colAmount')}</span>
-      <span>{t('slipRecon.colSender')}</span>
-      <span>{t('slipRecon.colContract')}</span>
-      <span className="hidden @min-[64rem]:block">
-        <IconText endIcon={<Info />} endIconLabel={t('slipRecon.accountHint')}>{t('slipRecon.colAccount')}</IconText>
-      </span>
-      <span>{t('slipRecon.colSlip')}</span>
-      <span className="hidden @min-[64rem]:block">{t('slipRecon.colNote')}</span>
-    </div>
-  );
-}
-
-// A cell that is on the row's second line while the panel is 47–64rem wide.
-const LINE_2 = '@min-[47rem]:order-1 @min-[64rem]:order-none @min-[64rem]:col-auto!';
-
-function ReconRowView({ row, basis, readOnly, ticking, onTick, onPictures, onNoteSaved, onNoteError }: {
+/** One slip in the list: what a statement line is found by — when, how much, from
+ *  whom — and the tick. Everything else is in the panel beside it. */
+function ReconRowView({ row, basis, selected, readOnly, ticking, onPick, onTick }: {
   row: ReconRow;
   basis: TimeBasis;
+  selected: boolean;
   readOnly: boolean;
   ticking: boolean;
+  onPick: () => void;
   onTick: () => void;
-  onPictures: () => void;
-  onNoteSaved: (r: SlipNoteResult) => void;
-  onNoteError: (message: string) => void;
 }) {
   const { t } = useTranslation();
-  // The name read off the slip, when it differs from the typed one.
-  const slipName = row.ocr_sender_name && row.ocr_sender_name !== row.sender_account_name ? row.ocr_sender_name : null;
-
-  const tick = (
-    <Tooltip
-      content={row.recon_checked
-        ? <span>{t('slipRecon.checkedBy', { name: row.recon_checked_by_name ?? '—' })}{row.recon_checked_at && <> · <DateTime value={row.recon_checked_at} showTime /></>}</span>
-        : t('slipRecon.tickHint')}
-    >
-      <Checkbox
-        checked={row.recon_checked}
-        onChange={onTick}
-        disabled={readOnly || ticking}
-        aria-label={t('slipRecon.colChecked')}
-        data-testid="slip-recon-tick"
-      />
-    </Tooltip>
-  );
-
-  const time = (
-    <span className="flex flex-col tabular-nums text-sm whitespace-nowrap">
-      <DateTime value={row.sort_time} showTime />
-      {/* Said in words: this time will not match the bank statement. */}
-      {basis === 'SLIP' && !row.transfer_at && (
-        <span className="text-xs text-subtle" data-testid="slip-recon-sent-time">{t('slipRecon.noTransferTime')}</span>
-      )}
-    </span>
-  );
-
-  const amount = (
-    <span className="flex flex-col items-end tabular-nums">
-      <span className="text-sm font-semibold">{fmtCurrency(row.amount)}</span>
-      {row.ocr_amount_match === false && row.ocr_amount != null && (
-        <span className="text-xs text-warning-fg" data-testid="slip-recon-ocr-amount">
-          {t('slipRecon.onSlip', { amount: fmtCurrency(row.ocr_amount) })}
-        </span>
-      )}
-    </span>
-  );
-
-  const sender = (
-    <span className="flex flex-col min-w-0 text-sm">
-      {/* No typed name: the one on the slip stands in its place, not under a dash. */}
-      <span className="truncate">{row.sender_account_name ?? slipName ?? '—'}</span>
-      {slipName && (
-        <span className="text-xs text-subtle truncate">
-          {t('paymentSubmissions.ocrSenderName')}{row.sender_account_name ? `: ${slipName}` : ''}
-        </span>
-      )}
-    </span>
-  );
-
-  const contract = (
-    <span className="flex flex-col min-w-0 text-sm">
-      <Link
-        to={`/admin/contracts/search/${row.contract_id}`}
-        className="text-primary-fg no-underline hover:underline min-w-0 tabular-nums"
-      >
-        <IconText endIcon={<ExternalLink />} truncate>{row.contract_code_display ?? '—'}</IconText>
-      </Link>
-      <span className="text-xs text-subtle truncate">{row.customer_name ?? '—'}</span>
-    </span>
-  );
-
-  const account = (
-    <span className={`flex flex-col min-w-0 text-sm ${LINE_2} @min-[47rem]:col-span-2 @min-[47rem]:col-start-2`}>
-      <span className="truncate">{row.receiving_bank_name ?? '—'}</span>
-      <span className="text-xs text-subtle truncate tabular-nums">
-        {row.receiving_account_number_display ?? row.receiving_account_name ?? '—'}
-      </span>
-    </span>
-  );
-
-  const slip = (
-    <span className="flex items-center gap-1.5 min-w-0">
-      <span className="flex flex-col min-w-0">
-        <span className="text-xs tabular-nums truncate">{row.code_display ?? '—'}</span>
-        <span className="inline-flex items-center gap-1">
-          <Badge size="xs" color={submissionStatusColor(row.status)}>{t(`paymentSubmissions.status_${row.status}`)}</Badge>
-          {row.is_staff_submitted && (
-            <IconText startIcon={<UserCog />} startIconLabel={t('slipRecon.staffSubmitted')} className="text-xs text-subtle" />
-          )}
-        </span>
-      </span>
-      <Tooltip content={t('slipRecon.viewSlip')}>
-        <Button
-          size="sm"
-          variant="ghost"
-          startIcon={<ImageIcon />}
-          onClick={onPictures}
-          aria-label={t('slipRecon.viewSlip')}
-          className="shrink-0 ml-auto"
-          data-testid="slip-recon-picture"
-        />
-      </Tooltip>
-    </span>
-  );
-
-  // The tooltip's trigger is inline-block and fit-content; stretch it so the
-  // note field fills its column whether or not it has a tooltip.
-  const note = (
-    <div className={`min-w-0 col-span-2 ${LINE_2} @min-[47rem]:col-span-3 @min-[47rem]:col-start-4 [&>.tooltip-trigger]:block [&>.tooltip-trigger]:w-full`}>
-      <SlipNoteCell
-        submissionId={row.id}
-        note={row.staff_last_note}
-        noteAt={row.staff_last_note_at}
-        noteBy={row.staff_last_note_by_name}
-        readOnly={readOnly}
-        onSaved={onNoteSaved}
-        onError={onNoteError}
-      />
-    </div>
-  );
-
+  const sender = row.sender_account_name ?? slipOnlyName(row);
   return (
     <div
       // Ticked: the soft green plus a green bar on the left edge — the soft fill
-      // alone is 8% in the dark theme and hard to pick out down a long list.
-      className={`px-4 py-2 ${row.recon_checked ? 'bg-success-soft shadow-[inset_3px_0_0_var(--color-success)]' : ''}`}
+      // alone is 8% in the dark theme and hard to pick out down a long list. The
+      // open row keeps the list's own colour and only gets the bar.
+      className={`flex items-start gap-3 pl-4 pr-4 py-2 cursor-pointer ${row.recon_checked ? `shadow-[inset_3px_0_0_var(--color-success)] ${selected ? '' : 'bg-success-soft'}` : ''}`}
+      onClick={onPick}
       data-testid="slip-recon-row"
       data-id={row.id}
     >
-      <div className={`${COLS} grid-cols-2 gap-y-1.5 items-start @min-[47rem]:items-center`}>
-        <div className="col-span-2 flex items-center gap-3 @min-[47rem]:contents">
-          {tick}
-          {time}
-          <span className="ml-auto @min-[47rem]:ml-0">{amount}</span>
-        </div>
-        {sender}
-        {contract}
-        {account}
-        {slip}
-        {note}
-      </div>
+      {/* The tick is its own target: it neither opens the row nor moves the cursor. */}
+      <span className="shrink-0 mt-0.5" onClick={e => e.stopPropagation()} onPointerDown={e => e.stopPropagation()}>
+        <Tooltip
+          content={row.recon_checked
+            ? <span>{t('slipRecon.checkedBy', { name: row.recon_checked_by_name ?? '—' })}{row.recon_checked_at && <> · <DateTime value={row.recon_checked_at} showTime /></>}</span>
+            : t('slipRecon.tickHint')}
+        >
+          <Checkbox
+            checked={row.recon_checked}
+            onChange={onTick}
+            disabled={readOnly || ticking}
+            aria-label={t('slipRecon.colChecked')}
+            data-testid="slip-recon-tick"
+          />
+        </Tooltip>
+      </span>
+      <span className="flex-1 min-w-0 flex flex-col gap-0.5">
+        <span className="flex items-baseline flex-wrap gap-x-2 tabular-nums text-sm leading-5">
+          <DateTime value={row.sort_time} showTime />
+          {/* Said in words: this time will not match the bank statement. */}
+          {basis === 'SLIP' && !row.transfer_at && (
+            <span className="text-xs text-subtle" data-testid="slip-recon-sent-time">{t('slipRecon.noTransferTime')}</span>
+          )}
+        </span>
+        {sender && <span className="truncate text-sm">{sender}</span>}
+        <span className="truncate text-xs text-subtle tabular-nums">
+          {[row.contract_code_display, row.customer_name].filter(Boolean).join(' · ')}
+        </span>
+        {row.staff_last_note && (
+          <IconText startIcon={<StickyNote />} truncate className="text-xs min-w-0" data-testid="slip-recon-row-note">
+            {row.staff_last_note}
+          </IconText>
+        )}
+      </span>
+      <span className="shrink-0 flex flex-col items-end gap-0.5">
+        <span className="text-base leading-5 font-semibold tabular-nums">{fmtCurrency(row.amount)}</span>
+        {row.ocr_amount_match === false && row.ocr_amount != null && (
+          <span className="text-xs text-warning-fg tabular-nums">
+            {t('slipRecon.onSlip', { amount: fmtCurrency(row.ocr_amount) })}
+          </span>
+        )}
+        <Badge size="xs" color={submissionStatusColor(row.status)}>{t(`paymentSubmissions.status_${row.status}`)}</Badge>
+      </span>
     </div>
   );
 }
