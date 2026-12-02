@@ -177,9 +177,9 @@ export function DeviceLocationDialog({ open, target, lastFixAt, onClose }: {
           </div>
         ) : (
           // Phone: one column that scrolls as a whole, map first. Wider: two halves.
-          <div className="flex-1 min-h-0 flex flex-col md:flex-row max-md:overflow-y-auto">
+          <div className="flex-1 min-h-0 flex flex-col md:flex-row better-scroll md:overflow-y-visible">
             {/* Right half: the map fills it and the chosen fix stays under it. */}
-            <div className="md:order-2 md:w-1/2 min-w-0 md:min-h-0 flex flex-col gap-2 p-4 md:pl-2 md:overflow-y-auto">
+            <div className="md:order-2 md:w-1/2 min-w-0 md:min-h-0 flex flex-col gap-2 p-4 md:pl-2 better-scroll max-md:overflow-y-visible">
               <Suspense fallback={<div className="h-64 md:h-auto md:flex-1 rounded-md border border-line" />}>
                 <LocationMap
                   className="h-64 md:h-auto md:flex-1 md:min-h-64 rounded-md border border-line overflow-hidden"

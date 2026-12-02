@@ -351,7 +351,7 @@ function TooMany({ data, busy, onPickBranch }: { data: CustomerMap; busy: boolea
   const { t } = useTranslation();
   const branches = [...data.branches].filter((b) => b.pins > 0).sort((a, b) => b.pins - a.pins);
   return (
-    <div className="flex-1 min-h-0 overflow-auto p-4" data-testid="customer-map-too-many">
+    <div className="flex-1 min-h-0 better-scroll p-4" data-testid="customer-map-too-many">
       <div className="max-w-2xl mx-auto flex flex-col gap-3">
         <div className="alert alert-warning">
           <AlertTriangle size={16} />

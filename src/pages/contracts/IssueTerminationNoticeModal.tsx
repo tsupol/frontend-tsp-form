@@ -322,7 +322,7 @@ export function IssueTerminationNoticeModal({
                   <div className="flex items-center gap-2">
                     <span className="text-xs font-semibold text-subtle">{t('termination.chatWillSend')}</span>
                   </div>
-                  <p className="text-sm whitespace-pre-line max-h-32 overflow-auto">{chatText}</p>
+                  <p className="text-sm whitespace-pre-line max-h-32 better-scroll">{chatText}</p>
                 </div>
               )}
               <div style={{ flex: 1, minHeight: 0, display: 'flex' }}>
@@ -373,7 +373,7 @@ export function IssueTerminationNoticeModal({
                         {copied ? t('common.copied') : t('termination.copyForSms')}
                       </Button>
                     </div>
-                    <p className="text-sm whitespace-pre-line max-h-40 overflow-auto">{result.chat_text}</p>
+                    <p className="text-sm whitespace-pre-line max-h-40 better-scroll">{result.chat_text}</p>
                   </div>
                 )}
               </div>
@@ -423,7 +423,7 @@ export function IssueTerminationNoticeModal({
           {chatText && (
             <div className="flex flex-col gap-1">
               <span className="text-xs font-semibold text-subtle">{t('termination.chatWillSend')}</span>
-              <p className="text-sm whitespace-pre-line max-h-40 overflow-auto rounded-md border border-line px-3 py-2">{chatText}</p>
+              <p className="text-sm whitespace-pre-line max-h-40 better-scroll rounded-md border border-line px-3 py-2">{chatText}</p>
             </div>
           )}
 

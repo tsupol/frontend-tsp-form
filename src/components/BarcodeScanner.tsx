@@ -567,7 +567,7 @@ export function useBarcodeScanner({ onScan, autoConfirm = false }: UseBarcodeSca
 
         {pending && pendingParts && (
           <div
-            className="absolute inset-x-0 bottom-0 px-4 pb-4 pt-6 bg-gradient-to-t from-black/90 via-black/70 to-transparent z-10 max-h-[70%] overflow-y-auto"
+            className="absolute inset-x-0 bottom-0 px-4 pb-4 pt-6 bg-gradient-to-t from-black/90 via-black/70 to-transparent z-10 max-h-[70%] better-scroll"
             style={{ animation: 'barcode-sheet-in 220ms ease-out both' }}
           >
             <div className="text-xs text-white/60 mb-2">
