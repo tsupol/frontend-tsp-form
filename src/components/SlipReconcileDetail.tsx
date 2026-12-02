@@ -1,8 +1,7 @@
 /* ───────────────────────────────────────────────────────────────────────────
- * One slip on the ตรวจสลิปชนบัญชี page (work order 1868): the picture large,
- * what a bank statement line is compared against beside it, the staff note and
- * the tick. The picture is the point of this panel, so it is shown at the size
- * the panel gives, not as a thumbnail. A press opens the full-screen viewer.
+ * One slip on the ตรวจสลิปชนบัญชี page (work order 1868): what a bank statement
+ * line is compared against, with a small picture that opens full screen, then
+ * the staff note, whose payment it is, and the tick.
  * ─────────────────────────────────────────────────────────────────────────── */
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -15,6 +14,7 @@ import { translateApiError } from '../lib/apiErrors';
 import { fmtCurrency } from '../lib/format';
 import { normalizeKey } from '../lib/mediaPath';
 import type { ReconRow } from '../pages/SlipReconcilePage';
+import { CopyButton } from './CopyButton';
 import { DateTime } from './DateTime';
 import { MediaLightboxKeyGallery, MediaThumbButton } from './MediaLightbox';
 import { submissionStatusColor } from './SubmissionReviewPanel';
@@ -46,107 +46,122 @@ export function SlipReconcileDetail({ row, readOnly, ticking, onTick, onPictureC
   return (
     <div className="flex-1 min-h-0 flex flex-col @container" data-testid="slip-recon-detail" data-id={row.id}>
       <div className="flex-none px-4 py-2 min-h-12 border-b border-line flex items-center flex-wrap gap-2">
-        <span className="font-medium tabular-nums">{row.code_display ?? '—'}</span>
+        <div className="flex items-center gap-1 min-w-0">
+          <Link
+            to={`/admin/payment-submissions/${row.id}${row.status === 'PENDING_REVIEW' ? '' : `?status=${row.status}`}`}
+            className="font-semibold tabular-nums text-primary-fg no-underline hover:underline min-w-0"
+            data-testid="slip-recon-code"
+          >
+            <IconText endIcon={<ExternalLink />} truncate>{row.code_display ?? '—'}</IconText>
+          </Link>
+          {row.code_display && <CopyButton value={row.code_display} size={14} className="shrink-0" />}
+        </div>
         <Badge size="sm" color={submissionStatusColor(row.status)}>{t(`paymentSubmissions.status_${row.status}`)}</Badge>
         {row.is_staff_submitted && <Badge size="sm" color="info">{t('slipRecon.staffSubmitted')}</Badge>}
-        <span className="ml-auto">{noteAddButton}</span>
       </div>
 
-      {/* Roomy: the picture keeps the height, the facts scroll beside it. Narrow:
-          one column, picture first, all of it scrolls. */}
-      <div className="flex-1 min-h-0 better-scroll flex flex-col @min-[34rem]:flex-row @min-[34rem]:overflow-hidden">
-        <div className="flex-none h-80 p-3 @min-[34rem]:h-auto @min-[34rem]:flex-1 @min-[34rem]:min-w-0 flex flex-col">
-          <SlipPictures key={row.id} submissionId={row.id} onClosed={onPictureClosed} />
-        </div>
-
-        <div className="flex-none px-4 py-3 @min-[34rem]:w-72 @min-[34rem]:pl-1 better-scroll @max-[34rem]:overflow-visible flex flex-col gap-3">
-          <div className="space-y-2 text-sm">
-            <Fact label={t('paymentSubmissions.amount')}>
-              <span className="text-lg font-semibold tabular-nums leading-6">{fmtCurrency(row.amount)}</span>
-            </Fact>
-            {row.ocr_amount_match === true && (
-              <div className="flex justify-end">
-                <IconText className="text-xs text-success-fg" startIcon={<CheckCircle />}>{t('paymentSubmissions.ocrMatch')}</IconText>
+      <div className="flex-1 min-h-0 better-scroll p-3">
+        <div className="max-w-3xl flex flex-col gap-3">
+          {/* What one statement line shows: how much, when, from whom, into which account. */}
+          <div className="rounded-lg border border-line bg-surface p-3 grid grid-cols-[auto_minmax(0,1fr)] @min-[28rem]:grid-rows-[auto_1fr] gap-x-4 gap-y-3" data-testid="slip-recon-main">
+            <div className="w-20 @min-[28rem]:w-36 @min-[28rem]:row-span-2 flex flex-col">
+              <SlipPictures key={row.id} submissionId={row.id} onClosed={onPictureClosed} />
+            </div>
+            <div className="min-w-0 flex flex-col gap-1">
+              <div className="flex items-center flex-wrap gap-x-3">
+                <span className="text-2xl font-semibold tabular-nums leading-8" data-testid="slip-recon-amount">{fmtCurrency(row.amount)}</span>
+                {row.ocr_amount_match === true && (
+                  <IconText className="text-xs text-success-fg" startIcon={<CheckCircle />}>{t('paymentSubmissions.ocrMatch')}</IconText>
+                )}
+                {row.ocr_amount_match === false && row.ocr_amount != null && (
+                  <span className="text-sm text-warning-fg font-medium tabular-nums" data-testid="slip-recon-ocr-amount">
+                    {t('slipRecon.onSlip', { amount: fmtCurrency(row.ocr_amount) })}
+                  </span>
+                )}
               </div>
-            )}
-            {row.ocr_amount_match === false && row.ocr_amount != null && (
-              <div className="text-right text-warning-fg font-medium tabular-nums" data-testid="slip-recon-ocr-amount">
-                {t('slipRecon.onSlip', { amount: fmtCurrency(row.ocr_amount) })}
+              <div>
+                <div className="text-xs text-subtle">{t('paymentSubmissions.transferAt')}</div>
+                <div className="text-sm font-medium"><DateTime value={row.transfer_at} showTime /></div>
               </div>
-            )}
-            <Fact label={t('paymentSubmissions.transferAt')}><DateTime value={row.transfer_at} showTime /></Fact>
-            <Fact label={t('paymentSubmissions.submittedAt')}><DateTime value={row.submitted_at} showTime /></Fact>
-            <Fact label={t('paymentSubmissions.sender')}>
-              <span className="flex flex-col items-end">
-                <span>{row.sender_account_name ?? '—'}</span>
-                {senderAccount && <span className="text-xs text-subtle tabular-nums">{senderAccount}</span>}
-              </span>
-            </Fact>
-            {slipName && <Fact label={t('paymentSubmissions.ocrSenderName')}>{slipName}</Fact>}
-            {row.transaction_ref && (
-              <Fact label={t('paymentSubmissions.transactionRef')}><span className="break-all">{row.transaction_ref}</span></Fact>
-            )}
+            </div>
+            <div className="col-span-2 @min-[28rem]:col-span-1 min-w-0 border-t border-line pt-3 @min-[28rem]:border-0 @min-[28rem]:pt-0 grid @min-[34rem]:grid-cols-2 content-start gap-x-4 gap-y-3">
+              <Fact label={<IconText endIcon={<Info />} endIconLabel={t('slipRecon.accountHint')}>{t('slipRecon.colAccount')}</IconText>}
+                sub={row.receiving_account_number_display ?? row.receiving_account_name}>
+                {row.receiving_bank_name ?? '—'}
+              </Fact>
+              <Fact label={t('paymentSubmissions.sender')} sub={senderAccount}>{row.sender_account_name ?? '—'}</Fact>
+              {slipName && <Fact label={t('paymentSubmissions.ocrSenderName')}>{slipName}</Fact>}
+            </div>
           </div>
-          <hr className="border-line" />
-          <div className="space-y-2 text-sm">
-            <Fact label={<IconText endIcon={<Info />} endIconLabel={t('slipRecon.accountHint')}>{t('slipRecon.colAccount')}</IconText>}>
-              <span className="flex flex-col items-end">
-                <span>{row.receiving_bank_name ?? '—'}</span>
-                <span className="text-xs text-subtle tabular-nums">
-                  {row.receiving_account_number_display ?? row.receiving_account_name ?? ''}
-                </span>
-              </span>
-            </Fact>
-            <Fact label={t('paymentSubmissions.branch')}>{row.branch_name ?? '—'}</Fact>
+
+          {noteBox}
+
+          <div className="rounded-lg border border-line bg-surface p-3 grid @min-[28rem]:grid-cols-2 @min-[48rem]:grid-cols-3 gap-x-4 gap-y-3" data-testid="slip-recon-rest">
             <Fact label={t('paymentSubmissions.contract')}>
               <Link to={`/admin/contracts/search/${row.contract_id}`} className="text-primary-fg no-underline hover:underline tabular-nums">
                 <IconText endIcon={<ExternalLink />}>{row.contract_code_display ?? '—'}</IconText>
               </Link>
             </Fact>
             <Fact label={t('paymentSubmissions.customer')}>{row.customer_name ?? '—'}</Fact>
+            <Fact label={t('paymentSubmissions.branch')}>{row.branch_name ?? '—'}</Fact>
+            <Fact label={t('paymentSubmissions.submittedAt')}><DateTime value={row.submitted_at} showTime /></Fact>
+            {row.transaction_ref && (
+              <Fact label={t('paymentSubmissions.transactionRef')}><span className="break-all tabular-nums">{row.transaction_ref}</span></Fact>
+            )}
           </div>
-          {noteBox}
         </div>
       </div>
 
       <div className="flex-none px-4 py-2.5 border-t border-line flex items-center flex-wrap gap-x-3 gap-y-2">
         {row.recon_checked ? (
-          <IconText className="text-sm text-success-fg min-w-0" startIcon={<CheckCircle />} truncate data-testid="slip-recon-checked">
-            {t('slipRecon.checkedBy', { name: row.recon_checked_by_name ?? '—' })}
-            {row.recon_checked_at && <> · <DateTime value={row.recon_checked_at} showTime /></>}
-          </IconText>
+          <div className="min-w-0 flex flex-wrap items-center gap-x-2 text-xs" data-testid="slip-recon-checked">
+            <IconText className="text-success-fg min-w-0" startIcon={<CheckCircle />} truncate>
+              {t('slipRecon.checkedBy', { name: row.recon_checked_by_name ?? '—' })}
+            </IconText>
+            {row.recon_checked_at && <span className="text-subtle tabular-nums"><DateTime value={row.recon_checked_at} showTime /></span>}
+          </div>
         ) : !readOnly && (
           <span className="text-xs text-subtle hidden @min-[34rem]:inline">{t('slipRecon.keysHint')}</span>
         )}
-        {!readOnly && (
-          <Button
-            size="sm"
-            variant={row.recon_checked ? 'outline' : 'solid'}
-            color={row.recon_checked ? 'default' : 'primary'}
-            startIcon={row.recon_checked ? undefined : <Check />}
-            disabled={ticking}
-            onClick={onTick}
-            className="ml-auto"
-            data-testid="slip-recon-tick-button"
-          >
-            {row.recon_checked ? t('slipRecon.untick') : t('slipRecon.tick')}
-          </Button>
-        )}
+        <div className="ml-auto flex items-center gap-2">
+          {noteAddButton}
+          {!readOnly && (
+            <Button
+              size="sm"
+              variant={row.recon_checked ? 'outline' : 'solid'}
+              color={row.recon_checked ? 'default' : 'primary'}
+              startIcon={row.recon_checked ? undefined : <Check />}
+              disabled={ticking}
+              onClick={onTick}
+              data-testid="slip-recon-tick-button"
+            >
+              {row.recon_checked ? t('slipRecon.untick') : t('slipRecon.tick')}
+            </Button>
+          )}
+        </div>
       </div>
     </div>
   );
 }
 
-function Fact({ label, children }: { label: ReactNode; children: ReactNode }) {
+/** Narrow: label left, value right, one a line. Roomier: the value sits under its
+ *  label, so nothing is read across the panel. */
+function Fact({ label, sub, children }: { label: ReactNode; sub?: string | null; children: ReactNode }) {
   return (
-    <div className="flex items-start justify-between gap-4">
-      <span className="text-subtle shrink-0">{label}</span>
-      <span className="text-right min-w-0">{children}</span>
+    <div className="min-w-0 flex items-baseline justify-between gap-4 @min-[28rem]:block">
+      <div className="text-xs text-subtle shrink-0">{label}</div>
+      <div className="min-w-0 text-right @min-[28rem]:text-left">
+        <div className="text-sm font-medium break-words">{children}</div>
+        {sub && <div className="text-xs text-subtle tabular-nums">{sub}</div>}
+      </div>
     </div>
   );
 }
 
-/** The slip's pictures: one fills the pane; with several, a row of small ones under
+/** One size for every slip, so nothing moves while the arrows walk the list. */
+const PICTURE_BOX = 'w-full h-28 @min-[28rem]:h-48 flex-none rounded-md';
+
+/** The slip's pictures: one in the box; with several, a row of small ones under
  *  it chooses which. */
 function SlipPictures({ submissionId, onClosed }: { submissionId: number; onClosed: () => void }) {
   const { t } = useTranslation();
@@ -170,10 +185,10 @@ function SlipPictures({ submissionId, onClosed }: { submissionId: number; onClos
       </div>
     );
   }
-  if (!keys) return <div className="flex-1 rounded-lg animate-pulse bg-surface-shallow" />;
+  if (!keys) return <div className={`${PICTURE_BOX} animate-pulse bg-surface-shallow`} />;
   if (keys.length === 0) {
     return (
-      <div className="flex-1 rounded-lg border border-line flex flex-col items-center justify-center gap-2 text-subtle text-sm" data-testid="slip-recon-no-picture">
+      <div className={`${PICTURE_BOX} border border-line flex flex-col items-center justify-center gap-2 px-2 text-center text-subtle text-xs`} data-testid="slip-recon-no-picture">
         <ImageOff size={24} />
         <span>{t('slipRecon.noPicture')}</span>
       </div>
@@ -186,17 +201,17 @@ function SlipPictures({ submissionId, onClosed }: { submissionId: number; onClos
         mediaKey={keys[index]}
         alt={t('slipRecon.viewSlip')}
         fit="contain"
-        className="flex-1 min-h-0 w-full rounded-lg border border-line bg-surface-shallow overflow-hidden cursor-zoom-in p-0"
+        className={`${PICTURE_BOX} border border-line bg-surface-shallow overflow-hidden cursor-zoom-in p-0`}
         onClick={() => setOpen(true)}
       />
       {keys.length > 1 && (
-        <div className="flex-none flex gap-2 mt-2">
+        <div className="flex-none flex flex-wrap gap-1.5 mt-2">
           {keys.map((k, i) => (
             <MediaThumbButton
               key={k}
               mediaKey={k}
               alt={`${t('slipRecon.viewSlip')} ${i + 1}/${keys.length}`}
-              className={`w-14 h-14 rounded-md border overflow-hidden cursor-pointer p-0 bg-surface ${i === index ? 'border-primary' : 'border-line'}`}
+              className={`w-10 h-10 rounded-md border overflow-hidden cursor-pointer p-0 bg-surface ${i === index ? 'border-primary' : 'border-line'}`}
               onClick={() => setIndex(i)}
             />
           ))}

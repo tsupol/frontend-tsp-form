@@ -424,30 +424,33 @@ export function SlipReconcilePage() {
   const leave = () => guardNote(() => navigate('/admin/payment-submissions'));
 
   const filters = (
-    <div className="flex flex-wrap items-center gap-2 p-2">
-      <div className="w-64 max-w-full">{dateFilter}</div>
-      {checkedSwitch}
-      <FilterBar
-        className="flex-1 min-w-72"
-        leading={
-          <SearchInput
-            value={searchInput}
-            onChange={setSearchInput}
-            onDebouncedChange={q => patch({ q: q || null })}
-            placeholder={t('slipRecon.searchPlaceholder')}
-            size="sm"
-            className="w-full"
-          />
-        }
-        leadingMinWidth={180}
-        items={[
-          { key: 'amount', width: 120, node: amountBox, priority: 20 },
-          { key: 'account', width: 240, node: accountSelect, priority: 15 },
-          { key: 'status', width: 140, node: statusSelect, priority: 10 },
-          { key: 'basis', width: 170, node: basisSelect, priority: 5 },
-        ]}
-        activeCount={activeCount}
-      />
+    <div className="@container">
+      <div className="flex flex-wrap items-center gap-2 p-2">
+        {/* One row from 40rem up; under it the dates take a row, the tick filter and search share the next. */}
+        <div className="w-full @min-[40rem]:w-64">{dateFilter}</div>
+        {checkedSwitch}
+        <FilterBar
+          className="flex-1 min-w-40"
+          leading={
+            <SearchInput
+              value={searchInput}
+              onChange={setSearchInput}
+              onDebouncedChange={q => patch({ q: q || null })}
+              placeholder={t('slipRecon.searchPlaceholder')}
+              size="sm"
+              className="w-full"
+            />
+          }
+          leadingMinWidth={180}
+          items={[
+            { key: 'amount', width: 120, node: amountBox, priority: 20 },
+            { key: 'account', width: 240, node: accountSelect, priority: 15 },
+            { key: 'status', width: 140, node: statusSelect, priority: 10 },
+            { key: 'basis', width: 170, node: basisSelect, priority: 5 },
+          ]}
+          activeCount={activeCount}
+        />
+      </div>
     </div>
   );
   const notices = (
@@ -517,7 +520,7 @@ export function SlipReconcilePage() {
 
           <div className={isMobile ? 'pagenav-panels' : 'flex flex-1 min-h-0'}>
             {/* ── List ── */}
-            <PageNavPanel id="list" mobileClassName="flex flex-col" className={isMobile ? '' : 'w-5/12 min-w-80 border-r border-line flex flex-col'}>
+            <PageNavPanel id="list" mobileClassName="flex flex-col" className={isMobile ? '' : 'w-5/12 min-w-72 border-r border-line flex flex-col'}>
               {isMobile && <div className="flex-none border-b border-line">{filters}</div>}
               {isMobile && notices}
               {rangeOk && !errorText && (
