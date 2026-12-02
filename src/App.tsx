@@ -13,6 +13,7 @@ import { HomePage } from './pages/HomePage';
 import { DashboardPage } from './pages/DashboardPage';
 import { PartnerDashboardPage } from './pages/PartnerDashboardPage';
 import { SimulationPage } from './pages/simulation/SimulationPage';
+import { FundDayBalancePage } from './pages/fund-day-balance/FundDayBalancePage';
 import { UserPage } from './pages/UserPage';
 import { HoldingSelectModal } from './components/HoldingSelectModal';
 import { ChatDockProvider } from './contexts/ChatDockContext';
@@ -342,6 +343,18 @@ function App() {
           <ProtectedRoute>
             <AdminLayout>
               <SimulationPage />
+            </AdminLayout>
+          </ProtectedRoute>
+        }
+      />
+
+      {/* งบรายวัน / Daily Balance (UI_SUMMARY/174) — opened from the dashboard button; the page guards its own permission */}
+      <Route
+        path="/admin/fund-day-balance"
+        element={
+          <ProtectedRoute>
+            <AdminLayout>
+              <FundDayBalancePage />
             </AdminLayout>
           </ProtectedRoute>
         }

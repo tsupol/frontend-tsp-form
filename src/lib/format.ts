@@ -7,7 +7,7 @@ export function fmtCurrency(value: number | null | undefined): string {
 
 import { getDateCalendar } from './datePref';
 
-function getLocale(lang: string): string {
+export function getLocale(lang: string): string {
   if (lang !== 'th') return 'en-GB';
   return getDateCalendar() === 'buddhist' ? 'th-TH-u-ca-buddhist' : 'th-TH-u-ca-gregory';
 }

@@ -12027,6 +12027,71 @@
     "unchanged": "Nothing changed",
     "unchangedHint": "The account picked is the one already recorded, so nothing was written."
   },
+  "fundDayBalance": {
+    "button": "Daily Balance",
+    "title": "Fund daily balance sheet",
+    "asOfNine": "Balance sheet as of 09:00 each day",
+    "modeLabel": "Show as",
+    "rangeLabel": "Period",
+    "mode": {
+      "nav": "NAV per unit",
+      "remainder": "Remainder (THB)"
+    },
+    "unit": {
+      "nav": "THB/unit",
+      "remainder": "THB"
+    },
+    "range": {
+      "7": "7 days",
+      "30": "30 days",
+      "90": "90 days",
+      "365": "1 year"
+    },
+    "vsDay": "vs {{day}}",
+    "source": {
+      "REBUILT": "Rebuilt",
+      "DEMO": "Demo data"
+    },
+    "line": {
+      "has_total": "Fund holds",
+      "cash": "Cash in account",
+      "receivables": "Receivables",
+      "to_collect": "To collect",
+      "slip_pending": "Slips awaiting review",
+      "owed_total": "Owed to others",
+      "usable_cash": "Usable fund cash",
+      "owners_total": "Owners' equity",
+      "capital_in": "Capital",
+      "remainder": "Remainder",
+      "remainder_expected": "If {{pct}}% is collected",
+      "units": "Units",
+      "nav_per_unit": "NAV per unit"
+    },
+    "event": {
+      "START": "Fund start {{amount}}",
+      "TOP_UP": "Top-up {{amount}}",
+      "WITHDRAW": "Withdrawal {{amount}}"
+    },
+    "modeNote": {
+      "nav": "NAV per unit = owners' equity ÷ units · the first units are issued at 1 THB each (units = capital on the first day) · top-ups and withdrawals change the number of units, so the line does not jump — it moves only when the fund really gains or loses",
+      "remainder": "Remainder = owners' equity − capital (the same line as the LINE report) · top-ups and withdrawals do not make the line jump because capital is already taken out"
+    },
+    "shortRange": "This fund has daily balances from {{from}}",
+    "noRowsInRange": "No balance sheets in this period",
+    "chartAria": "Daily {{mode}} chart, {{count}} days (the table below lists every day)",
+    "tableTitle": "Daily balance as of 09:00 (newest first)",
+    "col": {
+      "date": "Date",
+      "change": "vs previous day"
+    },
+    "empty": {
+      "title": "No daily balance yet",
+      "body": "The fund's balance sheet is captured every day at 09:00 — the first row appears after 09:00 tomorrow"
+    },
+    "backToDashboard": "Back to dashboard",
+    "backTo30": "Back to 30 days",
+    "showAll": "Show all ({{count}} days)"
+  },
   "simulation": {
     "title": "Simulation",
     "staleChip": "Left {{n}}",
@@ -13402,7 +13467,7 @@
     "title": "Move to paying account",
     "from": "From (receiving account)",
     "to": "To (paying account)",
-    "noneCanMove": "No receiving account has money to move",
+    "noneCanMove": "No receiving account can be moved right now",
     "cannotMoveNow": "Cannot move now",
     "blocked_nothing_to_move": "Nothing to move",
     "blocked_fund_day": "Blocked by the fund day close",
@@ -13441,7 +13506,30 @@
     "reasonRequired": "Reason is required",
     "reverseDone": "Move cancelled",
     "reverseOf": "Cancels",
-    "reverseDoneHint": "If the bank transfer was already made, move the money back at the bank too. To move again, record a new move."
+    "reverseDoneHint": "If the bank transfer was already made, move the money back at the bank too. To move again, record a new move.",
+    "blocked_items_mismatch": "The balance and its items do not agree — tell the system team",
+    "kind_SLIP": "Reviewed slips",
+    "kind_PAYMENT_NO_SLIP": "Transfers in with no slip",
+    "kind_PAYMENT_CANCEL": "Cancelled payments",
+    "kind_CUSTOMER_REFUND": "Customer refunds",
+    "kind_BANK_ITEM": "Bank fees and interest",
+    "kind_FUND_DOCUMENT": "Other fund documents",
+    "itemsAndSlips": "Items: {{count}} · slips: {{slips}}",
+    "itemCount": "Items: {{count}}",
+    "pendingItems": "Items in this move",
+    "itemsLabel": "In this document",
+    "itemsTitle": "Items in this transfer",
+    "itemsTotal": "All items",
+    "itemsNotRecorded": "This document was made before items were kept (before 2 Dec 2026), so there are none to show",
+    "itemsMismatch": "The items do not add up to this document’s amount — tell the system team",
+    "showAllItems": "Show all {{count}} items",
+    "reviewedBy": "reviewed by {{name}}",
+    "cancelsSlip": "Cancels slip {{code}}",
+    "cancelsMovedIn": "Its money was already moved in",
+    "itemReversal": "Cancellation",
+    "itemReleased": "Move cancelled by",
+    "itemNext": "now in",
+    "releasedItems": "Back to waiting for a move"
   },
   "fundAccountRole": {
     "label": "Account type",

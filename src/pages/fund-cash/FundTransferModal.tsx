@@ -14,7 +14,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Badge, Button, FormErrorMessage, Input, MaskedInput, Modal, TextArea } from 'tsp-form';
-import { Loader2 } from 'lucide-react';
+import { ChevronDown, ChevronRight, Loader2 } from 'lucide-react';
 import { apiClient, ApiError } from '../../lib/api';
 import { prepareErrorParams, translateApiError, translateErrorCode } from '../../lib/apiErrors';
 import { ModalErrorBand } from '../../components/ModalErrorBand';
@@ -23,10 +23,18 @@ import { BankAccountSelect } from '../../components/BankAccountSelect';
 import { DateTime } from '../../components/DateTime';
 import { ActionDoneView } from '../contracts/ActionDoneView';
 import { fmtCurrency } from '../../lib/format';
+import { FundTransferItemList, FundTransferKinds, useTransferCountText, useTransferKindName } from './FundTransferItems';
 import {
   useFundTransferInvalidate, useFundTransferPreview,
   type FundTransferResult, type TransferPayAccount, type TransferReceiveAccount,
 } from './fundTransfer';
+
+/** Refusals that mean what is on screen is no longer what would be moved. */
+const REFUSED_STALE = new Set([
+  'FUND.VALIDATION.TRANSFER_AMOUNT_MISMATCH',
+  'FUND.VALIDATION.TRANSFER_ITEMS_CHANGED',
+  'FUND.STATE.TRANSFER_ITEMS_MISMATCH',
+]);
 
 interface FundTransferModalProps {
   open: boolean;
@@ -40,6 +48,8 @@ const sameAmount = (typed: string, figure: number) =>
 
 export function FundTransferModal({ open, companyId, onClose }: FundTransferModalProps) {
   const { t } = useTranslation();
+  const countText = useTransferCountText();
+  const kindName = useTransferKindName();
   const invalidate = useFundTransferInvalidate();
   const { preview, isLoading, error: previewError, refetch } = useFundTransferPreview(companyId, open);
 
@@ -54,6 +64,7 @@ export function FundTransferModal({ open, companyId, onClose }: FundTransferModa
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<FundTransferResult | null>(null);
   const [confirmClose, setConfirmClose] = useState(false);
+  const [itemsOpen, setItemsOpen] = useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -68,6 +79,7 @@ export function FundTransferModal({ open, companyId, onClose }: FundTransferModa
     setError(null);
     setResult(null);
     setConfirmClose(false);
+    setItemsOpen(false);
   }, [open]);
 
   const usable = useMemo(() => (preview?.receive_accounts ?? []).filter(a => a.can_transfer), [preview]);
@@ -117,6 +129,7 @@ export function FundTransferModal({ open, companyId, onClose }: FundTransferModa
         p_from_account_id: from.account_id,
         p_to_account_id: to.account_id,
         p_amount: Number(amount),
+        p_pending_token: from.pending_token,
         p_paid_date: null,
         p_reference: reference.trim() || null,
         p_note: note.trim() || null,
@@ -125,13 +138,17 @@ export function FundTransferModal({ open, companyId, onClose }: FundTransferModa
       invalidate();
       setView('done');
     } catch (err) {
-      setError(translateApiError(err, t));
+      const text = translateApiError(err, t);
       if (err instanceof ApiError) {
-        // The figure moved (a slip was approved meanwhile): the new one shows
-        // above and the person types it again. Any other refusal means the list
-        // is stale, so it is read again either way.
-        if (err.code === 'FUND.VALIDATION.TRANSFER_AMOUNT_MISMATCH') { setAmount(''); setAmountTouched(false); }
+        // The figure or the items moved (a slip was approved meanwhile): the new
+        // ones show above and the person confirms again. Any other refusal means
+        // the list is stale, so it is read again either way.
+        if (REFUSED_STALE.has(err.code ?? '')) { setAmount(''); setAmountTouched(false); }
+        // The system disagrees with itself: nothing to retype, the system team needs the trace.
+        setError(err.code === 'FUND.STATE.TRANSFER_ITEMS_MISMATCH' && err.traceId ? `${text} (trace ${err.traceId})` : text);
         void refetch();
+      } else {
+        setError(text);
       }
     } finally {
       setSaving(false);
@@ -198,9 +215,15 @@ export function FundTransferModal({ open, companyId, onClose }: FundTransferModa
                       <div className="flex flex-col gap-1.5 mt-2">
                         <span className="text-xs text-subtle">{t('fundTransfer.cannotMoveNow')}</span>
                         {blocked.map(a => (
-                          <div key={a.account_id} className="px-3 py-2 rounded-md border border-line-subtle flex items-center gap-2 min-w-0">
-                            <div className="flex-1 min-w-0 opacity-70">{receiveLine(a)}</div>
-                            <Badge size="sm" color="default">{reasonText(a)}</Badge>
+                          <div key={a.account_id} className="px-3 py-2 rounded-md border border-line-subtle flex flex-col gap-2 min-w-0">
+                            <div className="flex items-center gap-2 min-w-0">
+                              <div className="flex-1 min-w-0 opacity-70">{receiveLine(a)}</div>
+                              {a.blocking_reason !== 'items_mismatch' && <Badge size="sm" color="default">{reasonText(a)}</Badge>}
+                            </div>
+                            {/* The system disagrees with itself: retyping the amount cannot help. */}
+                            {a.blocking_reason === 'items_mismatch' && (
+                              <div className="alert alert-danger" data-testid="transfer-blocked-mismatch"><span>{reasonText(a)}</span></div>
+                            )}
                           </div>
                         ))}
                       </div>
@@ -230,10 +253,33 @@ export function FundTransferModal({ open, companyId, onClose }: FundTransferModa
                   {from && to && (
                     <>
                       <div className="flex flex-col">
-                        <div className="rounded-md bg-surface border border-line px-3 py-2.5">
-                          <div className="text-xs text-subtle">{t('fundTransfer.systemBalance')}</div>
-                          <div className="text-2xl font-semibold tabular-nums">{fmtCurrency(from.system_balance)}</div>
-                          <div className="text-xs text-subtle mt-1">{t('fundTransfer.confirmHint')}</div>
+                        <div className="rounded-md bg-surface border border-line overflow-hidden">
+                          <div className="px-3 py-2.5">
+                            <div className="text-xs text-subtle">{t('fundTransfer.systemBalance')}</div>
+                            <div className="text-2xl font-semibold tabular-nums">{fmtCurrency(from.system_balance)}</div>
+                            <div className="text-sm font-medium mt-1" data-testid="transfer-pending-count">
+                              {countText(from.pending_count, from.pending_by_kind)}
+                            </div>
+                            <div className="mt-2"><FundTransferKinds byKind={from.pending_by_kind} /></div>
+                            <div className="text-xs text-subtle mt-2">{t('fundTransfer.confirmHint')}</div>
+                          </div>
+                          {from.pending_items.length > 0 && (
+                            <div className="px-3 pb-2.5">
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                startIcon={itemsOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                                onClick={() => setItemsOpen(v => !v)}
+                                aria-expanded={itemsOpen}
+                              >
+                                {t('fundTransfer.pendingItems')}
+                              </Button>
+                            </div>
+                          )}
+                          {itemsOpen && (
+                            // A short first page instead of a scroll box of its own: the window already scrolls.
+                            <FundTransferItemList key={from.pending_token} items={from.pending_items} links={false} firstRows={10} />
+                          )}
                         </div>
                       </div>
 
@@ -288,6 +334,11 @@ export function FundTransferModal({ open, companyId, onClose }: FundTransferModa
             contractLink={{ to: `/admin/fund-bills/${result.bill_id}`, onNavigate: forceClose }}
             detailRows={[
               { label: t('fundTransfer.amount'), value: fmtCurrency(result.amount), emphasis: true },
+              { label: t('fundTransfer.itemsLabel'), value: countText(result.item_count, result.items_by_kind) },
+              ...result.items_by_kind.filter(k => k.item_kind !== 'SLIP').map(k => ({
+                label: kindName(k.item_kind),
+                value: t('fundTransfer.itemCount', { count: k.count }),
+              })),
               { label: t('fundTransfer.from'), value: result.from.account_name ?? '—' },
               { label: t('fundTransfer.to'), value: toText(result) },
               { label: t('fundTransfer.recordedOn'), value: <DateTime value={result.paid_date} showTime={false} /> },

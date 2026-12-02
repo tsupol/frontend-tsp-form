@@ -46,6 +46,7 @@ import {
 } from '../components/ContractsOpenedChart';
 import { PushSubscribeBanner } from '../components/PushSubscribeBanner';
 import { SimulationLink } from './simulation/SimulationLink';
+import { DailyBalanceLink } from './fund-day-balance/DailyBalanceLink';
 import { AccountQrModal, type AccountQr } from '../components/AccountQrModal';
 import { useBranchPaymentAccounts, type BranchPaymentAccount } from '../components/BranchPaymentAccountField';
 import { BankAccountLine } from '../components/BankAccountLine';
@@ -518,6 +519,7 @@ export function DashboardPage() {
               <h1 className="heading-2">{t('nav.dashboard')}</h1>
               {/* Beside the title: the top-right corner is where approval notices float. */}
               <SimulationLink />
+              <DailyBalanceLink />
             </div>
             <div className="text-subtle text-sm">
               <DateTime value={new Date().toISOString()} showTime={false} />
@@ -544,7 +546,7 @@ export function DashboardPage() {
 
         {/* Mobile scope picker + receiving account */}
         <div className="mb-3 md:hidden flex flex-col gap-2">
-          <div className="flex justify-end empty:hidden"><SimulationLink /></div>
+          <div className="flex justify-end gap-2 empty:hidden"><SimulationLink /><DailyBalanceLink /></div>
           <ReportSideSelect />
           <DashboardScopePicker scope={scope} onChange={setScope} />
           <ReceivingAccount

@@ -8,11 +8,73 @@
 import { useCallback } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '../../lib/api';
+import type { PaymentRecorder, PaymentSlip } from '../../components/installmentPayments/installmentPaymentsApi';
 
 /** `RECEIVE` บัญชีรับ · `PAY` บัญชีจ่าย — only a fund's company-level accounts carry one. */
 export type FundAccountRole = 'RECEIVE' | 'PAY';
 
-export type TransferBlockingReason = 'nothing_to_move' | 'fund_day' | 'no_pay_account';
+export type TransferBlockingReason = 'nothing_to_move' | 'fund_day' | 'no_pay_account' | 'items_mismatch';
+
+/** What a transfer is made of (work order 2026-12-02 fund_transfer_items §3.5). */
+export type FundTransferItemKind =
+  | 'SLIP' | 'PAYMENT_NO_SLIP' | 'PAYMENT_CANCEL' | 'CUSTOMER_REFUND' | 'BANK_ITEM' | 'FUND_DOCUMENT';
+
+export interface TransferKindTotal {
+  item_kind: FundTransferItemKind;
+  count: number;
+  total: number;
+}
+
+interface TransferBillRef { bill_id: number; bill_code: string }
+
+export interface FundTransferItem {
+  item_kind: FundTransferItemKind;
+  /** + into the receiving account, − out of it. */
+  signed_amount: number;
+  money_date: string;
+  source_table: string;
+  source_id: number;
+  is_reversal?: boolean;
+
+  // from a customer payment
+  bill_id?: number | null;
+  bill_code?: string | null;
+  branch_name?: string | null;
+  contract_id?: number | null;
+  contract_code?: string | null;
+  customer_name?: string | null;
+  /** True whether or not this account may open the slip. */
+  has_slip?: boolean;
+  /** null while `has_slip` is true = a slip this account cannot open. */
+  slip?: (PaymentSlip & { reviewed_at: string | null; reviewed_by: PaymentRecorder | null }) | null;
+  cancels_slip_code?: string | null;
+  /** The transfer the cancelled slip's money already went into; null = never moved. */
+  cancels_payment_transfer?: TransferBillRef | null;
+
+  // from a fund document
+  fund_bill_id?: number | null;
+  fund_bill_code?: string | null;
+  line_types?: string[] | null;
+  reference?: string | null;
+
+  // only on a recorded transfer
+  item_id?: number;
+  is_released?: boolean;
+  released_by_bill?: TransferBillRef | null;
+  /** Where the item went after its transfer was cancelled. */
+  next_transfer?: (TransferBillRef & { is_released: boolean }) | null;
+}
+
+/** The items of a transfer document, or of the transfer a cancellation undid. */
+export interface FundTransferItems {
+  /** false = made before items were kept (2026-12-02) — not "no items". */
+  items_recorded: boolean;
+  item_count: number;
+  items_total: number;
+  items_match: boolean;
+  items_by_kind: TransferKindTotal[];
+  items: FundTransferItem[];
+}
 
 export interface TransferBranchAccount {
   branch_id: number;
@@ -41,6 +103,14 @@ export interface TransferReceiveAccount {
   branches: TransferBranchAccount[];
   can_transfer: boolean;
   blocking_reason: TransferBlockingReason | null;
+  /** The items this move would take, and their figures as the backend adds them. */
+  pending_count: number;
+  pending_total: number;
+  pending_by_kind: TransferKindTotal[];
+  pending_items: FundTransferItem[];
+  items_match: boolean;
+  /** The shown set's ticket: sent back as it was shown, never read again first. */
+  pending_token: string;
 }
 
 export interface TransferPayAccount {
@@ -87,6 +157,9 @@ export interface FundTransferResult {
   payment_id: number;
   out_payment_id: number;
   in_payment_id: number;
+  item_count: number;
+  items_total: number;
+  items_by_kind: TransferKindTotal[];
 }
 
 export interface FundTransferReverseResult {
@@ -96,6 +169,8 @@ export interface FundTransferReverseResult {
   credit_note_code: string;
   amount: number;
   paid_date: string;
+  /** Items that went back to waiting for a transfer. */
+  released_item_count: number;
 }
 
 /** Read when the window opens, never on page load (§3.1). */
@@ -106,8 +181,21 @@ export function useFundTransferPreview(companyId: number | null, open: boolean) 
     enabled: open && companyId != null,
     staleTime: 0,
     gcTime: 0,
+    // The list on screen is what the person confirms, with its own token: it
+    // changes only when the window asks (opening, or after a refusal).
+    refetchOnReconnect: false,
+    refetchOnWindowFocus: false,
   });
   return { preview: query.data ?? null, isLoading: query.isLoading, error: query.error, refetch: query.refetch };
+}
+
+/** What a transfer document is made of. Anyone who sees the document may read it. */
+export function useFundTransferItems(billId: number) {
+  return useQuery({
+    queryKey: ['fund-bills', 'transfer-items', billId],
+    queryFn: () => apiClient.rpc<FundTransferItems>('fn_fund_account_transfer_items', { p_bill_id: billId }),
+    staleTime: 10 * 1000,
+  });
 }
 
 /** A transfer moves both accounts, both books and the fund's document list. */

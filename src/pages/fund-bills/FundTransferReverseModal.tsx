@@ -142,6 +142,7 @@ export function FundTransferReverseModal({ open, bill: billProp, onClose }: Fund
             detailRows={[
               { label: t('fundTransfer.reverseOf'), value: result.bill_code },
               { label: t('fundTransfer.amount'), value: fmtCurrency(result.amount), emphasis: true },
+              { label: t('fundTransfer.releasedItems'), value: t('fundTransfer.itemCount', { count: result.released_item_count }) },
             ]}
             extras={<div className="alert alert-info"><span>{t('fundTransfer.reverseDoneHint')}</span></div>}
             onClose={forceClose}

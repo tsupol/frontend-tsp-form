@@ -68,6 +68,7 @@ import { FundPaymentSetDestModal, type FundPaymentDestTarget } from '../fund-cas
 import { useMyPermissions } from '../../hooks/useMyPermissions';
 import { FundPaymentEvidence } from './FundPaymentEvidence';
 import { FundTransferReverseModal } from './FundTransferReverseModal';
+import { FundTransferItemsSection } from '../fund-cash/FundTransferItems';
 import { FundBankItemReverseModal } from './FundBankItemReverseModal';
 
 /** Reasons that mean the button has no business being on screen at all. */
@@ -695,6 +696,8 @@ export function FundBillDetailPanel({ billId, isMobile }: FundBillDetailPanelPro
               )}
             </div>
             )}
+
+            {isTransfer && <FundTransferItemsSection billId={bill.bill_id} />}
 
             {/* The fund company's own share — its commission on the contracts.
              *  It never reaches the shop: it moves from the fund's book to the
