@@ -134,9 +134,9 @@ const snapshot = useFormSnapshot({ retailPrice, costPrice, fin2Profits, newField
 Modals don't use `NavGuardContext` — the guard is self-contained in the modal:
 one `handleClose` checks `formState.isDirty` (react-hook-form) or
 `useFormSnapshot(...).isDirty`, opens a confirm modal, and `forceClose` resets +
-closes. The full required pattern (with the success step it pairs with) is
-"Form modals: success step + nav guard" in the global `tsp-form-guide.md`; the
-write-modal checklist in `.claude/CLAUDE.md` is the pre-commit grep.
+closes. The rule (with the success step it pairs with) is UBI "A save in a modal
+ends on a done step; closing a dirty form asks"; the write-modal checklist in
+`.claude/CLAUDE.md` is the pre-commit grep.
 
 ## Reference
 

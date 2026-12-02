@@ -1,7 +1,7 @@
 Session start:
 - This hook has just pulled the nnf repo (D:\dev\nnf). If the pull failed, say so before reading nnf files.
 - BE's work orders for this UI are in two nnf folders: UI_SUMMARY/ (BE's spec for each piece of UI work) and UI_FEEDBACK/ (back-and-forth with BE: their NOTICE / IMPLEMENT, our DONE / ASK). When the first message is BE work, read the newest few committed files in both: they show what was done most recently, so the new message connects to the earlier work.
-- Before planning UI work, read global tsp-form-guide.md and .claude/tsp-form-guide-here.md.
+- Before planning UI work, read .claude/tsp-form-guide-here.md. UBI, TFI and component notes are sent by hooks.
 
 BE work-order drill (full spec: `.claude/done-file-workflow.md`):
 

@@ -1,10 +1,9 @@
 # tsp-form — Project-Specific Patterns
 
-Supplements `C:\Users\tonsu\.claude\tsp-form-guide.md` with patterns specific to this project:
+Patterns specific to this project, on top of UBI, TFI and the tsp-form component notes:
 conventions on top of library components, and the project's own components built on tsp-form
 (`ActionDoneView`, `ModalErrorBand`, `BranchPinInput`, backend-driven action footers).
-Both files are injected together by the global tsp-form hook on the first `.tsx`/`.css` edit
-of a session. Page-level nav guarding is its own doc (`.claude/nav-guard-pattern.md`).
+The tsp-form hook asks for this file on the first UI edit of a session. Page-level nav guarding is its own doc (`.claude/nav-guard-pattern.md`).
 
 ## Never use native HTML controls
 

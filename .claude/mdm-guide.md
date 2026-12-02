@@ -143,9 +143,8 @@ behalf (ours). Showing both together is the point: it's how the operator picks t
   fallback), 404 = no icon → draw a monogram of `app_name`. No token. App NAME always from the view.
 
 ## Verifying live
-- Test users have NO enrolled devices. Verify against **production** as `tpa_czynet` (password
-  rotates — ask the user for the current one; it changed twice mid-session). Dev server:
-  `https://localhost:5173` (HTTPS).
+- Test users have NO enrolled devices. Verify against **production** data ("Real data" in
+  `.claude/playwright-guide.md`). Dev server: `https://localhost:5173` (HTTPS).
 - **Don't hardcode a test asset — enrollment changes under you.** Asset 3091, named here for
   months, went `in_mdm: false` by 2026-08-14 and now shows only 2 sub-tabs; anything past
   enrollment is untestable on it. **`in_mdm` (not the `may_*` flags) is what gates sub-tabs 2-7**,
