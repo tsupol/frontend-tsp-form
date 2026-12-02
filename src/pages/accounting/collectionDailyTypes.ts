@@ -56,6 +56,7 @@ export interface CollectionDaily {
   month: string;
   today: string;
   branch_id: number | null;
+  holder?: 'MINE' | 'UNASSIGNED' | null;
   branches: CollectionBranch[];
   totals: CollectionFigures;
   to_date: CollectionFigures | null;
@@ -98,7 +99,18 @@ export interface DayListRow {
   overdue_days: number;
   collector_user_id: number | null;
   collector_name: string | null;
+  /** mig 1860 — the status of the phone the customer holds, the same code as
+   *  v_contract_mdm_story.status_code. null = no phone on the contract (no chip). */
+  mdm_status_code: string | null;
+  /** 0 normal · 1 picture · 2 apps limited · 3 apps limited more — never picks the colour. */
+  mdm_customer_sees_level: number | null;
 }
+
+/** mig 1863 — whose contracts the page counts. '' = everyone (p_holder null). */
+export const HOLDER_FILTERS = ['mine', 'unassigned'] as const;
+export type HolderFilter = typeof HOLDER_FILTERS[number] | '';
+export const holderParam = (h: HolderFilter): 'MINE' | 'UNASSIGNED' | null =>
+  h === 'mine' ? 'MINE' : h === 'unassigned' ? 'UNASSIGNED' : null;
 
 export interface CollectionDayList {
   day: string;

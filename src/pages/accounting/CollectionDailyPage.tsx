@@ -17,9 +17,10 @@ import { OpenedMetricStrip, monthStartIso, type DayHoliday, type OpenedMetricCel
 import { CollectionDailyChart, CollectionDayTip, CollectionLegend, CollectionStrip } from '../../components/CollectionDailyChart';
 import { CollectionDailyCalendar } from '../../components/CollectionDailyCalendar';
 import { CollectionDayListPanel } from './CollectionDayListPanel';
+import type { CollectionContext } from '../collections/useCollectionContext';
 import {
-  ACTION_GROUPS, GROUP_CODES, GROUP_COLOR,
-  type CollectionDaily, type CollectionDay, type CollectionFigures, type GroupCode,
+  ACTION_GROUPS, GROUP_CODES, GROUP_COLOR, HOLDER_FILTERS, holderParam,
+  type CollectionDaily, type CollectionDay, type CollectionFigures, type GroupCode, type HolderFilter,
 } from './collectionDailyTypes';
 
 /* ───────────────────────────────────────────────────────────────────────────
@@ -32,9 +33,14 @@ import {
  * the today card and the hovers; switching view never calls again (§6).
  * Every number is the RPC's — the page adds, subtracts and divides nothing.
  * "Today" is the RPC's `today`, not the device clock.
- * Month / branch / day / group / page live in the URL so the back button
- * from a contract lands on the same list.
+ * Month / branch / day / group / page / holder live in the URL so the back
+ * button from a contract lands on the same list.
+ * Holder filter (mig 1863): ทั้งหมด · ของฉัน · ยังไม่มีคนถือ, sent as p_holder to
+ * BOTH RPCs so bars, calendar, groups and list agree. "ของฉัน" shows only for
+ * fn_my_collection_context().has_book — never by role. The pick is kept per
+ * user on this device (a filter once followed people across logins).
  * Spec: UI_FEEDBACK/2026-12-01_IMPLEMENT_collection_daily_1857.md
+ *       UI_FEEDBACK/2026-12-02_IMPLEMENT_collection_today_card_holder_filter_1863.md
  * ─────────────────────────────────────────────────────────────────────────── */
 
 type ReportView = 'bars' | 'calendar';
@@ -62,7 +68,7 @@ function isNoPermission(err: unknown): boolean {
 
 export function CollectionDailyPage() {
   const { t, i18n } = useTranslation();
-  const { isFundCompany, isDealPartner } = useAuth();
+  const { user, isFundCompany, isDealPartner } = useAuth();
   const [params, setParams] = useSearchParams();
   const isTouch = useMediaQuery('(hover: none)');
   const isNarrow = useMediaQuery('(max-width: 1023px)');
@@ -74,6 +80,8 @@ export function CollectionDailyPage() {
   const group = (GROUP_CODES as readonly string[]).includes(params.get('g') ?? '') ? params.get('g') as GroupCode : '';
   const pageIndex = Math.max(0, Number(params.get('p') ?? 0) || 0);
   const pageSize = [50, 100, 200].includes(Number(params.get('ps'))) ? Number(params.get('ps')) : DEFAULT_PAGE_SIZE;
+  const holder: HolderFilter = (HOLDER_FILTERS as readonly string[]).includes(params.get('h') ?? '') ? params.get('h') as HolderFilter : '';
+  const holderKey = user ? `collectionDaily.holder.${user.user_id}` : null;
 
   /** Change URL state in place (no history entry per click). */
   const patch = (next: Record<string, string | null>) => {
@@ -86,6 +94,32 @@ export function CollectionDailyPage() {
     }, { replace: true });
   };
 
+  // No `h` in the address → this user's last pick on this device (§3.3).
+  const holderRestored = useRef(false);
+  useEffect(() => {
+    if (holderRestored.current || !holderKey) return;
+    holderRestored.current = true;
+    if (params.has('h')) return;
+    let saved: string | null = null;
+    try { saved = localStorage.getItem(holderKey); } catch { /* private mode */ }
+    if (saved && (HOLDER_FILTERS as readonly string[]).includes(saved)) patch({ h: saved });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [holderKey]);
+  const setHolder = (h: HolderFilter) => {
+    if (holderKey) { try { localStorage.setItem(holderKey, h); } catch { /* private mode */ } }
+    patch({ h: h || null, p: null });
+  };
+  // has_book decides the "ของฉัน" button — the same cached call the menu uses.
+  const { data: collectionCtx } = useQuery({
+    queryKey: ['my-collection-context'],
+    queryFn: async () => {
+      const rows = await apiClient.rpc<CollectionContext[]>('fn_my_collection_context', {});
+      return rows[0] ?? null;
+    },
+    enabled: !!user && !isDealPartner,
+  });
+  const hasBook = collectionCtx?.has_book === true;
+
   const [view, setView] = useState<ReportView>(readView);
   useEffect(() => {
     try { localStorage.setItem(VIEW_KEY, view); } catch { /* private mode */ }
@@ -94,11 +128,12 @@ export function CollectionDailyPage() {
   const [touchDay, setTouchDay] = useState<string | null>(null);
 
   const q = useQuery({
-    queryKey: ['collection-daily', monthIso, branchId],
+    queryKey: ['collection-daily', monthIso, branchId, holder],
     queryFn: () => apiClient.rpc<CollectionDaily>('fn_installments_collection_daily', {
       p_month: monthIso,
       p_company_id: null,
       p_branch_id: branchId ? Number(branchId) : null,
+      p_holder: holderParam(holder),
     }),
     // Back from a contract (a promise made, a slip approved): read again so
     // the figures match the list, which also reads again (§6).
@@ -109,7 +144,7 @@ export function CollectionDailyPage() {
     // it anyway, so the page does not ask.
     enabled: !isDealPartner,
   });
-  const data = q.data && q.data.month === monthIso ? q.data : undefined;
+  const data = q.data && q.data.month === monthIso && (q.data.holder ?? null) === holderParam(holder) ? q.data : undefined;
 
   // A remembered branch the caller may no longer open → clear it and ask once
   // more for all branches (§7). Any other refusal is shown as "no permission".
@@ -164,11 +199,12 @@ export function CollectionDailyPage() {
   const shownDay = openDay ?? lastOpenDay.current;
   const openMonthIso = shownDay ? `${shownDay.slice(0, 8)}01` : null;
   const openMonthQ = useQuery({
-    queryKey: ['collection-daily', openMonthIso, branchId],
+    queryKey: ['collection-daily', openMonthIso, branchId, holder],
     queryFn: () => apiClient.rpc<CollectionDaily>('fn_installments_collection_daily', {
       p_month: openMonthIso,
       p_company_id: null,
       p_branch_id: branchId ? Number(branchId) : null,
+      p_holder: holderParam(holder),
     }),
     staleTime: 0,
     enabled: !isDealPartner && !!openMonthIso && openMonthIso !== monthIso,
@@ -231,6 +267,36 @@ export function CollectionDailyPage() {
     </div>
   );
 
+  // ทั้งหมด · ของฉัน · ยังไม่มีคนถือ (§3.2). "ของฉัน" only with a book of one's
+  // own — or when the address already asks for it, so the empty notice can say why.
+  const holderOptions: HolderFilter[] = ['', ...(hasBook || holder === 'mine' ? ['mine' as const] : []), 'unassigned'];
+  const holderSwitch = (
+    <div className="btn-group" data-testid="collection-holder-filter">
+      {holderOptions.map(h => (
+        <Button
+          key={h || 'all'}
+          size="sm"
+          variant={holder === h ? 'solid' : 'outline'}
+          color={holder === h ? 'primary' : 'default'}
+          onClick={() => setHolder(h)}
+          aria-pressed={holder === h}
+          data-holder={h || 'all'}
+        >
+          {t(`collectionDaily.holder.${h || 'all'}`)}
+        </Button>
+      ))}
+    </div>
+  );
+  const holderNote = holder === 'mine' && collectionCtx != null && !hasBook ? (
+    <div className="alert alert-info" data-testid="collection-holder-no-book">
+      <Info size={16} />
+      <div className="flex-1">{t('collectionDaily.holder.noBook')}</div>
+      <Button size="sm" variant="outline" onClick={() => setHolder('')}>{t('collectionDaily.holder.showAll')}</Button>
+    </div>
+  ) : holder === 'unassigned' ? (
+    <div className="text-xs text-subtle" data-testid="collection-holder-hint">{t('collectionDaily.holder.unassignedHint')}</div>
+  ) : null;
+
   const refreshButton = (
     <Button size="sm" variant="ghost" startIcon={<RefreshCw />} onClick={() => q.refetch()} aria-label={t('collectionDaily.refresh')} />
   );
@@ -244,6 +310,7 @@ export function CollectionDailyPage() {
       day={shownDay}
       dayInfo={openDayRow}
       branchId={branchId}
+      holder={holder}
       showBranches={showBranches}
       group={group}
       pageIndex={pageIndex}
@@ -294,6 +361,7 @@ export function CollectionDailyPage() {
                   <div className="flex items-center gap-3 flex-wrap">
                     <div style={{ width: '13rem' }}>{monthPicker}</div>
                     {branchPicker && <div style={{ width: '14rem' }}>{branchPicker}</div>}
+                    {holderSwitch}
                     {viewSwitch}
                     {refreshButton}
                   </div>
@@ -308,6 +376,9 @@ export function CollectionDailyPage() {
                   <div className="shrink-0">{viewSwitch}</div>
                   <DefinitionsInfo />
                 </div>
+              )}
+              {!denied && (
+                <div className="flex-none px-2 pb-2 border-b border-line md:hidden overflow-x-auto">{holderSwitch}</div>
               )}
 
                 <div className={`flex-1 min-w-0 overflow-auto better-scroll ${q.isFetching && data ? 'opacity-60 transition-opacity' : 'transition-opacity'}`}>
@@ -332,6 +403,7 @@ export function CollectionDailyPage() {
                     <div className="flex flex-col">
                       <MonthStrip data={data} />
                       <div className="p-3 sm:p-4 flex flex-col gap-3 max-w-6xl w-full mx-auto">
+                        {holderNote}
                         {todayRow && <TodayCard day={todayRow} onOpen={() => openList(todayRow.day)} />}
                         <CollectionLegend totals={data.totals} />
                         {view === 'calendar' ? (

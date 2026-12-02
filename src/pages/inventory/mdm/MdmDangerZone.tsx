@@ -31,7 +31,7 @@ import { ShieldOff, Trash2, KeyRound, CheckCircle2 } from 'lucide-react';
 import { useAuth } from '../../../contexts/AuthContext';
 import { useMyPermissions } from '../../../hooks/useMyPermissions';
 import { ActivationLockRevealModal } from '../../nnf-extra/ActivationLockRevealModal';
-import { MdmChallengeDialog } from './MdmChallengeDialog';
+import { EraseInRepairLine, MdmChallengeDialog } from './MdmChallengeDialog';
 import {
   removeEnforcementPreview, removeEnforcementCommit,
   erasePreview, eraseCommit, parseMdmError,
@@ -73,6 +73,9 @@ export function MdmDangerZone({ status, onChanged }: {
   const [removeCount, setRemoveCount] = useState(0);
   const [unprotectsApp, setUnprotectsApp] = useState(false);
   const [revealOpen, setRevealOpen] = useState(false);
+  /** From the erase preview (nnf-mdm 535): set when the phone is on a contract
+   *  and in for repair — the window then says whose phone is about to be wiped. */
+  const [eraseBound, setEraseBound] = useState<{ contract: string | null; repair: string | null }>({ contract: null, repair: null });
 
   const actorId = user?.user_id ?? null;
   const serial = status.serial_number;
@@ -100,6 +103,7 @@ export function MdmDangerZone({ status, onChanged }: {
         setChallenge(res.challenge);
       } else {
         const res = await erasePreview(serial!, actorId!);
+        setEraseBound({ contract: res.contract_code ?? null, repair: res.repair_code ?? null });
         // Erasing a device whose Activation Lock is on with no key on file
         // leaves a brick. The BE refuses; warn before the dialog, not after.
         if (res.activation_lock && !res.has_bypass_key) {
@@ -245,6 +249,9 @@ export function MdmDangerZone({ status, onChanged }: {
         confirmLabel={flow ? dialogCopy[flow].confirm : ''}
         tone={flow ? dialogCopy[flow].tone : 'warning'}
         note={flow === 'remove' ? reconcilerNote : null}
+        extraFields={flow === 'erase' && eraseBound.repair
+          ? <EraseInRepairLine contractCode={eraseBound.contract} repairCode={eraseBound.repair} />
+          : undefined}
         busy={busy}
         error={error}
         onDismissError={() => setError(null)}

@@ -1463,6 +1463,11 @@ export interface MdmErasePreview {
   has_bypass_key: boolean;
   challenge?: MdmChallenge;
   note?: string | null;
+  /** nnf-mdm 535: a phone still on a contract may be erased while the shop has
+   *  it in for repair (IN_REPAIR). The contract holding it (null = not bound)
+   *  and the repair that allows it (null when not bound). */
+  contract_code?: string | null;
+  repair_code?: string | null;
 }
 
 export interface MdmEraseResult {

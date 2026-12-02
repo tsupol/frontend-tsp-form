@@ -52,6 +52,8 @@ import { BankAccountLine } from '../components/BankAccountLine';
 import { useSilentWatchCan } from './nnf-extra/silentWatch/silentWatchApi';
 import { nextStepAmount, nextStepColor, type ReadyToCloseRow } from './contracts/readyToClose';
 import type { DeviceUnboundRow } from './contracts/deviceUnbound';
+import { CollectionTodayCard } from '../components/CollectionTodayCard';
+import { useCanSeeCollectionDaily } from '../hooks/useCanSeeCollectionDaily';
 import {
   defaultScopeFor,
   scopeQuery,
@@ -176,6 +178,8 @@ export function DashboardPage() {
   const paymentAccounts = paymentAccountsQuery.data ?? [];
 
   const [scope, setScope] = useState<Scope>(() => defaultScopeFor(user));
+  // Same rule as the เก็บค่างวด(รายวัน) menu — no menu, no card, no call (1863 §2.2).
+  const canSeeCollectionDaily = useCanSeeCollectionDaily();
   const sk = scopeKey(scope);
   const sq = scopeQuery(scope);
   // GROUPING SETS rollup filter for v_dashboard_*_summary views.
@@ -756,10 +760,14 @@ export function DashboardPage() {
             <ReportSideTag className="ml-2" />
           </h2>
 
-          {todayQuery.isError ? (
-            <ErrorPanel error={todayQuery.error} />
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+          {/* The income cards' read failing must not take the instalments card
+              with it — it has its own RPC and its own error. */}
+          {todayQuery.isError && <div className="mb-3"><ErrorPanel error={todayQuery.error} /></div>}
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+            {/* งวดครบกำหนดวันนี้ (mig 1863) — first in this section, never in
+                "ต้องทำ": due today is still inside the 3-day grace. */}
+            {canSeeCollectionDaily && <CollectionTodayCard scope={scope} />}
+            {!todayQuery.isError && (<>
               <BreakdownCard
                 icon={<TrendingUp size={18} className="text-success" />}
                 title={t('dashboard.income.title')}
@@ -817,8 +825,8 @@ export function DashboardPage() {
                   },
                 ].filter(Boolean) as BreakdownRow[]}
               />
-            </div>
-          )}
+            </>)}
+          </div>
         </section>
 
         {/* ── Branch ranking (CA/HA only) ──────────────────────────────── */}

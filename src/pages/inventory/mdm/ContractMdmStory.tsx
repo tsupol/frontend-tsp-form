@@ -10,7 +10,7 @@
 // Every word is a *_th of the view, never built here. These screens send no device
 // command, so they never poll; they read again when the tab / chat is opened.
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
@@ -84,7 +84,6 @@ export function DeviceMdmStoryBoxes({ devices, className = '' }: {
 type ContractMdmStory = AssetMdmStory & { contract_id: number; device_is_loaner: boolean };
 
 export function ChatMdmStatusButton({ contractId }: { contractId: number | null }) {
-  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
 
   // One request for the chat that is open — never for the chat list (§4.1).
@@ -103,9 +102,6 @@ export function ChatMdmStatusButton({ contractId }: { contractId: number | null 
   const story = q.data && q.data.contract_id === contractId ? q.data : null;
   if (!story) return null;
 
-  const s = mdmStoryStyle(story.status_code);
-  const Icon = s.icon;
-
   // Not in MDM: a grey label that explains why nothing is locked — nothing to open (§3).
   if (story.status_code === 'NOT_IN_MDM') {
     return (
@@ -117,43 +113,114 @@ export function ChatMdmStatusButton({ contractId }: { contractId: number | null 
 
   return (
     <>
-      <Button
+      <MdmStatusButton
+        code={story.status_code}
+        label={story.status_th}
         size="sm"
-        variant="outline"
-        color={s.tone === 'danger' ? 'danger' : undefined}
-        startIcon={q.isFetching && open ? <Loader2 className="animate-spin" /> : <Icon className={s.spin ? 'animate-spin' : undefined} />}
+        loading={q.isFetching && open}
         onClick={openWindow}
         data-testid="chat-mdm-status"
-        data-status={story.status_code}
         className="max-w-60"
-        truncate
-      >
-        {story.status_th}
-      </Button>
-
-      <Modal open={open} onClose={() => setOpen(false)} maxWidth="32rem" width="100%" ariaLabel={t('mdmStory.windowTitle')}>
-        <div className="modal-header">
-          <h2 className="modal-title">
-            {t('mdmStory.windowTitle')}
-            {story.device_is_loaner && <Badge size="sm" color="warning" className="ml-2">{t('mdmStory.loanerDevice')}</Badge>}
-          </h2>
-          <button type="button" className="modal-close-btn" onClick={() => setOpen(false)} aria-label="Close">&times;</button>
-        </div>
-        <div className="modal-content min-w-0">
-          <MdmStoryBox story={story} />
-        </div>
-        <div className="modal-footer flex-wrap">
-          <Link to={`/admin/contracts/search/${story.contract_id}?tab=device`} onClick={() => setOpen(false)}
-            className="text-sm font-medium text-primary-fg hover:underline inline-flex items-center gap-1 mr-auto">
-            {t('mdmStory.goToContractDevice')}<ExternalLink size={12} />
-          </Link>
-          <Link to={`/admin/inventory/assets/${story.asset_id}?tab=mdm`} onClick={() => setOpen(false)}
-            className="text-sm font-medium text-primary-fg hover:underline inline-flex items-center gap-1">
-            {t('mdmStory.goToMdmTab')}<ExternalLink size={12} />
-          </Link>
-          <Button variant="outline" onClick={() => setOpen(false)}>{t('common.close')}</Button>
-        </div>
-      </Modal>
+      />
+      <MdmStoryWindow open={open} onClose={() => setOpen(false)} story={story} />
     </>
   );
+}
+
+/** The status as a button: icon + outline from the status' tone (red when the
+ *  phone is being held back, grey otherwise). The chat header and the rows of
+ *  เก็บค่างวด(รายวัน) share it, so the same status looks the same in both. */
+export function MdmStatusButton({ code, label, size, loading, onClick, className = '', ...rest }: {
+  code: string;
+  label: string;
+  size: 'xs' | 'sm';
+  loading?: boolean;
+  onClick: (e: React.MouseEvent) => void;
+  className?: string;
+  'data-testid'?: string;
+}) {
+  const s = mdmStoryStyle(code as AssetMdmStory['status_code']);
+  const Icon = s.icon;
+  return (
+    <Button
+      size={size}
+      variant="outline"
+      color={s.tone === 'danger' ? 'danger' : undefined}
+      startIcon={loading ? <Loader2 className="animate-spin" /> : <Icon className={s.spin ? 'animate-spin' : undefined} />}
+      onClick={onClick}
+      data-status={code}
+      className={className}
+      truncate
+      {...rest}
+    >
+      {label}
+    </Button>
+  );
+}
+
+/** The "ตอนนี้เกิดอะไรขึ้น" window. Always mounted; `story` null with `open`
+ *  shows a wait line (`loading`) or a quiet "no device data" — never a red error. */
+function MdmStoryWindow({ open, onClose, story, loading = false }: {
+  open: boolean;
+  onClose: () => void;
+  story: ContractMdmStory | null;
+  loading?: boolean;
+}) {
+  const { t } = useTranslation();
+  return (
+    <Modal open={open} onClose={onClose} maxWidth="32rem" width="100%" ariaLabel={t('mdmStory.windowTitle')}>
+      <div className="modal-header">
+        <h2 className="modal-title">
+          {t('mdmStory.windowTitle')}
+          {story?.device_is_loaner && <Badge size="sm" color="warning" className="ml-2">{t('mdmStory.loanerDevice')}</Badge>}
+        </h2>
+        <button type="button" className="modal-close-btn" onClick={onClose} aria-label="Close">&times;</button>
+      </div>
+      <div className="modal-content min-w-0">
+        {story ? (
+          <MdmStoryBox story={story} />
+        ) : (
+          <div className="text-sm text-subtle py-2" data-testid="mdm-story-window-empty">
+            {loading ? t('common.loading') : t('mdmStory.noDeviceData')}
+          </div>
+        )}
+      </div>
+      <div className="modal-footer flex-wrap">
+        {story && (
+          <>
+            <Link to={`/admin/contracts/search/${story.contract_id}?tab=device`} onClick={onClose}
+              className="text-sm font-medium text-primary-fg hover:underline inline-flex items-center gap-1 mr-auto">
+              {t('mdmStory.goToContractDevice')}<ExternalLink size={12} />
+            </Link>
+            <Link to={`/admin/inventory/assets/${story.asset_id}?tab=mdm`} onClick={onClose}
+              className="text-sm font-medium text-primary-fg hover:underline inline-flex items-center gap-1">
+              {t('mdmStory.goToMdmTab')}<ExternalLink size={12} />
+            </Link>
+          </>
+        )}
+        <Button variant="outline" onClick={onClose}>{t('common.close')}</Button>
+      </div>
+    </Modal>
+  );
+}
+
+/** The window for a list that already knows each row's status code (เก็บค่างวด
+ *  (รายวัน), mig 1860): one mounted window for the whole list, and the story is
+ *  read only when a row's status is pressed — one request per press, never one
+ *  per row on load (§1, §5). `contractId` null = closed; the last story stays on
+ *  screen while the window animates away. */
+export function ContractMdmStoryWindow({ contractId, onClose }: { contractId: number | null; onClose: () => void }) {
+  const lastId = useRef(contractId);
+  if (contractId != null) lastId.current = contractId;
+  const id = lastId.current;
+  const q = useQuery({
+    queryKey: ['contract-mdm-story-window', id],
+    queryFn: () => apiClient.get<ContractMdmStory[]>(`/v_contract_mdm_story?contract_id=eq.${id}`)
+      .then(r => r[0] ?? null),
+    enabled: contractId != null,
+    ...FRESH,
+  });
+  // 0 rows (not allowed / no phone) or a failed read → "no device data", not an error (§4).
+  const story = q.data && q.data.contract_id === id ? q.data : null;
+  return <MdmStoryWindow open={contractId != null} onClose={onClose} story={story} loading={q.isFetching} />;
 }

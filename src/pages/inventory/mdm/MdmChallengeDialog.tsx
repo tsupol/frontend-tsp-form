@@ -25,7 +25,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Modal, Button, Input } from 'tsp-form';
-import { ShieldAlert } from 'lucide-react';
+import { AlertTriangle, ShieldAlert } from 'lucide-react';
 import { ModalErrorBand } from '../../../components/ModalErrorBand';
 import type { MdmChallenge } from './mdmApi';
 
@@ -70,6 +70,20 @@ function secondsUntil(iso: string | undefined): number {
   if (!iso) return 0;
   const ms = new Date(iso).getTime() - Date.now();
   return ms <= 0 ? 0 : Math.ceil(ms / 1000);
+}
+
+/** nnf-mdm 535 §2.2: the erase window's warning line for a phone that is still
+ *  on a contract but in for repair — what is about to be wiped, and whose.
+ *  Nothing when the preview names no repair (not bound: the window as before). */
+export function EraseInRepairLine({ contractCode, repairCode }: { contractCode?: string | null; repairCode?: string | null }) {
+  const { t } = useTranslation();
+  if (!repairCode) return null;
+  return (
+    <div className="alert alert-warning" data-testid="erase-in-repair">
+      <AlertTriangle size={16} className="shrink-0" />
+      <span>{t('asset.mdm.danger.eraseInRepair', { contract: contractCode ?? '—', repair: repairCode })}</span>
+    </div>
+  );
 }
 
 export function MdmChallengeDialog({

@@ -3,7 +3,7 @@ import { Trans, useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from 'react-router-dom';
 import { Badge, Button, DataTable, IconText } from 'tsp-form';
-import { AlertTriangle, ArrowLeft, ChevronRight, Inbox, MessageSquare, Phone, RefreshCw, X } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, ChevronRight, Inbox, MessageSquare, Phone, RefreshCw, ShieldOff, X } from 'lucide-react';
 import { apiClient } from '../../lib/api';
 import { translateApiError } from '../../lib/apiErrors';
 import { fmtCurrency, formatTel } from '../../lib/format';
@@ -11,9 +11,10 @@ import { DateTime } from '../../components/DateTime';
 import { ForbearanceHistoryButton } from '../../components/ForbearanceHistory';
 import { CollectionBranchTable } from '../../components/CollectionDailyChart';
 import { useChatDock } from '../../contexts/ChatDockContext';
+import { ContractMdmStoryWindow, MdmStatusButton } from '../inventory/mdm/ContractMdmStory';
 import {
-  GROUP_COLOR, collectedLabelKey,
-  type CollectionDay, type CollectionDayList, type DayListRow, type GroupCode,
+  GROUP_COLOR, collectedLabelKey, holderParam,
+  type CollectionDay, type CollectionDayList, type DayListRow, type GroupCode, type HolderFilter,
 } from './collectionDailyTypes';
 
 /* ───────────────────────────────────────────────────────────────────────────
@@ -22,8 +23,11 @@ import {
  * (p_limit / p_offset until total_rows). The group buttons come from the
  * RPC's `groups[]` (they do not follow the filter); the rows keep the RPC's
  * order — never re-sorted or filtered on screen, the data is paged.
- * Day / group / page live in the URL, so coming back from a contract lands on
- * the same list.
+ * Day / group / page / holder live in the URL, so coming back from a contract
+ * lands on the same list. The holder filter (mig 1863) is sent as p_holder —
+ * never applied to the loaded rows, the data is paged.
+ * Each row carries its phone's MDM status (mig 1860) as a chip; pressing it
+ * reads that contract's story once and shows it in the chat header's window.
  * The header carries the day's detail that the hover no longer shows: one
  * line of money (collected split on time / late, what is still unpaid) and,
  * when several branches are in play, a per-branch table folded by default —
@@ -42,16 +46,17 @@ const BADGE: Record<GroupCode, { color: 'success' | 'warning' | 'danger' | 'defa
 
 const BRANCHES_OPEN_KEY = 'collectionDaily.branchesOpen';
 
-export const dayListKey = (day: string, branchId: string, group: string, offset: number, limit: number) =>
-  ['collection-day-list', day, branchId, group, offset, limit];
+export const dayListKey = (day: string, branchId: string, holder: HolderFilter, group: string, offset: number, limit: number) =>
+  ['collection-day-list', day, branchId, holder, group, offset, limit];
 
 export function CollectionDayListPanel({
-  day, dayInfo, branchId, showBranches, group, pageIndex, pageSize, isMobile, onGroup, onPage, onClose,
+  day, dayInfo, branchId, holder, showBranches, group, pageIndex, pageSize, isMobile, onGroup, onPage, onClose,
 }: {
   day: string;
   /** The day's row from the month RPC — its figures name the empty case. */
   dayInfo: CollectionDay | undefined;
   branchId: string;
+  holder: HolderFilter;
   /** Several branches in play → the header offers the per-branch table. */
   showBranches: boolean;
   group: GroupCode | '';
@@ -70,7 +75,7 @@ export function CollectionDayListPanel({
   const noneDue = dayInfo != null && dayInfo.expected_total === 0;
 
   const q = useQuery({
-    queryKey: dayListKey(day, branchId, group, offset, pageSize),
+    queryKey: dayListKey(day, branchId, holder, group, offset, pageSize),
     queryFn: () => apiClient.rpc<CollectionDayList>('fn_installments_collection_day_list', {
       p_day: day,
       p_company_id: null,
@@ -78,6 +83,7 @@ export function CollectionDayListPanel({
       p_group: group || null,
       p_limit: pageSize,
       p_offset: offset,
+      p_holder: holderParam(holder),
     }),
     enabled: !noneDue,
     staleTime: 0,
@@ -93,6 +99,8 @@ export function CollectionDayListPanel({
   };
 
   const isToday = dayInfo?.is_today ?? data?.day === data?.today;
+  // One MDM window for the whole list; the row's chip opens it for its contract.
+  const [mdmContractId, setMdmContractId] = useState<number | null>(null);
   const [branchesOpen, setBranchesOpen] = useState(() => localStorage.getItem(BRANCHES_OPEN_KEY) === '1');
   const toggleBranches = () => setBranchesOpen(v => {
     localStorage.setItem(BRANCHES_OPEN_KEY, v ? '0' : '1');
@@ -234,6 +242,7 @@ export function CollectionDayListPanel({
                     r={row.original}
                     onOpen={() => openContract(row.original)}
                     onChat={() => openChatFor(row.original.contract_id)}
+                    onMdm={() => setMdmContractId(row.original.contract_id)}
                   />
                 )}
               />
@@ -241,7 +250,41 @@ export function CollectionDayListPanel({
           </div>
         </>
       )}
+      <ContractMdmStoryWindow contractId={mdmContractId} onClose={() => setMdmContractId(null)} />
     </div>
+  );
+}
+
+/** Codes with a short label of ours (§3); any other code prints itself. */
+const MDM_SHORT = new Set([
+  'MDM_REMOVED', 'NOT_IN_MDM', 'LOST_MODE', 'PAUSED', 'CHANGING', 'SILENT',
+  'WAITING_LOGIN', 'HARD', 'MEDIUM', 'WALLPAPER', 'NORMAL',
+]);
+
+/** The row's phone status (mig 1860 §3). Colour and icon are the chat header's
+ *  for the same code; the code alone decides them — never the level or the
+ *  days overdue. null = no phone: no chip. "ปกติ" is most of the list, so it
+ *  is drawn faint and the others stand out. Not in MDM has nothing to open. */
+function MdmChip({ code, onOpen }: { code: string | null; onOpen: () => void }) {
+  const { t } = useTranslation();
+  if (code == null) return null;
+  const label = MDM_SHORT.has(code) ? t(`collectionDaily.mdm.${code}`) : code;
+  if (code === 'NOT_IN_MDM') {
+    return (
+      <Badge size="xs" color="default" variant="outline" startIcon={<ShieldOff />} data-testid="collection-row-mdm" data-status={code}>
+        {label}
+      </Badge>
+    );
+  }
+  return (
+    <MdmStatusButton
+      code={code}
+      label={label}
+      size="xs"
+      onClick={(e) => { e.stopPropagation(); onOpen(); }}
+      data-testid="collection-row-mdm"
+      className={code === 'NORMAL' ? 'opacity-60' : ''}
+    />
   );
 }
 
@@ -260,7 +303,7 @@ function EmptyState({ text, children }: { text: string; children?: React.ReactNo
   );
 }
 
-function DayRow({ r, onOpen, onChat }: { r: DayListRow; onOpen: () => void; onChat: () => void }) {
+function DayRow({ r, onOpen, onChat, onMdm }: { r: DayListRow; onOpen: () => void; onChat: () => void; onMdm: () => void }) {
   const { t } = useTranslation();
   const b = BADGE[r.group_code];
   return (
@@ -280,6 +323,7 @@ function DayRow({ r, onOpen, onChat }: { r: DayListRow; onOpen: () => void; onCh
           </Link>
           <Badge color={b.color} variant={b.variant} size="xs">{t(`collectionDaily.group.${r.group_code}`)}</Badge>
           {r.is_late && <Badge color="warning" variant="outline" size="xs">{t('collectionDaily.lateBadge')}</Badge>}
+          <MdmChip code={r.mdm_status_code} onOpen={onMdm} />
         </div>
         <div className="text-xs text-subtle truncate">
           {r.customer_name ?? '-'} · {r.branch_name} · {t('collectionDaily.payNo', { no: r.pay_no, total: r.total_installments })}

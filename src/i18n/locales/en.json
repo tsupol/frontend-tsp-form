@@ -1730,7 +1730,8 @@
         "eraseBody": "This wipes the device. Everything on it is lost and this cannot be undone.",
         "eraseConfirm": "Erase for real",
         "eraseQueued": "Erase command sent to the device.",
-        "revealButton": "Activation Lock codes"
+        "revealButton": "Activation Lock codes",
+        "eraseInRepair": "Phone of contract {{contract}} · in repair {{repair}} — erasing removes the customer's data for good"
       },
       "refreshAll": "Refresh all",
       "appRemove": {
@@ -13557,7 +13558,8 @@
     "goToContractDevice": "Open contract → device",
     "windowTitle": "Device status (MDM)",
     "loanerDevice": "Loaner device",
-    "contractDevice": "Contract device"
+    "contractDevice": "Contract device",
+    "noDeviceData": "No device data"
   },
   "collectionDaily": {
     "title": "Installment collection (daily)",
@@ -13631,6 +13633,40 @@
     "defLate": "Collected late = past the company's grace period, counted from when staff approved the slip, not when the customer transferred.",
     "defNoFee": "Figures are installment money only, without late fees, and follow the same rules as the Billed vs Collected report.",
     "branchesToggle": "By branch/shop ({{count}})",
-    "contractsPaidOfDueRich": "<n>{{paid}}/{{due}}</n> contracts paid in full"
+    "contractsPaidOfDueRich": "<n>{{paid}}/{{due}}</n> contracts paid in full",
+    "mdm": {
+      "MDM_REMOVED": "MDM removed",
+      "NOT_IN_MDM": "Not in MDM",
+      "LOST_MODE": "Lost Mode",
+      "PAUSED": "Paused",
+      "CHANGING": "Changing",
+      "SILENT": "Silent",
+      "WAITING_LOGIN": "Awaiting app login",
+      "HARD": "Apps limited",
+      "MEDIUM": "Apps limited",
+      "WALLPAPER": "Picture shown",
+      "NORMAL": "Normal"
+    },
+    "holder": {
+      "all": "All",
+      "mine": "Mine",
+      "unassigned": "Unassigned",
+      "noBook": "You do not hold any contracts yet",
+      "showAll": "Show all",
+      "unassignedHint": "Contracts go to a collector once 2 days overdue, so most instalments that just fell due have no one yet"
+    }
+  },
+  "collectionToday": {
+    "title": "Instalments due today",
+    "scopeAllBranches": "All branches you can see",
+    "scopeAllShops": "All shops you can see",
+    "noPermission": "No permission for this scope",
+    "none": "No instalments due today",
+    "dueContracts_one": "{{count}} contract due",
+    "dueContracts_other": "{{count}} contracts due",
+    "paidContracts_one": "{{count}} paid in full",
+    "paidContracts_other": "{{count}} paid in full",
+    "infoLabel": "How instalments due today are counted",
+    "info": "Counts instalments due today, including any paid in advance · not today's income (see the income card)"
   }
 }

@@ -1730,7 +1730,8 @@
         "eraseBody": "จะล้างเครื่องทั้งหมด ข้อมูลในเครื่องหายถาวรและย้อนกลับไม่ได้",
         "eraseConfirm": "ล้างจริง",
         "eraseQueued": "ส่งคำสั่งล้างเครื่องแล้ว",
-        "revealButton": "รหัสปลด Activation Lock"
+        "revealButton": "รหัสปลด Activation Lock",
+        "eraseInRepair": "เครื่องของสัญญา {{contract}} · อยู่ระหว่างซ่อม {{repair}} — ล้างแล้วข้อมูลลูกค้าในเครื่องหายถาวร"
       },
       "refreshAll": "รีเฟรชทั้งหมด",
       "appRemove": {
@@ -13492,7 +13493,8 @@
     "goToContractDevice": "ไปหน้าสัญญา → เครื่อง",
     "windowTitle": "สถานะเครื่อง (MDM)",
     "loanerDevice": "เครื่องสำรอง",
-    "contractDevice": "เครื่องของสัญญา"
+    "contractDevice": "เครื่องของสัญญา",
+    "noDeviceData": "ไม่มีข้อมูลเครื่อง"
   },
   "collectionDaily": {
     "title": "เก็บค่างวด(รายวัน)",
@@ -13566,6 +13568,40 @@
     "defLate": "เก็บช้า คือพ้นกำหนดเกินระยะผ่อนผันของบริษัท นับจากเวลาที่พนักงานอนุมัติสลิป ไม่ใช่เวลาที่ลูกค้าโอน",
     "defNoFee": "ตัวเลขคือเงินค่างวด ไม่รวมค่าปรับ และใช้กติกาเดียวกับรายงานเรียกเก็บ vs เก็บได้",
     "branchesToggle": "แยกสาขา/ร้าน ({{count}})",
-    "contractsPaidOfDueRich": "จ่ายครบ <n>{{paid}}/{{due}}</n> สัญญา"
+    "contractsPaidOfDueRich": "จ่ายครบ <n>{{paid}}/{{due}}</n> สัญญา",
+    "mdm": {
+      "MDM_REMOVED": "ถูกถอด MDM",
+      "NOT_IN_MDM": "ไม่อยู่ใน MDM",
+      "LOST_MODE": "Lost Mode",
+      "PAUSED": "หยุดชั่วคราว",
+      "CHANGING": "กำลังเปลี่ยน",
+      "SILENT": "เครื่องเงียบ",
+      "WAITING_LOGIN": "รอล็อกอินแอป",
+      "HARD": "จำกัดแอป",
+      "MEDIUM": "จำกัดแอป",
+      "WALLPAPER": "ขึ้นภาพแล้ว",
+      "NORMAL": "ปกติ"
+    },
+    "holder": {
+      "all": "ทั้งหมด",
+      "mine": "ของฉัน",
+      "unassigned": "ยังไม่มีคนถือ",
+      "noBook": "คุณยังไม่มีสัญญาที่ถืออยู่",
+      "showAll": "ดูทั้งหมด",
+      "unassignedHint": "ระบบแจกงานให้คนทวงเมื่อค้างตั้งแต่ 2 วัน งวดที่เพิ่งครบกำหนดส่วนใหญ่จึงยังไม่มีคนถือ"
+    }
+  },
+  "collectionToday": {
+    "title": "งวดครบกำหนดวันนี้",
+    "scopeAllBranches": "ทุกสาขาที่คุณดูได้",
+    "scopeAllShops": "ทุกร้านที่คุณดูได้",
+    "noPermission": "ไม่มีสิทธิ์ดูขอบเขตนี้",
+    "none": "ไม่มีงวดครบกำหนดวันนี้",
+    "dueContracts_one": "ครบกำหนด {{count}} สัญญา",
+    "dueContracts_other": "ครบกำหนด {{count}} สัญญา",
+    "paidContracts_one": "จ่ายครบ {{count}}",
+    "paidContracts_other": "จ่ายครบ {{count}}",
+    "infoLabel": "งวดครบกำหนดวันนี้นับอย่างไร",
+    "info": "นับงวดที่ครบกำหนดวันนี้ รวมที่จ่ายล่วงหน้าแล้ว · ไม่ใช่รายรับของวันนี้ (ดูการ์ดรายรับ)"
   }
 }
