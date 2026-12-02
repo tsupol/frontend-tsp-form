@@ -13679,6 +13679,10 @@
   "slipNote": {
     "title": "Staff note",
     "short": "Note",
+    "add": "Add note",
+    "edit": "Edit note",
+    "unsaved": "The staff note you typed is not saved. Discard it?",
+    "goTo": "Go to the staff note",
     "placeholder": "Type a staff note (anyone who can see this slip can edit it)",
     "cellPlaceholder": "Note…",
     "lastBy": "Last edited by {{name}}",

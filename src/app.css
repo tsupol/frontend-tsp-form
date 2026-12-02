@@ -137,6 +137,21 @@ input[type="number"
     padding: 2px 6px;
 }
 
+/* "Here it is": something already on screen that a press just jumped to. Same
+   idea as pop-highlight without the slide-in (the content must not blink out).
+   Drawn as a shadow outside the box so the layout never moves. Set by useJumpFlash. */
+@keyframes jump-flash {
+    0%, 100% { background-color: transparent; box-shadow: 0 0 0 6px transparent; }
+    15%, 35% { background-color: var(--color-primary-soft); box-shadow: 0 0 0 6px var(--color-primary-soft); }
+    50%      { background-color: transparent; box-shadow: 0 0 0 6px transparent; }
+    65%, 80% { background-color: var(--color-primary-soft); box-shadow: 0 0 0 6px var(--color-primary-soft); }
+}
+
+.animate-jump-flash {
+    animation: jump-flash 1600ms ease-in-out;
+    border-radius: 4px;
+}
+
 @keyframes fade-in {
     from { opacity: 0; }
     to { opacity: 1; }

@@ -20,6 +20,8 @@ import {
   type SubmissionStatus,
 } from '../components/SubmissionReviewPanel';
 import { isQuietDuplicate } from '../components/slipReviewHelpers';
+import type { JumpRequest } from '../hooks/useJumpFlash';
+import { useNavGuard } from '../contexts/NavGuardContext';
 import { SlipPayoffBadge } from '../components/SlipPayoff';
 import { SearchInput } from '../components/SearchInput';
 import { FilterBar } from '../components/FilterBar';
@@ -108,6 +110,14 @@ export function PaymentSubmissionsPage() {
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [pageIndex, setPageIndex] = useState(0);
   const [pageSize, setPageSize] = useState(15);
+  // The มีโน้ต badge was pressed: open that slip at its staff note.
+  const [noteJump, setNoteJump] = useState<JumpRequest | null>(null);
+  // A staff note typed and not saved: whatever leaves the open slip asks first.
+  const noteGuardRef = useRef<((go: () => void) => void) | null>(null);
+  const noteDirtyRef = useRef(false);
+  const navGuard = useNavGuard();
+  useEffect(() => { navGuard?.setDirtyRef(noteDirtyRef); }, [navGuard]);
+  const guardNote = (go: () => void) => { if (noteGuardRef.current) noteGuardRef.current(go); else go(); };
   // The slip last open on each tab — coming back to a tab reopens it.
   const rememberedRef = useRef<Partial<Record<SubmissionStatus, number>>>({});
 
@@ -118,11 +128,16 @@ export function PaymentSubmissionsPage() {
     navigate(`${BASE_PATH}${id != null ? `/${id}` : ''}${qs}`, { replace });
   };
   // Picking a row replaces the history entry; switching tab adds one.
-  const selectRow = (row: SubmissionRow) => goTo(row.id, statusFilter, true);
+  const selectRow = (row: SubmissionRow) => {
+    if (row.id === selectedId) return;
+    guardNote(() => goTo(row.id, statusFilter, true));
+  };
   const changeTab = (status: SubmissionStatus) => {
     if (status === statusFilter) return;
-    if (selectedId != null) rememberedRef.current[statusFilter] = selectedId;
-    goTo(rememberedRef.current[status] ?? null, status, false);
+    guardNote(() => {
+      if (selectedId != null) rememberedRef.current[statusFilter] = selectedId;
+      goTo(rememberedRef.current[status] ?? null, status, false);
+    });
   };
   // The slip moved on (approved, rejected, paid off) — this tab has nothing open now.
   const clearSelection = () => {
@@ -214,7 +229,7 @@ export function PaymentSubmissionsPage() {
   // Line 2: status + advisory + sender badges (wrap) · how long ago (right)
   // Line 3: customer · branch · sender account · exact date (right, under how long ago)
   // Line 4: funder ref · activation date · installment n/total
-  const renderRowContent = (row: SubmissionRow) => {
+  const renderRowContent = (row: SubmissionRow, onNote: () => void) => {
     const ago = formatRelativeAgo(row.submitted_at, i18n.language);
     // Today and yesterday are said by the tag; under it only the time is left.
     const sentDays = bangkokDaysAgo(row.submitted_at);
@@ -235,7 +250,7 @@ export function PaymentSubmissionsPage() {
           </div>
           <span className="text-sm font-semibold tabular-nums shrink-0">{fmtCurrency(row.amount)}</span>
         </div>
-        <div className="flex items-start justify-between gap-3 mt-1">
+        <div className="flex items-start justify-between gap-3 mt-1.25">
         <div className="min-w-0 flex items-center flex-wrap gap-1.5">
           <Badge size="xs" color={statusColor(row.status)}>
             {t(`paymentSubmissions.status_${row.status}`)}
@@ -267,18 +282,28 @@ export function PaymentSubmissionsPage() {
             <Badge size="xs" color="success">{t('slipRecon.checkedShort')}</Badge>
           )}
           {row.staff_last_note && (
-            <Badge size="xs" color="default" startIcon={<StickyNote />} data-testid="slip-row-note">{t('slipNote.short')}</Badge>
+            <button
+              type="button"
+              className="inline-flex rounded-full p-0 border-none bg-transparent cursor-pointer transition hover:brightness-125 focus-visible:outline-2 focus-visible:outline-primary"
+              aria-label={t('slipNote.goTo')}
+              onClick={e => { e.stopPropagation(); onNote(); }}
+              onKeyDown={e => e.stopPropagation()}
+              data-testid="slip-row-note"
+            >
+              <Badge size="xs" color="default" startIcon={<StickyNote />}>{t('slipNote.short')}</Badge>
+            </button>
           )}
         </div>
           {/* Which day the customer sent it, loud: today / yesterday / n days ago. */}
-          <span className="shrink-0"><SlipSentDayTag submittedAt={row.submitted_at} /></span>
+          {/* h-4 = an xs Badge: centred on the first line of badges. */}
+          <span className="shrink-0 h-4 flex items-center"><SlipSentDayTag submittedAt={row.submitted_at} waiting={row.status === 'PENDING_REVIEW'} /></span>
         </div>
-        <div className="flex items-baseline justify-between gap-3 mt-1">
+        <div className="flex items-baseline justify-between gap-3 mt-1.75">
           <span className="min-w-0 truncate text-xs text-subtle">
             {row.customer_name ?? '—'} · {row.branch_name ?? '—'}
             {senderLine ? ` · ${senderLine}` : ''}
           </span>
-          <span className="shrink-0 text-[11px] text-subtler tabular-nums">
+          <span className="shrink-0 text-xs text-subtle tabular-nums">
             {sentDays != null && sentDays <= 1 ? bangkokTime(row.submitted_at) : ago.abs}
           </span>
         </div>
@@ -355,7 +380,17 @@ export function PaymentSubmissionsPage() {
       className="h-dvh overflow-hidden"
     >
       {({ isMobile, isRoot, goTo: goToPanel, goBack }) => {
-        const pick = (row: SubmissionRow) => { selectRow(row); if (isMobile) goToPanel('detail'); };
+        const pick = (row: SubmissionRow, then?: () => void) => {
+          const go = () => {
+            if (row.id !== selectedId) goTo(row.id, statusFilter, true);
+            if (isMobile) goToPanel('detail');
+            then?.();
+          };
+          if (row.id === selectedId) go(); else guardNote(go);
+        };
+        const pickNote = (row: SubmissionRow) => {
+          pick(row, () => setNoteJump(prev => ({ id: row.id, n: (prev?.n ?? 0) + 1 })));
+        };
         const afterDone = () => { clearSelection(); if (isMobile) goBack(); refresh(); };
 
         return (
@@ -375,7 +410,7 @@ export function PaymentSubmissionsPage() {
                     <button
                       className="flex items-center justify-center w-nav h-nav cursor-pointer bg-transparent border-none text-current"
                       aria-label={t('common.back')}
-                      onClick={goBack}
+                      onClick={() => guardNote(goBack)}
                     >
                       <ArrowLeft size={20} />
                     </button>
@@ -440,13 +475,16 @@ export function PaymentSubmissionsPage() {
                     enableKeyboardNav={!isMobile}
                     onRowActivate={row => selectRow(row.original)}
                     renderRow={row => (
-                      <button
-                        type="button"
+                      // A div, not a <button>: the note badge inside is a button of its own.
+                      <div
+                        role="button"
+                        tabIndex={0}
                         className="w-full text-left px-4 py-3 transition-colors cursor-pointer"
                         onClick={() => pick(row.original)}
+                        onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(row.original); } }}
                       >
-                        {renderRowContent(row.original)}
-                      </button>
+                        {renderRowContent(row.original, () => pickNote(row.original))}
+                      </div>
                     )}
                     className={`flex-1 min-h-0 panel-datatable ${isFetching ? 'opacity-60' : ''} transition-opacity`}
                     noResults={<div className="p-8 text-center text-subtler">{t('paymentSubmissions.empty')}</div>}
@@ -458,6 +496,9 @@ export function PaymentSubmissionsPage() {
               <PageNavPanel id="detail" mobileClassName="flex flex-col" className={isMobile ? '' : 'flex-1 min-w-0 flex flex-col'}>
                 <SubmissionReviewPanel
                   row={selected}
+                  jumpToNote={noteJump}
+                  noteGuardRef={noteGuardRef}
+                  noteDirtyRef={noteDirtyRef}
                   emptyState={
                     <div className="flex-1 h-full flex items-center justify-center text-subtler">
                       <div className="text-center">

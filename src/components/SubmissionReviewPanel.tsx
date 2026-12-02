@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  Badge, Button,
+  Badge, Button, IconText,
 } from 'tsp-form';
 import { XCircle, AlertTriangle, ImageOff, ExternalLink, CheckCircle, Loader2, Copy } from 'lucide-react';
 import { apiClient, ApiError } from '../lib/api';
@@ -21,7 +21,7 @@ import { useBillDatePreview, useBillDayConfirm } from '../hooks/useBillDay';
 import { isQuietDuplicate, slipReviewerName } from './slipReviewHelpers';
 import { billDayShiftedText, type BillDay } from '../lib/billDay';
 import {
-  SlipPayoffBadge, SlipPayoffStatusBox, SlipPayoffConfirmModal, SlipPayoffWithdrawModal,
+  SlipPayoffStatusBox, SlipPayoffConfirmModal, SlipPayoffWithdrawModal,
   payoffBlockedText, type PayoffPhase, type PayoffPreview,
 } from './SlipPayoff';
 import { SlipReopenModal } from './SlipReopenModal';
@@ -29,7 +29,8 @@ import { SlipRejectModal } from './SlipRejectModal';
 import { BankAccountSelect } from './BankAccountSelect';
 import { SlipSentDayBand } from './SlipSentDay';
 import { ErrorWayOutLink } from './ApiErrorAlert';
-import { SlipStaffNoteBox } from './SlipStaffNote';
+import { useSlipStaffNote } from './SlipStaffNote';
+import { useJumpFlash, type JumpRequest } from '../hooks/useJumpFlash';
 
 export type SubmissionStatus = 'PENDING_REVIEW' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
 
@@ -243,6 +244,13 @@ export interface SubmissionReviewProps {
   /** The slip code in the header links to the slip on the slip page — for hosts
    *  other than that page (the chat drawer). */
   linkCode?: boolean;
+  /** Go to the staff note of this slip and flash it (the มีโน้ต badge). */
+  jumpToNote?: JumpRequest | null;
+  /** Filled by the panel: run an action that leaves this slip through it, and it
+   *  asks first when a staff note has been typed and not saved. */
+  noteGuardRef?: React.MutableRefObject<((go: () => void) => void) | null>;
+  /** Filled by the panel: a typed staff note is not saved yet. */
+  noteDirtyRef?: React.MutableRefObject<boolean>;
 }
 
 /**
@@ -257,8 +265,9 @@ export interface SubmissionReviewProps {
  * `panel` is null when no slip is given; `overlays` are always rendered.
  */
 export function useSubmissionReview({
-  row, active = true, onSuccess, onChanged, onStale, onNavigate, headerEnd, linkCode = false,
-}: SubmissionReviewProps): { panel: React.ReactNode; overlays: React.ReactNode } {
+  row: rowProp, active = true, onSuccess, onChanged, onStale, onNavigate, headerEnd, linkCode = false, jumpToNote,
+  noteGuardRef, noteDirtyRef,
+}: SubmissionReviewProps): { panel: React.ReactNode; overlays: React.ReactNode; guardNote: (go: () => void) => void } {
   const { t, i18n } = useTranslation();
   const { user, isReadOnlyViewer, isDealPartner } = useAuth();
   const queryClient = useQueryClient();
@@ -273,6 +282,25 @@ export function useSubmissionReview({
   // is a snapshot, so we track the live cancel locally to disable any review
   // actions and show a banner (slip:contract WS, mig 313).
   const [liveCancelled, setLiveCancelled] = useState(false);
+  // A slip that drops out of the host's list (search, filter, page) stays open
+  // while a staff note on it is typed and not saved.
+  const [noteTyped, setNoteTyped] = useState(false);
+  const lastRow = useRef(rowProp);
+  if (rowProp) lastRow.current = rowProp;
+  const row = rowProp ?? (active && noteTyped ? lastRow.current : null);
+  const noteJump = useJumpFlash(jumpToNote, active ? row?.id ?? null : null);
+  const staffNote = useSlipStaffNote({
+    submissionId: active ? row?.id ?? null : null,
+    note: row?.staff_last_note ?? null,
+    noteAt: row?.staff_last_note_at ?? null,
+    noteBy: row?.staff_last_note_by_name ?? null,
+    readOnly: isReadOnlyViewer,
+    onSaved: () => { void queryClient.invalidateQueries({ queryKey: ['payment-submissions'] }); },
+  });
+  const guardNote = staffNote.guard;
+  useEffect(() => { setNoteTyped(staffNote.dirty); }, [staffNote.dirty]);
+  if (noteGuardRef) noteGuardRef.current = guardNote;
+  if (noteDirtyRef) noteDirtyRef.current = staffNote.dirty;
 
   useEffect(() => {
     if (active) {
@@ -385,6 +413,7 @@ export function useSubmissionReview({
         onFinished={onChanged}
       />
       {billDayConfirm.dialog}
+      {staffNote.dialog}
       <MediaLightbox
         open={!!zoomedKey}
         onClose={() => setZoomedKey(null)}
@@ -394,7 +423,7 @@ export function useSubmissionReview({
     </>
   );
 
-  if (!row) return { panel: null, overlays };
+  if (!row) return { panel: null, overlays, guardNote };
 
   // A live cancel (or a row that loaded already-cancelled) blocks all actions.
   const effectiveStatus: SubmissionStatus = liveCancelled ? 'CANCELLED' : row.status;
@@ -477,23 +506,30 @@ export function useSubmissionReview({
         <Badge size="sm" color={submissionStatusColor(effectiveStatus)} className="shrink-0">
           {t(`paymentSubmissions.status_${effectiveStatus}`)}
         </Badge>
+        {/* Where the slip came in, beside its status like in the list. The payoff
+            phase is not repeated here: its box below opens with it. */}
+        {row.submit_channel && (
+          <Badge size="sm" variant="outline" color="default" className="shrink-0">{row.submit_channel}</Badge>
+        )}
+        {row.ocr_source && (
+          <Badge size="sm" color="info" className="shrink-0">{row.ocr_source}</Badge>
+        )}
         {headerEnd && <div className="ml-auto shrink-0 flex items-center">{headerEnd}</div>}
       </div>
 
       <div className="flex-1 min-h-0 overflow-auto better-scroll px-4 py-3">
         <div className="space-y-4">
-          <SlipSentDayBand submittedAt={row.submitted_at} />
+          <SlipSentDayBand
+            submittedAt={row.submitted_at}
+            waiting={row.status === 'PENDING_REVIEW'}
+            end={isDealPartner ? null : staffNote.addButton}
+          />
 
-          {(row.submit_channel || row.ocr_source || row.payoff_phase) && (
-            <div className="flex items-center gap-2 flex-wrap">
-              <SlipPayoffBadge row={row} />
-              {row.submit_channel && (
-                <Badge size="sm" color="default">{row.submit_channel}</Badge>
-              )}
-              {row.ocr_source && (
-                <Badge size="sm" color="info">{row.ocr_source}</Badge>
-              )}
-            </div>
+          {/* The staff's own note (mig 1868–1869: one field, written over), read
+              before deciding — not the sender's note further down. A deal-partner
+              shop has none. */}
+          {!isDealPartner && staffNote.box && (
+            <div {...noteJump} data-testid="slip-note-section">{staffNote.box}</div>
           )}
 
           {/* Tied to a payoff bill: say where it stands up front, so nobody reads
@@ -509,7 +545,7 @@ export function useSubmissionReview({
 
           {/* Advisory signals — duplicate slip + OCR read-back. Both are hints for
               the reviewer, never blockers (approve/reject stay driven by allowed_actions). */}
-          <div className="space-y-1.5">
+          <div className="space-y-1.5 empty:hidden">
             <DuplicateAdvisory row={row} />
             <OcrAdvisory row={row} />
           </div>
@@ -589,9 +625,17 @@ export function useSubmissionReview({
             <DetailRow label={t('paymentSubmissions.customerTel')} value={row.customer_tel ?? '—'} />
             <DetailRow label={t('paymentSubmissions.branch')} value={row.branch_name ?? '—'} />
             <hr className="border-line my-2" />
-            <DetailRow label={t('paymentSubmissions.amount')} value={fmtCurrency(row.amount)} mono />
+            <DetailRow label={t('paymentSubmissions.amount')}>
+              <span className="text-right inline-flex items-center gap-2 flex-wrap justify-end">
+                {row.ocr_amount_match === true && <OcrMatchMark row={row} />}
+                <span className="tabular-nums">{fmtCurrency(row.amount)}</span>
+              </span>
+            </DetailRow>
             <DetailRow label={t('paymentSubmissions.transferAt')}>
-              {row.transfer_at ? <DateTime value={row.transfer_at} /> : <span>—</span>}
+              <span className="text-right inline-flex items-center gap-2 flex-wrap justify-end">
+                {row.ocr_date_match === true && <OcrMatchMark row={row} />}
+                {row.transfer_at ? <DateTime value={row.transfer_at} /> : <span>—</span>}
+              </span>
             </DetailRow>
             <DetailRow label={t('paymentSubmissions.transactionRef')} value={row.transaction_ref ?? '—'} />
             {/* Which bill this slip's payment landed in. bill_id is null for slips
@@ -645,28 +689,12 @@ export function useSubmissionReview({
               </>
             )}
 
-            {/* The staff's own note — not the sender's note above (mig 1868–1869:
-                one field, written over). A deal-partner shop has none. */}
-            {!isDealPartner && (
+            {!isDealPartner && row.recon_checked_at && (
               <>
                 <hr className="border-line my-2" />
-                <div className="form-label">{t('slipNote.title')}</div>
-                <SlipStaffNoteBox
-                  submissionId={row.id}
-                  note={row.staff_last_note ?? null}
-                  noteAt={row.staff_last_note_at ?? null}
-                  noteBy={row.staff_last_note_by_name ?? null}
-                  readOnly={isReadOnlyViewer}
-                  onSaved={() => { void queryClient.invalidateQueries({ queryKey: ['payment-submissions'] }); }}
-                />
-                {row.recon_checked_at && (
-                  <div className="text-xs text-success-fg flex items-center gap-1" data-testid="slip-recon-checked">
-                    <CheckCircle size={12} className="shrink-0" />
-                    <span>
-                      {t('slipRecon.checkedBy', { name: row.recon_checked_by_name ?? '—' })} · <DateTime value={row.recon_checked_at} showTime />
-                    </span>
-                  </div>
-                )}
+                <IconText className="text-xs text-success-fg" startIcon={<CheckCircle />} data-testid="slip-recon-checked">
+                  {t('slipRecon.checkedBy', { name: row.recon_checked_by_name ?? '—' })} · <DateTime value={row.recon_checked_at} showTime />
+                </IconText>
               </>
             )}
 
@@ -706,91 +734,6 @@ export function useSubmissionReview({
 
             {billDayBlocked && <BillDayBlockedNotice preview={billDayPreview.data} />}
 
-            {/* One row: the bank account takes the free width on the left, the
-                buttons sit on the right, sized to their text — the same footer
-                shape as the other detail panels. A narrow panel wraps the buttons
-                under the account. */}
-            <div className="flex flex-wrap items-end gap-x-3 gap-y-2">
-              {isPending && canApprove ? (
-                <div className="flex-1 min-w-[16rem]">
-                  <div className="form-label mb-1">{t('paymentSubmissions.bankAccount')}</div>
-                  {/* the slip's own branch only — no "where" */}
-                  <BankAccountSelect
-                    accounts={bankAccounts}
-                    valueOf={b => String(b.id)}
-                    value={bankAccountId || null}
-                    onChange={v => setBankAccountId(v || '')}
-                    // No label for is_default — it only orders (owner 11-27).
-                    badges={b => (
-                      <>
-                        {slipAccount?.id === b.id && <Badge color="success" size="sm">{t('paymentSubmissions.slipMatchBadge')}</Badge>}
-                        {b.is_installment_account && <Badge color="default" size="sm">{t('paymentSubmissions.installmentAccountBadge')}</Badge>}
-                      </>
-                    )}
-                    labelSuffix={b => (b.is_installment_account ? ` · ${t('paymentSubmissions.installmentAccountBadge')}` : '')}
-                    showWhere={false}
-                    size="sm"
-                    placeholder={t('paymentSubmissions.selectBankAccount')}
-                    searchable={false}
-                  />
-                  {/* Why this account is picked: the slip itself points to it. */}
-                  {slipPicked && row.ocr_receiver_match_via && (
-                    <div className="mt-1 text-xs text-success-fg flex items-center gap-1" data-testid="slip-receiver-match">
-                      <CheckCircle size={12} className="shrink-0" />
-                      <span>{t(`paymentSubmissions.receiverMatch_${row.ocr_receiver_match_via}`)}</span>
-                    </div>
-                  )}
-                  {receiverAmbiguous && (
-                    <div className="mt-1 text-xs text-subtle" data-testid="slip-receiver-ambiguous">{t('paymentSubmissions.receiverAmbiguous')}</div>
-                  )}
-                </div>
-              ) : <span className="flex-1" />}
-              <div className="flex items-center gap-2 ml-auto">
-                {/* ปิดจบ — settles the slip very differently from อนุมัติ, so it opens
-                    its own confirm box. Greyed with the backend's reason in words. */}
-                {isPending && canPayoff && (
-                  <Button
-                    variant="outline" size="sm"
-                    disabled={!!busy || payoffPreviewLoading || !payoffPreview || payoffBlocked}
-                    onClick={() => setPayoffOpen(true)}
-                  >
-                    {payoffPreviewLoading && !payoffPreview
-                      ? t('common.loading')
-                      : payoffPreview?.phase === 'READY_TO_FINISH'
-                        ? t('paymentSubmissions.payoffFinishButton')
-                        : t('paymentSubmissions.payoffButton')}
-                  </Button>
-                )}
-                {isPending && canWithdrawPayoff && (
-                  <Button
-                    variant="outline" color="danger" size="sm"
-                    disabled={!!busy}
-                    onClick={() => setWithdrawOpen(true)}
-                  >
-                    {t('paymentSubmissions.payoffWithdraw')}
-                  </Button>
-                )}
-                {isPending && canReject && (
-                  <Button color="danger" size="sm" disabled={!!busy} onClick={() => setRejectOpen(true)}>
-                    {t('paymentSubmissions.reject')}
-                  </Button>
-                )}
-                {isPending && canApprove && (
-                  <Button
-                    color="success" size="sm"
-                    disabled={!!busy || !bankAccountId || billDayBlocked}
-                    onClick={() => billDayConfirm.guard(() => { void handleApprove(); })}
-                  >
-                    {busy === 'approve' ? t('common.loading') : t('paymentSubmissions.approve')}
-                  </Button>
-                )}
-                {isRejected && canReopen && (
-                  <Button color="primary" size="sm" onClick={() => setReopenOpen(true)}>
-                    {t('paymentSubmissions.reopen')}
-                  </Button>
-                )}
-              </div>
-            </div>
             {isPending && canApprove && receiverMismatch && (
               <div className="alert alert-warning" data-testid="slip-receiver-mismatch">
                 <AlertTriangle size={14} />
@@ -809,6 +752,96 @@ export function useSubmissionReview({
                 </div>
               </div>
             )}
+            {/* The account's label and what the slip says about it share one line, so
+                the Select and the buttons stand on one row under it, the buttons on
+                the panel's edge. A narrow panel wraps the buttons under the Select.
+                Warnings go above: one that comes or goes never moves the buttons. */}
+            <div>
+              {isPending && canApprove && (
+                <div className="flex flex-wrap items-center gap-x-3 mb-1">
+                  <div className="form-label mb-0">{t('paymentSubmissions.bankAccount')}</div>
+                  {/* Why this account is picked: the slip itself points to it. */}
+                  {slipPicked && row.ocr_receiver_match_via && (
+                    <IconText className="text-xs text-success-fg" startIcon={<CheckCircle />} data-testid="slip-receiver-match">
+                      {t(`paymentSubmissions.receiverMatch_${row.ocr_receiver_match_via}`)}
+                    </IconText>
+                  )}
+                  {receiverAmbiguous && (
+                    <span className="text-xs text-subtle" data-testid="slip-receiver-ambiguous">{t('paymentSubmissions.receiverAmbiguous')}</span>
+                  )}
+                </div>
+              )}
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                {isPending && canApprove ? (
+                  <div className="flex-1 min-w-[16rem]">
+                    {/* the slip's own branch only — no "where" */}
+                    <BankAccountSelect
+                      accounts={bankAccounts}
+                      valueOf={b => String(b.id)}
+                      value={bankAccountId || null}
+                      onChange={v => setBankAccountId(v || '')}
+                      // No label for is_default — it only orders (owner 11-27).
+                      badges={b => (
+                        <>
+                          {slipAccount?.id === b.id && <Badge color="success" size="sm">{t('paymentSubmissions.slipMatchBadge')}</Badge>}
+                          {b.is_installment_account && <Badge color="default" size="sm">{t('paymentSubmissions.installmentAccountBadge')}</Badge>}
+                        </>
+                      )}
+                      labelSuffix={b => (b.is_installment_account ? ` · ${t('paymentSubmissions.installmentAccountBadge')}` : '')}
+                      showWhere={false}
+                      size="sm"
+                      placeholder={t('paymentSubmissions.selectBankAccount')}
+                      searchable={false}
+                    />
+                  </div>
+                ) : <span className="flex-1" />}
+                <div className="flex items-center gap-2 ml-auto">
+                  {/* ปิดจบ — settles the slip very differently from อนุมัติ, so it opens
+                      its own confirm box. Greyed with the backend's reason in words. */}
+                  {isPending && canPayoff && (
+                    <Button
+                      variant="outline" size="sm"
+                      disabled={!!busy || payoffPreviewLoading || !payoffPreview || payoffBlocked}
+                      onClick={() => guardNote(() => setPayoffOpen(true))}
+                    >
+                      {payoffPreviewLoading && !payoffPreview
+                        ? t('common.loading')
+                        : payoffPreview?.phase === 'READY_TO_FINISH'
+                          ? t('paymentSubmissions.payoffFinishButton')
+                          : t('paymentSubmissions.payoffButton')}
+                    </Button>
+                  )}
+                  {isPending && canWithdrawPayoff && (
+                    <Button
+                      variant="outline" color="danger" size="sm"
+                      disabled={!!busy}
+                      onClick={() => guardNote(() => setWithdrawOpen(true))}
+                    >
+                      {t('paymentSubmissions.payoffWithdraw')}
+                    </Button>
+                  )}
+                  {isPending && canReject && (
+                    <Button color="danger" size="sm" disabled={!!busy} onClick={() => guardNote(() => setRejectOpen(true))}>
+                      {t('paymentSubmissions.reject')}
+                    </Button>
+                  )}
+                  {isPending && canApprove && (
+                    <Button
+                      color="success" size="sm"
+                      disabled={!!busy || !bankAccountId || billDayBlocked}
+                      onClick={() => guardNote(() => billDayConfirm.guard(() => { void handleApprove(); }))}
+                    >
+                      {busy === 'approve' ? t('common.loading') : t('paymentSubmissions.approve')}
+                    </Button>
+                  )}
+                  {isRejected && canReopen && (
+                    <Button color="primary" size="sm" onClick={() => guardNote(() => setReopenOpen(true))}>
+                      {t('paymentSubmissions.reopen')}
+                    </Button>
+                  )}
+                </div>
+              </div>
+            </div>
             {isPending && canPayoff && payoffBlocked && payoffReason && (
               <div className="text-xs text-subtle">{payoffReason}</div>
             )}
@@ -823,7 +856,7 @@ export function useSubmissionReview({
     </div>
   );
 
-  return { panel, overlays };
+  return { panel, overlays, guardNote };
 }
 
 /** The slip review panel with its overlays, for a host that stays mounted (a
@@ -871,14 +904,8 @@ function OcrAdvisory({ row }: { row: SubmissionRow }) {
   const reviewNeeded = row.ocr_review_needed === true;
   const allClear = !amountMismatch && !dateMismatch && !reviewNeeded;
 
-  if (allClear) {
-    return (
-      <div className="flex items-center gap-1.5 text-xs text-success-fg">
-        <CheckCircle size={13} />
-        <span>{t('paymentSubmissions.ocrMatch')}</span>
-      </div>
-    );
-  }
+  // Nothing wrong = nothing here: what matched is marked on its own row.
+  if (allClear) return null;
 
   return (
     <div className="space-y-1.5">
@@ -911,6 +938,18 @@ function OcrAdvisory({ row }: { row: SubmissionRow }) {
   );
 }
 
+/** "ตรงกับสลิป" beside one value the picture agrees with. Not said while the
+ *  picture could not be read well. */
+function OcrMatchMark({ row }: { row: SubmissionRow }) {
+  const { t } = useTranslation();
+  if (row.ocr_status !== 'DONE' || row.ocr_review_needed === true) return null;
+  return (
+    <IconText className="text-xs text-success-fg" startIcon={<CheckCircle />} data-testid="slip-ocr-match">
+      {t('paymentSubmissions.ocrMatch')}
+    </IconText>
+  );
+}
+
 // Duplicate-slip advisory — same slip file/txref already on another submission.
 // Advisory only. Staff see the first duplicate's code + a cross-customer flag.
 function DuplicateAdvisory({ row }: { row: SubmissionRow }) {
@@ -930,10 +969,10 @@ function DuplicateAdvisory({ row }: { row: SubmissionRow }) {
     );
   }
   return (
-    <div className={`alert ${cross ? 'alert-danger' : 'alert-warning'}`}>
+    <div className={`alert items-center py-2 ${cross ? 'alert-danger' : 'alert-warning'}`}>
       <Copy size={16} />
       <div className="min-w-0">
-        <div className="alert-description text-xs space-y-1">
+        <div className="alert-description text-xs flex flex-wrap items-center gap-x-3 gap-y-1">
           <div>
             {cross
               ? t('paymentSubmissions.dupCrossCustomer')

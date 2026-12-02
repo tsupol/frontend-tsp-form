@@ -24,7 +24,7 @@ export function SubmissionReviewDrawer({
 
   // Overlays (confirm boxes, zoom) render beside the Drawer, never inside it:
   // the Drawer unmounts its content once closed, which would cut a box off mid-exit.
-  const { panel, overlays } = useSubmissionReview({
+  const { panel, overlays, guardNote } = useSubmissionReview({
     row: shown,
     active: open,
     onSuccess,
@@ -32,13 +32,16 @@ export function SubmissionReviewDrawer({
     onNavigate: onClose,
     linkCode: true,
     headerEnd: (
-      <button type="button" className="drawer-close-btn" onClick={onClose} aria-label={t('common.close')}>&times;</button>
+      <button type="button" className="drawer-close-btn" onClick={() => close()} aria-label={t('common.close')}>&times;</button>
     ),
   });
 
+  // A typed, unsaved staff note is asked about before the drawer closes.
+  function close() { guardNote(onClose); }
+
   return (
     <>
-      <Drawer open={open} onClose={onClose} side="right" ariaLabel={t('paymentSubmissions.review')}>
+      <Drawer open={open} onClose={close} side="right" ariaLabel={t('paymentSubmissions.review')}>
         {panel}
       </Drawer>
       {overlays}
