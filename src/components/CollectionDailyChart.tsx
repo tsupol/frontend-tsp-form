@@ -1,5 +1,6 @@
-import { memo, useMemo } from 'react';
+import { memo, useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
+import { X } from 'lucide-react';
 import {
   Bar, BarChart, CartesianGrid, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from 'recharts';
@@ -196,27 +197,61 @@ export function CollectionDayTip({ day }: { day: CollectionDay }) {
 }
 
 /** One day split by branch — the folded part of the day list's header. */
-export function CollectionBranchTable({ day }: { day: CollectionDay }) {
+/** The first and last columns carry their own side padding, so a hovered row's
+ *  highlight reaches a little past the text; the caller pulls the box out by
+ *  the same amount to keep the text on its edge.
+ *  `onPick` makes each branch pressable (the day list narrows to it; the
+ *  picked one shows an × and pressing it again clears). The header row stays
+ *  put while a long table scrolls in its box, and the picked row is scrolled
+ *  into view. */
+export function CollectionBranchTable({ day, picked, onPick }: {
+  day: CollectionDay;
+  picked?: string;
+  onPick?: (branchId: number) => void;
+}) {
   const { t } = useTranslation();
+  const pickedRow = useRef<HTMLTableRowElement>(null);
+  useEffect(() => { pickedRow.current?.scrollIntoView({ block: 'nearest' }); }, [picked]);
+  const th = 'sticky top-0 bg-surface font-normal pb-1 border-b border-line whitespace-nowrap';
   return (
     <table className="w-full tabular-nums text-xs">
       <thead>
-        <tr className="text-subtle border-b border-line">
-          <th className="text-left font-normal pb-1 pr-3">{t('collectionDaily.colBranch')}</th>
-          <th className="text-right font-normal pb-1 pl-2">{t('collectionDaily.colContracts')}</th>
-          <th className="text-right font-normal pb-1 pl-3">{t('collectionDaily.expected')}</th>
-          <th className="text-right font-normal pb-1 pl-3">{t(collectedLabelKey(day))}</th>
-          <th className="text-right font-normal pb-1 pl-3">%</th>
+        <tr className="text-subtle">
+          <th className={`${th} text-left pl-2 pr-3`}>{t('collectionDaily.colBranch')}</th>
+          <th className={`${th} text-right pl-2`}>{t('collectionDaily.colContracts')}</th>
+          <th className={`${th} text-right pl-3`}>{t('collectionDaily.expected')}</th>
+          <th className={`${th} text-right pl-3`}>{t(collectedLabelKey(day))}</th>
+          <th className={`${th} text-right pl-3 pr-3`}>%</th>
         </tr>
       </thead>
       <tbody className="[&>tr:first-child>td]:pt-1">
         {day.by_branch.map(b => (
-          <tr key={b.branch_id}>
-            <td className="text-left py-0.5 pr-3 whitespace-nowrap">{b.branch_name}</td>
+          <tr
+            key={b.branch_id}
+            ref={picked === String(b.branch_id) ? pickedRow : undefined}
+            onClick={onPick ? () => onPick(b.branch_id) : undefined}
+            className={onPick ? `cursor-pointer hover:bg-surface-hover ${picked === String(b.branch_id) ? 'bg-surface-hover' : ''}` : undefined}
+            data-branch-id={b.branch_id}
+          >
+            <td className="text-left py-0.5 pl-2 pr-3 whitespace-nowrap">
+              {onPick ? (
+                <button
+                  type="button"
+                  className="inline-flex items-center gap-1 text-primary-fg hover:underline cursor-pointer"
+                  onClick={(e) => { e.stopPropagation(); onPick(b.branch_id); }}
+                  aria-pressed={picked === String(b.branch_id)}
+                  aria-label={picked === String(b.branch_id) ? t('collectionDaily.clearDayBranch', { name: b.branch_name }) : undefined}
+                  data-testid={picked === String(b.branch_id) ? 'collection-day-branch-picked' : undefined}
+                >
+                  {b.branch_name}
+                  {picked === String(b.branch_id) && <X size={12} className="shrink-0" />}
+                </button>
+              ) : b.branch_name}
+            </td>
             <td className="text-right py-0.5 pl-2">{b.contracts_paid}/{b.contracts_due}</td>
             <td className="text-right py-0.5 pl-3">{fmtCurrency(b.expected_total)}</td>
             <td className="text-right py-0.5 pl-3">{fmtCurrency(b.collected_total)}</td>
-            <td className="text-right py-0.5 pl-3">{b.collection_pct == null ? '-' : b.collection_pct}</td>
+            <td className="text-right py-0.5 pl-3 pr-3">{b.collection_pct == null ? '-' : b.collection_pct}</td>
           </tr>
         ))}
       </tbody>

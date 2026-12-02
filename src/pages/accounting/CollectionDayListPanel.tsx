@@ -3,7 +3,7 @@ import { Trans, useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from 'react-router-dom';
 import { Badge, Button, DataTable, IconText } from 'tsp-form';
-import { AlertTriangle, ArrowLeft, ChevronRight, Inbox, MessageSquare, Phone, RefreshCw, ShieldOff, X } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Inbox, MessageSquare, Phone, RefreshCw, ShieldOff, X } from 'lucide-react';
 import { apiClient } from '../../lib/api';
 import { translateApiError } from '../../lib/apiErrors';
 import { fmtCurrency, formatTel } from '../../lib/format';
@@ -30,8 +30,11 @@ import {
  * reads that contract's story once and shows it in the chat header's window.
  * The header carries the day's detail that the hover no longer shows: one
  * line of money (collected split on time / late, what is still unpaid) and,
- * when several branches are in play, a per-branch table folded by default —
- * its open/closed state is kept while moving between days.
+ * when several branches are in play, a per-branch table — always shown, at
+ * most ~5 rows tall (more scroll inside) so the list stays in view. Pressing a
+ * branch narrows this list (and its group buttons) to that branch; pressing it
+ * again, or its ×, shows all. `db` in the URL, sent as p_branch_id; the month
+ * chart and calendar do not change.
  * ─────────────────────────────────────────────────────────────────────────── */
 
 const BADGE: Record<GroupCode, { color: 'success' | 'warning' | 'danger' | 'default' | 'secondary'; variant: 'solid' | 'outline' }> = {
@@ -44,13 +47,11 @@ const BADGE: Record<GroupCode, { color: 'success' | 'warning' | 'danger' | 'defa
   CLOSED: { color: 'secondary', variant: 'outline' },
 };
 
-const BRANCHES_OPEN_KEY = 'collectionDaily.branchesOpen';
-
 export const dayListKey = (day: string, branchId: string, holder: HolderFilter, group: string, offset: number, limit: number) =>
   ['collection-day-list', day, branchId, holder, group, offset, limit];
 
 export function CollectionDayListPanel({
-  day, dayInfo, branchId, holder, showBranches, group, pageIndex, pageSize, isMobile, onGroup, onPage, onClose,
+  day, dayInfo, branchId, holder, showBranches, dayBranch, group, pageIndex, pageSize, isMobile, onDayBranch, onGroup, onPage, onClose,
 }: {
   day: string;
   /** The day's row from the month RPC — its figures name the empty case. */
@@ -59,10 +60,13 @@ export function CollectionDayListPanel({
   holder: HolderFilter;
   /** Several branches in play → the header offers the per-branch table. */
   showBranches: boolean;
+  /** A branch picked in the per-branch table: narrows this list only ('' = none). */
+  dayBranch: string;
   group: GroupCode | '';
   pageIndex: number;
   pageSize: number;
   isMobile: boolean;
+  onDayBranch: (branchId: string) => void;
   onGroup: (g: GroupCode | '') => void;
   onPage: (pageIndex: number, pageSize: number) => void;
   onClose: () => void;
@@ -73,13 +77,15 @@ export function CollectionDayListPanel({
   const offset = pageIndex * pageSize;
   // A day with nothing due needs no call: the month RPC already says 0.
   const noneDue = dayInfo != null && dayInfo.expected_total === 0;
+  // The page's branch picker wins; the table's pick only applies without it.
+  const listBranch = branchId || dayBranch;
 
   const q = useQuery({
-    queryKey: dayListKey(day, branchId, holder, group, offset, pageSize),
+    queryKey: dayListKey(day, listBranch, holder, group, offset, pageSize),
     queryFn: () => apiClient.rpc<CollectionDayList>('fn_installments_collection_day_list', {
       p_day: day,
       p_company_id: null,
-      p_branch_id: branchId ? Number(branchId) : null,
+      p_branch_id: listBranch ? Number(listBranch) : null,
       p_group: group || null,
       p_limit: pageSize,
       p_offset: offset,
@@ -101,13 +107,13 @@ export function CollectionDayListPanel({
   const isToday = dayInfo?.is_today ?? data?.day === data?.today;
   // One MDM window for the whole list; the row's chip opens it for its contract.
   const [mdmContractId, setMdmContractId] = useState<number | null>(null);
-  const [branchesOpen, setBranchesOpen] = useState(() => localStorage.getItem(BRANCHES_OPEN_KEY) === '1');
-  const toggleBranches = () => setBranchesOpen(v => {
-    localStorage.setItem(BRANCHES_OPEN_KEY, v ? '0' : '1');
-    return !v;
-  });
   const branchRows = showBranches && dayInfo && dayInfo.expected_total > 0 && dayInfo.by_branch.length > 1
     ? dayInfo : null;
+  const pickedBranch = !branchId && dayBranch
+    ? dayInfo?.by_branch.find(b => String(b.branch_id) === dayBranch)
+    : undefined;
+  // Pressing the picked branch again shows every branch.
+  const pickBranch = (id: number) => onDayBranch(pickedBranch && String(id) === dayBranch ? '' : String(id));
 
   return (
     <div className="flex flex-col h-full min-h-0 bg-surface" data-testid="collection-day-list">
@@ -127,9 +133,9 @@ export function CollectionDayListPanel({
         </div>
       </div>
 
-      {/* The day's figures, and the per-branch table folded under them — one
-          strip on the same left edge as the rows. Labels grey, figures in the
-          text colour — one grey line is hard to read. */}
+      {/* The day's figures, and the per-branch table under them — one strip on
+          the same left edge as the rows. Labels grey, figures in the text
+          colour — one grey line is hard to read. */}
       {dayInfo && dayInfo.expected_total > 0 && (
         <div className="flex-none px-4 py-2 border-b border-line flex flex-col gap-0.5 text-xs text-subtle tabular-nums">
           <div>
@@ -155,22 +161,14 @@ export function CollectionDayListPanel({
             )}
           </div>
           {branchRows && (
-            <div data-testid="collection-day-branches">
-              {/* An inline fold link, not a button box — it would push the text off the edge. */}
-              <button
-                type="button"
-                onClick={toggleBranches}
-                aria-expanded={branchesOpen}
-                className="inline-flex items-center gap-0.5 -ml-0.5 text-primary-fg font-medium hover:underline cursor-pointer"
-              >
-                <ChevronRight size={14} className={`transition-transform ${branchesOpen ? 'rotate-90' : ''}`} />
-                {t('collectionDaily.branchesToggle', { count: branchRows.by_branch.length })}
-              </button>
-              {branchesOpen && (
-                <div className="mt-1 text-fg">
-                  <CollectionBranchTable day={branchRows} />
-                </div>
-              )}
+            // Always shown: a few branches sit at their own height; more than
+            // about five scroll inside, so the list below stays in view. The box
+            // runs to the panel's right edge so its scrollbar sits there, like
+            // the list's (the gutter is always kept so the figures don't shift),
+            // and starts 8px left of the text so a hovered row has room around
+            // it; the table's edge cells pad the text back onto the px-4 edge.
+            <div className="mt-1 -ml-2 -mr-4 max-h-36 better-scroll [scrollbar-gutter:stable] text-fg" data-testid="collection-day-branch-table">
+              <CollectionBranchTable day={branchRows} picked={pickedBranch ? dayBranch : ''} onPick={pickBranch} />
             </div>
           )}
         </div>

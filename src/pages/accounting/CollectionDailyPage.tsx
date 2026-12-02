@@ -77,6 +77,7 @@ export function CollectionDailyPage() {
   const monthIso = monthStartIso(month);
   const branchId = params.get('b') ?? '';
   const openDay = params.get('d');
+  const dayBranch = /^\d+$/.test(params.get('db') ?? '') ? params.get('db')! : '';
   const group = (GROUP_CODES as readonly string[]).includes(params.get('g') ?? '') ? params.get('g') as GroupCode : '';
   const pageIndex = Math.max(0, Number(params.get('p') ?? 0) || 0);
   const pageSize = [50, 100, 200].includes(Number(params.get('ps'))) ? Number(params.get('ps')) : DEFAULT_PAGE_SIZE;
@@ -152,7 +153,7 @@ export function CollectionDailyPage() {
   useEffect(() => {
     if (q.isError && isNoPermission(q.error) && branchId && !clearedBranch.current) {
       clearedBranch.current = true;
-      patch({ b: null, d: null, g: null, p: null });
+      patch({ b: null, d: null, db: null, g: null, p: null });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q.isError, q.error, branchId]);
@@ -214,7 +215,7 @@ export function CollectionDailyPage() {
 
   const openList = (day: string) => {
     setTouchDay(null);
-    patch({ d: day, g: null, p: null });
+    patch({ d: day, db: null, g: null, p: null });
   };
   const onDayClick = (d: CollectionDay) => {
     if (isTouch && view === 'bars') setTouchDay(d.day);
@@ -234,7 +235,7 @@ export function CollectionDailyPage() {
     <Select
       options={branches.map(b => ({ value: String(b.branch_id), label: b.branch_name }))}
       value={branchId || null}
-      onChange={(v) => { clearedBranch.current = false; patch({ b: (v as string) ?? '', p: null }); }}
+      onChange={(v) => { clearedBranch.current = false; patch({ b: (v as string) ?? '', db: null, p: null }); }}
       placeholder={t(`collectionDaily.all_${branchWord}`)}
       size="sm"
       clearable
@@ -312,13 +313,15 @@ export function CollectionDailyPage() {
       branchId={branchId}
       holder={holder}
       showBranches={showBranches}
+      dayBranch={dayBranch}
       group={group}
       pageIndex={pageIndex}
       pageSize={pageSize}
       isMobile={isNarrow}
+      onDayBranch={(id) => patch({ db: id || null, g: null, p: null })}
       onGroup={(g) => patch({ g, p: null })}
       onPage={(pi, ps) => patch({ p: pi ? String(pi) : null, ps: ps !== DEFAULT_PAGE_SIZE ? String(ps) : null })}
-      onClose={() => patch({ d: null, g: null, p: null })}
+      onClose={() => patch({ d: null, db: null, g: null, p: null })}
     />
   );
 

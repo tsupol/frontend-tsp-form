@@ -13632,7 +13632,7 @@
     "defDueDay": "A day in the chart is the installment's due date, not the day the money came in. An installment due on the 20th paid on the 5th shows on the 20th (paid ahead); one due on the 5th paid on the 20th raises the 5th. Past days' figures can therefore change.",
     "defLate": "Collected late = past the company's grace period, counted from when staff approved the slip, not when the customer transferred.",
     "defNoFee": "Figures are installment money only, without late fees, and follow the same rules as the Billed vs Collected report.",
-    "branchesToggle": "By branch/shop ({{count}})",
+    "clearDayBranch": "Stop filtering by {{name}}",
     "contractsPaidOfDueRich": "<n>{{paid}}/{{due}}</n> contracts paid in full",
     "mdm": {
       "MDM_REMOVED": "MDM removed",
