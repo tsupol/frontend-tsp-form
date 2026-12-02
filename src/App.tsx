@@ -203,6 +203,17 @@ function ProtectedRoute({ children }: { children: ReactNode }) {
   return <>{children}</>;
 }
 
+/** The strips above an admin page take room from it: pages are one screen tall
+ *  (`h-dvh`), so their height is told to app.css, which takes it off them. */
+function measureAdminStrips(el: HTMLDivElement | null) {
+  if (!el) return;
+  const tell = () => el.parentElement?.style.setProperty('--admin-strips-h', `${el.getBoundingClientRect().height}px`);
+  tell();
+  const ro = new ResizeObserver(tell);
+  ro.observe(el);
+  return () => ro.disconnect();
+}
+
 function AdminLayout({ children }: { children: ReactNode }) {
   const { needsHoldingSelect, isReadOnlyViewer } = useAuth();
   const { t } = useTranslation();
@@ -210,18 +221,20 @@ function AdminLayout({ children }: { children: ReactNode }) {
   return (
     <div className="flex h-dvh">
       <AppSideNav />
-      <div className="flex-grow w-full better-scroll">
-        {/* A read-only viewer (COMPANY_VIEWER / HOLDING_VIEWER) sees the
-            admin's screens; this strip is what tells them nothing will save. */}
-        {isReadOnlyViewer && (
-          <div className="sticky top-0 z-20 flex items-center gap-2 px-4 py-1.5 text-xs bg-info-soft border-b border-info-border text-info-fg">
-            <Eye size={14} className="shrink-0" />
-            <span>{t('auth.readOnlyBanner')}</span>
-          </div>
-        )}
-        {/* After a user-account switch: who this is now, and the way back. */}
-        <UserSwitchBanner />
-        {children}
+      <div className="admin-pane flex-grow w-full min-w-0 flex flex-col">
+        <div ref={measureAdminStrips} className="shrink-0">
+          {/* A read-only viewer (COMPANY_VIEWER / HOLDING_VIEWER) sees the
+              admin's screens; this strip is what tells them nothing will save. */}
+          {isReadOnlyViewer && (
+            <div className="flex items-center gap-2 px-4 py-1.5 text-xs bg-info-soft border-b border-info-border text-info-fg">
+              <Eye size={14} className="shrink-0" />
+              <span>{t('auth.readOnlyBanner')}</span>
+            </div>
+          )}
+          {/* After a user-account switch: who this is now, and the way back. */}
+          <UserSwitchBanner />
+        </div>
+        <div className="flex-1 min-h-0 better-scroll">{children}</div>
       </div>
       {/* Floating chat — fixed-position, so it sits outside the scroll pane and
           renders on every admin route without affecting page layout. */}

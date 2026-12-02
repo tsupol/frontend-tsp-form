@@ -34,7 +34,7 @@ export function UserSwitchBanner() {
   const where = user.branch_name || user.company_name || user.holding_name;
 
   return (
-    <div className="sticky top-0 z-20 flex items-center gap-2 px-3 py-1.5 text-sm bg-primary-soft border-b border-line text-primary-fg" data-testid="user-switch-banner">
+    <div className="flex items-center gap-2 px-3 py-1.5 text-sm bg-primary-soft border-b border-line text-primary-fg" data-testid="user-switch-banner">
       <ArrowLeftRight size={16} className="shrink-0" />
       <span className="flex-1 min-w-0 line-clamp-2 leading-snug">
         {/* A shorter lead-in on a phone, so the shop still fits in two lines. */}

@@ -68,16 +68,16 @@ body {
     }
 
     .responsive-dvh-mobile-header {
-        height: 100dvh;
-        max-height: 100dvh;
+        height: calc(100dvh - var(--admin-strips-h, 0px));
+        max-height: calc(100dvh - var(--admin-strips-h, 0px));
         display: flex;
         flex-direction: column;
     }
 
     @media (max-width: 767px) {
         .responsive-dvh-mobile-header {
-            height: calc(100dvh - var(--spacing-nav, 3rem));
-            max-height: calc(100dvh - var(--spacing-nav, 3rem));
+            height: calc(100dvh - var(--spacing-nav, 3rem) - var(--admin-strips-h, 0px));
+            max-height: calc(100dvh - var(--spacing-nav, 3rem) - var(--admin-strips-h, 0px));
         }
     }
 

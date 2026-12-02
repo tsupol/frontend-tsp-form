@@ -1171,3 +1171,9 @@ div:has(> .checkbox-hidden) {
     background-image: linear-gradient(var(--color-table-row-hover), var(--color-table-row-hover));
   }
 }
+
+/* Admin pages are one screen tall; a strip above them (view-only, user switch)
+   takes its height off them. AdminLayout measures it. */
+.admin-pane .h-dvh {
+  height: calc(100dvh - var(--admin-strips-h, 0px));
+}
