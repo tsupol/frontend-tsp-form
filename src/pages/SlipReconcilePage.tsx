@@ -20,7 +20,7 @@ import {
   PageNav, PageNavPanel, MobileHeader, DataTable, Badge, Button, Checkbox, IconText, Select, Tooltip,
   InputDateRangePicker, MaskedInput, createDateRangePresets, useSnackbarContext,
 } from 'tsp-form';
-import { ArrowLeft, Clock, ExternalLink, Image as ImageIcon, Info, Keyboard, UserCog, XCircle } from 'lucide-react';
+import { ArrowLeft, ExternalLink, Image as ImageIcon, Info, Keyboard, UserCog, XCircle } from 'lucide-react';
 import { apiClient, ApiError } from '../lib/api';
 import { translateApiError } from '../lib/apiErrors';
 import { fmtCurrency, makeDateRangePickerFormat, parseLocalDate, toLocalDateStr } from '../lib/format';
@@ -522,25 +522,36 @@ export function SlipReconcilePage() {
 
 // ── Table ──────────────────────────────────────────────────────────────────
 // One grid template for the header and every row so the columns line up
-// (fixed / minmax tracks, never `auto`). Below 66rem of room a row stacks.
-const GRID = '@min-[66rem]:grid @min-[66rem]:grid-cols-[1.5rem_8.5rem_7rem_minmax(8rem,1fr)_minmax(9rem,1fr)_minmax(8rem,1fr)_10rem_minmax(10rem,1.3fr)] @min-[66rem]:gap-x-3 @min-[66rem]:items-center';
+// (fixed / minmax tracks, never `auto`). Three widths of the panel, which the side
+// menu also changes: 64rem and up = every column on one line; 47rem and up = the
+// receiving account and the note go to a second line; under that = a card in two
+// columns. 64rem / 47rem are the sums of the tracks, gaps, row padding and scrollbar: widen a
+// track, raise them.
+const COLS = `grid gap-x-3
+  @min-[47rem]:grid-cols-[1.5rem_8.25rem_6rem_minmax(7rem,1fr)_minmax(8.5rem,1fr)_9rem]
+  @min-[64rem]:grid-cols-[1.5rem_8.25rem_6rem_minmax(9rem,1.3fr)_minmax(8.5rem,1fr)_minmax(6.5rem,1fr)_9rem_minmax(7rem,1.2fr)]`;
 
 function ReconHeader() {
   const { t } = useTranslation();
   return (
-    <div className={`hidden ${GRID} px-4 py-2 text-xs text-subtle`}>
+    <div className={`${COLS} @max-[47rem]:hidden px-4 py-2 text-xs text-subtle`}>
       {/* sr-only is absolute — keep the grid cell, hide only the words. */}
       <span><span className="sr-only">{t('slipRecon.colChecked')}</span></span>
       <span>{t('slipRecon.colTime')}</span>
       <span className="text-right">{t('slipRecon.colAmount')}</span>
       <span>{t('slipRecon.colSender')}</span>
       <span>{t('slipRecon.colContract')}</span>
-      <IconText endIcon={<Info />} endIconLabel={t('slipRecon.accountHint')}>{t('slipRecon.colAccount')}</IconText>
+      <span className="hidden @min-[64rem]:block">
+        <IconText endIcon={<Info />} endIconLabel={t('slipRecon.accountHint')}>{t('slipRecon.colAccount')}</IconText>
+      </span>
       <span>{t('slipRecon.colSlip')}</span>
-      <span>{t('slipRecon.colNote')}</span>
+      <span className="hidden @min-[64rem]:block">{t('slipRecon.colNote')}</span>
     </div>
   );
 }
+
+// A cell that is on the row's second line while the panel is 47–64rem wide.
+const LINE_2 = '@min-[47rem]:order-1 @min-[64rem]:order-none @min-[64rem]:col-auto!';
 
 function ReconRowView({ row, basis, readOnly, ticking, onTick, onPictures, onNoteSaved, onNoteError }: {
   row: ReconRow;
@@ -573,17 +584,17 @@ function ReconRowView({ row, basis, readOnly, ticking, onTick, onPictures, onNot
   );
 
   const time = (
-    <IconText
-      endIcon={basis === 'SLIP' && !row.transfer_at ? <Clock className="text-subtle" /> : undefined}
-      endIconLabel={basis === 'SLIP' && !row.transfer_at ? t('slipRecon.noTransferTime') : undefined}
-      className="tabular-nums text-sm whitespace-nowrap"
-    >
+    <span className="flex flex-col tabular-nums text-sm whitespace-nowrap">
       <DateTime value={row.sort_time} showTime />
-    </IconText>
+      {/* Said in words: this time will not match the bank statement. */}
+      {basis === 'SLIP' && !row.transfer_at && (
+        <span className="text-xs text-subtle" data-testid="slip-recon-sent-time">{t('slipRecon.noTransferTime')}</span>
+      )}
+    </span>
   );
 
   const amount = (
-    <span className="flex flex-col @min-[66rem]:items-end tabular-nums">
+    <span className="flex flex-col items-end tabular-nums">
       <span className="text-sm font-semibold">{fmtCurrency(row.amount)}</span>
       {row.ocr_amount_match === false && row.ocr_amount != null && (
         <span className="text-xs text-warning-fg" data-testid="slip-recon-ocr-amount">
@@ -595,9 +606,12 @@ function ReconRowView({ row, basis, readOnly, ticking, onTick, onPictures, onNot
 
   const sender = (
     <span className="flex flex-col min-w-0 text-sm">
-      <span className="truncate">{row.sender_account_name ?? '—'}</span>
+      {/* No typed name: the one on the slip stands in its place, not under a dash. */}
+      <span className="truncate">{row.sender_account_name ?? slipName ?? '—'}</span>
       {slipName && (
-        <span className="text-xs text-subtle truncate">{t('paymentSubmissions.ocrSenderName')}: {slipName}</span>
+        <span className="text-xs text-subtle truncate">
+          {t('paymentSubmissions.ocrSenderName')}{row.sender_account_name ? `: ${slipName}` : ''}
+        </span>
       )}
     </span>
   );
@@ -615,7 +629,7 @@ function ReconRowView({ row, basis, readOnly, ticking, onTick, onPictures, onNot
   );
 
   const account = (
-    <span className="flex flex-col min-w-0 text-sm">
+    <span className={`flex flex-col min-w-0 text-sm ${LINE_2} @min-[47rem]:col-span-2 @min-[47rem]:col-start-2`}>
       <span className="truncate">{row.receiving_bank_name ?? '—'}</span>
       <span className="text-xs text-subtle truncate tabular-nums">
         {row.receiving_account_number_display ?? row.receiving_account_name ?? '—'}
@@ -651,7 +665,7 @@ function ReconRowView({ row, basis, readOnly, ticking, onTick, onPictures, onNot
   // The tooltip's trigger is inline-block and fit-content; stretch it so the
   // note field fills its column whether or not it has a tooltip.
   const note = (
-    <div className="min-w-0 [&>.tooltip-trigger]:block [&>.tooltip-trigger]:w-full">
+    <div className={`min-w-0 col-span-2 ${LINE_2} @min-[47rem]:col-span-3 @min-[47rem]:col-start-4 [&>.tooltip-trigger]:block [&>.tooltip-trigger]:w-full`}>
       <SlipNoteCell
         submissionId={row.id}
         note={row.staff_last_note}
@@ -672,12 +686,11 @@ function ReconRowView({ row, basis, readOnly, ticking, onTick, onPictures, onNot
       data-testid="slip-recon-row"
       data-id={row.id}
     >
-      {/* Wide: one grid row. Narrow: tick + time + amount on top, the rest under. */}
-      <div className={`flex flex-col gap-1.5 ${GRID}`}>
-        <div className="flex items-center gap-3 @min-[66rem]:contents">
+      <div className={`${COLS} grid-cols-2 gap-y-1.5 items-start @min-[47rem]:items-center`}>
+        <div className="col-span-2 flex items-center gap-3 @min-[47rem]:contents">
           {tick}
           {time}
-          <span className="ml-auto @min-[66rem]:ml-0">{amount}</span>
+          <span className="ml-auto @min-[47rem]:ml-0">{amount}</span>
         </div>
         {sender}
         {contract}

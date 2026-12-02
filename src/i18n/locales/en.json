@@ -13720,7 +13720,7 @@
     "accountHint": "The branch's account today — not the account on the slip",
     "colSlip": "Slip",
     "colNote": "Note",
-    "noTransferTime": "This slip has no transfer time — the time sent is used instead",
+    "noTransferTime": "Time sent",
     "onSlip": "On slip {{amount}}",
     "staffSubmitted": "Sent by staff for the customer",
     "viewSlip": "View slip picture"
