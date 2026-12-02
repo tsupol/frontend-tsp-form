@@ -111,65 +111,66 @@ export function CollectionDayListPanel({
 
   return (
     <div className="flex flex-col h-full min-h-0 bg-surface" data-testid="collection-day-list">
-      {/* Header */}
-      <div className="flex-none flex items-center gap-2 px-3 py-2 border-b border-line">
+      {/* Panel header — one row like every other panel: the day, then refresh / close. */}
+      <div className="flex-none flex items-center h-panel-header-h px-4 border-b border-line gap-2">
         {isMobile && (
-          <Button size="sm" variant="ghost" className="btn-icon-sm" startIcon={<ArrowLeft />} onClick={onClose} aria-label={t('common.back')} />
+          <Button size="sm" variant="ghost" className="btn-icon-sm -ml-2" startIcon={<ArrowLeft />} onClick={onClose} aria-label={t('common.back')} />
         )}
-        <div className="flex-1 min-w-0">
-          <div className="font-semibold text-sm flex items-center gap-2">
-            <DateTime value={day} showTime={false} />
-            {isToday && <Badge color="primary" size="xs">{t('collectionDaily.today')}</Badge>}
-            {data?.is_future && <Badge color="default" variant="outline" size="xs">{t('collectionDaily.futureDay')}</Badge>}
-          </div>
-          {/* Labels grey, figures in the text colour — one grey line is hard to read. */}
-          {dayInfo && dayInfo.expected_total > 0 && (
-            <div className="text-xs text-subtle tabular-nums">
-              <Trans
-                i18nKey="collectionDaily.contractsPaidOfDueRich"
-                values={{ paid: dayInfo.contracts_paid, due: dayInfo.contracts_due }}
-                components={{ n: <Fig /> }}
-              />
-              {' · '}{t('collectionDaily.expected')} <Fig>฿{fmtCurrency(dayInfo.expected_total)}</Fig>
-              {' · '}<Fig>{dayInfo.collection_pct == null ? '-' : `${dayInfo.collection_pct}%`}</Fig>
-            </div>
-          )}
-          {dayInfo && dayInfo.expected_total > 0 && (
-            <div className="text-xs text-subtle tabular-nums" data-testid="collection-day-money">
-              {t(collectedLabelKey(dayInfo))} <Fig>฿{fmtCurrency(dayInfo.collected_total)}</Fig>
-              {dayInfo.collected_total > 0 && (
-                <>
-                  {' · '}{t('collectionDaily.collectedOnTime')} <Fig>฿{fmtCurrency(dayInfo.collected_on_time)}</Fig>
-                  {' · '}{t('collectionDaily.collectedLate')} <Fig>฿{fmtCurrency(dayInfo.collected_late)}</Fig>
-                </>
-              )}
-              {/* A future day has no unpaid figure — its grey part is "ยังไม่ถึงกำหนด". */}
-              {!dayInfo.is_future && dayInfo.outstanding_total > 0 && (
-                <>{' · '}{t(dayInfo.is_today ? 'collectionDaily.unpaidToday' : 'collectionDaily.outstanding')} <Fig>฿{fmtCurrency(dayInfo.outstanding_total)}</Fig></>
-              )}
-            </div>
+        <span className="font-semibold text-sm whitespace-nowrap"><DateTime value={day} showTime={false} /></span>
+        {isToday && <Badge color="primary" size="xs">{t('collectionDaily.today')}</Badge>}
+        {data?.is_future && <Badge color="default" variant="outline" size="xs">{t('collectionDaily.futureDay')}</Badge>}
+        <div className="ml-auto flex items-center gap-0.5 -mr-2">
+          <Button size="sm" variant="ghost" className="btn-icon-sm" startIcon={<RefreshCw />} onClick={() => q.refetch()} aria-label={t('collectionDaily.refresh')} disabled={noneDue} />
+          {!isMobile && (
+            <Button size="sm" variant="ghost" className="btn-icon-sm" startIcon={<X />} onClick={onClose} aria-label={t('common.close')} />
           )}
         </div>
-        <Button size="sm" variant="ghost" className="btn-icon-sm" startIcon={<RefreshCw />} onClick={() => q.refetch()} aria-label={t('collectionDaily.refresh')} disabled={noneDue} />
-        {!isMobile && (
-          <Button size="sm" variant="ghost" className="btn-icon-sm" startIcon={<X />} onClick={onClose} aria-label={t('common.close')} />
-        )}
       </div>
 
-      {branchRows && (
-        <div className="flex-none px-3 py-1 border-b border-line" data-testid="collection-day-branches">
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={toggleBranches}
-            aria-expanded={branchesOpen}
-            startIcon={<ChevronRight className={`transition-transform ${branchesOpen ? 'rotate-90' : ''}`} />}
-          >
-            {t('collectionDaily.branchesToggle', { count: branchRows.by_branch.length })}
-          </Button>
-          {branchesOpen && (
-            <div className="px-2 pb-2">
-              <CollectionBranchTable day={branchRows} />
+      {/* The day's figures, and the per-branch table folded under them — one
+          strip on the same left edge as the rows. Labels grey, figures in the
+          text colour — one grey line is hard to read. */}
+      {dayInfo && dayInfo.expected_total > 0 && (
+        <div className="flex-none px-4 py-2 border-b border-line flex flex-col gap-0.5 text-xs text-subtle tabular-nums">
+          <div>
+            <Trans
+              i18nKey="collectionDaily.contractsPaidOfDueRich"
+              values={{ paid: dayInfo.contracts_paid, due: dayInfo.contracts_due }}
+              components={{ n: <Fig /> }}
+            />
+            {' · '}{t('collectionDaily.expected')} <Fig>฿{fmtCurrency(dayInfo.expected_total)}</Fig>
+            {' · '}<Fig>{dayInfo.collection_pct == null ? '-' : `${dayInfo.collection_pct}%`}</Fig>
+          </div>
+          <div data-testid="collection-day-money">
+            {t(collectedLabelKey(dayInfo))} <Fig>฿{fmtCurrency(dayInfo.collected_total)}</Fig>
+            {dayInfo.collected_total > 0 && (
+              <>
+                {' · '}{t('collectionDaily.collectedOnTime')} <Fig>฿{fmtCurrency(dayInfo.collected_on_time)}</Fig>
+                {' · '}{t('collectionDaily.collectedLate')} <Fig>฿{fmtCurrency(dayInfo.collected_late)}</Fig>
+              </>
+            )}
+            {/* A future day has no unpaid figure — its grey part is "ยังไม่ถึงกำหนด". */}
+            {!dayInfo.is_future && dayInfo.outstanding_total > 0 && (
+              <>{' · '}{t(dayInfo.is_today ? 'collectionDaily.unpaidToday' : 'collectionDaily.outstanding')} <Fig>฿{fmtCurrency(dayInfo.outstanding_total)}</Fig></>
+            )}
+          </div>
+          {branchRows && (
+            <div data-testid="collection-day-branches">
+              {/* An inline fold link, not a button box — it would push the text off the edge. */}
+              <button
+                type="button"
+                onClick={toggleBranches}
+                aria-expanded={branchesOpen}
+                className="inline-flex items-center gap-0.5 -ml-0.5 text-primary-fg font-medium hover:underline cursor-pointer"
+              >
+                <ChevronRight size={14} className={`transition-transform ${branchesOpen ? 'rotate-90' : ''}`} />
+                {t('collectionDaily.branchesToggle', { count: branchRows.by_branch.length })}
+              </button>
+              {branchesOpen && (
+                <div className="mt-1 text-fg">
+                  <CollectionBranchTable day={branchRows} />
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -178,7 +179,7 @@ export function CollectionDayListPanel({
       {noneDue ? (
         <EmptyState text={isToday ? t('collectionDaily.noDueToday') : t('collectionDaily.noDueOnDay')} />
       ) : q.isError && !data ? (
-        <div className="p-3">
+        <div className="p-4">
           <div className="alert alert-danger">
             <AlertTriangle size={16} />
             <div className="flex-1">{translateApiError(q.error, t)}</div>
@@ -188,7 +189,7 @@ export function CollectionDayListPanel({
       ) : (
         <>
           {/* Group filter — counts from the RPC's groups[], which do not follow the filter. */}
-          <div className="flex-none flex flex-wrap gap-1.5 px-3 py-2 border-b border-line">
+          <div className="flex-none flex flex-wrap gap-1.5 px-4 py-2 border-b border-line">
             <Button
               size="sm"
               variant={group === '' ? 'solid' : 'outline'}
@@ -308,7 +309,7 @@ function DayRow({ r, onOpen, onChat, onMdm }: { r: DayListRow; onOpen: () => voi
   const b = BADGE[r.group_code];
   return (
     <div
-      className="w-full px-3 py-2.5 flex gap-3 cursor-pointer"
+      className="w-full px-4 py-2.5 flex gap-3 cursor-pointer"
       onClick={onOpen}
       data-contract-id={r.contract_id}
     >
