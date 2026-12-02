@@ -38,7 +38,7 @@ import { BankAccountLine } from '../../components/BankAccountLine';
 import { useBankNames } from '../../hooks/useBankNames';
 import { useAuth } from '../../contexts/AuthContext';
 import { useMyPermissions } from '../../hooks/useMyPermissions';
-import { fmtCurrency, makeDatePickerFormat, parseLocalDate, toLocalDateStr } from '../../lib/format';
+import { fmtCurrency, makeDateRangePickerFormat, parseLocalDate, toLocalDateStr } from '../../lib/format';
 import { FundBookLineDrillModal } from '../fund-book/FundBookLineDrillModal';
 import { PassbookSmsModal } from './PassbookSmsModal';
 import { FundPaymentSetAccountModal } from './FundPaymentSetAccountModal';
@@ -395,7 +395,7 @@ export function FundPassbookPage() {
                         today: t('common.dateRangePresets.today'),
                       },
                     }}
-                    dateFormat={makeDatePickerFormat(i18n.language)}
+                    dateFormat={makeDateRangePickerFormat(i18n.language)}
                     size="sm"
                     locale={i18n.language}
                     calendar="gregorian"

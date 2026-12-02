@@ -11,7 +11,7 @@ import { useNavigate } from 'react-router-dom';
 import { apiClient } from '../../lib/api';
 import { DateTime } from '../../components/DateTime';
 import { ReportSideTag } from '../../components/ReportSideSelect';
-import { fmtCurrency, toLocalDateStr, parseLocalDate, makeDatePickerFormat } from '../../lib/format';
+import { fmtCurrency, toLocalDateStr, parseLocalDate, makeDateRangePickerFormat } from '../../lib/format';
 import { useAuth } from '../../contexts/AuthContext';
 import { defaultScopeFor, scopeQuery, scopeKey } from '../../lib/scope';
 import type { DayCloseAuditRow, Branch } from './accountingTypes';
@@ -140,7 +140,7 @@ export function AuditFlagsPage() {
                     toDate={parseLocalDate(toDate)}
                     onFromDateChange={(d) => { setFromDate(toLocalDateStr(d)); setPageIndex(0); }}
                     onToDateChange={(d) => { setToDate(toLocalDateStr(d)); setPageIndex(0); }}
-                    dateFormat={makeDatePickerFormat(i18n.language)}
+                    dateFormat={makeDateRangePickerFormat(i18n.language)}
                     size="sm"
                     locale={i18n.language}
                     calendar="gregorian"

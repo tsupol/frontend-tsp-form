@@ -86,7 +86,11 @@ function formatPickerDate(date: Date, lang: string, showTime: boolean): string {
  * Use: <InputDatePicker dateFormat={makeDatePickerFormat(i18n.language)} ... />
  */
 export function makeDatePickerFormat(lang: string, showTime = false) {
-  return (date: Date | null): string => {
+  // `...rest: never[]` makes TypeScript refuse this on InputDateRangePicker,
+  // which calls dateFormat(from, to): a one-date formatter would show only the
+  // start date there. Use makeDateRangePickerFormat for a range.
+  return (date: Date | null, ...rest: never[]): string => {
+    void rest;
     if (!date) return '';
     return formatPickerDate(date, lang, showTime);
   };

@@ -26,7 +26,7 @@ import { FilterBar } from '../../components/FilterBar';
 import { SearchInput } from '../../components/SearchInput';
 import { DateTime } from '../../components/DateTime';
 import { CopyButton } from '../../components/CopyButton';
-import { fmtCurrency, formatEntityCode, makeDatePickerFormat, parseLocalDate, toLocalDateStr } from '../../lib/format';
+import { fmtCurrency, formatEntityCode, makeDateRangePickerFormat, parseLocalDate, toLocalDateStr } from '../../lib/format';
 import {
   CONTRACT_COMMISSION_STATUSES, CONTRACT_STATUS_COLOR, payNoLabel,
   type CommissionMonthlyRow, type CommissionTrancheRow, type ContractCommissionRow,
@@ -178,7 +178,7 @@ export function ShopCommissionPage({ scope }: { scope: ShopCommissionScope }) {
       presetsLabel={t('common.dateRangePresets.presetsLabel')}
       moreLabel={t('common.dateRangePresets.more')}
       datePickerProps={{ labels: { clear: t('common.clear'), today: t('common.dateRangePresets.today') } }}
-      dateFormat={makeDatePickerFormat(i18n.language)}
+      dateFormat={makeDateRangePickerFormat(i18n.language)}
       size="sm"
       locale={i18n.language}
       calendar="gregorian"

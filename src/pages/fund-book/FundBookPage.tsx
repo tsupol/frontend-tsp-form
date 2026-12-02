@@ -29,7 +29,7 @@ import {
 import { DateTime } from '../../components/DateTime';
 import { useAuth } from '../../contexts/AuthContext';
 import { useMyPermissions } from '../../hooks/useMyPermissions';
-import { fmtCurrency, makeDatePickerFormat, parseLocalDate, toLocalDateStr } from '../../lib/format';
+import { fmtCurrency, makeDateRangePickerFormat, parseLocalDate, toLocalDateStr } from '../../lib/format';
 import { useFundBookGroups, useFundBookLines, useFundBookOverview } from './useFundBook';
 import type { FundBookGroupRow } from './useFundBook';
 import { FundMovementModal } from './FundMovementModal';
@@ -442,7 +442,7 @@ export function FundBookPage() {
                         today: t('common.dateRangePresets.today'),
                       },
                     }}
-                    dateFormat={makeDatePickerFormat(i18n.language)}
+                    dateFormat={makeDateRangePickerFormat(i18n.language)}
                     size="sm"
                     locale={i18n.language}
                     calendar="gregorian"

@@ -23,7 +23,7 @@ import {
 } from 'lucide-react';
 import { FundBillDetailPanel } from './FundBillDetailPanel';
 import { DateTime } from '../../components/DateTime';
-import { fmtCurrency, makeDatePickerFormat, parseLocalDate, toLocalDateStr } from '../../lib/format';
+import { fmtCurrency, makeDateRangePickerFormat, parseLocalDate, toLocalDateStr } from '../../lib/format';
 import {
   useFundBill, useFundBillCandidateBranches, useFundBillList, type FundBillListRow,
 } from './useFundBills';
@@ -219,7 +219,7 @@ export function FundBillsPage() {
                           today: t('common.dateRangePresets.today'),
                         },
                       }}
-                      dateFormat={makeDatePickerFormat(i18n.language)}
+                      dateFormat={makeDateRangePickerFormat(i18n.language)}
                       size="sm"
                       locale={i18n.language}
                       calendar="gregorian"
