@@ -13993,7 +13993,10 @@
     },
     "error": {
       "network": "Connection failed, try again",
-      "media": "Cannot reach the voice server — try again, or run the network test in Settings → Calling"
+      "media": "Cannot reach the voice server — try again, or run the network test in Settings → Calling",
+      "micBlocked": "The browser did not allow the microphone — click the lock in the address bar, allow the microphone, then call again",
+      "micMissing": "No microphone found on this computer — plug in a headset or microphone, then call again",
+      "mic": "Cannot open the microphone — close other programs that use it, then call again (test it in Settings → Calling)"
     }
   }
 }

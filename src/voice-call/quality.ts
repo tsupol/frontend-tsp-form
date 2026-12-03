@@ -12,6 +12,7 @@
 //   3) ตัวเลข (กดดูรายละเอียด) = สถิติ WebRTC ที่แท็บนี้วัดเอง ทุก 2 วิ: RTT ถึง server · เสียงขาออก/ขาเข้าที่หาย 6 วิล่าสุด · jitter · UDP/TCP
 //
 // กันกะพริบ: แย่ลง = แสดงทันที · ดีขึ้น = ต้องดีต่อเนื่อง HOLD_MS ก่อน (เน็ตแกว่งแล้วแถบไม่เต้นไปมา)
+// อีกฝั่งออกจากห้อง ≠ หลุด: วางสายปกติ LiveKit แจ้ง "ออก" ก่อนฐานแจ้ง "จบ" ⇒ รอ PEER_GONE_AFTER_MS ก่อนเรียก peerGone(true)
 // ⛔ ตัวเลขเหล่านี้เป็นข้อมูลของเครื่องผู้ใช้ ไม่ใช่ความจริงทางธุรกิจ — ใช้แสดงและสรุปตอนจบสาย (fn_voice_call_quality) เท่านั้น
 
 export type Level = 'excellent' | 'good' | 'poor' | 'lost' | 'unknown';
@@ -19,6 +20,10 @@ export type Side = 'me' | 'peer';
 export interface NetLevels { me: Level; peer: Level }
 
 export const HOLD_MS = 6000;
+/** อีกฝั่งออกจากห้อง LiveKit แล้วรอเท่านี้ก่อนขึ้น "หลุด กำลังรอต่อกลับ" (CallProvider ตั้งเวลา)
+ *  วัดจริง 12-03: วางสายปกติ สัญญาณ "จบ" จากฐานตามหลัง "ออกจากห้อง" 10–1,625 ms · รีโหลดหน้ากลับเข้าสายใน ~0.6 วิ
+ *  · ฐานรอต่อกลับ 20 วิอยู่แล้ว ⇒ รอ 3 วิไม่พลาดการหลุดจริง */
+export const PEER_GONE_AFTER_MS = 3000;
 const RANK: Record<Level, number> = { lost: 0, poor: 1, good: 2, excellent: 3, unknown: -1 };
 /** จำนวนแถบที่ติด (จาก 4) */
 export const BARS: Record<Level, number> = { excellent: 4, good: 3, poor: 1, lost: 0, unknown: 0 };
@@ -42,6 +47,7 @@ export class NetMeter {
   private shown: NetLevels = { me: 'unknown', peer: 'unknown' };
   private betterSince: Record<Side, number | null> = { me: null, peer: null };
   private reconnectingMe = false;
+  private peerAway = false;
   private badMs: Record<Side, number> = { me: 0, peer: 0 };
   private worst: Record<Side, Level> = { me: 'unknown', peer: 'unknown' };
   private last: number | null = null;
@@ -55,6 +61,9 @@ export class NetMeter {
   measured(side: Side, q: Level, now: number): boolean { this.account(now); this.local[side] = q; return this.update(now); }
   /** เน็ตของฉันหลุด กำลังต่อใหม่ (LiveKit Reconnecting/Reconnected) */
   reconnecting(on: boolean, now: number): boolean { this.account(now); this.reconnectingMe = on; return this.update(now); }
+  /** อีกฝั่งหลุดจากห้องจริง (เรียกหลังรอ PEER_GONE_AFTER_MS แล้วสายยังไม่จบ) · false = กลับเข้าห้องแล้ว
+   *  ⛔ ไม่ใช้ score('peer','lost'): ค่าของ LiveKit เป็นของการเชื่อมต่อเดิม — กลับมาแล้วต้องเริ่มจากคะแนนของการเชื่อมต่อใหม่ */
+  peerGone(on: boolean, now: number): boolean { this.account(now); this.peerAway = on; return this.update(now); }
   /** เรียกทุกครั้งที่เก็บสถิติ (2 วิ) — ให้ "ดีขึ้น" ที่รอครบเวลาแล้วขึ้นจอ */
   tick(now: number): boolean { this.account(now); return this.update(now); }
   levels(): NetLevels { return { ...this.shown }; }
@@ -66,7 +75,10 @@ export class NetMeter {
       worst_me: this.worst.me === 'unknown' ? null : this.worst.me, worst_peer: this.worst.peer === 'unknown' ? null : this.worst.peer };
   }
 
-  private target(side: Side): Level { return side === 'me' && this.reconnectingMe ? 'lost' : worse(this.raw[side], this.local[side]); }
+  private target(side: Side): Level {
+    if (side === 'me' ? this.reconnectingMe : this.peerAway) return 'lost';
+    return worse(this.raw[side], this.local[side]);
+  }
 
   private account(now: number) {
     if (this.last != null) for (const s of ['me', 'peer'] as const) if (isBad(this.target(s))) this.badMs[s] += now - this.last;

@@ -11,7 +11,7 @@ import { apiClient } from '../lib/api';
 import { useVoiceCall } from './CallProvider';
 import { canPickSpeaker, loadDevicePrefs, networkCheck, playThrough, saveDevicePrefs, tones, type DevicePrefs, type NetResult } from './media';
 import type { TestToken } from './types';
-import { callErrorText, DIRECTORY_KEY, mediaErrorText } from './voiceCall';
+import { callErrorText, DIRECTORY_KEY, micTestErrorText } from './voiceCall';
 
 /** Quieter than this, the microphone is not picking anything up. */
 const SILENT = 0.01;
@@ -161,8 +161,13 @@ function TestSection({ passedAt, onSaved }: { passedAt: string | null; onSaved: 
   const [net, setNet] = useState<'idle' | 'running' | NetResult>('idle');
   const [error, setError] = useState<string | null>(null);
   const [notify, setNotify] = useState(() => ('Notification' in window ? Notification.permission : 'denied'));
-  const alive = useRef(true);
-  useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
+  // Leaving the page ends a test at once, with the microphone off.
+  const page = useRef(new AbortController());
+  useEffect(() => {
+    if (page.current.signal.aborted) page.current = new AbortController();
+    const ctl = page.current;
+    return () => ctl.abort();
+  }, []);
 
   // '' = the device's own choice, so a cleared Select means exactly that.
   const pick = (k: keyof DevicePrefs, id: string) => {
@@ -184,8 +189,10 @@ function TestSection({ passedAt, onSaved }: { passedAt: string | null; onSaved: 
     let ctx: AudioContext | null = null;
     let tick: ReturnType<typeof setInterval> | undefined;
     let url = '';
+    const { signal } = page.current;
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: prefs.micId, echoCancellation: true, noiseSuppression: true } });
+      if (signal.aborted) return;
       reload();
       ctx = new AudioContext();
       const meter = ctx.createAnalyser();
@@ -201,10 +208,10 @@ function TestSection({ passedAt, onSaved }: { passedAt: string | null; onSaved: 
       const rec = new MediaRecorder(stream);
       const parts: Blob[] = [];
       rec.ondataavailable = e => parts.push(e.data);
-      await new Promise<void>(res => { rec.onstop = () => res(); rec.start(); setTimeout(() => rec.stop(), 3000); });
+      await new Promise<void>(res => { rec.onstop = () => res(); rec.start(); setTimeout(() => { if (rec.state !== 'inactive') rec.stop(); }, 3000); signal.addEventListener('abort', () => { stream?.getTracks().forEach(tr => tr.stop()); }, { once: true }); });
       clearInterval(tick);
       stream.getTracks().forEach(tr => tr.stop());
-      if (!alive.current) return;
+      if (signal.aborted) return;
       setPeak(loudest);
       setMic('playing');
       url = URL.createObjectURL(new Blob(parts, { type: parts[0]?.type }));
@@ -218,7 +225,7 @@ function TestSection({ passedAt, onSaved }: { passedAt: string | null; onSaved: 
       setMic('done');
     } catch (e) {
       setMic('idle');
-      setError(mediaErrorText(e, t));
+      setError(micTestErrorText(e, t));
     } finally {
       clearInterval(tick);
       stream?.getTracks().forEach(tr => tr.stop());
@@ -230,11 +237,13 @@ function TestSection({ passedAt, onSaved }: { passedAt: string | null; onSaved: 
   const testNet = async () => {
     setNet('running');
     setError(null);
+    const { signal } = page.current;
     try {
-      setNet(await networkCheck(await apiClient.rpc<TestToken>('fn_voice_call_test_token', {})));
+      setNet(await networkCheck(await apiClient.rpc<TestToken>('fn_voice_call_test_token', {}), signal));
     } catch (e) {
+      if (signal.aborted) return;
       setNet('idle');
-      setError(callErrorText(e, t));
+      setError(micTestErrorText(e, t));
     }
   };
 

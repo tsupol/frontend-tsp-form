@@ -4,6 +4,7 @@ import type { TFunction } from 'i18next';
 import { apiClient, ApiError } from '../lib/api';
 import { translateApiError } from '../lib/apiErrors';
 import { useAuth } from '../contexts/AuthContext';
+import { MicError } from './media';
 import { isBad, type NetLevels } from './quality';
 import type { Directory, EndReason, Me, Recent, Side } from './types';
 
@@ -61,13 +62,19 @@ export function useRecentCalls(userId: number | undefined) {
 export const callErrorText = (e: unknown, t: TFunction): string =>
   (e instanceof ApiError ? translateApiError(e, t) : t('voiceCall.error.network'));
 
-/** Joining the sound failed: say the microphone was refused when that is why. */
+/** Joining the sound failed: the microphone says what to do about it. */
 export function mediaErrorText(e: unknown, t: TFunction): string {
   if (e instanceof ApiError) return translateApiError(e, t);
-  const name = (e as Error | null)?.name;
-  if (name === 'NotAllowedError') return t('voiceCall.settings.micDenied');
-  if (name === 'NotFoundError' || name === 'NotReadableError') return t('voiceCall.settings.micError');
+  if (e instanceof MicError) return t(`voiceCall.error.${e.reason === 'blocked' ? 'micBlocked' : e.reason === 'missing' ? 'micMissing' : 'mic'}`);
   return t('voiceCall.error.media');
+}
+
+/** The same in the tests of the settings page, where there is no call to make again. */
+export function micTestErrorText(e: unknown, t: TFunction): string {
+  if (e instanceof ApiError) return translateApiError(e, t);
+  const mic = e instanceof MicError ? e : e instanceof DOMException ? new MicError(e) : null;
+  if (mic) return t(mic.reason === 'blocked' ? 'voiceCall.settings.micDenied' : 'voiceCall.settings.micError');
+  return t('voiceCall.error.network');
 }
 
 /** Why a call ended, as the person reading it sees it. */

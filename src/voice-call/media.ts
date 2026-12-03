@@ -22,14 +22,47 @@ export async function playThrough(el: HTMLMediaElement, speakerId?: string) {
   await el.play().catch(() => {});
 }
 
+/** The microphone could not be opened: the screen says which, not "cannot reach the voice server". */
+export class MicError extends Error {
+  readonly reason: 'blocked' | 'missing' | 'failed';
+  readonly cause: unknown;
+  constructor(cause: unknown) {
+    super(`microphone: ${String((cause as Error | null)?.message ?? cause)}`);
+    this.name = 'MicError';
+    this.cause = cause;
+    const n = (cause as Error | null)?.name;
+    this.reason = n === 'NotAllowedError' || n === 'SecurityError' ? 'blocked'
+      : n === 'NotFoundError' || n === 'OverconstrainedError' ? 'missing' : 'failed';
+  }
+}
+/** The call ended (or left this tab) on the way in. Nothing went wrong, and the room and microphone are closed. */
+export class JoinAborted extends Error {
+  constructor() {
+    super('the call ended while joining');
+    this.name = 'JoinAborted';
+  }
+}
+/** The sound code did not load (no network, or a version no longer on the server). */
+export class LoadError extends Error {
+  constructor(e: unknown) {
+    super(String((e as Error | null)?.message ?? e));
+    this.name = 'LoadError';
+  }
+}
+const loadLivekit = () => import('livekit-client').catch((e: unknown) => { throw new LoadError(e); });
+
+const MIC = { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
+
 export interface RoomHandlers {
   onPeerJoined: () => void;
   onPeerLeft: () => void;
   onReconnecting: () => void;
   onReconnected: () => void;
-  /** The server closed the room (the call ended, or moved to another tab), or the network stayed away too long. */
-  onDisconnected: () => void;
+  /** Out of the room: moved = another tab of mine took over; else the call ended, or the network stayed away too long. */
+  onDisconnected: (moved: boolean) => void;
   onSpeaking: (peer: boolean) => void;
+  /** This side's microphone, also when it is pulled out and nothing can take its place. */
+  onMuted: (muted: boolean) => void;
   /** The server's score of one side's connection. */
   onQuality: (side: Side, level: Level) => void;
 }
@@ -89,14 +122,24 @@ function lossWindow() {
   };
 }
 
-/** Into the room with the microphone on, and the other side's sound playing. */
-export async function joinCall(grant: MediaGrant, handlers: RoomHandlers): Promise<CallMedia> {
-  const lk = await import('livekit-client');
+/** Into the room with the microphone on, and the other side's sound playing.
+ *
+ * ⛔ The microphone belongs to this function: opened here, closed here on every way
+ * out. Left to the library (setMicrophoneEnabled), it stays open when the call ends
+ * while the browser is still asking for permission (found by the backend team).
+ * Aborting `signal` closes the room and the microphone at any point, before or after
+ * this returns; whatever was being waited for then ends in JoinAborted. */
+export async function joinCall(grant: MediaGrant, handlers: RoomHandlers, signal: AbortSignal): Promise<CallMedia> {
+  const lk = await loadLivekit();
+  if (signal.aborted) throw new JoinAborted();
   const prefs = loadDevicePrefs();
   const room = new lk.Room({
     adaptiveStream: false,
     dynacast: false,
-    audioCaptureDefaults: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, deviceId: prefs.micId },
+    // ⛔ One connection for both directions (the default) fails now and then when this side
+    // enters a room the other is already sending in: their sound and this microphone are
+    // negotiated at once ("Transceiver not found based on m-line index", seen 2026-12-04).
+    singlePeerConnection: false,
     audioOutput: prefs.speakerId && canPickSpeaker ? { deviceId: prefs.speakerId } : undefined,
     publishDefaults: { audioPreset: lk.AudioPresets.speech, dtx: true, red: true },
   });
@@ -106,22 +149,43 @@ export async function joinCall(grant: MediaGrant, handlers: RoomHandlers): Promi
   const upLoss = lossWindow();
   let reconnects = 0;
   let left = false;
+  let connected = false;
+  /** Put out of the room before being in. */
+  let broke = false;
+  /** This side is in, sound and all. Until then nobody is talking, whoever else is in the room. */
+  let inside = false;
+  let mic: Awaited<ReturnType<typeof lk.createLocalAudioTrack>> | null = null;
 
   const leave = async () => {
     left = true;
+    mic?.stop();
     audioEls.forEach(el => el.remove());
     audioEls.clear();
-    await room.disconnect();
+    await room.disconnect().catch(() => {});
   };
+  signal.addEventListener('abort', () => { void leave(); }, { once: true });
 
   room
-    .on(lk.RoomEvent.ParticipantConnected, () => handlers.onPeerJoined())
-    .on(lk.RoomEvent.ParticipantDisconnected, () => handlers.onPeerLeft())
+    // A new connection of theirs: its own score (the event below comes only when it changes), not the old one's.
+    .on(lk.RoomEvent.ParticipantConnected, p => {
+      if (!inside) return;
+      handlers.onQuality('peer', levelOf(p.connectionQuality));
+      handlers.onPeerJoined();
+    })
+    .on(lk.RoomEvent.ParticipantDisconnected, () => { if (inside) handlers.onPeerLeft(); })
     .on(lk.RoomEvent.Reconnecting, () => { reconnects++; handlers.onReconnecting(); })
     .on(lk.RoomEvent.Reconnected, () => handlers.onReconnected())
-    .on(lk.RoomEvent.Disconnected, () => { if (!left) handlers.onDisconnected(); })
+    .on(lk.RoomEvent.Disconnected, reason => {
+      if (left || !connected) return; // a room never reached fails below
+      const moved = reason === lk.DisconnectReason.DUPLICATE_IDENTITY;
+      broke = !inside && !moved;
+      void leave(); // nobody hears this microphone any more
+      if (!broke) handlers.onDisconnected(moved);
+    })
+    .on(lk.RoomEvent.TrackMuted, (_, p) => { if (p === room.localParticipant) handlers.onMuted(true); })
+    .on(lk.RoomEvent.TrackUnmuted, (_, p) => { if (p === room.localParticipant) handlers.onMuted(false); })
     .on(lk.RoomEvent.TrackSubscribed, track => {
-      if (track.kind !== lk.Track.Kind.Audio) return;
+      if (left || track.kind !== lk.Track.Kind.Audio) return;
       const el = track.attach();
       el.style.display = 'none';
       document.body.appendChild(el);
@@ -133,17 +197,29 @@ export async function joinCall(grant: MediaGrant, handlers: RoomHandlers): Promi
 
   try {
     await room.connect(grant.url, grant.token);
-    await room.localParticipant.setMicrophoneEnabled(true);
+    connected = true;
+    if (left) throw new JoinAborted();
+    // The browser may ask for permission here, for as long as the person takes.
+    try { mic = await lk.createLocalAudioTrack({ ...MIC, deviceId: prefs.micId }); } catch (e) { throw new MicError(e); }
+    if (left) throw new JoinAborted();
+    await room.localParticipant.publishTrack(mic);
+    if (left) throw new JoinAborted();
   } catch (e) {
-    // No microphone, or refused: never stay in the room behind a failed call.
-    await leave().catch(() => {});
-    throw e;
+    // Not in after all: never stay in the room, or leave the microphone open, behind a failed call.
+    const failure = broke ? new Error('the voice room closed while joining') : left ? new JoinAborted() : e;
+    void leave();
+    throw signal.aborted ? new JoinAborted() : failure;
   }
+  inside = true;
   // The caller is usually in already.
-  if (room.remoteParticipants.size > 0) handlers.onPeerJoined();
+  const first = [...room.remoteParticipants.values()][0];
+  if (first) {
+    handlers.onQuality('peer', levelOf(first.connectionQuality));
+    handlers.onPeerJoined();
+  }
 
   return {
-    async setMuted(muted) { await room.localParticipant.setMicrophoneEnabled(!muted); },
+    async setMuted(muted) { await (muted ? mic?.mute() : mic?.unmute()); },
     async sample() {
       const isAudio = (p: { track?: { kind: string } }) => p.track?.kind === lk.Track.Kind.Audio;
       const out = await room.localParticipant.getTrackPublications().find(isAudio)?.track?.getRTCStatsReport?.();
@@ -200,20 +276,28 @@ export async function joinCall(grant: MediaGrant, handlers: RoomHandlers): Promi
 
 export interface NetResult { ok: boolean; protocol: string | null; rtt_ms: number | null; error?: string }
 
-/** Alone in a test room for 3 s: UDP or TCP, and how far the server is. */
-export async function networkCheck(grant: MediaGrant): Promise<NetResult> {
-  const lk = await import('livekit-client');
+/** Alone in a test room for 3 s: UDP or TCP, and how far the server is. A microphone
+ *  that cannot be opened is thrown: it says nothing about the network. */
+export async function networkCheck(grant: MediaGrant, signal: AbortSignal): Promise<NetResult> {
+  const lk = await loadLivekit();
+  if (signal.aborted) throw new JoinAborted();
   const room = new lk.Room();
+  let mic: Awaited<ReturnType<typeof lk.createLocalAudioTrack>> | null = null;
+  signal.addEventListener('abort', () => { mic?.stop(); void room.disconnect().catch(() => {}); }, { once: true });
   try {
     await room.connect(grant.url, grant.token);
-    await room.localParticipant.setMicrophoneEnabled(true);
+    try { mic = await lk.createLocalAudioTrack(MIC); } catch (e) { throw new MicError(e); }
+    if (signal.aborted) throw new JoinAborted();
+    await room.localParticipant.publishTrack(mic);
     await new Promise(r => setTimeout(r, 3000));
     const pub = room.localParticipant.getTrackPublications().find(p => p.track?.kind === lk.Track.Kind.Audio);
     const { rtt, protocol } = pathOf(await pub?.track?.getRTCStatsReport?.());
     return { ok: true, protocol, rtt_ms: rtt };
   } catch (e) {
+    if (e instanceof MicError || e instanceof JoinAborted) throw e;
     return { ok: false, protocol: null, rtt_ms: null, error: String((e as Error).message || e).slice(0, 200) };
   } finally {
+    mic?.stop();
     await room.disconnect().catch(() => {});
   }
 }
@@ -225,10 +309,25 @@ export async function networkCheck(grant: MediaGrant): Promise<NetResult> {
 let ctx: AudioContext | null = null;
 let timer: ReturnType<typeof setInterval> | null = null;
 
+/** Goes up each time a ringing stops. */
+let ringing = 0;
+let waking = false;
+
 function beep(freqs: number[], seconds: number, volume: number) {
   try {
-    ctx ??= new AudioContext();
-    void ctx.resume().catch(() => {});
+    const c = (ctx ??= new AudioContext());
+    if (c.state === 'running') { play(c, freqs, seconds, volume); return; }
+    // Not allowed to sound yet. Only one waits for the first click, and only if it
+    // still rings by then: beeps started meanwhile would all play at once.
+    if (waking) return;
+    waking = true;
+    const mine = ringing;
+    void c.resume().then(() => { if (ringing === mine) play(c, freqs, seconds, volume); }).catch(() => {}).finally(() => { waking = false; });
+  } catch { /* no sound on this device */ }
+}
+
+function play(ctx: AudioContext, freqs: number[], seconds: number, volume: number) {
+  try {
     const gain = ctx.createGain();
     gain.gain.value = volume;
     gain.connect(ctx.destination);
@@ -254,6 +353,7 @@ export const tones = {
   /** Waiting for an answer: 400 Hz, 1 s in 5, as a Thai telephone sounds. */
   ringBack() { repeat(() => beep([400], 1, 0.06), 5000); },
   stop() {
+    ringing++;
     if (timer) clearInterval(timer);
     timer = null;
   },
