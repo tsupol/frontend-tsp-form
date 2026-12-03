@@ -48,6 +48,20 @@ export interface DayRow {
   change: DayChange | null;
 }
 
+/** The figures worked out when asked, against the newest stored day. */
+export interface NowRow extends Omit<DayRow, 'snap_date' | 'source' | 'change'> {
+  date: string;
+  change: (DayChange & { since_as_of: string }) | null;
+  /** The range asked for reaches the newest stored day. The backend decides. */
+  append_to_range: boolean;
+}
+
+/** A stored day, or now. */
+export type AnyRow = DayRow | NowRow;
+export const isNow = (r: AnyRow): r is NowRow => !('snap_date' in r);
+
+export type NowStatus = 'OK' | 'NOT_CAPTURED' | 'NOT_STARTED' | 'FAILED';
+
 export interface FundDaySnapshots {
   company: { id: number; name: string };
   range: { from: string; to: string; default_days: number; max_days: number };
@@ -58,6 +72,9 @@ export interface FundDaySnapshots {
   expected_percent: number | null;
   /** Oldest first. */
   rows: DayRow[];
+  now_status?: NowStatus;
+  /** Only when now_status is OK. */
+  now?: NowRow | null;
 }
 
 export type Mode = 'nav' | 'remainder';
@@ -100,7 +117,17 @@ export function useFundDaySnapshots(days: RangeDays, allowed: boolean) {
     enabled: allowed && days !== 30 && !!to,
     placeholderData: (prev: FundDaySnapshots | undefined) => prev ?? base.data,
   });
-  return { base, shown: days === 30 ? base : ranged };
+  const shown = days === 30 ? base : ranged;
+  // The newest answer speaks for "now", so the big figure, the chart's end and the
+  // table's top row can never show two different times.
+  const newest = ranged.data && !ranged.isPlaceholderData && ranged.dataUpdatedAt > base.dataUpdatedAt ? ranged.data : base.data;
+  /** One call for what is on screen; a second only when a new 09:00 row has come since. */
+  const refresh = async () => {
+    const r = await shown.refetch();
+    const newTo = r.data?.available?.to;
+    if (shown !== base && newTo && newTo !== to) await base.refetch();
+  };
+  return { base, shown, newest, refresh };
 }
 
 // ── Writing figures ─────────────────────────────────────────────────────────
@@ -111,7 +138,7 @@ const four = new Intl.NumberFormat('en-US', { minimumFractionDigits: 4, maximumF
 /** Always two decimals: the figures stand in columns. Minus is "−" everywhere on this page. */
 export const fmtBaht = (n: number) => two.format(n).replace('-', '−');
 export const fmtNav = (n: number) => four.format(n).replace('-', '−');
-export const modeValue = (mode: Mode, r: DayRow) => (mode === 'nav' ? r.nav_per_unit : r.remainder);
+export const modeValue = (mode: Mode, r: AnyRow) => (mode === 'nav' ? r.nav_per_unit : r.remainder);
 export const fmtMode = (mode: Mode, n: number) => (mode === 'nav' ? fmtNav(n) : fmtBaht(n));
 
 /** Four decimals for a unit's worth (two repeat the same tick); baht short as K / M. */
@@ -129,7 +156,7 @@ export function fmtAxis(mode: Mode, n: number): string {
 export const fmtShort = (n: number) => fmtAxis('remainder', Math.abs(n));
 
 export type Direction = 'up' | 'down' | 'flat';
-export function direction(mode: Mode, r: DayRow): Direction | null {
+export function direction(mode: Mode, r: AnyRow): Direction | null {
   if (!r.change) return null;
   const d = mode === 'nav' ? r.change.nav_per_unit : r.change.remainder;
   return d > 0 ? 'up' : d < 0 ? 'down' : 'flat';
@@ -140,7 +167,7 @@ export const DIRECTION_CLASS: Record<Direction, string> = {
 };
 
 /** "+0.0002 (+0.02%)" · "−1,100.00 (−0.41%)" */
-export function fmtChange(mode: Mode, r: DayRow): string {
+export function fmtChange(mode: Mode, r: AnyRow): string {
   if (!r.change) return '';
   const d = mode === 'nav' ? r.change.nav_per_unit : r.change.remainder;
   const p = mode === 'nav' ? r.change.nav_pct : r.change.remainder_pct;
@@ -171,3 +198,7 @@ export const fmtDayLong = (d: string, lang: string) =>
   new Intl.DateTimeFormat(getLocale(lang), {
     weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC',
   }).format(toUtc(d));
+
+/** "13:14", in Thailand whatever the device is set to. */
+export const fmtTime = (iso: string) =>
+  new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Bangkok' }).format(new Date(iso));

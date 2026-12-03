@@ -12058,7 +12058,15 @@
     "view": { "chart": "Chart", "table": "Table" },
     "button": "Daily Balance",
     "title": "Fund daily balance sheet",
-    "asOfNine": "Balance sheet as of 09:00 each day",
+    "asOfNine": "Balance sheet as of 09:00 each day + now",
+    "now": {
+      "label": "Now",
+      "at": "Now {{time}}",
+      "vsNine": "vs 09:00 {{day}}",
+      "refresh": "Refresh",
+      "failed": "Couldn't work out the figures for now — showing the latest 09:00 balance",
+      "badge": "not stored"
+    },
     "modeLabel": "Show as",
     "rangeLabel": "Period",
     "mode": {
