@@ -7107,6 +7107,7 @@
     "silentEmptyHint": "Every device out with a customer or on loan is reporting in normally."
   },
   "notifCenter": {
+    "missedCallFrom": "{{name}} called you",
     "detail": {
       "partner_case_approved_staff": "Collect the down payment and sign",
       "partner_settlement_submitted_staff": "Shop receives {{amount}} net",
@@ -7161,7 +7162,8 @@
       "partner_settlement_paid_staff": "Fund paid the shop",
       "partner_settlement_void_staff": "Close-out cancelled",
       "silent_device_task_staff": "Device silent {{days}} days · {{code}}",
-      "lost_mode_stuck_staff": "Device stuck in Lost Mode {{elapsed}} · {{code}}"
+      "lost_mode_stuck_staff": "Device stuck in Lost Mode {{elapsed}} · {{code}}",
+      "voice_call_missed_staff": "Missed call"
     },
     "signingType": {
       "ADDENDUM": "addendum",
@@ -13845,5 +13847,153 @@
     "onSlip": "On slip {{amount}}",
     "staffSubmitted": "Sent by staff for the customer",
     "viewSlip": "View slip picture"
+  },
+  "voiceCall": {
+    "menu": {
+      "team": "Call the team",
+      "settings": "Calling",
+      "notEnabled": "not enabled"
+    },
+    "incoming": {
+      "title": "Incoming call",
+      "left": "{{s}} s left"
+    },
+    "action": {
+      "call": "Call",
+      "answer": "Answer",
+      "decline": "Decline",
+      "hangUp": "Hang up",
+      "cancel": "Cancel",
+      "mute": "Mute",
+      "unmute": "Unmute",
+      "close": "Close",
+      "moveHere": "Move here"
+    },
+    "status": {
+      "calling": "Calling…",
+      "ringing": "Ringing…",
+      "connecting": "Connecting…",
+      "talking": "In call",
+      "reconnecting": "Signal lost, reconnecting…",
+      "elsewhere": "This call is in another tab"
+    },
+    "net": {
+      "title": "Connection quality",
+      "me": "You",
+      "peer": "Other side",
+      "level": {
+        "excellent": "Excellent",
+        "good": "Good",
+        "poor": "Weak",
+        "lost": "Lost",
+        "unknown": "Measuring…"
+      },
+      "aria": "Connection quality — you: {{me}} · other side: {{peer}} (open details)",
+      "hint": {
+        "me_poor": "Your connection is weak — audio may break up. Move closer to the Wi-Fi or stop downloads/videos",
+        "me_lost": "Your connection dropped — the other side may not hear you",
+        "peer_poor": "{{name}}'s connection is weak — audio may break up",
+        "peer_lost": "{{name}}'s connection dropped — waiting for them…"
+      },
+      "rtt": "Delay to server",
+      "lossOut": "Your audio lost on the way (6 s)",
+      "lossIn": "Audio you receive lost (6 s)",
+      "jitter": "Jitter",
+      "path": "Audio path",
+      "pathTcp": "TCP (this network blocks UDP)",
+      "ms": "{{n}} ms",
+      "note": "Signal level is judged by the server · numbers are measured on this device every 2 s"
+    },
+    "peer": {
+      "colleague": "Colleague"
+    },
+    "end": {
+      "HANGUP": "Call ended",
+      "DECLINED": "Declined",
+      "NO_ANSWER": "No answer",
+      "CALLEE_OFFLINE": "They don't have NNF open",
+      "CANCELLED": "Cancelled",
+      "DROPPED": "Call dropped",
+      "CONNECT_FAILED": "Could not connect the audio",
+      "MAX_LENGTH": "Maximum call length reached (2 h)",
+      "SYSTEM_ENDED": "Ended by the system",
+      "UNREACHED": "Phone not reached",
+      "PUSH_REJECTED": "Could not reach the phone",
+      "NOT_DISPATCHED": "The system could not send the call",
+      "UNKNOWN": "Call ended",
+      "DECLINED_ME": "You declined",
+      "CANCELLED_CALLER": "Caller cancelled"
+    },
+    "reason": {
+      "NO_COMPANY": "This account has no company, so it cannot call the team",
+      "FEATURE_OFF": "Calling is not turned on for your company",
+      "NOT_CONFIGURED": "Calling is not set up yet",
+      "SERVICE_DOWN": "Calling is unavailable right now — try again shortly",
+      "LIVEKIT_DOWN": "The voice server is not answering — try again shortly",
+      "NEED_NAME": "Set your calling name first",
+      "NOT_ENABLED": "You have not turned calling on"
+    },
+    "team": {
+      "title": "Call the team",
+      "people": "People in your company with calling on",
+      "empty": "Nobody in your company has turned calling on yet",
+      "online": "Online (NNF open)",
+      "offline": "NNF not open",
+      "busy": "On a call",
+      "companyLevel": "Company level",
+      "onlineHint": "Green = NNF open, can answer now",
+      "recent": "Recent calls",
+      "kind": {
+        "out": "Outgoing",
+        "in": "Answered",
+        "missed": "Missed",
+        "failed": "Not reached",
+        "declined": "Cancelled or declined by you"
+      },
+      "noRecent": "No calls yet",
+      "missed": "Missed",
+      "more": "More",
+      "goSettings": "Go to calling settings",
+      "ongoing": "In progress"
+    },
+    "settings": {
+      "nameTitle": "Calling name",
+      "nameHint": "The name colleagues see when you call them ({{min}}–{{max}} characters · unique in your company)",
+      "nameSaved": "Name saved",
+      "suggestTaken": "The suggested name is taken in your company — choose another",
+      "companyMoved": "You moved company — set a calling name again and turn calling on",
+      "enableTitle": "Turn calling on",
+      "enabledLabel": "On — colleagues can see and call you",
+      "disabledLabel": "Off — nobody can see or call you",
+      "needNameFirst": "Set your calling name first",
+      "enableHint": "Calls ring only while NNF is open in your browser",
+      "enabledOn": "Calling is on",
+      "enabledOff": "Calling is off",
+      "testTitle": "Test microphone / speaker / network (optional)",
+      "testHint": "Test the first time and whenever you change your headset",
+      "mic": "Microphone",
+      "speaker": "Speaker/headset",
+      "default": "System default",
+      "testSpeaker": "1. Test the speaker (you should hear a beep)",
+      "testMic": "2. Test the microphone (speak for 3 seconds, then listen)",
+      "recording": "Recording… speak now",
+      "playing": "Playing your voice…",
+      "micSilent": "No sound from the microphone — check the selected headset/microphone",
+      "heardQuestion": "Did you hear yourself clearly?",
+      "heardYes": "Clearly",
+      "heardNo": "Not clearly / no",
+      "testNet": "3. Test the network to the voice server",
+      "testingNet": "Testing the network… about 3 seconds",
+      "netOk": "Works · via {{protocol}} · {{rtt}} ms delay",
+      "netFail": "Cannot reach the voice server — this network may block it, tell your admin",
+      "micDenied": "The browser did not allow the microphone — click the lock in the address bar and allow it",
+      "micError": "Cannot open the microphone",
+      "lastPassed": "Last passed",
+      "allowNotify": "Allow incoming-call alerts while on another tab"
+    },
+    "error": {
+      "network": "Connection failed, try again",
+      "media": "Cannot reach the voice server — try again, or run the network test in Settings → Calling"
+    }
   }
 }

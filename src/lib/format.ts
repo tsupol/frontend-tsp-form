@@ -204,10 +204,14 @@ export function formatSmart(
  *
  * Unlike `formatSmart` (a single bucketed string for dense tables), this leans
  * into recency — reviewers triaging a slip queue care most about "how fresh".
+ *
+ * Thai drops "ที่แล้ว" to fit beside the date; `thSuffix` keeps it, for a row that
+ * also shows a length of time (a call's).
  */
 export function formatRelativeAgo(
   value: string | null | undefined,
   lang: string,
+  opts: { thSuffix?: boolean } = {},
 ): { rel: string; abs: string } {
   if (!value) return { rel: '—', abs: '' };
   const d = new Date(value);
@@ -223,6 +227,7 @@ export function formatRelativeAgo(
   const dayDiff = Math.floor((startOfDay(now) - startOfDay(d)) / 86_400_000);
 
   const isTh = lang === 'th';
+  const th = opts.thSuffix ? 'ที่แล้ว' : '';
   const locale = isTh ? 'th-TH-u-ca-gregory' : 'en-GB';
   const timePart = d.toLocaleTimeString(locale, {
     hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Bangkok', hour12: false,
@@ -240,14 +245,14 @@ export function formatRelativeAgo(
   }
   if (diffMin < 60) {
     return {
-      rel: isTh ? `${diffMin} นาที` : `${diffMin} min ago`,
+      rel: isTh ? `${diffMin} นาที${th}` : `${diffMin} min ago`,
       abs: timePart,
     };
   }
   // Within the same calendar day → hours ago.
   if (dayDiff === 0) {
     return {
-      rel: isTh ? `${diffHr} ชม.` : `${diffHr} hr ago`,
+      rel: isTh ? `${diffHr} ชม.${th}` : `${diffHr} hr ago`,
       abs: timePart,
     };
   }
@@ -260,27 +265,27 @@ export function formatRelativeAgo(
   if (dayDiff < 7) {
     const dow = d.toLocaleDateString(locale, { weekday: 'short', timeZone: 'Asia/Bangkok' });
     return {
-      rel: isTh ? `${dayDiff} วัน` : `${dayDiff} days ago`,
+      rel: isTh ? `${dayDiff} วัน${th}` : `${dayDiff} days ago`,
       abs: `${dow} ${timePart}`,
     };
   }
   if (dayDiff < 30) {
     const wk = Math.floor(dayDiff / 7);
     return {
-      rel: isTh ? `${wk} สัปดาห์` : `${wk} wk ago`,
+      rel: isTh ? `${wk} สัปดาห์${th}` : `${wk} wk ago`,
       abs: `${datePart}, ${timePart}`,
     };
   }
   if (dayDiff < 365) {
     const mo = Math.floor(dayDiff / 30);
     return {
-      rel: isTh ? `${mo} เดือน` : `${mo} mo ago`,
+      rel: isTh ? `${mo} เดือน${th}` : `${mo} mo ago`,
       abs: `${datePart}, ${timePart}`,
     };
   }
   const yr = Math.floor(dayDiff / 365);
   return {
-    rel: isTh ? `${yr} ปี` : `${yr} yr ago`,
+    rel: isTh ? `${yr} ปี${th}` : `${yr} yr ago`,
     abs: `${datePart}, ${timePart}`,
   };
 }

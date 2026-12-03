@@ -4,7 +4,7 @@ import { Eye } from 'lucide-react';
 import { AppSideNav } from './AppSideNav';
 import { useAuth } from './contexts/AuthContext';
 import type { ReactNode } from 'react';
-import { useEffect } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { wsClient } from './lib/api/ws';
 import { setupStaffPush } from './lib/api/push';
 import { useChatRealtimeSnackbars } from './hooks/useChatRealtimeSnackbars';
@@ -19,6 +19,9 @@ import { HoldingSelectModal } from './components/HoldingSelectModal';
 import { ChatDockProvider } from './contexts/ChatDockContext';
 import { ChatDock } from './components/ChatDock';
 import { ApprovalNotices } from './components/ApprovalNotices';
+import { CallProvider } from './voice-call/CallProvider';
+import { CallIncoming, CallStrip } from './voice-call/CallOverlay';
+import { CALL_SETTINGS_PATH, CALL_TEAM_PATH } from './voice-call/voiceCall';
 import { UsersPage } from './pages/UsersPage';
 import { PermissionGrantsPage } from './pages/users/PermissionGrantsPage';
 import { UsersLayout } from './pages/users/UsersLayout';
@@ -197,6 +200,9 @@ import { DevModalBackdropPage } from './pages/dev/DevModalBackdropPage';
 import { DevLoginPage } from './pages/dev/DevLoginPage';
 import { isLocalDev } from './lib/devEnv';
 
+const CallSettingsPage = lazy(() => import('./voice-call/CallSettingsPage'));
+const CallTeamPage = lazy(() => import('./voice-call/CallTeamPage'));
+
 function ProtectedRoute({ children }: { children: ReactNode }) {
   const { isAuthenticated } = useAuth();
   if (!isAuthenticated) return <Navigate to="/login" replace />;
@@ -233,6 +239,8 @@ function AdminLayout({ children }: { children: ReactNode }) {
           )}
           {/* After a user-account switch: who this is now, and the way back. */}
           <UserSwitchBanner />
+          {/* The call being made or talked in: stays while pages change under it. */}
+          <CallStrip />
         </div>
         <div className="flex-1 min-h-0 better-scroll">{children}</div>
       </div>
@@ -323,8 +331,10 @@ function App() {
 
   return (
     <ChatDockProvider>
+    <CallProvider>
     <RealtimeBridge />
     <HoldingSelectModal open={isAuthenticated && needsHoldingSelect} />
+    <CallIncoming />
     <Routes>
       {/* Public routes */}
       <Route path="/" element={<HomePage />} />
@@ -442,6 +452,24 @@ function App() {
             <AdminLayout>
               <SettingsLayout><AppearancePage /></SettingsLayout>
             </AdminLayout>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path={CALL_SETTINGS_PATH}
+        element={
+          <ProtectedRoute>
+            <AdminLayout>
+              <SettingsLayout><Suspense fallback={null}><CallSettingsPage /></Suspense></SettingsLayout>
+            </AdminLayout>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path={CALL_TEAM_PATH}
+        element={
+          <ProtectedRoute>
+            <AdminLayout><Suspense fallback={null}><CallTeamPage /></Suspense></AdminLayout>
           </ProtectedRoute>
         }
       />
@@ -2206,6 +2234,7 @@ function App() {
       {/* Catch-all redirect */}
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
+    </CallProvider>
     </ChatDockProvider>
   );
 }

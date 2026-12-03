@@ -1,0 +1,153 @@
+// What the calling backend answers (UI_SUMMARY/175, migs 1861 / 1862 / 1881).
+// Field names are the JSON's, letter for letter. Every RPC is {ok, data};
+// apiClient unwraps it and throws ApiError otherwise.
+
+export type CallState = 'DIALING' | 'RINGING' | 'CONNECTING' | 'IN_CALL' | 'ENDED';
+export type Side = 'STAFF' | 'COLLEAGUE' | 'CUSTOMER' | 'SYSTEM';
+export type EndReason =
+  | 'HANGUP' | 'DECLINED' | 'NO_ANSWER' | 'UNREACHED' | 'CALLEE_OFFLINE' | 'CANCELLED' | 'DROPPED'
+  | 'CONNECT_FAILED' | 'PUSH_REJECTED' | 'NOT_DISPATCHED' | 'MAX_LENGTH' | 'SYSTEM_ENDED';
+/** Why this person cannot call or be called (null = they can). */
+export type NotReady =
+  | 'NO_COMPANY' | 'FEATURE_OFF' | 'NOT_CONFIGURED' | 'SERVICE_DOWN' | 'LIVEKIT_DOWN' | 'NEED_NAME' | 'NOT_ENABLED';
+
+/** The call itself, in every call RPC. */
+export interface CallJson {
+  call_uid: string;
+  kind: 'CUSTOMER' | 'INTERNAL';
+  state: CallState;
+  /** A socket message whose rev is not above the last one seen is thrown away. */
+  rev: number;
+  end_reason: EndReason | null;
+  ended_by: Side | null;
+  deadline_at: string | null;
+  created_at: string;
+  ringing_at: string | null;
+  answered_at: string | null;
+  connected_at: string | null;
+  ended_at: string | null;
+  /** The caller's calling name when the call was made. */
+  display_name: string;
+  staff_user_id: number;
+  callee_user_id: number | null;
+}
+
+/** The way into the sound room: good for the first connect only (2 minutes). */
+export interface MediaGrant { url: string; token: string; expires_at: string }
+
+export interface Profile {
+  calling_name: string | null;
+  enabled: boolean;
+  enabled_at: string | null;
+  test_passed_at: string | null;
+  test_result: Record<string, unknown> | null;
+  /** Moved company: the name was cleared and must be set again. */
+  company_moved: boolean;
+}
+
+/** fn_voice_call_me */
+export interface Me {
+  user_id: number;
+  company_id: number | null;
+  branch_id: number | null;
+  /** false = calling does not exist for this person: hide everything. */
+  feature_on: boolean;
+  service: { ready: boolean; reason: NotReady | null };
+  profile: Profile;
+  suggested_name: string | null;
+  suggested_name_taken: boolean;
+  can_enable: boolean;
+  can_call: boolean;
+  reason: NotReady | null;
+  channels: { mine: string; presence: string } | null;
+  name_length: { min: number; max: number };
+}
+
+export interface Person {
+  user_id: number;
+  calling_name: string;
+  branch_id: number | null;
+  branch_name: string | null;
+  role_code: string;
+  /** In a call when the list was loaded. */
+  busy: boolean;
+  tested: boolean;
+}
+
+/** fn_voice_call_directory */
+export interface Directory {
+  company_id: number;
+  can_call: boolean;
+  reason: NotReady | null;
+  channels: { mine: string; presence: string };
+  people: Person[];
+}
+
+/** fn_voice_call_start_internal · fn_voice_call_rejoin */
+export type StartResult = CallJson & MediaGrant & { leg_uid: string; same_request?: boolean };
+
+/** fn_voice_call_incoming */
+export type Incoming = CallJson & {
+  action: 'RING' | 'STOP' | 'IN_CALL';
+  leg_uid?: string;
+  caller?: { user_id: number; calling_name: string; branch_name: string | null };
+};
+
+/** fn_voice_call_callee_answer · fn_voice_call_callee_rejoin */
+export type AnswerResult = CallJson & MediaGrant & { leg_uid: string };
+
+/** fn_voice_call_current */
+export interface Current {
+  call: (CallJson & { my_side: 'STAFF' | 'COLLEAGUE'; my_answered_leg_uid: string | null }) | null;
+  service: NotReady | null;
+}
+
+export interface RecentCall {
+  id: number;
+  call_uid: string;
+  direction: 'OUT' | 'IN';
+  other_user_id: number;
+  other_name: string;
+  state: CallState;
+  end_reason: EndReason | null;
+  ended_by: Side | null;
+  created_at: string;
+  connected_at: string | null;
+  ended_at: string | null;
+  talk_seconds: number | null;
+  missed: boolean;
+  is_fault: boolean;
+}
+/** fn_voice_call_my_recent */
+export interface Recent { calls: RecentCall[]; next_before_id: number | null }
+
+/** On the person's own channel. */
+export interface CallSignal { call_uid: string; state: CallState; rev: number }
+/** On the company's presence channel. */
+export type PresenceSignal =
+  | { event: 'snapshot'; online: number[] }
+  | { event: 'presence'; user_id: number; online: boolean };
+
+/** fn_voice_call_test_token */
+export type TestToken = MediaGrant & { room: string };
+
+/** fn_voice_call_quality */
+export interface QualitySummary {
+  protocol: string | null;
+  rtt_avg_ms: number | null;
+  rtt_max_ms: number | null;
+  /** The worst 6 s of what was heard. */
+  loss_pct_max: number | null;
+  loss_pct_total: number | null;
+  /** The worst 6 s of what this side sent. */
+  up_loss_pct_max: number | null;
+  jitter_max_ms: number | null;
+  reconnects: number;
+  packets_received: number | null;
+  talk_ms: number | null;
+  bad_ms_me: number;
+  bad_ms_peer: number;
+  worst_me: 'excellent' | 'good' | 'poor' | 'lost' | null;
+  worst_peer: 'excellent' | 'good' | 'poor' | 'lost' | null;
+  browser: string;
+}

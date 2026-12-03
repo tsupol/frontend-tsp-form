@@ -47,6 +47,7 @@ function routeFor(data) {
     const sid = data.payload && data.payload.source_id;
     return '/admin/company/sms-relay?tab=inbox' + (sid ? '&source=' + sid : '');
   }
+  if (eventType === 'voice_call_missed_staff') return '/admin/call-team';
   return '/admin';
 }
 

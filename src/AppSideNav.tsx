@@ -58,6 +58,7 @@ import {
   Wallet,
   Undo2,
   UserX,
+  Phone,
   Hourglass,
   KeySquare,
   // Fund company — cash position, passbook, daily money summary + reconciliation history
@@ -96,6 +97,8 @@ import { NotificationMenuItem } from './components/NotificationMenu';
 import { SystemSignalSection, SystemSignalDialog, type SignalRow } from './components/SystemSignalSection';
 import { contractMenuActivePath } from './lib/contractMenuPath';
 import { useSettingsNavItems } from './pages/settings/settingsNavItems';
+import { useVoiceCall } from './voice-call/CallProvider';
+import { CALL_TEAM_PATH } from './voice-call/voiceCall';
 
 // The menu highlights the item whose path is the longest prefix of the address.
 // The dashboard's path '/admin' is a prefix of every page, so a page with no menu
@@ -129,6 +132,7 @@ function UserMenu({ collapsed }: { collapsed: boolean }) {
   const { user, logout } = useAuth();
   const { theme, setTheme } = useTheme();
   const settingsItems = useSettingsNavItems();
+  const { available: callingAvailable, me: callMe, inCall } = useVoiceCall();
 
   const handleLogout = async () => {
     setOpen(false);
@@ -188,6 +192,17 @@ function UserMenu({ collapsed }: { collapsed: boolean }) {
             links={userLinks}
             onPick={(row) => { setOpen(false); setSwitchTarget(row); }}
             onManage={() => { setOpen(false); navigate('/admin/settings/linked-accounts'); }}
+          />
+        )}
+        {/* Only while calling is on for this company (UI_SUMMARY/175). */}
+        {callingAvailable && (
+          <MenuItem
+            icon={<Phone size={14} />}
+            label={t('voiceCall.menu.team')}
+            rightIcon={inCall
+              ? <span className="w-2 h-2 rounded-full bg-success" role="img" aria-label={t('voiceCall.status.talking')} />
+              : callMe && !callMe.profile.enabled ? <Badge size="xs">{t('voiceCall.menu.notEnabled')}</Badge> : undefined}
+            onClick={() => { navigate(CALL_TEAM_PATH); setOpen(false); }}
           />
         )}
         <MenuItem

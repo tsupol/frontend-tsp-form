@@ -6,7 +6,7 @@ import i18n from 'i18next';
 import { Badge, PopOver, Tooltip } from 'tsp-form';
 import {
   Bell, MessageSquare, FileText, CreditCard, AlertTriangle, CheckCheck,
-  ClipboardCheck, Info,
+  ClipboardCheck, Info, PhoneMissed,
 } from 'lucide-react';
 import clsx from 'clsx';
 import { apiClient } from '../lib/api';
@@ -14,6 +14,7 @@ import { fmtCurrency } from '../lib/format';
 import { approvalPath } from '../lib/approvalLinks';
 import { usePartnerCaseReturnReasons } from '../pages/partner-cases/usePartnerCases';
 import { useSettlementReturnReasons } from '../pages/partner-settlement/usePartnerSettlement';
+import { CALL_TEAM_PATH } from '../voice-call/voiceCall';
 
 // ── Types ───────────────────────────────────────────────────────────────────
 
@@ -87,6 +88,10 @@ export type NotificationRow = {
     // The contract state that cancelled a close-out (mig 1528): VOIDED,
     // TERMINATED, EXPIRED or CANCELLED.
     contract_state?: string;
+    // A colleague's call nobody picked up (UI_SUMMARY/175): the caller's calling name.
+    call_uid?: string;
+    caller_user_id?: number;
+    caller_name?: string;
   } | null;
   contract_ids: number[] | null;
   created_at: string;
@@ -129,7 +134,8 @@ export function resolveCategory(evt: string, fallback: string): NotifCategory | 
   return fallback;
 }
 
-function iconForCategory(category: string) {
+function iconFor(category: string, eventType: string) {
+  if (eventType === 'voice_call_missed_staff') return <PhoneMissed size={14} />;
   switch (category) {
     case 'contract': return <FileText size={14} />;
     case 'chat':     return <MessageSquare size={14} />;
@@ -176,6 +182,8 @@ export function deeplinkFor(row: NotificationRow): string | null {
   // ABM enrollment OTP — not contract-related; the full SMS lives on the
   // ABM account OTP screen (UI_SUMMARY/137).
   if (evt === 'abm_otp_received') return '/admin/company/abm-otp';
+  // A missed call from a colleague: where it can be returned.
+  if (evt === 'voice_call_missed_staff') return CALL_TEAM_PATH;
   // A silent device became work (UI_SUMMARY 163 §3): the console, on that row.
   if (evt === 'silent_device_task_staff') {
     const eid = row.payload?.episode_id;
@@ -218,7 +226,7 @@ export function deeplinkFor(row: NotificationRow): string | null {
 // Events that are not about a contract, so the "customer · contract code"
 // subtitle never applies to them even though the FE does have a title template.
 // The two device-watch events name the contract in their title already.
-const NON_CONTRACT_EVENTS = new Set(['abm_otp_received', 'sms_received', 'silent_device_task_staff', 'lost_mode_stuck_staff']);
+const NON_CONTRACT_EVENTS = new Set(['abm_otp_received', 'sms_received', 'silent_device_task_staff', 'lost_mode_stuck_staff', 'voice_call_missed_staff']);
 
 // True when the contract-shaped subtitle (customer · contract code) applies.
 // Events with no FE template at all, and events known not to concern a
@@ -278,7 +286,10 @@ export function titleFor(row: NotificationRow, t: ReturnType<typeof useTranslati
 // (customer · contract code) is meaningless for events that aren't about a
 // contract — it renders as two empty [placeholders]. The feed's `body` is
 // server-rendered per event and per language, so it always says something true.
-function subtitleFallbackOf(row: NotificationRow): string | null {
+function subtitleFallbackOf(row: NotificationRow, t: ReturnType<typeof useTranslation>['t']): string | null {
+  // A missed call: who called, under the name colleagues know.
+  const caller = row.event_type === 'voice_call_missed_staff' ? row.payload?.caller_name?.trim() : null;
+  if (caller) return t('notifCenter.missedCallFrom', { name: caller });
   // ABM OTP: the account the code belongs to. Prefer the payload field over
   // the feed body so the pairing holds even if the body wording changes.
   if (row.event_type === 'abm_otp_received') {
@@ -590,7 +601,7 @@ export function NotificationMenuItem({ collapsed, isMobile, unreadCount }: Props
               const cat = resolveCategory(row.event_type, row.category);
               const title = titleFor(row, t);
               const templated = usesContractSubtitle(row, t);
-              const subtitleFallback = subtitleFallbackOf(row);
+              const subtitleFallback = subtitleFallbackOf(row, t);
 
               // Event-specific extras (composed FE-side from payload fields).
               const extras: React.ReactNode[] = [];
@@ -618,7 +629,7 @@ export function NotificationMenuItem({ collapsed, isMobile, unreadCount }: Props
                 >
                   <div className="flex items-start gap-2">
                     <span className={clsx('mt-1.5 w-1.5 h-1.5 rounded-full shrink-0', dotClass)} />
-                    <span className="mt-0.5 text-subtle shrink-0">{iconForCategory(cat)}</span>
+                    <span className="mt-0.5 text-subtle shrink-0">{iconFor(cat, row.event_type)}</span>
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2 min-w-0">
                         <span className={clsx('text-sm leading-snug truncate min-w-0', titleClass)}>

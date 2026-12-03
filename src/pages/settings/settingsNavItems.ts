@@ -2,9 +2,11 @@
 // (SettingsLayout, wide screens only) and the user menu at the bottom of the
 // main side menu, which is the way in on an iPad: below 1024px the settings
 // side menu is hidden, and these pages are not in the main side menu.
-import { User, Building2, Store, Bell, Palette, Smartphone, ImageIcon, MessageSquareReply, PenLine, Users, type LucideIcon } from 'lucide-react';
+import { User, Building2, Store, Bell, Palette, Smartphone, ImageIcon, MessageSquareReply, PenLine, Users, PhoneCall, type LucideIcon } from 'lucide-react';
 import { canUseUserLinks } from '../../lib/userLinks';
 import { useAuth } from '../../contexts/AuthContext';
+import { useVoiceCall } from '../../voice-call/CallProvider';
+import { CALL_SETTINGS_PATH } from '../../voice-call/voiceCall';
 
 export interface SettingsNavItem {
   path: string;
@@ -19,6 +21,7 @@ export function canOpenWallpaperPage(can: (p: string) => boolean, isDealPartner:
 
 export function useSettingsNavItems(): SettingsNavItem[] {
   const { user, can, isDealPartner } = useAuth();
+  const { available: callingAvailable } = useVoiceCall();
   const role = user?.role_code ?? '';
   const canManageOrg = ['HOLDING_ADMIN', 'SYSTEM_DEV'].includes(role);
   // Slip auto-reply config is a COMPANY_ADMIN feature (RPC resolves company from
@@ -41,6 +44,8 @@ export function useSettingsNavItems(): SettingsNavItem[] {
     ] : []),
     { path: '/admin/settings/appearance', labelKey: 'appearance.title', icon: Palette },
     { path: '/admin/settings/notifications', labelKey: 'notifPrefs.title', icon: Bell },
+    // Only while calling is on for this company (UI_SUMMARY/175) — never by permission.
+    ...(callingAvailable ? [{ path: CALL_SETTINGS_PATH, labelKey: 'voiceCall.menu.settings', icon: PhoneCall }] : []),
     ...(canManageAutoReply ? [
       { path: '/admin/settings/slip-autoreply', labelKey: 'slipAutoReply.navLabel', icon: MessageSquareReply },
     ] : []),
