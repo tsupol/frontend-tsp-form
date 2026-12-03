@@ -4,9 +4,9 @@ import { useSearchParams } from 'react-router-dom';
 import { useQuery, keepPreviousData, useQueryClient } from '@tanstack/react-query';
 import {
   PageNav, PageNavPanel, MobileHeader, DataTableFooter,
-  Button, PopOver, Select, Badge, Tooltip,
+  Button, Select, Badge, Tooltip,
 } from 'tsp-form';
-import { ArrowLeft, ArrowRightFromLine, ChevronDown, CheckCircle2, Circle, PictureInPicture2, SlidersHorizontal } from 'lucide-react';
+import { ArrowLeft, ArrowRightFromLine, ChevronDown, CheckCircle2, Circle, PictureInPicture2, X } from 'lucide-react';
 import { apiClient } from '../../lib/api';
 import { wsClient } from '../../lib/api/ws';
 import { useAuth } from '../../contexts/AuthContext';
@@ -19,6 +19,11 @@ import { CHAT_STATUS_VALUES, type ChatInboxRow, type ChatStatus } from './chatTy
 import { sortChatRowsByStatusThenRecency } from './chatStatus';
 import { isSearchable } from '../../lib/searchKeyword';
 import { SearchInput } from '../../components/SearchInput';
+import { FilterBar } from '../../components/FilterBar';
+import {
+  CHAT_FILTER_GROUPS, chatFilterCount, chatFilterQuery, chatFilterValues, matchesChatFilters, readChatFilters,
+  type ChatFilterGroup,
+} from './chatFilters';
 
 type StatusFilter = ChatStatus | 'NONE' | null;
 
@@ -198,10 +203,35 @@ export function ChatPage() {
   const [pageSize, setPageSize] = useState(25);
   const [lightboxKey, setLightboxKey] = useState<string | null>(null);
   const [mobileDetailsOpen, setMobileDetailsOpen] = useState(false);
-  const [filterOpen, setFilterOpen] = useState(false);
-  const activeFilterCount = (statusFilter ? 1 : 0) + (branchId != null ? 1 : 0);
 
-  useEffect(() => { setPageIndex(0); }, [search, unreadOnly, statusFilter, scope, branchId]);
+  // Payment / promise / collector (chatFilters.ts). They live in the address, so a
+  // reload or a shared link keeps them; changing one starts again at page 1.
+  const filters = readChatFilters(searchParams);
+  const filtersKey = CHAT_FILTER_GROUPS.map(g => filters[g]).join(',');
+  const myUserId = user?.user_id;
+  const setFilter = (group: ChatFilterGroup, value: string) => {
+    setPageIndex(0);
+    setSearchParams(prev => {
+      const p = new URLSearchParams(prev);
+      if (value) p.set(group, value); else p.delete(group);
+      return p;
+    }, { replace: true });
+  };
+  const activeFilterCount = chatFilterCount(filters) + (statusFilter ? 1 : 0) + (branchId != null ? 1 : 0);
+  // The branch is a lasting choice of view, so "clear filters" leaves it alone.
+  const canClearFilters = chatFilterCount(filters) > 0 || unreadOnly || statusFilter !== null;
+  const clearFilters = () => {
+    setPageIndex(0);
+    setUnreadOnly(false);
+    setStatusFilter(null);
+    setSearchParams(prev => {
+      const p = new URLSearchParams(prev);
+      CHAT_FILTER_GROUPS.forEach(g => p.delete(g));
+      return p;
+    }, { replace: true });
+  };
+
+  useEffect(() => { setPageIndex(0); }, [search, unreadOnly, statusFilter, scope, branchId, filtersKey]);
   useEffect(() => { setMobileDetailsOpen(false); }, [selectedContractId]);
   // Debounce + floor both live in SearchInput. Only fire once the keyword can
   // actually be searched — a keyword under the floor makes fn_contract_search
@@ -229,15 +259,17 @@ export function ChatPage() {
     } else if (statusFilter) {
       params.push(`chat_status=eq.${statusFilter}`);
     }
+    params.push(...chatFilterQuery(filters, myUserId));
     return `/v_branch_chat_list?${params.join('&')}`;
-  }, [unreadOnly, statusFilter, mineOnly, branchId]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- filtersKey stands for filters
+  }, [unreadOnly, statusFilter, mineOnly, branchId, filtersKey, myUserId]);
 
   // Realtime (the chat-list channels above) keeps this fresh; the 60 s poll is
   // the backup the backend requires — poll is the base that can be trusted,
   // realtime only speeds it up (owner 2026-07-24). It stops while the tab is
   // hidden; the focus/visibility effect above refreshes on return.
   const inbox = useQuery({
-    queryKey: ['chat-inbox', mineOnly, unreadOnly, statusFilter, branchId, pageIndex, pageSize],
+    queryKey: ['chat-inbox', mineOnly, unreadOnly, statusFilter, branchId, filtersKey, pageIndex, pageSize],
     queryFn: () => apiClient.getPaginated<ChatInboxRow>(
       queryUrl,
       { page: pageIndex + 1, pageSize },
@@ -293,18 +325,20 @@ export function ChatPage() {
   // memory. Inbox rows are server-paged and only re-sorted within the page.
   const allSearchRows = useMemo(() => {
     const found = searchQuery.data ?? [];
-    if (!unreadOnly && !statusFilter && !mineOnly && branchId == null) return found;
+    if (!unreadOnly && !statusFilter && !mineOnly && branchId == null && chatFilterCount(filters) === 0) return found;
     // The filter chips still apply on top of a search. A never-chatted stub
     // has no is_mine yet — keep it, so "mine" can still start a first chat.
     return found.filter(r => {
       if (mineOnly && r.is_mine === false) return false;
       if (branchId != null && r.branch_id !== branchId) return false;
       if (unreadOnly && r.unread_count <= 0) return false;
+      if (!matchesChatFilters(r, filters, myUserId)) return false;
       if (statusFilter === 'NONE') return r.chat_status === null;
       if (statusFilter) return r.chat_status === statusFilter;
       return true;
     });
-  }, [searchQuery.data, unreadOnly, statusFilter, mineOnly, branchId]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- filtersKey stands for filters
+  }, [searchQuery.data, unreadOnly, statusFilter, mineOnly, branchId, filtersKey, myUserId]);
 
   // "รอตอบ" per side of the switch: rooms whose status is WAITING_REPLY, from the
   // per-shop counts the view already keeps — mine = the rows flagged mine, whole
@@ -369,6 +403,40 @@ export function ChatPage() {
       showChevron
       clearable
     />
+  );
+
+  const groupSelect = (group: ChatFilterGroup) => (
+    <div data-testid={`chat-filter-${group}`}>
+      <Select
+        size="sm"
+        options={chatFilterValues(group).map(v => ({ value: v, label: t(`chat.filter.${group}.${v}`) }))}
+        value={filters[group] || null}
+        onChange={(v) => setFilter(group, (v as string) ?? '')}
+        placeholder={t(`chat.filter.${group}.all`)}
+        showChevron
+        clearable
+      />
+    </div>
+  );
+  const unreadButton = (
+    <Button
+      size="sm"
+      className="w-full"
+      variant={unreadOnly ? 'solid' : 'outline'}
+      color={unreadOnly ? 'success' : undefined}
+      startIcon={unreadOnly
+        ? <CheckCircle2 size={14} />
+        : <Circle size={14} className="text-subtle" />}
+      onClick={() => setUnreadOnly(v => !v)}
+      aria-pressed={unreadOnly}
+    >
+      {t('chat.unread')}
+    </Button>
+  );
+  const clearButton = (
+    <Button size="sm" variant="outline" startIcon={<X size={14} />} onClick={clearFilters}>
+      {t('chat.filter.clear')}
+    </Button>
   );
 
   return (
@@ -446,9 +514,6 @@ export function ChatPage() {
             </div>
           )}
 
-          {/* Filter bar — spans both panels on desktop, mirrors the
-              products/models layout. The Select sits inline on >= sm; below
-              that it collapses into a SlidersHorizontal PopOver. */}
           {isFundCompany && (isRoot || !isMobile) && (
             <div className="flex-none flex border-b border-line" role="tablist">
               {(['mine', 'all'] as const).map(s => {
@@ -477,14 +542,18 @@ export function ChatPage() {
           )}
 
           {(isRoot || !isMobile) && (
-            <div className="flex-none p-2 border-b border-line flex items-center gap-2">
-              <div className="flex-1 min-w-0 max-w-xs">
-                {/* SearchInput always renders a start icon, which matters here:
-                    Input renders a bare <input> with no icons and a wrapped one
-                    with any, so a field whose only icon is the conditional
-                    min-chars hint swaps DOM nodes on the 1st and 3rd keystroke.
-                    On iOS that drops focus and folds the keyboard away mid-word.
-                    The permanent magnifier keeps one input node mounted. */}
+            // Spans both panels on desktop. What does not fit moves into the bar's popover.
+            <FilterBar
+              className="flex-none p-2 border-b border-line"
+              leadingMinWidth={150}
+              leadingMaxWidth={320}
+              leading={
+                // SearchInput always renders a start icon, which matters here:
+                // Input renders a bare <input> with no icons and a wrapped one
+                // with any, so a field whose only icon is the conditional
+                // min-chars hint swaps DOM nodes on the 1st and 3rd keystroke.
+                // On iOS that drops focus and folds the keyboard away mid-word.
+                // The permanent magnifier keeps one input node mounted.
                 <SearchInput
                   size="sm"
                   className="w-full"
@@ -493,75 +562,32 @@ export function ChatPage() {
                   onChange={setSearchInput}
                   onDebouncedChange={setSearch}
                 />
-              </div>
-              <Button
-                size="sm"
-                variant={unreadOnly ? 'solid' : 'outline'}
-                color={unreadOnly ? 'success' : undefined}
-                startIcon={unreadOnly
-                  ? <CheckCircle2 size={14} />
-                  : <Circle size={14} className="text-subtle" />}
-                onClick={() => setUnreadOnly(v => !v)}
-                aria-pressed={unreadOnly}
-              >
-                {t('chat.unread')}
-              </Button>
-              {canFilterBranch && (
-                <div className="hidden sm:block w-48 shrink-0" data-testid="chat-branch-filter">
-                  {branchSelect}
-                </div>
-              )}
-              <div className="hidden sm:block w-48 shrink-0">
-                <Select
-                  size="sm"
-                  options={statusFilterOptions}
-                  value={statusFilter}
-                  onChange={(v) => setStatusFilter((v as StatusFilter) || null)}
-                  placeholder={t('chat.statusFilter.all')}
-                  clearable
-                />
-              </div>
-              <div className="sm:hidden shrink-0">
-                <PopOver
-                  isOpen={filterOpen}
-                  onClose={() => setFilterOpen(false)}
-                  placement="bottom"
-                  align="end"
-                  maxWidth="280px"
-                  trigger={
-                    <div className="relative inline-flex">
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        startIcon={<SlidersHorizontal size={16} />}
-                        onClick={() => setFilterOpen(o => !o)}
-                        aria-label={t('common.filters')}
-                      />
-                      {activeFilterCount > 0 && (
-                        <span className="absolute -top-1 -right-1 bg-primary text-white text-[10px] rounded-full w-3.5 h-3.5 flex items-center justify-center leading-none pointer-events-none">
-                          {activeFilterCount}
-                        </span>
-                      )}
-                    </div>
-                  }
-                >
-                  <div className="flex flex-col gap-3 p-3">
-                    <div className="text-xs font-medium text-subtle uppercase tracking-wide">
-                      {t('common.filters')}
-                    </div>
-                    {canFilterBranch && branchSelect}
+              }
+              items={[
+                { key: 'unread', width: 104, node: unreadButton, priority: 60 },
+                { key: 'pay', width: 136, node: groupSelect('pay'), priority: 50 },
+                { key: 'promise', width: 136, node: groupSelect('promise'), priority: 40 },
+                { key: 'collector', width: 136, node: groupSelect('collector'), priority: 30 },
+                ...(canFilterBranch
+                  ? [{ key: 'branch', width: 140, node: <div data-testid="chat-branch-filter">{branchSelect}</div>, priority: 20 }]
+                  : []),
+                {
+                  key: 'status', width: 136, priority: 10,
+                  node: (
                     <Select
                       size="sm"
                       options={statusFilterOptions}
                       value={statusFilter}
                       onChange={(v) => setStatusFilter((v as StatusFilter) || null)}
                       placeholder={t('chat.statusFilter.all')}
+                      showChevron
                       clearable
                     />
-                  </div>
-                </PopOver>
-              </div>
-            </div>
+                  ),
+                },
+              ]}
+              activeCount={activeFilterCount}
+            />
           )}
 
           <div className={isMobile ? 'pagenav-panels' : 'flex flex-1 min-h-0'}>
@@ -570,13 +596,21 @@ export function ChatPage() {
               id="list"
               className={isMobile ? '' : 'w-1/3 xl:w-1/4 border-r border-line flex flex-col'}
             >
+              {canClearFilters && rows.length > 0 && (
+                <div className="flex-none px-3 py-1.5 border-b border-line flex items-center justify-between gap-2" data-testid="chat-filter-count">
+                  <span className="text-xs text-subtle">{t('chat.filter.found', { count: totalCount, n: totalCount.toLocaleString('en-US') })}</span>
+                  {clearButton}
+                </div>
+              )}
               <div className={`flex-1 min-h-0 overflow-auto better-scroll ${isFetching ? 'opacity-60 transition-opacity' : 'transition-opacity'}`}>
                 {rows.length === 0 ? (
-                  <div className="p-8 text-center text-subtle text-sm">
+                  <div className="p-8 flex flex-col items-center gap-3 text-center text-subtle text-sm">
                     {/* No answer yet (first load, or held back for the branch list) is not
                         "no chats" — an empty-looking list is what hid the stale filter. */}
                     {!isSearchMode && inbox.isPending ? t('common.loading')
+                      : canClearFilters ? t('chat.filter.empty')
                       : isSearchMode ? t('chat.searchEmpty') : t('chat.empty')}
+                    {canClearFilters && !isFetching && clearButton}
                   </div>
                 ) : (
                   <div className="flex flex-col">

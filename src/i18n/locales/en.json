@@ -3264,6 +3264,32 @@
     "BUYBACK": "Buyback"
   },
   "chat": {
+    "filter": {
+      "clear": "Clear filters",
+      "found_one": "{{n}} chat",
+      "found_other": "{{n}} chats",
+      "empty": "No chats match these filters",
+      "pay": {
+        "all": "Payment",
+        "overdue": "Overdue",
+        "past_grace": "Past grace",
+        "due_today": "Due today",
+        "current": "Current"
+      },
+      "promise": {
+        "all": "Promise",
+        "any": "Has promise",
+        "today": "Promised today",
+        "upcoming": "Upcoming",
+        "past": "Past promise",
+        "none": "No promise"
+      },
+      "collector": {
+        "all": "Collector",
+        "me": "Mine",
+        "none": "Unassigned"
+      }
+    },
     "scopeMine": "My customers",
     "scopeAll": "Whole fund",
     "waitingReplyTip": "Chats waiting for a reply",
