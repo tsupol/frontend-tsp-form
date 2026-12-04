@@ -213,6 +213,10 @@ export interface ReadinessResult {
   ready: boolean;
   errors: ReadinessError[];
   warnings?: ReadinessWarning[];
+  /** The discount gate on every answer, APPROVED and NOT_NEEDED included
+   *  (mig 1891); null when the caller may not see the contract. No buttons:
+   *  those stay on the errors[] line (fix_rpc). */
+  discount_gate?: unknown;
 }
 
 // Map readiness error codes to which modal can fix them

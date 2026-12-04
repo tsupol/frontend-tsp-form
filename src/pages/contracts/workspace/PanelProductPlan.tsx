@@ -741,18 +741,23 @@ export function PanelProductPlan(_props: Props) {
   });
   const gateItem = gateReadiness?.errors.find((e) => DISCOUNT_GATE_CODES.has(e.code)) as
     | { code: string; detail?: unknown; fix_rpc?: string | null } | undefined;
-  // The save's own answer. Two uses: it shows while the readiness check is
-  // being re-read, so the box is there straight after the save; and it is the
-  // only place an approved discount still inside its approval is reported —
-  // the readiness check lists blockers only, so APPROVED never appears there.
+  // Every readiness answer also carries the gate itself (mig 1891,
+  // data.discount_gate), APPROVED included, so an approved discount shows its
+  // green box the moment the contract opens. A blocking gate is still read
+  // from its errors[] line, which carries the step this user may take
+  // (fix_rpc); discount_gate has no buttons. The save's own answer shows only
+  // while the readiness check is being re-read after a save.
   const [savedGate, setSavedGate] = useState<DiscountGate | null>(null);
   const readinessGate = gateItem ? asDiscountGate(gateItem.detail) : null;
+  const dataGate = asDiscountGate(gateReadiness?.discount_gate);
   const shownGate: { gate: DiscountGate; fixRpc: string | null } | null =
     readinessGate
       ? { gate: readinessGate, fixRpc: gateItem?.fix_rpc ?? null }
-      : savedGate && (savedGate.status === 'APPROVED' || (gateFetching && savedGate.blocks))
+      : gateFetching && savedGate && (savedGate.status === 'APPROVED' || savedGate.blocks)
         ? { gate: savedGate, fixRpc: null }
-        : null;
+        : dataGate?.status === 'APPROVED'
+          ? { gate: dataGate, fixRpc: null }
+          : null;
   // While a request waits, the backend refuses any price change
   // (SALE.VALIDATION.FINANCIAL_LOCKED): the price inputs close with it.
   const priceLocked = !!contract?.is_financial_locked;
