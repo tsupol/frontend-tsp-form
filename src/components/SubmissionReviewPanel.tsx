@@ -632,12 +632,22 @@ export function useSubmissionReview({
             <DetailRow label={t('paymentSubmissions.amount')}>
               <span className="text-right inline-flex items-center gap-2 flex-wrap justify-end">
                 {row.ocr_amount_match === true && <OcrMatchMark row={row} />}
+                {row.ocr_amount_match === false && (
+                  <OcrMismatchMark row={row} testId="slip-ocr-amount-mismatch">
+                    {row.ocr_amount != null ? <span className="tabular-nums">{fmtCurrency(row.ocr_amount)}</span> : '—'}
+                  </OcrMismatchMark>
+                )}
                 <span className="tabular-nums">{fmtCurrency(row.amount)}</span>
               </span>
             </DetailRow>
             <DetailRow label={t('paymentSubmissions.transferAt')}>
               <span className="text-right inline-flex items-center gap-2 flex-wrap justify-end">
                 {row.ocr_date_match === true && <OcrMatchMark row={row} />}
+                {row.ocr_date_match === false && (
+                  <OcrMismatchMark row={row} testId="slip-ocr-date-mismatch">
+                    {row.ocr_transfer_at ? <DateTime value={row.ocr_transfer_at} /> : '—'}
+                  </OcrMismatchMark>
+                )}
                 {row.transfer_at ? <DateTime value={row.transfer_at} /> : <span>—</span>}
               </span>
             </DetailRow>
@@ -902,43 +912,28 @@ function OcrAdvisory({ row }: { row: SubmissionRow }) {
     );
   }
 
-  // s === 'DONE'
-  const amountMismatch = row.ocr_amount_match === false;
-  const dateMismatch = row.ocr_date_match === false;
-  const reviewNeeded = row.ocr_review_needed === true;
-  const allClear = !amountMismatch && !dateMismatch && !reviewNeeded;
-
-  // Nothing wrong = nothing here: what matched is marked on its own row.
-  if (allClear) return null;
-
+  // s === 'DONE'. Whether the amount / date agree with the picture is marked
+  // on the amount and transfer-date rows (OcrMatchMark / OcrMismatchMark), not
+  // here: up here, beside the duplicate notice, a mismatch read as the result
+  // of comparing with the other slip.
+  if (row.ocr_review_needed !== true) return null;
   return (
-    <div className="space-y-1.5">
-      {amountMismatch && (
-        <div className="alert alert-warning">
-          <AlertTriangle size={14} />
-          <div className="alert-description text-xs">
-            {t('paymentSubmissions.ocrAmountMismatch', {
-              amount: row.ocr_amount != null ? fmtCurrency(row.ocr_amount) : '—',
-            })}
-          </div>
-        </div>
-      )}
-      {dateMismatch && (
-        <div className="alert alert-warning">
-          <AlertTriangle size={14} />
-          <div className="alert-description text-xs inline-flex flex-wrap items-center gap-1">
-            <span>{t('paymentSubmissions.ocrDateMismatch')}</span>
-            {row.ocr_transfer_at && <DateTime value={row.ocr_transfer_at} />}
-          </div>
-        </div>
-      )}
-      {reviewNeeded && (
-        <div className="flex items-center gap-1.5 text-xs text-subtle">
-          <AlertTriangle size={13} />
-          <span>{t('paymentSubmissions.ocrReviewNeeded')}</span>
-        </div>
-      )}
+    <div className="flex items-center gap-1.5 text-xs text-subtle">
+      <AlertTriangle size={13} />
+      <span>{t('paymentSubmissions.ocrReviewNeeded')}</span>
     </div>
+  );
+}
+
+/** "⚠ ไม่ตรงกับสลิป · บนสลิป 1,780" beside one value the picture disagrees
+ *  with — this slip's own picture, never the duplicate's. */
+function OcrMismatchMark({ row, testId, children }: { row: SubmissionRow; testId: string; children: React.ReactNode }) {
+  const { t } = useTranslation();
+  if (row.ocr_status !== 'DONE') return null;
+  return (
+    <IconText className="text-xs text-warning-fg" startIcon={<AlertTriangle />} data-testid={testId}>
+      {t('paymentSubmissions.ocrMismatch')} · {t('paymentSubmissions.ocrOnSlip')} {children}
+    </IconText>
   );
 }
 
@@ -970,40 +965,35 @@ function DuplicateAdvisory({ row, onCompare }: { row: SubmissionRow; onCompare?:
 
   const cross = row.dup_cross_customer === true;
   const via = row.dup_match_via;
-  if (isQuietDuplicate(row)) {
-    return (
-      <div className="text-xs text-subtle inline-flex items-center gap-1.5 flex-wrap">
-        <Copy size={12} className="shrink-0" />
-        <span>{t('paymentSubmissions.dupSeenBefore', { count: row.dup_count ?? 1 })}</span>
-        {row.dup_first_code_display && <span className="tabular-nums">· {row.dup_first_code_display}</span>}
-        <Badge size="xs" color={submissionStatusColor('REJECTED')}>{t('paymentSubmissions.status_REJECTED')}</Badge>
-        {compareButton}
-      </div>
-    );
-  }
+  // One shape for every case; only the colour says how serious: grey when the
+  // earlier slip was rejected (the customer sent it again), orange when it is
+  // pending or approved, red when it belongs to another customer.
+  const tone = cross ? 'alert-danger' : isQuietDuplicate(row) ? '' : 'alert-warning';
   return (
-    <div className={`alert items-center py-2 ${cross ? 'alert-danger' : 'alert-warning'}`}>
+    <div className={`alert items-center py-2 ${tone}`} data-testid="slip-dup-notice">
       <Copy size={16} />
+      {/* What happened in the title (full text colour); the earlier slip on the
+          line under it, its code in full colour beside a quiet label. */}
       <div className="min-w-0">
-        <div className="alert-description text-xs flex flex-wrap items-center gap-x-3 gap-y-1">
-          <div>
-            {cross
-              ? t('paymentSubmissions.dupCrossCustomer')
-              : t('paymentSubmissions.dupSeenBefore', { count: row.dup_count ?? 1 })}
-            {via && <> · {t(`paymentSubmissions.dupVia_${via}`, { defaultValue: via })}</>}
-          </div>
-          {row.dup_first_code_display && (
+        <div className="alert-title text-sm">
+          {cross
+            ? t('paymentSubmissions.dupCrossCustomer')
+            : t('paymentSubmissions.dupSeenBefore', { count: row.dup_count ?? 1 })}
+          {via && <span className="font-normal"> · {t(`paymentSubmissions.dupVia_${via}`, { defaultValue: via })}</span>}
+        </div>
+        {row.dup_first_code_display && (
+          <div className="alert-description text-xs">
             <div className="inline-flex items-center gap-1.5 flex-wrap">
-              <span className="text-subtle">{t('paymentSubmissions.dupFirstSeen')}</span>
-              <span className="font-medium tabular-nums">{row.dup_first_code_display}</span>
+              <span>{t('paymentSubmissions.dupFirstSeen')}</span>
+              <span className="text-fg font-medium tabular-nums">{row.dup_first_code_display}</span>
               {row.dup_first_status && (
                 <Badge size="xs" color={submissionStatusColor(row.dup_first_status)}>
                   {t(`paymentSubmissions.status_${row.dup_first_status}`)}
                 </Badge>
               )}
             </div>
-          )}
-        </div>
+          </div>
+        )}
       </div>
       {compareButton && <div className="ml-auto shrink-0">{compareButton}</div>}
     </div>

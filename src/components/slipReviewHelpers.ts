@@ -7,8 +7,10 @@ export function slipReviewerName(row: SubmissionRow, t: (key: string) => string)
   return row.reviewer_name ?? '—';
 }
 
-/** Another slip with the same image was already rejected: nothing is wrong with
- *  this one, so the signal stays quiet. A different customer is never quiet. */
+/** Another slip with the same image was already rejected or cancelled: the
+ *  customer simply sent it again (work order 1890 §3), so the signal stays
+ *  quiet. A different customer is never quiet. */
 export function isQuietDuplicate(row: SubmissionRow): boolean {
-  return row.is_duplicate_slip && row.dup_cross_customer !== true && row.dup_first_status === 'REJECTED';
+  return row.is_duplicate_slip && row.dup_cross_customer !== true
+    && (row.dup_first_status === 'REJECTED' || row.dup_first_status === 'CANCELLED');
 }
