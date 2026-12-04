@@ -112,6 +112,11 @@ export function PayoffTiersLine({ formula }: { formula: PayoffFormula }) {
   );
 }
 
+/** A discount as the company's books show it: money not collected, written as a
+ *  deduction in the ordinary text colour. Green would read as a gain, which it is
+ *  only for the customer. */
+export const discountText = (n: number) => `−${fmtCurrency(n)}`;
+
 function StepLabel({ kind, step }: { kind: 'current' | 'stepBack'; step: PayoffFormulaStep }) {
   return (
     <span className="flex flex-col">
@@ -119,8 +124,8 @@ function StepLabel({ kind, step }: { kind: 'current' | 'stepBack'; step: PayoffF
         <FormulaText k={kind === 'current' ? 'current' : 'stepBack'} values={{ n: step.installment, pct: pctText(step.pct) }} />
       </span>
       <span className="text-xs text-subtle tabular-nums">
-        <FormulaText k="figures" values={{ discount: fmtCurrency(step.amount), net: fmtCurrency(step.net) }} components={{
-          d: <strong className="font-semibold text-success-fg tabular-nums" />,
+        <FormulaText k="figures" values={{ discount: discountText(step.amount), net: fmtCurrency(step.net) }} components={{
+          d: <strong className="font-semibold text-fg tabular-nums" />,
           b: <strong className="font-semibold text-fg tabular-nums" />,
         }} />
       </span>
@@ -208,12 +213,9 @@ interface CalcPreview {
   open_bill?: { bill_id: number; bill_code: string; total_amount: number } | null;
 }
 
-/** One figure. `net` = the payoff, the number to tell the customer: largest.
- *  `discount` = what the customer is let off: success colour. */
-function Row({ label, value, kind }: { label: React.ReactNode; value: React.ReactNode; kind?: 'net' | 'discount' }) {
-  const valueClass = kind === 'net' ? 'text-lg font-bold text-fg'
-    : kind === 'discount' ? 'font-semibold text-success-fg'
-    : 'font-medium text-fg';
+/** One figure. `net` = the payoff, the number to tell the customer: largest. */
+function Row({ label, value, kind }: { label: React.ReactNode; value: React.ReactNode; kind?: 'net' }) {
+  const valueClass = kind === 'net' ? 'text-lg font-bold text-fg' : 'font-medium text-fg';
   return (
     <div className="flex items-baseline justify-between gap-3 px-3 py-2">
       <span className="text-subtle">{label}</span>
@@ -228,7 +230,7 @@ function StepCard({ heading, step, now, testId }: { heading: React.ReactNode; st
   return (
     <div className={`rounded-md border text-sm ${now ? 'bg-primary-soft border-primary-border' : 'border-line'}`} data-testid={testId}>
       <div className={`px-3 pt-2 text-xs ${now ? 'text-primary-fg' : 'text-subtle'}`}>{heading}</div>
-      <Row label={t('payoffFormula.discount')} value={fmtCurrency(step.amount)} kind="discount" />
+      <Row label={t('payoffFormula.discount')} value={discountText(step.amount)} />
       <Row label={t('payoffFormula.net')} value={fmtCurrency(step.net)} kind="net" />
     </div>
   );
@@ -314,7 +316,7 @@ export function PayoffCalcModal({ open, contractId, contractCode, onClose, onSta
               ) : (
                 <div className="rounded-md border border-line text-sm">
                   <Row label={t('payoffFormula.gross')} value={fmtCurrency(summary.gross)} />
-                  {(summary.discount ?? 0) > 0 && <Row label={t('payoffFormula.discount')} value={fmtCurrency(summary.discount ?? 0)} kind="discount" />}
+                  {(summary.discount ?? 0) > 0 && <Row label={t('payoffFormula.discount')} value={discountText(summary.discount ?? 0)} />}
                   <Row label={t('payoffFormula.net')} value={fmtCurrency(summary.net ?? summary.gross)} kind="net" />
                 </div>
               )}

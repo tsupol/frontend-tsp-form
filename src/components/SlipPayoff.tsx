@@ -18,7 +18,7 @@ import { BranchPinInput } from './BranchPinInput';
 import { BranchPaymentAccountField } from './BranchPaymentAccountField';
 import { ModalErrorBand } from './ModalErrorBand';
 import type { SubmissionRow } from './SubmissionReviewPanel';
-import { FormulaText, pctText, type PayoffFormula } from '../pages/contracts/PayoffFormula';
+import { FormulaText, discountText, pctText, type PayoffFormula } from '../pages/contracts/PayoffFormula';
 
 export type PayoffPhase =
   | 'WAITING_DISCOUNT_APPROVAL' | 'READY_TO_FINISH' | 'DISCOUNT_REJECTED' | 'DONE' | 'BILL_GONE';
@@ -235,7 +235,7 @@ export function SlipPayoffStatusBox({ row, preview, onNavigate }: {
           <div className="flex items-start justify-between gap-4">
             <span className="text-subtle shrink-0">{t('contract.payoffDiscount_amount')}</span>
             <span className="tabular-nums">
-              {fmtCurrency(row.payoff_discount_amount)}
+              {discountText(row.payoff_discount_amount)}
               {row.payoff_discount_status && (
                 <span className="text-xs text-subtle"> · {t(`paymentSubmissions.payoffDiscountStatus_${row.payoff_discount_status}`, { defaultValue: row.payoff_discount_status })}</span>
               )}

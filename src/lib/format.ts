@@ -301,12 +301,16 @@ export function bangkokDaysAgo(value: string | null | undefined, now: Date = new
   return Math.round((Date.parse(day(now)) - Date.parse(day(d))) / 86_400_000);
 }
 
-/** HH:MM in Bangkok time. */
-export function bangkokTime(value: string | null | undefined): string {
-  if (!value) return '';
+/** HH:MM in Bangkok time; HH:MM:SS with `seconds` (a "last checked" stamp that
+ *  must change on every press). */
+export function bangkokTime(value: string | number | null | undefined, seconds = false): string {
+  if (value == null || value === '') return '';
   const d = new Date(value);
   if (Number.isNaN(d.getTime())) return '';
-  return d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Bangkok', hour12: false });
+  return d.toLocaleTimeString('en-GB', {
+    hour: '2-digit', minute: '2-digit', ...(seconds ? { second: '2-digit' } : {}),
+    timeZone: 'Asia/Bangkok', hour12: false,
+  });
 }
 
 /** Format Thai phone: 0xx-xxx-xxxx (mobile) or 0x-xxx-xxxx (landline) */

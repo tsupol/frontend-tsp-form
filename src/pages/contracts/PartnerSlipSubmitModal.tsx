@@ -20,6 +20,8 @@ import { SingleImageUploader } from '../../components/SingleImageUploader';
 import { ModalErrorBand } from '../../components/ModalErrorBand';
 import { DateTime } from '../../components/DateTime';
 import { ActionDoneView } from './ActionDoneView';
+import { CheckedAt } from '../../components/CheckedAt';
+import { useVisibleRefresh } from '../../hooks/useVisibleRefresh';
 
 /* ─────────────────────────────────────────────────────────────────────────────
    PARTNER_SLIP_SUBMIT — a deal-partner shop sends a customer's transfer slip to
@@ -97,19 +99,27 @@ export function PartnerSlipList({ contractId, enabled, onResend }: {
   const { t } = useTranslation();
   const list = usePartnerSlipList(contractId, enabled);
   const items = list.data ?? [];
+  // The fund's review comes back here: a press always shows (spin + time moves).
+  const { refreshing, refresh } = useVisibleRefresh(list.refetch);
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex items-center justify-between gap-2">
-        <div className="text-sm font-medium">{t('partnerSlip.listTitle')}</div>
+      <div className="flex items-start justify-between gap-2">
+        <div className="flex flex-col gap-0.5 min-w-0">
+          <div className="text-sm font-medium">{t('partnerSlip.listTitle')}</div>
+          <CheckedAt at={list.dataUpdatedAt} checking={refreshing} testId="partner-slip-checked-at" />
+        </div>
         <Button
-          size="xs"
-          variant="ghost"
-          startIcon={<RefreshCw className={list.isFetching ? 'animate-spin' : undefined} />}
-          onClick={() => list.refetch()}
-          disabled={list.isFetching}
-          aria-label={t('common.refresh')}
-        />
+          size="sm"
+          variant="outline"
+          className="shrink-0"
+          startIcon={<RefreshCw className={refreshing ? 'animate-spin' : undefined} />}
+          onClick={refresh}
+          disabled={refreshing || list.isLoading}
+          data-testid="partner-slip-refresh"
+        >
+          {t('common.refresh')}
+        </Button>
       </div>
       {list.isError ? (
         <div className="text-sm text-danger-fg">{translateApiError(list.error, t)}</div>

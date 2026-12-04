@@ -3,14 +3,17 @@ import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Badge, Button, Modal, MaskedInput, Select, TextArea, useSnackbarContext } from 'tsp-form';
-import { AlertTriangle, CheckCircle, XCircle, PiggyBank, CreditCard, ShieldCheck, ArrowRight, ChevronsRight, ExternalLink, Loader2, Plus, Trash2, Receipt } from 'lucide-react';
+import { RefreshCw, AlertTriangle, CheckCircle, XCircle, PiggyBank, CreditCard, ShieldCheck, ArrowRight, ChevronsRight, ExternalLink, Loader2, Plus, Trash2, Receipt } from 'lucide-react';
 import { apiClient, ApiError } from '../../lib/api';
 import { useBillSettle } from '../../hooks/useBillSettle';
 import { BranchPinInput } from '../../components/BranchPinInput';
 import { useBillActions, billCancelPinRequired } from '../../hooks/useBillActions';
 import { BranchPaymentAccountField } from '../../components/BranchPaymentAccountField';
 import { fmtCurrency } from '../../lib/format';
+import { CheckedAt } from '../../components/CheckedAt';
+import { useVisibleRefresh } from '../../hooks/useVisibleRefresh';
 import { DateTime } from '../../components/DateTime';
+import { EntityCodeLink } from '../../components/EntityCodeLink';
 import { useWalletAvailable, useWalletActions } from './wallet/useWallet';
 import { WalletActionForm } from './wallet/WalletActionModal';
 import type { WalletType, WalletAction } from './wallet/types';
@@ -23,7 +26,7 @@ import { LateFeeCollectModal } from './LateFeeCollectModal';
 import { useContractInvalidate } from './useContractInvalidate';
 import { blockingReasonText, translateApiError } from '../../lib/apiErrors';
 import { ModalErrorBand } from '../../components/ModalErrorBand';
-import { formulaOf, PayoffTierChoice, type PayoffDiscountInfo, type PayoffFormula } from './PayoffFormula';
+import { formulaOf, discountText, PayoffTierChoice, type PayoffDiscountInfo, type PayoffFormula } from './PayoffFormula';
 import { TerminateBlacklistQuestion, type TerminateOptions, type BlacklistDecision } from './TerminateBlacklistQuestion';
 import { useBlacklistInvalidation } from '../customers/BlacklistModals';
 import { useAllowedPaymentMethods, useBranchIsPartner } from '../../hooks/useAllowedPaymentMethods';
@@ -399,7 +402,7 @@ export function CompleteContractModal({ open, contract, action, onClose, onSucce
       && blNote.trim().length >= (terminateOptions?.blacklist_note_min_length ?? 0));
 
   // ── Early-payoff: preview + bank accounts (only when entering payoff view) ──
-  const { data: preview, isFetching: previewLoading, error: previewError } = useQuery({
+  const { data: preview, isFetching: previewLoading, error: previewError, refetch: refetchPreview, dataUpdatedAt: previewCheckedAt } = useQuery({
     queryKey: ['payoff-preview', contract.id],
     queryFn: () => apiClient.rpc<PayoffPreview>('fn_bill_early_payoff_preview', {
       p_contract_id: contract.id,
@@ -407,6 +410,8 @@ export function CompleteContractModal({ open, contract, action, onClose, onSucce
     enabled: open && isEarlyPayoff,
     staleTime: 30 * 1000,
   });
+  // "รีเฟรช" on the waiting view: always seen, even when the answer is instant.
+  const { refreshing: checkingDiscount, refresh: refreshDiscount } = useVisibleRefresh(refetchPreview);
 
   // A payoff bill left open from an earlier attempt is picked up rather than
   // started again — asking for a second one is refused. When its discount is
@@ -853,12 +858,11 @@ export function CompleteContractModal({ open, contract, action, onClose, onSucce
               preview={preview}
               payments={payments}
               onPaymentsChange={setPayments}
-              isRefreshing={previewLoading}
+              isRefreshing={checkingDiscount}
+              checkedAt={previewCheckedAt}
               isPending={payMutation.isPending || withdrawMutation.isPending || removeDiscountMutation.isPending || resubmitMutation.isPending}
               step={step}
-              onRefresh={() => {
-                void queryClient.invalidateQueries({ queryKey: ['payoff-preview', contract.id] });
-              }}
+              onRefresh={refreshDiscount}
               onWithdraw={() => { setError(''); withdrawMutation.mutate(); }}
               onResubmit={() => { setError(''); resubmitMutation.mutate(); }}
               onDropDiscount={() => { setError(''); removeDiscountMutation.mutate(); }}
@@ -1996,6 +2000,7 @@ function AwaitingDiscountView({
   payments,
   onPaymentsChange,
   isRefreshing,
+  checkedAt,
   isPending,
   step,
   onRefresh,
@@ -2012,6 +2017,8 @@ function AwaitingDiscountView({
   payments: EarlyPayoffPayment[];
   onPaymentsChange: (payments: EarlyPayoffPayment[]) => void;
   isRefreshing: boolean;
+  /** When the status was last read (ms); shown so a refresh that finds no change still shows it ran. */
+  checkedAt: number;
   isPending: boolean;
   step: string;
   onRefresh: () => void;
@@ -2025,6 +2032,7 @@ function AwaitingDiscountView({
 
   const status = openBill?.discount_approval_status ?? 'PENDING';
   const billCode = openBill?.bill_code ?? payoffBill?.bill_code ?? '';
+  const billId = openBill?.bill_id ?? payoffBill?.bill_id ?? null;
   const discountAmount = openBill?.discount_amount ?? 0;
   const netAmount = openBill?.total_amount ?? payoffBill?.bill_total ?? 0;
   const totalPayment = payments.reduce((sum, p) => sum + (p.amount || 0), 0);
@@ -2050,6 +2058,7 @@ function AwaitingDiscountView({
         <div className="text-xs text-subtle mt-1">
           {t(`contract.payoffDiscount_statusHint_${status}`)}
         </div>
+        <CheckedAt at={checkedAt} checking={isRefreshing} className="mt-1" testId="payoff-discount-checked-at" />
         {status === 'REJECTED' && openBill?.discount_decision_reason && (
           <div className="text-xs text-subtle mt-1">
             {t('contract.payoffDiscount_decisionReason')}: {openBill.discount_decision_reason}
@@ -2058,9 +2067,14 @@ function AwaitingDiscountView({
       </div>
 
       <div className="mb-4 rounded-md border border-line divide-y divide-line text-sm">
-        <Line label={t('contract.complete_done_bill')} value={billCode} />
-        <Line label={t('contract.payoffDiscount_amount')} value={fmtCurrency(discountAmount)} />
-        <Line label={t('contract.payoffDiscount_net')} value={fmtCurrency(netAmount)} emphasis />
+        <Line
+          label={t('contract.complete_done_bill')}
+          value={billId != null
+            ? <EntityCodeLink to={`/admin/accounting/bills/${billId}`} code={billCode} />
+            : billCode}
+        />
+        <Line label={t('contract.payoffDiscount_amount')} value={discountText(discountAmount)} />
+        <Line label={t('contract.payoffDiscount_net')} value={fmtCurrency(netAmount)} kind="net" />
       </div>
 
       {/* Once the discount is agreed the money is taken here, on the bill that
@@ -2091,7 +2105,7 @@ function AwaitingDiscountView({
           variant="outline"
           onClick={onRefresh}
           disabled={isPending || isRefreshing}
-          startIcon={<Loader2 size={14} className={isRefreshing ? 'animate-spin' : ''} />}
+          startIcon={<RefreshCw size={16} className={isRefreshing ? 'animate-spin' : ''} />}
         >
           {t('common.refresh')}
         </Button>
@@ -2100,7 +2114,7 @@ function AwaitingDiscountView({
             {t('common.close')}
           </Button>
           {status === 'PENDING' && (
-            <Button onClick={onWithdraw} disabled={isPending}>
+            <Button variant="outline" color="danger" onClick={onWithdraw} disabled={isPending}>
               {t('contract.payoffDiscount_withdraw')}
             </Button>
           )}
@@ -2110,7 +2124,7 @@ function AwaitingDiscountView({
             </Button>
           )}
           {(status === 'REJECTED' || status === 'NEEDS_APPROVAL') && (
-            <Button onClick={onDropDiscount} disabled={isPending}>
+            <Button variant="outline" onClick={onDropDiscount} disabled={isPending}>
               {t('contract.payoffDiscount_dropAndPayFull')}
             </Button>
           )}
@@ -2128,11 +2142,13 @@ function AwaitingDiscountView({
     </>
   );
 
-  function Line({ label, value, emphasis }: { label: string; value: string; emphasis?: boolean }) {
+  /** `net` = the figure to collect: largest. A discount is a plain deduction (discountText). */
+  function Line({ label, value, kind }: { label: string; value: React.ReactNode; kind?: 'net' }) {
+    const valueClass = kind === 'net' ? 'text-lg font-bold text-fg' : '';
     return (
       <div className="flex items-center justify-between gap-4 px-3 py-2">
         <span className="text-subtle text-xs">{label}</span>
-        <span className={`tabular-nums text-right ${emphasis ? 'font-semibold' : ''}`}>{value}</span>
+        <span className={`tabular-nums text-right ${valueClass}`}>{value}</span>
       </div>
     );
   }

@@ -3719,6 +3719,8 @@
     "previous": "ก่อนหน้า",
     "print": "พิมพ์",
     "refresh": "รีเฟรช",
+    "checking": "กำลังตรวจ…",
+    "checkedAt": "ตรวจล่าสุด {{time}}",
     "remove": "ลบ",
     "required": "จำเป็น",
     "retry": "ลองใหม่",
@@ -14027,5 +14029,29 @@
     "tierPct": "ลด {{pct}}%",
     "tiersTitle": "ส่วนลดตามงวด",
     "pickTierFirst": "เลือกขั้นก่อน แล้วค่อยใส่การชำระ"
+  },
+  "slipCompare": {
+    "title": "ตรวจเทียบสลิปที่ซ้ำ",
+    "current": "สลิปต้นขั้ว",
+    "picked": "สลิปที่ซ้ำ",
+    "matchesTitle": "สลิปที่ระบบมองว่าซ้ำ {{count}} ใบ",
+    "moreNotShown": "แสดง {{shown}} ใบล่าสุด จากทั้งหมด {{total}} ใบ",
+    "noMatches": "ไม่มีสลิปให้เทียบแล้ว คู่ที่ซ้ำถูกปิดไปแล้ว",
+    "noImage": "ใบนี้ไม่มีรูปให้เทียบ",
+    "imageError": "เปิดรูปไม่ได้",
+    "amount": "ยอดที่กรอก",
+    "contract": "สัญญา",
+    "customer": "ลูกค้า",
+    "branch": "สาขา",
+    "matchVia": "ทางที่ซ้ำ",
+    "ocrAmount": "ยอดที่อ่านจากรูป",
+    "ocrTransferAt": "เวลาโอนที่อ่านจากรูป",
+    "bill": "บิล",
+    "groupTransfer": "การโอน",
+    "groupOwner": "สัญญาและลูกค้า",
+    "groupOutcome": "ผลของแต่ละใบ",
+    "diffCount": "ต่างกัน {{count}} ช่อง",
+    "noDiff": "ไม่มีช่องที่ต่างกัน",
+    "differs": "ค่าต่างกัน"
   }
 }
