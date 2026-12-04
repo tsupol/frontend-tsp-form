@@ -18,6 +18,7 @@ import { BranchPinInput } from './BranchPinInput';
 import { BranchPaymentAccountField } from './BranchPaymentAccountField';
 import { ModalErrorBand } from './ModalErrorBand';
 import type { SubmissionRow } from './SubmissionReviewPanel';
+import { FormulaText, pctText, type PayoffFormula } from '../pages/contracts/PayoffFormula';
 
 export type PayoffPhase =
   | 'WAITING_DISCOUNT_APPROVAL' | 'READY_TO_FINISH' | 'DISCOUNT_REJECTED' | 'DONE' | 'BILL_GONE';
@@ -48,6 +49,11 @@ export interface PayoffPreview {
   adopt_bill_id?: number | null;
   implied_discount: number;
   needs_approval: boolean;
+  /** mig 1887: FORMULA = the fund's own payoff formula · FIN1_FORMULA · FIN2_CAP. */
+  discount_mode?: string;
+  /** true = the slips land on the formula's step back: a reason is required, no approval. */
+  reason_required?: boolean;
+  formula?: PayoffFormula | null;
   payoff_bill: {
     bill_id: number;
     code_display: string;
@@ -113,6 +119,18 @@ interface WithdrawResult {
  *  RPC would answer with, built from the preview's reason_code + reason_params. */
 export function payoffBlockedText(preview: PayoffPreview | undefined, t: ReturnType<typeof useTranslation>['t']): string {
   if (!preview?.reason_code) return '';
+  // The fund's formula (mig 1887): the slips fall short of every tier. Say the
+  // least the customer must transfer — with a step back, and on this tier.
+  const rp = preview.reason_params ?? {};
+  if (preview.reason_code === 'SALE.VALIDATION.PAYOFF_SLIP_DISCOUNT_EXCEEDS_CAP'
+    && (preview.discount_mode === 'FORMULA' || typeof rp.formula_code === 'string')
+    && typeof rp.min_slip_current === 'number') {
+    const current = rp.min_slip_current;
+    const min = typeof rp.min_slip === 'number' ? rp.min_slip : null;
+    return min != null && min < current
+      ? t('payoffFormula.slipBelowBoth', { min: fmtCurrency(min), current: fmtCurrency(current) })
+      : t('payoffFormula.slipBelowOne', { current: fmtCurrency(current) });
+  }
   const params = prepareErrorParams(preview.reason_params, t);
   const text = translateErrorCode(slipGroupKey(preview.reason_code, preview.reason_params), params, t)
     || translateErrorCode(preview.reason_code, params, t)
@@ -230,7 +248,7 @@ export function SlipPayoffStatusBox({ row, preview, onNavigate }: {
 }
 
 function Line({ label, value, emphasis, sub, muted }: {
-  label: React.ReactNode; value: string; emphasis?: boolean; sub?: string; muted?: boolean;
+  label: React.ReactNode; value: string; emphasis?: boolean; sub?: React.ReactNode; muted?: boolean;
 }) {
   return (
     <div className={`flex items-start justify-between gap-4 px-3 py-2 ${muted ? 'text-subtler' : ''}`}>
@@ -285,6 +303,14 @@ export function SlipPayoffConfirmModal({
   // The first press of a FIN2 slip below the payoff figure asks for a discount and
   // needs a reason; the second press (discount already agreed) needs nothing more.
   const asksDiscount = !!preview && preview.needs_approval && !preview.payoff_bill;
+  // The fund's formula (mig 1887): slips at the step-back figure need a reason,
+  // but no approval — the payoff finishes on this press.
+  const asksFormulaReason = !!preview && !!preview.reason_required && !preview.payoff_bill && !asksDiscount;
+  const asksReason = asksDiscount || asksFormulaReason;
+  const slipFormula = preview?.discount_mode === 'FORMULA' ? preview.formula ?? null : null;
+  const slipStep = slipFormula
+    ? (asksFormulaReason ? slipFormula.step_back : slipFormula.current)
+    : null;
   const finishing = preview?.phase === 'READY_TO_FINISH';
   const dirty = view === 'form' && reason.trim() !== '';
 
@@ -304,7 +330,7 @@ export function SlipPayoffConfirmModal({
     if (!row || !preview || accountId == null) return;
     // The button stays pressable: a greyed button never said a reason was missing.
     // Pressing without one shows it at the field and takes the user there.
-    if (asksDiscount && !reason.trim()) {
+    if (asksReason && !reason.trim()) {
       setReasonMissing(true);
       reasonRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' });
       reasonRef.current?.focus({ preventScroll: true });
@@ -317,7 +343,7 @@ export function SlipPayoffConfirmModal({
         p_submission_id: row.id,
         p_action: 'PAYOFF',
         p_bank_account_id: accountId,
-        p_discount_reason: asksDiscount ? reason.trim() : null,
+        p_discount_reason: asksReason ? reason.trim() : null,
       });
       setResult(res);
       setView('done');
@@ -482,7 +508,11 @@ export function SlipPayoffConfirmModal({
                               pct: preview.cap.max_pct,
                               base: fmtCurrency(capBase),
                             })
-                            : undefined}
+                            : slipStep
+                              ? <FormulaText k={asksFormulaReason ? 'stepBack' : 'current'} values={{
+                                n: slipStep.installment, pct: pctText(slipStep.pct),
+                              }} />
+                              : undefined}
                         />
                       )}
                     </div>
@@ -511,20 +541,22 @@ export function SlipPayoffConfirmModal({
                       <div className="mb-4 -mt-2 text-xs text-subtle">{t('paymentSubmissions.payoffRejectOthersHint')}</div>
                     )}
 
-                    {asksDiscount && (
+                    {asksReason && (
                       <div className="mb-4 flex flex-col gap-2">
-                        <div className="px-3 py-2.5 rounded-md bg-info-soft border border-info-border">
-                          <div className="text-sm font-medium text-info-fg">{t('paymentSubmissions.payoffNeedsApprovalTitle')}</div>
-                          <div className="text-xs text-subtle mt-1">{t('paymentSubmissions.payoffNeedsApprovalHint')}</div>
-                        </div>
+                        {asksDiscount && (
+                          <div className="px-3 py-2.5 rounded-md bg-info-soft border border-info-border">
+                            <div className="text-sm font-medium text-info-fg">{t('paymentSubmissions.payoffNeedsApprovalTitle')}</div>
+                            <div className="text-xs text-subtle mt-1">{t('paymentSubmissions.payoffNeedsApprovalHint')}</div>
+                          </div>
+                        )}
                         {/* pb-5: room for the error line, which takes no space of its own */}
                         <div className="flex flex-col pb-5">
-                          <label className="form-label">{t('contract.payoffDiscount_reason')} <span className="text-danger-fg">*</span></label>
+                          <label className="form-label">{t(asksDiscount ? 'contract.payoffDiscount_reason' : 'payoffFormula.reasonLabel')} <span className="text-danger-fg">*</span></label>
                           <TextArea
                             ref={reasonRef}
                             value={reason}
                             onChange={(e) => { setReason(e.target.value); if (e.target.value.trim()) setReasonMissing(false); }}
-                            placeholder={t('paymentSubmissions.payoffReasonPlaceholder')}
+                            placeholder={t(asksDiscount ? 'paymentSubmissions.payoffReasonPlaceholder' : 'payoffFormula.reasonPlaceholder')}
                             rows={2}
                             disabled={busy}
                             error={reasonMissing}

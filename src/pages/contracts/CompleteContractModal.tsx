@@ -6,6 +6,7 @@ import { AlertTriangle, CheckCircle, XCircle, PiggyBank, CreditCard, ShieldCheck
 import { apiClient, ApiError } from '../../lib/api';
 import { useBillSettle } from '../../hooks/useBillSettle';
 import { BranchPinInput } from '../../components/BranchPinInput';
+import { useBillActions, billCancelPinRequired } from '../../hooks/useBillActions';
 import { BranchPaymentAccountField } from '../../components/BranchPaymentAccountField';
 import { fmtCurrency } from '../../lib/format';
 import { DateTime } from '../../components/DateTime';
@@ -21,6 +22,7 @@ import { LateFeeCollectModal } from './LateFeeCollectModal';
 import { useContractInvalidate } from './useContractInvalidate';
 import { blockingReasonText, translateApiError } from '../../lib/apiErrors';
 import { ModalErrorBand } from '../../components/ModalErrorBand';
+import { formulaOf, PayoffTierChoice, type PayoffDiscountInfo, type PayoffFormula } from './PayoffFormula';
 import { TerminateBlacklistQuestion, type TerminateOptions, type BlacklistDecision } from './TerminateBlacklistQuestion';
 import { useBlacklistInvalidation } from '../customers/BlacklistModals';
 import { useAllowedPaymentMethods, useBranchIsPartner } from '../../hooks/useAllowedPaymentMethods';
@@ -95,14 +97,7 @@ interface PayoffPreview {
    * Absent or disabled on a FIN1 contract, and disabled company-wide when the
    * ceiling is set to zero — in both cases the screen offers no discount field.
    */
-  payoff_discount?: {
-    enabled: boolean;
-    commercial_model: string | null;
-    max_pct: number;
-    /** The remaining instalments the ceiling is a percentage of. */
-    base: number;
-    max_amount: number;
-  } | null;
+  payoff_discount?: PayoffDiscountInfo | null;
   /**
    * A payoff bill left open from an earlier attempt. When present the screen
    * must continue on that bill — asking for a new one is refused.
@@ -120,7 +115,7 @@ interface OpenPayoffBill {
   discount_line_id: number | null;
   discount_amount: number | null;
   /** NEEDS_APPROVAL = the branch took the request back; it can be sent again. */
-  discount_approval_status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'NEEDS_APPROVAL' | null;
+  discount_approval_status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'NEEDS_APPROVAL' | 'NOT_REQUIRED' | null;
   discount_submit_reason: string | null;
   discount_decision_reason: string | null;
 }
@@ -210,6 +205,9 @@ interface Props {
   /** mig 1623: the button stays pressable while something must be done first;
    *  the evaluator still names it. Shown on the first step, before the PIN. */
   blocker?: { reason: string; params?: Record<string, unknown> | null } | null;
+  /** The closing action's `pin_required` from fn_contract_available_actions
+   *  (per caller: a fund's collection team closes without the shop's PIN, mig 1885). */
+  pinRequired?: boolean;
 }
 
 const WALLET_ORDER: WalletType[] = ['SAVING', 'CREDIT', 'INSURANCE'];
@@ -239,7 +237,7 @@ type TerminateReason = string;
 
 // ── Modal ────────────────────────────────────────────────────────────────────
 
-export function CompleteContractModal({ open, contract, action, onClose, onSuccess: _onSuccess, onNavigateTab, blocker }: Props) {
+export function CompleteContractModal({ open, contract, action, onClose, onSuccess: _onSuccess, onNavigateTab, blocker, pinRequired: pinRequiredProp = true }: Props) {
   const { t } = useTranslation();
   const { addSnackbar } = useSnackbarContext();
   const queryClient = useQueryClient();
@@ -259,6 +257,10 @@ export function CompleteContractModal({ open, contract, action, onClose, onSucce
   const [lateFeeBalance, setLateFeeBalance] = useState(0);
   const [note, setNote] = useState('');
   const [pin, setPin] = useState('');
+  // The button said no PIN but the close itself asked for one: show the field
+  // rather than leave the user facing a refusal they cannot answer.
+  const [pinForced, setPinForced] = useState(false);
+  const pinRequired = pinRequiredProp || pinForced;
   const [terminateReason, setTerminateReason] = useState<TerminateReason>('CUSTOMER_REQUEST');
   // mig 1832: the blacklist answer given with a repossession close. No default.
   const [blDecision, setBlDecision] = useState<BlacklistDecision | null>(null);
@@ -276,11 +278,22 @@ export function CompleteContractModal({ open, contract, action, onClose, onSucce
   const [payments, setPayments] = useState<EarlyPayoffPayment[]>([{ method: '', amount: 0, bank_account_id: null }]);
   const [conflictBill, setConflictBill] = useState<ConflictBill | null>(null);
   const [conflictPin, setConflictPin] = useState('');
+  // Whether THIS user needs the branch PIN to cancel the old bill: from the bill's
+  // own actions (a fund's collection team cancels without it, mig 1885).
+  const conflictActions = useBillActions(view === 'conflict' ? conflictBill?.bill_id ?? null : null);
+  const [conflictPinForced, setConflictPinForced] = useState(false);
+  const conflictPinRequired: boolean | null = conflictPinForced ? true
+    : conflictActions.data ? billCancelPinRequired(conflictActions.data.actions) : null;
   const [step, setStep] = useState('');
   // Discount the branch asks for when paying a fund contract off early, and
   // why. Zero means an ordinary payoff at the full remaining amount.
   const [payoffDiscount, setPayoffDiscount] = useState(0);
   const [payoffDiscountReason, setPayoffDiscountReason] = useState('');
+  // A fund's own formula (mig 1887): this tier, or one step back with a reason.
+  // null = not picked yet: the staff pick a tier before any payment is shown.
+  const [formulaStepBack, setFormulaStepBack] = useState<boolean | null>(null);
+  const [formulaReason, setFormulaReason] = useState('');
+  const [formulaReasonMissing, setFormulaReasonMissing] = useState(false);
   /** Set once a discounted bill exists and the decision has not come back yet. */
   const [pendingDiscount, setPendingDiscount] = useState(false);
 
@@ -300,6 +313,7 @@ export function CompleteContractModal({ open, contract, action, onClose, onSucce
       setFeeModalOpen(false);
       setNote('');
       setPin('');
+      setPinForced(false);
       setTerminateReason('CUSTOMER_REQUEST');
       setBlDecision(null);
       setBlReason(null);
@@ -309,9 +323,13 @@ export function CompleteContractModal({ open, contract, action, onClose, onSucce
       setPayments([{ method: '', amount: 0, bank_account_id: null }]);
       setConflictBill(null);
       setConflictPin('');
+      setConflictPinForced(false);
       setStep('');
       setPayoffDiscount(0);
       setPayoffDiscountReason('');
+      setFormulaStepBack(null);
+      setFormulaReason('');
+      setFormulaReasonMissing(false);
       setPendingDiscount(false);
       setPayoffBill(null);
       resetSettle();
@@ -382,12 +400,13 @@ export function CompleteContractModal({ open, contract, action, onClose, onSucce
 
   // A payoff bill left open from an earlier attempt is picked up rather than
   // started again — asking for a second one is refused. When its discount is
-  // still undecided the screen goes straight to the waiting view.
+  // still undecided the screen goes straight to the waiting view (a formula
+  // tier needs no approval: NOT_REQUIRED goes on to payment).
   useEffect(() => {
     if (!open || !isEarlyPayoff) return;
     const bill = preview?.open_bill;
     if (!bill) return;
-    if (bill.discount_approval_status && view === 'payoff') {
+    if (bill.discount_approval_status && bill.discount_approval_status !== 'NOT_REQUIRED' && view === 'payoff') {
       setPendingDiscount(true);
       setView('awaiting-discount');
     }
@@ -402,6 +421,16 @@ export function CompleteContractModal({ open, contract, action, onClose, onSucce
       setApiError(previewError);
     }
   }, [previewError]);
+
+  const formula = formulaOf(preview?.payoff_discount);
+  // A step back only while no payoff bill exists — after that the bill's own total stands.
+  const stepBackStep = formula && formulaStepBack && !preview?.open_bill ? formula.step_back : null;
+  const chooseStepBack = (v: boolean) => {
+    setFormulaStepBack(v);
+    setFormulaReasonMissing(false);
+    // The figure the rows must add up to just changed: start them again.
+    setPayments([{ method: '', amount: 0, bank_account_id: null }]);
+  };
 
   // Multi-step pay flow: collect → add×N → confirm. After success → wallets gate.
   //
@@ -433,6 +462,11 @@ export function CompleteContractModal({ open, contract, action, onClose, onSucce
           p_note: note.trim() || undefined,
           ...(wantsDiscount
             ? { p_discount_amount: payoffDiscount, p_discount_reason: payoffDiscountReason.trim() }
+            : {}),
+          // The fund's formula: this tier sends nothing; a step back sends the
+          // backend's own step-back amount and the reason — never a typed figure.
+          ...(stepBackStep
+            ? { p_discount_amount: stepBackStep.amount, p_discount_reason: formulaReason.trim() }
             : {}),
         },
       );
@@ -570,12 +604,12 @@ export function CompleteContractModal({ open, contract, action, onClose, onSucce
 
   const voidAndRetryMutation = useMutation({
     mutationFn: async () => {
-      if (!conflictBill || !conflictPin) throw new Error('Missing data');
+      if (!conflictBill || (conflictPinRequired !== false && !conflictPin)) throw new Error('Missing data');
       setStep('void');
       await apiClient.rpc('fn_bill_cancel', {
         p_bill_id: conflictBill.bill_id,
         p_reason: 'Restart early payoff',
-        p_pin: conflictPin,
+        p_pin: conflictPinRequired === false ? null : conflictPin,
       });
       await collectAddConfirm();
     },
@@ -583,9 +617,13 @@ export function CompleteContractModal({ open, contract, action, onClose, onSucce
       setError('');
       setConflictBill(null);
       setConflictPin('');
+      setConflictPinForced(false);
       setView('wallets');
     },
-    onError: setApiError,
+    onError: (err) => {
+      setApiError(err);
+      if (err instanceof ApiError && err.code === 'CORE.AUTH.PIN_REQUIRED') setConflictPinForced(true);
+    },
   });
 
   const submitMutation = useMutation({
@@ -595,14 +633,14 @@ export function CompleteContractModal({ open, contract, action, onClose, onSucce
           p_contract_id: contract.id,
           p_close_reason: action.closeReason,
           p_note: note.trim() || undefined,
-          p_pin: pin,
+          p_pin: pinRequired ? pin : null,
         });
       } else {
         return apiClient.rpc<TerminateResult>('fn_contract_terminate', {
           p_contract_id: contract.id,
           p_close_reason: terminateReason,
           p_note: note.trim() || undefined,
-          p_pin: pin,
+          p_pin: pinRequired ? pin : null,
           // Only when this reason asks: sending ADD/SKIP with another reason is an error.
           ...(asksBlacklist ? {
             p_blacklist_decision: blDecision,
@@ -622,6 +660,7 @@ export function CompleteContractModal({ open, contract, action, onClose, onSucce
     },
     onError: (err) => {
       setApiError(err);
+      if (err instanceof ApiError && err.code === 'CORE.AUTH.PIN_REQUIRED') setPinForced(true);
       // The blacklist entry may have been lifted while the box sat open: the
       // question is back, so ask the backend again.
       if (err instanceof ApiError && err.code === 'CONTRACT.VALIDATION.BLACKLIST_DECISION_INVALID') {
@@ -694,11 +733,11 @@ export function CompleteContractModal({ open, contract, action, onClose, onSucce
 
         <div className="modal-content">
           {view !== 'clear-wallet' && (
-            <div className="mb-4 px-3 py-2.5 rounded-md bg-surface border border-line">
-              <div className="font-medium text-sm">{contract.code_display ?? contract.code}</div>
-              <div className="text-xs text-subtle">
+            <div className="mb-3 px-3 py-1.5 rounded-md bg-surface border border-line flex items-baseline gap-2 flex-wrap">
+              <span className="font-medium text-sm">{contract.code_display ?? contract.code}</span>
+              <span className="text-xs text-subtle">
                 {contract.state} · {contract.commercial_model ?? ''}
-              </div>
+              </span>
             </div>
           )}
 
@@ -731,6 +770,12 @@ export function CompleteContractModal({ open, contract, action, onClose, onSucce
               onDiscountChange={setPayoffDiscount}
               discountReason={payoffDiscountReason}
               onDiscountReasonChange={setPayoffDiscountReason}
+              formula={formula}
+              stepBack={formulaStepBack}
+              onStepBackChange={chooseStepBack}
+              formulaReason={formulaReason}
+              onFormulaReasonChange={(v) => { setFormulaReason(v); if (v.trim()) setFormulaReasonMissing(false); }}
+              formulaReasonMissing={formulaReasonMissing}
               isPending={payMutation.isPending}
               blocked={billDayBlocked}
               step={step}
@@ -746,7 +791,12 @@ export function CompleteContractModal({ open, contract, action, onClose, onSucce
                   void go();
                   return;
                 }
-                const validationError = validatePayoffPayment(preview, payments, t);
+                // Stepping back needs a reason: say so at the field, not in a band.
+                if (stepBackStep && !formulaReason.trim()) {
+                  setFormulaReasonMissing(true);
+                  return;
+                }
+                const validationError = validatePayoffPayment(preview, payments, t, stepBackStep?.net);
                 if (validationError) {
                   setError(validationError);
                   setErrorKey(k => k + 1);
@@ -763,12 +813,14 @@ export function CompleteContractModal({ open, contract, action, onClose, onSucce
               conflictBill={conflictBill}
               conflictPin={conflictPin}
               onConflictPinChange={setConflictPin}
+              pinRequired={conflictPinRequired}
               isPending={voidAndRetryMutation.isPending}
               step={step}
               onBack={() => {
                 setView('payoff');
                 setConflictBill(null);
                 setConflictPin('');
+                setConflictPinForced(false);
                 setError('');
               }}
               onConfirm={() => {
@@ -851,6 +903,7 @@ export function CompleteContractModal({ open, contract, action, onClose, onSucce
               onNoteChange={setNote}
               pin={pin}
               onPinChange={setPin}
+              pinRequired={pinRequired}
               terminateReason={terminateReason}
               onTerminateReasonChange={chooseTerminateReason}
               terminateOptions={terminateOptions}
@@ -1354,6 +1407,7 @@ function ConfirmView({
   onNoteChange,
   pin,
   onPinChange,
+  pinRequired,
   terminateReason,
   onTerminateReasonChange,
   terminateOptions,
@@ -1371,6 +1425,7 @@ function ConfirmView({
   onNoteChange: (v: string) => void;
   pin: string;
   onPinChange: (v: string) => void;
+  pinRequired: boolean;
   terminateReason: TerminateReason;
   onTerminateReasonChange: (v: TerminateReason) => void;
   terminateOptions: TerminateOptions | null;
@@ -1391,7 +1446,7 @@ function ConfirmView({
   const isTerminate = action.kind === 'terminate';
   const noteRequired = isTerminate
     && !!terminateOptions?.reasons.find(r => r.code === terminateReason)?.requires_note;
-  const submittable = pin.length === 6 && !isPending && (!noteRequired || note.trim())
+  const submittable = (!pinRequired || pin.length === 6) && !isPending && (!noteRequired || note.trim())
     && (!isTerminate || (!!terminateOptions && blacklistAnswered));
 
   return (
@@ -1455,7 +1510,7 @@ function ConfirmView({
         />
       </div>
 
-      <BranchPinInput value={pin} onChange={onPinChange} required />
+      {pinRequired && <BranchPinInput value={pin} onChange={onPinChange} required />}
 
       <div className="flex justify-between gap-2">
         <Button variant="outline" onClick={onBack} disabled={isPending}>
@@ -1495,6 +1550,12 @@ function PayoffView({
   onDiscountChange,
   discountReason,
   onDiscountReasonChange,
+  formula,
+  stepBack,
+  onStepBackChange,
+  formulaReason,
+  onFormulaReasonChange,
+  formulaReasonMissing,
   isPending,
   blocked = false,
   step,
@@ -1514,6 +1575,14 @@ function PayoffView({
   onDiscountChange: (v: number) => void;
   discountReason: string;
   onDiscountReasonChange: (v: string) => void;
+  /** The fund's own formula (mig 1887), or null on every other contract. */
+  formula: PayoffFormula | null;
+  /** null = no tier picked yet. */
+  stepBack: boolean | null;
+  onStepBackChange: (v: boolean) => void;
+  formulaReason: string;
+  onFormulaReasonChange: (v: string) => void;
+  formulaReasonMissing: boolean;
   isPending: boolean;
   /** The bill's day is closed for this kind of bill (fund day close §D1 BLOCKED). */
   blocked?: boolean;
@@ -1540,11 +1609,18 @@ function PayoffView({
   // the backend raised, discounts and all. Only before that does the screen work
   // anything out, and only from what the staff are still typing.
   const openBillTotal = preview?.open_bill?.total_amount ?? null;
+  // A formula step back: the backend's own net for that tier.
+  const stepBackNet = formula?.step_back && stepBack && openBillTotal == null ? formula.step_back.net : null;
   const grossRemaining = openBillTotal
+    ?? stepBackNet
     ?? preview?.summary?.net
     ?? preview?.installments.gross_remaining
     ?? 0;
   const billTotal = openBillTotal ?? Math.max(grossRemaining - requestedDiscount, 0);
+  // A formula with two tiers to choose from: nothing about the money is shown
+  // until one is picked — the chosen tier's card already carries the payoff.
+  const tierChoice = !!formula?.step_back && openBillTotal == null;
+  const tierPicked = !tierChoice || stepBack !== null;
   const totalPayment = payments.reduce((sum, p) => sum + (p.amount || 0), 0);
   const isBalanced = billTotal > 0 && Math.abs(totalPayment - billTotal) < 0.01;
 
@@ -1586,18 +1662,36 @@ function PayoffView({
 
   return (
     <>
-      <div className="mb-4 px-3 py-2.5 rounded-md bg-warning-soft border border-warning-border">
-        <div className="text-xs text-subtle">{t('contract.earlyPayoff_payoffAmount', { defaultValue: 'Payoff Amount' })}</div>
-        {/* What is actually owed, which on a fund contract is less than the
-         *  instalments add up to — that is the figure the payment must match. */}
-        <div className="text-lg font-semibold tabular-nums">{fmtCurrency(grossRemaining)}</div>
-        <div className="text-xs text-subtle mt-1">
-          {t('contract.earlyPayoff_installmentsRemaining', {
-            count: preview.installments.count_unpaid,
-            defaultValue: '{{count}} installments remaining',
-          })}
+      {/* What is actually owed, which on a fund contract is less than the
+       *  instalments add up to — that is the figure the payment must match.
+       *  With a tier to choose, each tier's card says it instead. */}
+      {!tierChoice && (
+        <div className="mb-3 px-3 py-2 rounded-md bg-warning-soft border border-warning-border flex items-baseline justify-between gap-3">
+          <div className="text-xs text-subtle">
+            {t('contract.earlyPayoff_payoffAmount', { defaultValue: 'Payoff Amount' })}
+            {' · '}
+            {t('contract.earlyPayoff_installmentsRemaining', {
+              count: preview.installments.count_unpaid,
+              defaultValue: '{{count}} installments remaining',
+            })}
+          </div>
+          <div className="text-lg font-semibold tabular-nums">{fmtCurrency(grossRemaining)}</div>
         </div>
-      </div>
+      )}
+
+      {/* The fund's formula: no approval, so the money is taken right away
+       *  whichever tier is chosen. Gone once the bill exists. */}
+      {formula && openBillTotal == null && (
+        <PayoffTierChoice
+          formula={formula}
+          stepBack={stepBack}
+          onStepBackChange={onStepBackChange}
+          reason={formulaReason}
+          onReasonChange={onFormulaReasonChange}
+          reasonMissing={formulaReasonMissing}
+          disabled={isPending}
+        />
+      )}
 
       {/* Only shown where a discount is actually possible: a fund contract at a
        *  company that has not switched the discount off. */}
@@ -1656,7 +1750,7 @@ function PayoffView({
         </div>
       )}
 
-      {!awaitingApproval && walletEntries.length > 0 && (
+      {tierPicked && !awaitingApproval && walletEntries.length > 0 && (
         <div className="mb-4">
           <div className="text-xs text-subtle mb-1">{t('contract.earlyPayoff_availableWallets', { defaultValue: 'Available Wallets' })}</div>
           <div className="flex flex-wrap gap-2">
@@ -1669,7 +1763,7 @@ function PayoffView({
         </div>
       )}
 
-      {!awaitingApproval && (
+      {tierPicked && !awaitingApproval && (
         <PayoffPaymentRows
           preview={preview}
           branchId={branchId}
@@ -1681,7 +1775,7 @@ function PayoffView({
       )}
 
       <div className={`flex justify-between items-center p-3 rounded-lg border mb-4 ${
-        awaitingApproval ? 'hidden' : ''
+        awaitingApproval || !tierPicked ? 'hidden' : ''
       } ${
         isBalanced ? 'border-success-border bg-success-soft' : 'border-warning-border bg-warning-soft'
       }`}>
@@ -1691,7 +1785,7 @@ function PayoffView({
         </span>
       </div>
 
-      <div className="form-grid mb-4">
+      <div className={`form-grid mb-4 ${tierPicked ? '' : 'hidden'}`}>
         <div className="flex flex-col">
           <label className="form-label">{t('contract.note')}</label>
           <TextArea
@@ -1710,7 +1804,7 @@ function PayoffView({
         <Button
           color="primary"
           onClick={onConfirm}
-          disabled={isPending || blocked || overCap || (awaitingApproval && !discountReason.trim())}
+          disabled={isPending || blocked || overCap || !tierPicked || (awaitingApproval && !discountReason.trim())}
         >
           {isPending
             ? stepLabel || t('common.loading')
@@ -2017,6 +2111,8 @@ function validatePayoffPayment(
   preview: PayoffPreview | undefined,
   payments: EarlyPayoffPayment[],
   t: ReturnType<typeof useTranslation>['t'],
+  /** A formula step back's net (the backend's figure), when one is chosen. */
+  stepBackNet?: number | null,
 ): string | null {
   if (!preview) return t('contract.earlyPayoff_noPreview', { defaultValue: 'Loading payoff data...' });
   if (payments.length === 0) return t('contract.earlyPayoff_noPayment', { defaultValue: 'Add at least one payment' });
@@ -2031,6 +2127,7 @@ function validatePayoffPayment(
   // on a fund contract the bill carries that contract's settlement discount, so
   // checking against the gross would demand more than the bill asks for.
   const billTotal = preview.open_bill?.total_amount
+    ?? stepBackNet
     ?? preview.summary?.net
     ?? preview.installments.gross_remaining;
   const total = payments.reduce((s, p) => s + (p.amount || 0), 0);
@@ -2044,6 +2141,7 @@ function ConflictView({
   conflictBill,
   conflictPin,
   onConflictPinChange,
+  pinRequired,
   isPending,
   step,
   onBack,
@@ -2052,6 +2150,8 @@ function ConflictView({
   conflictBill: ConflictBill;
   conflictPin: string;
   onConflictPinChange: (v: string) => void;
+  /** null = the bill's actions are still loading. */
+  pinRequired: boolean | null;
   isPending: boolean;
   step: string;
   onBack: () => void;
@@ -2086,9 +2186,11 @@ function ConflictView({
         </div>
       </div>
 
-      <div className="form-grid mb-4">
-        <BranchPinInput value={conflictPin} onChange={onConflictPinChange} required />
-      </div>
+      {pinRequired && (
+        <div className="form-grid mb-4">
+          <BranchPinInput value={conflictPin} onChange={onConflictPinChange} required />
+        </div>
+      )}
 
       <div className="flex justify-between gap-2">
         <Button variant="outline" onClick={onBack} disabled={isPending}>
@@ -2097,7 +2199,7 @@ function ConflictView({
         <Button
           color="danger"
           onClick={onConfirm}
-          disabled={!conflictPin || isPending}
+          disabled={pinRequired == null || (pinRequired && !conflictPin) || isPending}
         >
           {isPending ? stepLabel || t('common.loading') : t('contract.earlyPayoff_voidAndRetry', { defaultValue: 'Void existing and continue' })}
         </Button>

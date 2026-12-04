@@ -995,6 +995,10 @@ export function ContractActionButtons({ contract, onRefresh, requestedAction, on
   // response for this specific action, never hard-code it.
   const reschedulePinRequired = (actionsResp?.actions ?? [])
     .find(a => a.action_code === 'RESCHEDULE_DUE_DAY')?.pin_required ?? true;
+  const completePinRequired = (actionsResp?.actions ?? [])
+    .find(a => a.action_code === 'COMPLETE_CONTRACT')?.pin_required ?? true;
+  const terminatePinRequired = (actionsResp?.actions ?? [])
+    .find(a => a.action_code === 'TERMINATE_CONTRACT')?.pin_required ?? true;
   const amendAction = (actionsResp?.actions ?? []).find(a => a.action_code === 'AMEND_SIGNED_TERMS');
   const amendPinRequired = amendAction?.pin_required ?? true;
   // The amend window's two halves (mig 1673): each opens on its own action, never on role.
@@ -1417,6 +1421,7 @@ export function ContractActionButtons({ contract, onRefresh, requestedAction, on
         open={isEarlyPayoff}
         contract={contract}
         action={{ kind: 'complete', closeReason: 'EARLY_PAYOFF' }}
+        pinRequired={completePinRequired}
         onClose={() => setActiveAction(null)}
         onSuccess={handleSuccess}
         onNavigateTab={onNavigateTab}
@@ -1443,6 +1448,7 @@ export function ContractActionButtons({ contract, onRefresh, requestedAction, on
         open={isComplete}
         contract={contract}
         action={{ kind: 'complete', closeReason: 'NORMAL' }}
+        pinRequired={completePinRequired}
         onClose={() => setActiveAction(null)}
         onSuccess={handleSuccess}
         onNavigateTab={onNavigateTab}
@@ -1451,6 +1457,7 @@ export function ContractActionButtons({ contract, onRefresh, requestedAction, on
         open={isTerminate}
         contract={contract}
         action={{ kind: 'terminate' }}
+        pinRequired={terminatePinRequired}
         blocker={terminateBlocker}
         onClose={() => setActiveAction(null)}
         onSuccess={handleSuccess}
@@ -3004,6 +3011,25 @@ function CancelSavingModal({ open, contract, onClose }: {
                       rows={3}
                     />
                   </div>
+
+                  {/* The split in one line before the PIN: a fee typed into the
+                      wrong box (12-03, the whole 490 as fee) shows here as
+                      "refund 0" before anything moves. */}
+                  {balanceAtOpen > 0 && !feeTooHigh && !anyDone && (
+                    refund === 0 ? (
+                      <div className="alert alert-warning" data-testid="cancel-saving-summary">
+                        <AlertTriangle size={16} />
+                        <div className="flex flex-col gap-0.5">
+                          <span className="font-medium tabular-nums">{t('contract.cancelSaving_summary', { fee: fmtCurrency(fee), refund: fmtCurrency(refund) })}</span>
+                          <span>{t('contract.cancelSaving_noRefundWarning')}</span>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="px-3 py-2.5 rounded-md bg-surface border border-line text-sm font-medium tabular-nums" data-testid="cancel-saving-summary">
+                        {t('contract.cancelSaving_summary', { fee: fmtCurrency(fee), refund: fmtCurrency(refund) })}
+                      </div>
+                    )
+                  )}
 
                   <BranchPinInput value={pin} onChange={setPin} required />
                 </div>

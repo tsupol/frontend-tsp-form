@@ -55,6 +55,7 @@ import { CustomerLoginCard, useCustomerLoginInfo, useInvalidateLoginInfo, type C
 import { OwnerBadge } from '../../components/OwnerBadge';
 import type { OwnerType } from '../../lib/ownerTypes';
 import { blockingReasonText, translateApiError } from '../../lib/apiErrors';
+import { PayoffCalcButton, PayoffCalcModal } from './PayoffFormula';
 import { BankAccountInline } from '../../components/BankAccountLine';
 
 // ── Types ────────────────────────────────────────────────────────────────────
@@ -331,6 +332,7 @@ export function ContractDetailPanel({ contractId, isMobile }: { contractId: numb
     | 'terminate'
     | 'void'
     | 'amend_signed_terms'
+    | 'early_payoff'
     | null
   >(null);
   const [deliveryModalOpen, setDeliveryModalOpen] = useState(false);
@@ -543,6 +545,7 @@ export function ContractDetailPanel({ contractId, isMobile }: { contractId: numb
             onNavigateSigning={() => handleTabChange('signing')}
             onRequestManageAction={setRequestedAction}
             onRequestAmendTerms={() => setRequestedAction('amend_signed_terms')}
+            onRequestEarlyPayoff={() => setRequestedAction('early_payoff')}
             deliveryModalOpen={deliveryModalOpen}
             setDeliveryModalOpen={setDeliveryModalOpen}
           />
@@ -919,7 +922,7 @@ function ManageContractSection({
 
 // ── Overview Tab ─────────────────────────────────────────────────────────────
 
-function OverviewTab({ contract, t, queryClient, onRequestBindDevice, onNavigateSigning, onRequestManageAction, onRequestAmendTerms, deliveryModalOpen, setDeliveryModalOpen }: {
+function OverviewTab({ contract, t, queryClient, onRequestBindDevice, onNavigateSigning, onRequestManageAction, onRequestAmendTerms, onRequestEarlyPayoff, deliveryModalOpen, setDeliveryModalOpen }: {
   contract: ContractDetail;
   t: ReturnType<typeof useTranslation>['t'];
   queryClient: ReturnType<typeof useQueryClient>;
@@ -928,6 +931,8 @@ function OverviewTab({ contract, t, queryClient, onRequestBindDevice, onNavigate
   onRequestManageAction: (action: ManageAction) => void;
   /** Opens the footer's amend window (instalments + down payment, mig 1673). */
   onRequestAmendTerms: () => void;
+  /** Opens the footer's payoff dialog (from the payoff calculator). */
+  onRequestEarlyPayoff: () => void;
   deliveryModalOpen: boolean;
   setDeliveryModalOpen: (open: boolean) => void;
 }) {
@@ -940,6 +945,10 @@ function OverviewTab({ contract, t, queryClient, onRequestBindDevice, onNavigate
   const canRun = (r: ManageActionRow | undefined) => !!r && r.is_permitted !== false && r.is_available;
   const amendTermsOpen = canRun(capRows.get('AMEND_SIGNED_TERMS'));
   const adjustDownOpen = canRun(capRows.get('ADJUST_DOWN_PAYMENT'));
+  // "คำนวณยอดปิด" (mig 1887 §4b): the payoff figure, read only, for whoever may
+  // pay the contract off now — the preview needs that same right.
+  const payoffOpen = canRun(capRows.get('EARLY_PAYOFF'));
+  const [payoffCalcOpen, setPayoffCalcOpen] = useState(false);
   const amendLabel = amendTermsOpen
     ? t(adjustDownOpen ? 'AMEND_SIGNED_TERMS_WITH_DOWN' : 'AMEND_SIGNED_TERMS', { ns: 'contractActions' })
     : t('ADJUST_DOWN_PAYMENT', { ns: 'contractActions' });
@@ -1256,13 +1265,23 @@ function OverviewTab({ contract, t, queryClient, onRequestBindDevice, onNavigate
       <div className="border border-line rounded-md px-4 py-3">
         <div className="flex items-center justify-between gap-2 mb-3 min-h-[1.25rem]">
           <h3 className="text-xs font-semibold text-subtle uppercase tracking-wider">{t('contract.financials')}</h3>
-          {(amendTermsOpen || adjustDownOpen) && (
-            <Button size="sm" variant="outline" startIcon={<Pencil size={14} />} className="-my-1.5"
-              onClick={onRequestAmendTerms} data-testid="financials-amend">
-              {amendLabel}
-            </Button>
-          )}
+          <div className="flex items-center gap-2">
+            {payoffOpen && <PayoffCalcButton onClick={() => setPayoffCalcOpen(true)} />}
+            {(amendTermsOpen || adjustDownOpen) && (
+              <Button size="sm" variant="outline" startIcon={<Pencil size={14} />} className="-my-1.5"
+                onClick={onRequestAmendTerms} data-testid="financials-amend">
+                {amendLabel}
+              </Button>
+            )}
+          </div>
         </div>
+        <PayoffCalcModal
+          open={payoffCalcOpen}
+          contractId={contract.id}
+          contractCode={contract.code_display ?? contract.code}
+          onClose={() => setPayoffCalcOpen(false)}
+          onStart={payoffOpen ? () => { setPayoffCalcOpen(false); onRequestEarlyPayoff(); } : undefined}
+        />
         <div className="grid grid-cols-2 gap-3">
           {/* Total to collect = down + (installment × months), from the agreed rate
               snapshot. The view precomputes it as agreed_total_financed; this — not
