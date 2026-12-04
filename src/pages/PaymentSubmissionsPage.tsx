@@ -5,7 +5,7 @@ import { useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-quer
 import {
   PageNav, PageNavPanel, DataTable, MobileHeader, Badge, Select, Button, useSnackbarContext,
 } from 'tsp-form';
-import { ArrowLeft, ArrowRightFromLine, CheckCircle, ChevronLeft, ChevronRight, Inbox, ListChecks, StickyNote } from 'lucide-react';
+import { ArrowLeft, ArrowRightFromLine, CheckCircle, ChevronLeft, ChevronRight, Inbox, ListChecks, StickyNote, Columns2 } from 'lucide-react';
 import { apiClient } from '../lib/api';
 import { bangkokDaysAgo, bangkokTime, fmtCurrency, formatRelativeAgo } from '../lib/format';
 import { SlipSentDayTag } from '../components/SlipSentDay';
@@ -19,6 +19,7 @@ import {
   type SubmissionRow,
   type SubmissionStatus,
 } from '../components/SubmissionReviewPanel';
+import { SlipDupCompareModal } from '../components/SlipDupCompareModal';
 import { isQuietDuplicate } from '../components/slipReviewHelpers';
 import type { JumpRequest } from '../hooks/useJumpFlash';
 import { useNavGuard } from '../contexts/NavGuardContext';
@@ -112,6 +113,8 @@ export function PaymentSubmissionsPage() {
   const [pageSize, setPageSize] = useState(15);
   // The มีโน้ต badge was pressed: open that slip at its staff note.
   const [noteJump, setNoteJump] = useState<JumpRequest | null>(null);
+  // The slip whose duplicates are being compared (tag in the row, mig 1890).
+  const [compareId, setCompareId] = useState<number | null>(null);
   // A staff note typed and not saved: whatever leaves the open slip asks first.
   const noteGuardRef = useRef<((go: () => void) => void) | null>(null);
   const noteDirtyRef = useRef(false);
@@ -266,10 +269,28 @@ export function PaymentSubmissionsPage() {
           {row.ocr_status === 'NON_SLIP' && (
             <Badge size="xs" color="danger">{t('paymentSubmissions.ocrNonSlipShort')}</Badge>
           )}
-          {row.is_duplicate_slip && (
+          {/* The duplicate tag opens the side-by-side compare (mig 1890) —
+              same tag-as-button as the staff note below. */}
+          {row.is_duplicate_slip && isDealPartner && (
             <Badge size="xs" color={row.dup_cross_customer === true ? 'danger' : isQuietDuplicate(row) ? 'default' : 'warning'}>
               {t('paymentSubmissions.dupShort')}
             </Badge>
+          )}
+          {row.is_duplicate_slip && !isDealPartner && (
+            <button
+              type="button"
+              className="inline-flex rounded-full p-0 border-none bg-transparent cursor-pointer transition hover:brightness-125 focus-visible:outline-2 focus-visible:outline-primary"
+              aria-label={t('slipCompare.title')}
+              onClick={e => { e.stopPropagation(); setCompareId(row.id); }}
+              // Only Enter/Space would also pick the row; Esc must still reach the
+              // compare window, which leaves focus on this tag.
+              onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') e.stopPropagation(); }}
+              data-testid="slip-row-dup-compare"
+            >
+              <Badge size="xs" color={row.dup_cross_customer === true ? 'danger' : isQuietDuplicate(row) ? 'default' : 'warning'} startIcon={<Columns2 />}>
+                {t('paymentSubmissions.dupShort')}
+              </Badge>
+            </button>
           )}
           {row.submitter_role === 'CO_LESSEE' && (
             <Badge size="xs" color="info">{t('paymentSubmissions.submitterRole_CO_LESSEE')}</Badge>
@@ -395,6 +416,7 @@ export function PaymentSubmissionsPage() {
 
         return (
           <>
+            <SlipDupCompareModal open={compareId != null} submissionId={compareId} onClose={() => setCompareId(null)} />
             {isMobile && (
               <MobileHeader className="mobile-header-bordered">
                 <div className="mobile-header-start">

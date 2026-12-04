@@ -5,7 +5,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Badge, Button, IconText,
 } from 'tsp-form';
-import { XCircle, AlertTriangle, ImageOff, ExternalLink, CheckCircle, Loader2, Copy } from 'lucide-react';
+import { XCircle, AlertTriangle, ImageOff, ExternalLink, CheckCircle, Loader2, Copy, Columns2 } from 'lucide-react';
+import { SlipDupCompareModal } from './SlipDupCompareModal';
 import { apiClient, ApiError } from '../lib/api';
 import { wsClient } from '../lib/api/ws';
 import { DateTime } from './DateTime';
@@ -278,6 +279,7 @@ export function useSubmissionReview({
   // The caught approve error — its way out (the open payoff bill) is a link.
   const [errorCause, setErrorCause] = useState<unknown>(null);
   const [zoomedKey, setZoomedKey] = useState<string | null>(null);
+  const [compareOpen, setCompareOpen] = useState(false);
   // Set when the customer cancels this slip while it is open — the `row` prop
   // is a snapshot, so we track the live cancel locally to disable any review
   // actions and show a banner (slip:contract WS, mig 313).
@@ -420,6 +422,7 @@ export function useSubmissionReview({
         mediaKey={zoomedKey}
         alt="slip"
       />
+      <SlipDupCompareModal open={compareOpen} submissionId={compareOpen && row ? row.id : null} onClose={() => setCompareOpen(false)} />
     </>
   );
 
@@ -547,7 +550,7 @@ export function useSubmissionReview({
           {/* Advisory signals — duplicate slip + OCR read-back. Both are hints for
               the reviewer, never blockers (approve/reject stay driven by allowed_actions). */}
           <div className="space-y-1.5 empty:hidden">
-            <DuplicateAdvisory row={row} />
+            <DuplicateAdvisory row={row} onCompare={isDealPartner ? undefined : () => setCompareOpen(true)} />
             <OcrAdvisory row={row} />
           </div>
 
@@ -953,9 +956,17 @@ function OcrMatchMark({ row }: { row: SubmissionRow }) {
 
 // Duplicate-slip advisory — same slip file/txref already on another submission.
 // Advisory only. Staff see the first duplicate's code + a cross-customer flag.
-function DuplicateAdvisory({ row }: { row: SubmissionRow }) {
+function DuplicateAdvisory({ row, onCompare }: { row: SubmissionRow; onCompare?: () => void }) {
   const { t } = useTranslation();
   if (!row.is_duplicate_slip) return null;
+
+  // Opens the side-by-side compare with every slip the system matched (mig 1890).
+  // None for a deal-partner shop: it cannot call the compare (§4 of the order).
+  const compareButton = onCompare && (
+    <Button size="sm" variant="outline" startIcon={<Columns2 />} onClick={onCompare} data-testid="slip-dup-compare-open">
+      {t('slipCompare.title')}
+    </Button>
+  );
 
   const cross = row.dup_cross_customer === true;
   const via = row.dup_match_via;
@@ -966,6 +977,7 @@ function DuplicateAdvisory({ row }: { row: SubmissionRow }) {
         <span>{t('paymentSubmissions.dupSeenBefore', { count: row.dup_count ?? 1 })}</span>
         {row.dup_first_code_display && <span className="tabular-nums">· {row.dup_first_code_display}</span>}
         <Badge size="xs" color={submissionStatusColor('REJECTED')}>{t('paymentSubmissions.status_REJECTED')}</Badge>
+        {compareButton}
       </div>
     );
   }
@@ -993,6 +1005,7 @@ function DuplicateAdvisory({ row }: { row: SubmissionRow }) {
           )}
         </div>
       </div>
+      {compareButton && <div className="ml-auto shrink-0">{compareButton}</div>}
     </div>
   );
 }
