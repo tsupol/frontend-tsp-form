@@ -134,16 +134,21 @@ export function useFundDaySnapshots(days: RangeDays, allowed: boolean) {
 
 const two = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const four = new Intl.NumberFormat('en-US', { minimumFractionDigits: 4, maximumFractionDigits: 4 });
+const six = new Intl.NumberFormat('en-US', { minimumFractionDigits: 6, maximumFractionDigits: 6 });
 
 /** Always two decimals: the figures stand in columns. Minus is "−" everywhere on this page. */
 export const fmtBaht = (n: number) => two.format(n).replace('-', '−');
-export const fmtNav = (n: number) => four.format(n).replace('-', '−');
+/** A unit's worth, and its change, at six decimals (work order 2026-12-04 nav6):
+ *  a day that lost 34 baht moves it by −0.000011, which four decimals showed as a
+ *  red "▼ −0.0000" that seemed not to move. */
+export const fmtNav = (n: number) => six.format(n).replace('-', '−');
 export const modeValue = (mode: Mode, r: AnyRow) => (mode === 'nav' ? r.nav_per_unit : r.remainder);
 export const fmtMode = (mode: Mode, n: number) => (mode === 'nav' ? fmtNav(n) : fmtBaht(n));
 
-/** Four decimals for a unit's worth (two repeat the same tick); baht short as K / M. */
+/** Four decimals for a unit's worth on the axis (two repeat the same tick, six
+ *  crowd it); baht short as K / M. */
 export function fmtAxis(mode: Mode, n: number): string {
-  if (mode === 'nav') return fmtNav(n);
+  if (mode === 'nav') return four.format(n).replace('-', '−');
   const a = Math.abs(n);
   const s = n < 0 ? '−' : '';
   if (a >= 1e6) return `${s}${(a / 1e6).toFixed(2)}M`;
@@ -166,7 +171,7 @@ export const DIRECTION_CLASS: Record<Direction, string> = {
   up: 'text-success-fg', down: 'text-danger-fg', flat: 'text-subtle',
 };
 
-/** "+0.0002 (+0.02%)" · "−1,100.00 (−0.41%)" */
+/** "+0.000247 (+0.02%)" · "−1,100.00 (−0.41%)" */
 export function fmtChange(mode: Mode, r: AnyRow): string {
   if (!r.change) return '';
   const d = mode === 'nav' ? r.change.nav_per_unit : r.change.remainder;

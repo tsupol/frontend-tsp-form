@@ -1,4 +1,4 @@
-// "เงินในบัญชี · ต้องจ่ายคนอื่น · ใช้ได้จริง" + "เงินในบัญชีเป็นของใคร".
+// "เงินสด (ในบัญชี) · ค่าใช้จ่ายค้างจ่าย · เงินสด (ใช้ได้จริง)" + "เงินสด (ในบัญชี) เป็นของใคร".
 //
 // One piece, three pages (fund-cash, fund-book, the balance sheet), one source
 // (`fn_fund_position` / the sheet's own `whose_cash`). The owner's worry was

@@ -95,7 +95,7 @@ function Hero({ mode, row, nowFailed, refreshing, onRefresh }: {
     <div className="flex flex-col gap-1" data-testid="fund-day-hero">
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <span className={`text-4xl font-semibold tabular-nums ${signClass(modeValue(mode, row))}`}>{fmtMode(mode, modeValue(mode, row))}</span>
-        <span className="text-subtle">{t(`fundDayBalance.unit.${mode}`)}</span>
+        <span className="text-subtle whitespace-nowrap">{t(`fundDayBalance.unit.${mode}`)}</span>
         <ChangeBadge mode={mode} row={row} />
       </div>
       <div className="text-xs text-subtle flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -237,7 +237,7 @@ function DayStatement({ row: r, mode }: { row: AnyRow; mode: Mode }) {
         </div>
         <div className="flex flex-wrap items-baseline gap-x-2 text-sm">
           <span className={`font-semibold tabular-nums ${signClass(modeValue(mode, r))}`}>{fmtMode(mode, modeValue(mode, r))}</span>
-          <span className="text-xs text-subtle">{t(`fundDayBalance.unit.${mode}`)}</span>
+          <span className="text-xs text-subtle whitespace-nowrap">{t(`fundDayBalance.unit.${mode}`)}</span>
           <Change mode={mode} row={r} className="text-xs" />
         </div>
       </div>
