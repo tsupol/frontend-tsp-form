@@ -845,6 +845,14 @@ export interface BillDetail {
   line_items: BillLineItem[];
   payments: BillPayment[] | null;
   cancel_info: BillCancelInfo | null;
+  // Wallet journals (JN, mig 1883) this bill moved; each is cancelled through this bill.
+  journal_bills?: BillJournalLink[] | null;
+}
+
+export interface BillJournalLink {
+  journal_bill_id: number;
+  journal_code: string;
+  journal_amount: number;
 }
 
 

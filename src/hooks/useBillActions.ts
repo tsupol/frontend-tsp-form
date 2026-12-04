@@ -55,7 +55,12 @@ export type BillBlockingReason =
   // mig 1278: the shop's branch only manages its contract-opening bill. Every
   // button on a fund-money bill (installment, penalty, early payoff, fee,
   // wallet) is closed to the shop — the fund's finance desk owns those.
-  | 'partner_bill_not_managed';
+  | 'partner_bill_not_managed'
+  // mig 1883: a wallet journal (JN, CONTRACT_WALLET) is never cancelled on its
+  // own — cancelling its parent bill reverses it. `blocking_params` carries
+  // bill_id/bill_code and parent_bill_id/parent_bill_code/parent_status;
+  // parent_bill_id is null on old data that has no parent.
+  | 'wallet_journal_cancel_parent';
 
 /** Facts behind a blocking reason, for interpolation into its message.
  *  Populated only for the mig-1213 previous-day reasons; `null` otherwise. */

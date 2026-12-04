@@ -65,9 +65,11 @@ export function ApiErrorBand({ error, onDismiss, onNavigate }: {
 
 /**
  * The page that clears the blocker an error names, as a link — or nothing when
- * the error names none. Two cases: an identifier conflict (the asset holding
- * the value) and SALE.STATE.PAYOFF_BILL_OPEN (mig 1736: the contract's open
- * payoff bill, which must be paid or cancelled before a normal installment).
+ * the error names none. Three cases: an identifier conflict (the asset holding
+ * the value), SALE.STATE.PAYOFF_BILL_OPEN (mig 1736: the contract's open
+ * payoff bill, which must be paid or cancelled before a normal installment) and
+ * SALE.STATE.CANNOT_CANCEL_WALLET_JOURNAL (mig 1883: a wallet journal is
+ * cancelled through its parent bill).
  */
 export function ErrorWayOutLink({ error, onNavigate }: { error: unknown; onNavigate?: () => void }) {
   const { t } = useTranslation();
@@ -82,6 +84,21 @@ export function ErrorWayOutLink({ error, onNavigate }: { error: unknown; onNavig
         className="text-sm font-medium text-primary-fg hover:underline inline-flex items-center gap-1 self-start"
       >
         {t('paymentSubmissions.openPayoffBill', { code: typeof billCode === 'string' ? billCode : '' })}
+        <ExternalLink size={12} />
+      </Link>
+    );
+  }
+  if (error instanceof ApiError && error.code === 'SALE.STATE.CANNOT_CANCEL_WALLET_JOURNAL') {
+    const billId = error.messageParams?.parent_bill_id;
+    const billCode = error.messageParams?.parent_bill_code;
+    if (typeof billId !== 'number') return null;
+    return (
+      <Link
+        to={`/admin/accounting/bills/${billId}`}
+        onClick={(e) => { if (e.button === 0 && !e.ctrlKey && !e.metaKey && !e.shiftKey) onNavigate?.(); }}
+        className="text-sm font-medium text-primary-fg hover:underline inline-flex items-center gap-1 self-start"
+      >
+        {t('accounting.bills.cancelAtParent', { code: typeof billCode === 'string' ? billCode : '' })}
         <ExternalLink size={12} />
       </Link>
     );

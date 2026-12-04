@@ -19,6 +19,7 @@ import { DateTime } from '../../components/DateTime';
 import { BranchPinInput } from '../../components/BranchPinInput';
 import { BillCancelModal } from './BillCancelModal';
 import { fmtCurrency } from '../../lib/format';
+import { EntityCodeLink } from '../../components/EntityCodeLink';
 import { printWithMarker } from '../../lib/printDoc';
 import { useBillPdfDownload } from '../../hooks/useBillPdfDownload';
 import { type Branch, type BillRow, type BillDetail, type BillPayment, type BillLineItem, type BillLineRetypeOption, todayISO } from './accountingTypes';
@@ -731,6 +732,24 @@ function BillDetailPanel({ billId, onBillChanged }: { billId: number; onBillChan
               )}
             </div>
           )}
+          {detail.bill_type === 'JOURNAL' && detail.ref_bill_id != null && (
+            <div className="text-sm mt-0.5 flex items-center gap-1.5" data-testid="bill-parent-line">
+              <span className="text-subtle">{t('accounting.bills.parentBill')}:</span>
+              <EntityCodeLink
+                to={`/admin/accounting/bills/${detail.ref_bill_id}`}
+                code={detail.ref_bill_code ?? `#${detail.ref_bill_id}`}
+                className="font-mono"
+              />
+            </div>
+          )}
+          {(detail.journal_bills ?? []).map(j => (
+            <div key={j.journal_bill_id} className="text-sm mt-0.5 flex items-center gap-1.5" data-testid="bill-journal-line">
+              <span className="text-subtle">{t('accounting.bills.walletJournal')}:</span>
+              <EntityCodeLink to={`/admin/accounting/bills/${j.journal_bill_id}`} code={j.journal_code} className="font-mono" />
+              <span className="text-subtle">·</span>
+              <span className="tabular-nums">{fmtCurrency(j.journal_amount)}</span>
+            </div>
+          ))}
           <div className="text-xs text-subtle mt-1">
             {t(`accounting.bills.typeLabel.${detail.bill_type}`, { defaultValue: detail.bill_type })}
             {' · '}
@@ -1430,10 +1449,18 @@ function BillActionBar({ actions, suppressLifecycle, onVoidOrCancel, onCancelClo
     // redundant duplicate of Cancel/Void (and doesn't show as a not-wired wrench).
     .filter(a => a.action_code !== 'REVERSE_BILL')
     .filter(a => a.blocking_reason !== 'permission_denied')
+    // A wallet journal (JN, mig 1883) is cancelled at its parent bill: the dead verb
+    // gives way to a button that opens the parent (parentCancel below).
+    // With no parent on record (old data) the dead button stays, carrying its reason.
+    .filter(a => !(a.blocking_reason === 'wallet_journal_cancel_parent' && typeof a.blocking_params?.parent_bill_id === 'number'))
     // suppressLifecycle = bill already cancelled; the waive verb is just as dead there.
     .filter(a => !(suppressLifecycle && (a.category === 'LIFECYCLE' || FOOTER_EXTRA_ACTIONS.has(a.action_code))))
     .slice()
     .sort((a, b) => a.sort_order - b.sort_order);
+
+  const navigate = useNavigate();
+  const parentCancel = suppressLifecycle ? undefined : actions.find(a =>
+    a.blocking_reason === 'wallet_journal_cancel_parent' && typeof a.blocking_params?.parent_bill_id === 'number');
 
   // Print lives in the panel header now — no synthetic action footer entry.
   const allEntries: BillAction[] = visibleBeActions;
@@ -1447,19 +1474,22 @@ function BillActionBar({ actions, suppressLifecycle, onVoidOrCancel, onCancelClo
   // VOID_BILL — the verb belongs in the footer, disabled, carrying the reason.
   // Without this it infers VOIDED, primaryActions comes out empty, and the one
   // button that explains the block hides inside the More dropdown.
-  const PREVIOUS_DAY_REASONS = new Set(['previous_day_not_closed', 'previous_day_bill']);
+  const PAID_BLOCKED_REASONS = new Set(['previous_day_not_closed', 'previous_day_bill']);
   const inferredStatus =
     actions.find(a => a.action_code === 'CONFIRM_PAYMENT' && a.is_available) ? 'PARTIAL'
     : actions.find(a => a.action_code === 'VOID_BILL' && a.is_available) ? 'PAID'
-    : actions.find(a => a.action_code === 'VOID_BILL' && a.blocking_reason && PREVIOUS_DAY_REASONS.has(a.blocking_reason)) ? 'PAID'
+    : actions.find(a => a.action_code === 'VOID_BILL' && a.blocking_reason && PAID_BLOCKED_REASONS.has(a.blocking_reason)) ? 'PAID'
     // Day-closed PAID bill: VOID_BILL is blocked, CANCEL_CLOSED_DAY is the live verb.
     : actions.find(a => a.action_code === 'CANCEL_CLOSED_DAY' && a.is_available) ? 'PAID_CLOSED'
     : actions.find(a => a.action_code === 'CANCEL_BILL' && a.is_available) ? 'OPEN'
     : 'VOIDED';
 
   const primaryCodes = new Set<string>(PRIMARY_BY_STATUS[inferredStatus] ?? []);
-  const primaryActions = allEntries.filter(a => primaryCodes.has(a.action_code));
-  const secondaryActions = allEntries.filter(a => !primaryCodes.has(a.action_code));
+  // A verb that never applies to this kind of bill (bill_purpose_not_match, e.g.
+  // CANCEL_CLOSED_DAY on a wallet journal) stays under More, not in the footer.
+  const isPrimary = (a: BillAction) => primaryCodes.has(a.action_code) && a.blocking_reason !== 'bill_purpose_not_match';
+  const primaryActions = allEntries.filter(isPrimary);
+  const secondaryActions = allEntries.filter(a => !isPrimary(a));
 
   const groupedSecondary = secondaryActions.reduce<Record<string, BillAction[]>>((acc, a) => {
     (acc[a.category] ||= []).push(a);
@@ -1471,7 +1501,7 @@ function BillActionBar({ actions, suppressLifecycle, onVoidOrCancel, onCancelClo
     return (ai === -1 ? 999 : ai) - (bi === -1 ? 999 : bi);
   });
 
-  if (allEntries.length === 0) return null;
+  if (allEntries.length === 0 && !parentCancel) return null;
 
   const handleClick = (a: BillAction) => {
     setMoreOpen(false);
@@ -1560,6 +1590,37 @@ function BillActionBar({ actions, suppressLifecycle, onVoidOrCancel, onCancelClo
 
   return (
     <div className="flex-none px-4 py-3 border-t border-line flex flex-wrap items-center gap-2">
+      {parentCancel && (() => {
+        const to = `/admin/accounting/bills/${parentCancel.blocking_params!.parent_bill_id as number}`;
+        return (
+          <Tooltip
+            key="cancel-at-parent"
+            placement="top"
+            content={
+              <div className="flex flex-col gap-0.5">
+                <div className="font-medium">{t('accounting.bills.cancelAtParent')}</div>
+                <div className="text-xs opacity-90">{blockingReasonText(parentCancel, t)}</div>
+              </div>
+            }
+          >
+            <Button
+              variant="outline"
+              size="sm"
+              color="danger"
+              startIcon={<Ban size={14} />}
+              endIcon={<ExternalLink size={12} />}
+              onClick={(e) => {
+                if (e.ctrlKey || e.metaKey) { window.open(to, '_blank'); return; }
+                navigate(to);
+              }}
+              onAuxClick={(e) => { if (e.button === 1) window.open(to, '_blank'); }}
+              data-testid="bill-cancel-at-parent"
+            >
+              {t('accounting.bills.cancelAtParent')}
+            </Button>
+          </Tooltip>
+        );
+      })()}
       {primaryActions.map(a => renderActionButton(a, true))}
       {secondaryActions.length > 0 && (
         <Button
