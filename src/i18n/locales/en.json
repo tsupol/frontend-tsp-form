@@ -14090,6 +14090,7 @@
     "slipBelowBoth": "The transfer is below the payoff — at least {{min}} (one tier back) or {{current}} (this tier)",
     "slipBelowOne": "The transfer is below the payoff — at least {{current}}",
     "tierPct": "{{pct}}% off",
+    "pickTierFirst": "Pick a tier first, then add the payment",
     "tiersTitle": "Discount by instalment"
   }
 }

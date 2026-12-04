@@ -1,4 +1,5 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, createContext, useContext } from 'react';
+import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Badge, Button, Modal, MaskedInput, Select, TextArea, useSnackbarContext } from 'tsp-form';
@@ -237,6 +238,14 @@ type TerminateReason = string;
 
 // ── Modal ────────────────────────────────────────────────────────────────────
 
+// Each view keeps its own buttons, but they show in the dialog's footer: below
+// the divider, outside the scroller, Cancel beside the main button.
+const FooterSlot = createContext<HTMLElement | null>(null);
+function ModalFooterButtons({ children, className = 'justify-end' }: { children: React.ReactNode; className?: string }) {
+  const el = useContext(FooterSlot);
+  return el ? createPortal(<div className={`flex gap-2 w-full ${className}`}>{children}</div>, el) : null;
+}
+
 export function CompleteContractModal({ open, contract, action, onClose, onSuccess: _onSuccess, onNavigateTab, blocker, pinRequired: pinRequiredProp = true }: Props) {
   const { t } = useTranslation();
   const { addSnackbar } = useSnackbarContext();
@@ -285,6 +294,7 @@ export function CompleteContractModal({ open, contract, action, onClose, onSucce
   const conflictPinRequired: boolean | null = conflictPinForced ? true
     : conflictActions.data ? billCancelPinRequired(conflictActions.data.actions) : null;
   const [step, setStep] = useState('');
+  const [footerEl, setFooterEl] = useState<HTMLDivElement | null>(null);
   // Discount the branch asks for when paying a fund contract off early, and
   // why. Zero means an ordinary payoff at the full remaining amount.
   const [payoffDiscount, setPayoffDiscount] = useState(0);
@@ -425,6 +435,16 @@ export function CompleteContractModal({ open, contract, action, onClose, onSucce
   const formula = formulaOf(preview?.payoff_discount);
   // A step back only while no payoff bill exists — after that the bill's own total stands.
   const stepBackStep = formula && formulaStepBack && !preview?.open_bill ? formula.step_back : null;
+  // A tier to choose: the choice on the left, the payment on the right (PayoffView).
+  const payoffTwoColumns = view === 'payoff' && !!formula?.step_back && !preview?.open_bill;
+  const contractTag = (
+    <div className="mb-3 px-3 py-1.5 rounded-md bg-surface border border-line flex items-baseline gap-2 flex-wrap">
+      <span className="font-medium text-sm">{contract.code_display ?? contract.code}</span>
+      <span className="text-xs text-subtle">
+        {contract.state} · {contract.commercial_model ?? ''}
+      </span>
+    </div>
+  );
   const chooseStepBack = (v: boolean) => {
     setFormulaStepBack(v);
     setFormulaReasonMissing(false);
@@ -717,7 +737,8 @@ export function CompleteContractModal({ open, contract, action, onClose, onSucce
 
   return (
     <>
-    <Modal open={open} onClose={onClose} maxWidth="32rem" width="100%">
+    <Modal open={open} onClose={onClose} maxWidth={payoffTwoColumns ? '60rem' : '32rem'} width="100%">
+      <FooterSlot.Provider value={footerEl}>
       <div className="flex flex-col overflow-hidden">
         <div className="modal-header">
           <h2 className="modal-title">{t(titleKey, { defaultValue: 'Close contract' })}</h2>
@@ -732,14 +753,7 @@ export function CompleteContractModal({ open, contract, action, onClose, onSucce
         </div>
 
         <div className="modal-content">
-          {view !== 'clear-wallet' && (
-            <div className="mb-3 px-3 py-1.5 rounded-md bg-surface border border-line flex items-baseline gap-2 flex-wrap">
-              <span className="font-medium text-sm">{contract.code_display ?? contract.code}</span>
-              <span className="text-xs text-subtle">
-                {contract.state} · {contract.commercial_model ?? ''}
-              </span>
-            </div>
-          )}
+          {view !== 'clear-wallet' && !payoffTwoColumns && contractTag}
 
           {/* What still has to be done, said before the PIN (mig 1623). The wallet
               rows below already cover wallet balances, so those are not repeated. */}
@@ -771,6 +785,7 @@ export function CompleteContractModal({ open, contract, action, onClose, onSucce
               discountReason={payoffDiscountReason}
               onDiscountReasonChange={setPayoffDiscountReason}
               formula={formula}
+              contractTag={contractTag}
               stepBack={formulaStepBack}
               onStepBackChange={chooseStepBack}
               formulaReason={formulaReason}
@@ -964,7 +979,9 @@ export function CompleteContractModal({ open, contract, action, onClose, onSucce
           onDismiss={() => { setError(''); setErrorCode(null); setErrorParams(null); }}
           action={errorCode ? wayOut(errorCode, errorParams) : undefined}
         />
+        <div ref={setFooterEl} className="modal-footer empty:hidden" />
       </div>
+      </FooterSlot.Provider>
     </Modal>
 
     {billDayConfirm.dialog}
@@ -1281,11 +1298,10 @@ function WalletsView({
         ))}
       </div>
 
-      <div className="flex justify-between items-center gap-2">
+      <ModalFooterButtons className="justify-between items-center">
         <Button
           variant="outline"
-          size="sm"
-          startIcon={<Receipt size={14} />}
+          startIcon={<Receipt size={16} />}
           onClick={onOpenFeeModal}
         >
           {t('contractFee.title')}
@@ -1293,7 +1309,7 @@ function WalletsView({
         <Button color="primary" disabled={!allClear} onClick={onContinue}>
           {t('common.continue')}
         </Button>
-      </div>
+      </ModalFooterButtons>
     </>
   );
 }
@@ -1512,7 +1528,7 @@ function ConfirmView({
 
       {pinRequired && <BranchPinInput value={pin} onChange={onPinChange} required />}
 
-      <div className="flex justify-between gap-2">
+      <ModalFooterButtons>
         <Button variant="outline" onClick={onBack} disabled={isPending}>
           {t('common.back')}
         </Button>
@@ -1529,7 +1545,7 @@ function ConfirmView({
                 defaultValue: action.kind === 'terminate' ? 'Terminate contract' : 'Complete contract',
               })}
         </Button>
-      </div>
+      </ModalFooterButtons>
     </div>
   );
 }
@@ -1551,6 +1567,7 @@ function PayoffView({
   discountReason,
   onDiscountReasonChange,
   formula,
+  contractTag,
   stepBack,
   onStepBackChange,
   formulaReason,
@@ -1577,6 +1594,8 @@ function PayoffView({
   onDiscountReasonChange: (v: string) => void;
   /** The fund's own formula (mig 1887), or null on every other contract. */
   formula: PayoffFormula | null;
+  /** The contract's code line: heads the left column when the dialog is two columns. */
+  contractTag: React.ReactNode;
   /** null = no tier picked yet. */
   stepBack: boolean | null;
   onStepBackChange: (v: boolean) => void;
@@ -1652,11 +1671,11 @@ function PayoffView({
   // staring at a spinner.
   if (!preview) {
     return (
-      <div className="flex justify-end">
+      <ModalFooterButtons>
         <Button variant="outline" onClick={onCancel} disabled={isPending}>
           {t('common.cancel')}
         </Button>
-      </div>
+      </ModalFooterButtons>
     );
   }
 
@@ -1679,6 +1698,11 @@ function PayoffView({
         </div>
       )}
 
+      {/* With a tier to choose the dialog is wide: what is chosen on the left,
+       *  the money on the right. Otherwise one column, as before. */}
+      <div className={tierChoice ? 'grid md:grid-cols-2' : ''}>
+      <div className={tierChoice ? 'min-w-0 md:pr-6' : 'min-w-0'}>
+      {tierChoice && contractTag}
       {/* The fund's formula: no approval, so the money is taken right away
        *  whichever tier is chosen. Gone once the bill exists. */}
       {formula && openBillTotal == null && (
@@ -1750,6 +1774,14 @@ function PayoffView({
         </div>
       )}
 
+      </div>
+      {/* The divider runs the full height of the two columns. */}
+      <div className={tierChoice ? 'min-w-0 md:border-l md:border-line md:pl-6' : 'min-w-0'}>
+      {!tierPicked && (
+        <div className="mb-4 rounded-md border border-dashed border-line px-4 py-8 text-sm text-subtle text-center" data-testid="payoff-pick-tier-first">
+          {t('payoffFormula.pickTierFirst')}
+        </div>
+      )}
       {tierPicked && !awaitingApproval && walletEntries.length > 0 && (
         <div className="mb-4">
           <div className="text-xs text-subtle mb-1">{t('contract.earlyPayoff_availableWallets', { defaultValue: 'Available Wallets' })}</div>
@@ -1796,8 +1828,10 @@ function PayoffView({
           />
         </div>
       </div>
+      </div>
+      </div>
 
-      <div className="flex justify-between gap-2">
+      <ModalFooterButtons>
         <Button variant="outline" onClick={onCancel} disabled={isPending}>
           {t('common.cancel')}
         </Button>
@@ -1812,7 +1846,7 @@ function PayoffView({
               ? t('contract.payoffDiscount_submit')
               : t('contract.earlyPayoff_confirmPayment', { defaultValue: 'Confirm Payment' })}
         </Button>
-      </div>
+      </ModalFooterButtons>
     </>
   );
 }
@@ -2052,21 +2086,19 @@ function AwaitingDiscountView({
         </>
       )}
 
-      <div className="flex flex-wrap justify-between gap-2">
+      <ModalFooterButtons className="justify-between flex-wrap">
+        <Button
+          variant="outline"
+          onClick={onRefresh}
+          disabled={isPending || isRefreshing}
+          startIcon={<Loader2 size={14} className={isRefreshing ? 'animate-spin' : ''} />}
+        >
+          {t('common.refresh')}
+        </Button>
         <div className="flex gap-2">
           <Button variant="outline" onClick={onClose} disabled={isPending}>
             {t('common.close')}
           </Button>
-          <Button
-            variant="outline"
-            onClick={onRefresh}
-            disabled={isPending || isRefreshing}
-            startIcon={<Loader2 size={14} className={isRefreshing ? 'animate-spin' : ''} />}
-          >
-            {t('common.refresh')}
-          </Button>
-        </div>
-        <div className="flex gap-2">
           {status === 'PENDING' && (
             <Button onClick={onWithdraw} disabled={isPending}>
               {t('contract.payoffDiscount_withdraw')}
@@ -2092,7 +2124,7 @@ function AwaitingDiscountView({
             </Button>
           )}
         </div>
-      </div>
+      </ModalFooterButtons>
     </>
   );
 
@@ -2192,7 +2224,7 @@ function ConflictView({
         </div>
       )}
 
-      <div className="flex justify-between gap-2">
+      <ModalFooterButtons>
         <Button variant="outline" onClick={onBack} disabled={isPending}>
           {t('common.back')}
         </Button>
@@ -2203,7 +2235,7 @@ function ConflictView({
         >
           {isPending ? stepLabel || t('common.loading') : t('contract.earlyPayoff_voidAndRetry', { defaultValue: 'Void existing and continue' })}
         </Button>
-      </div>
+      </ModalFooterButtons>
     </>
   );
 }

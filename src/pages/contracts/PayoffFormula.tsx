@@ -1,10 +1,11 @@
 import { Trans, useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
-import { Button, Modal, RadioGroup, TextArea, FormErrorMessage } from 'tsp-form';
+import { Button, Modal, TextArea, FormErrorMessage } from 'tsp-form';
 import { Calculator, Info, Loader2 } from 'lucide-react';
 import { apiClient } from '../../lib/api';
 import { fmtCurrency } from '../../lib/format';
 import { DateTime } from '../../components/DateTime';
+import { PickRow } from '../../components/PickRow';
 import { ApiErrorBand } from '../../components/ApiErrorAlert';
 
 // ============================================================================
@@ -157,18 +158,19 @@ export function PayoffTierChoice({ formula, stepBack, onStepBackChange, reason, 
   const { t } = useTranslation();
   return (
     <div className="mb-4 flex flex-col gap-2" data-testid="payoff-formula">
+      {/* The table never changes while the dialog is open: on top, so the
+       *  reason field opening below does not push it around. */}
+      <div className="mb-2"><PayoffTiersLine formula={formula} /></div>
       <FormulaHeader formula={formula} />
       {formula.step_back ? (
-        <RadioGroup
-          name="payoff-tier"
-          value={stepBack === null ? '' : stepBack ? 'back' : 'current'}
-          onChange={(v) => { if (!disabled) onStepBackChange(v === 'back'); }}
-          className="flex flex-col gap-2"
-          options={[
-            { value: 'current', label: <StepLabel kind="current" step={formula.current} /> },
-            { value: 'back', label: <StepLabel kind="stepBack" step={formula.step_back} /> },
-          ]}
-        />
+        <div role="radiogroup" aria-label={t('payoffFormula.tiersTitle')} className="flex flex-col gap-2">
+          <PickRow selected={stepBack === false} onPick={() => { if (!disabled) onStepBackChange(false); }} testId="payoff-tier-current">
+            <StepLabel kind="current" step={formula.current} />
+          </PickRow>
+          <PickRow selected={stepBack === true} onPick={() => { if (!disabled) onStepBackChange(true); }} testId="payoff-tier-back">
+            <StepLabel kind="stepBack" step={formula.step_back} />
+          </PickRow>
+        </div>
       ) : (
         <StepLabel kind="current" step={formula.current} />
       )}
@@ -187,7 +189,6 @@ export function PayoffTierChoice({ formula, stepBack, onStepBackChange, reason, 
           {reasonMissing && <FormErrorMessage error={{ message: t('payoffFormula.reasonRequired') }} />}
         </div>
       )}
-      <PayoffTiersLine formula={formula} />
     </div>
   );
 }

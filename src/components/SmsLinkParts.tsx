@@ -12,9 +12,10 @@
 
 import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Badge, Button, LabeledCheckbox, RadioCircle } from 'tsp-form';
+import { Badge, Button, LabeledCheckbox } from 'tsp-form';
 import { AlertTriangle, ArrowDownLeft, ArrowUpRight, CheckCircle2, Landmark, Link2, MessageSquareText, Smartphone } from 'lucide-react';
 import { DateTime } from './DateTime';
+import { PickRow } from './PickRow';
 import { fmtCurrency, formatRelativeAgo } from '../lib/format';
 import { translateApiError } from '../lib/apiErrors';
 import { useMyPermissions } from '../hooks/useMyPermissions';
@@ -192,26 +193,6 @@ function When({ iso }: { iso: string }) {
       <DateTime value={iso} showTime />
       <span className="text-subtler">· {formatRelativeAgo(iso, i18n.language).rel}</span>
     </span>
-  );
-}
-
-function PickRow({ selected, dim, onPick, children }: {
-  selected: boolean;
-  dim: boolean;
-  onPick: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onPick}
-      className={`w-full text-left flex items-start gap-3 rounded-md border px-3 py-2.5 cursor-pointer transition-colors ${
-        selected ? 'border-primary bg-primary-soft' : 'border-line bg-bg hover:bg-surface-hover'
-      }`}
-    >
-      <RadioCircle checked={selected} className="mt-0.5" />
-      <div className={`flex-1 min-w-0 flex flex-col gap-1.5 ${dim && !selected ? 'opacity-60' : ''}`}>{children}</div>
-    </button>
   );
 }
 
