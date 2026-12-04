@@ -19,6 +19,8 @@ import { translateApiError } from '../../../lib/apiErrors';
 import { SearchInput } from '../../../components/SearchInput';
 import { isSearchable } from '../../../lib/searchKeyword';
 import { PriceGuideDisclosure } from './PriceGuide';
+import { DiscountGateBox, DISCOUNT_GATE_CODES, asDiscountGate, type DiscountGate } from './DiscountGateBox';
+import type { ReadinessResult } from './WorkspaceTypes';
 
 /** Hard cap on installment term, mirroring the backend guard (mig 1030). */
 const TERM_MONTHS_MAX = 60;
@@ -724,6 +726,37 @@ export function PanelProductPlan(_props: Props) {
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
 
+  // ── Discount gate (work order 2026-12-04 contract_discount_approval) ──
+  // A FIN2 price below the company's ceiling needs a COMPANY_ADMIN's approval.
+  // The readiness check carries the gate with the step this user may take
+  // (fix_rpc), so it is read here too and shown under the agreed price —
+  // the moment a save lands below the ceiling, not first at the pay step.
+  const gateContractId = contract?.id ?? wizardData.contractId ?? null;
+  const isFin2Contract = contract?.commercial_model === 'FIN2';
+  const { data: gateReadiness, isFetching: gateFetching } = useQuery({
+    queryKey: ['contract-readiness', gateContractId],
+    queryFn: () => apiClient.rpc<ReadinessResult>('fn_contract_validate_ready', { p_contract_id: gateContractId }),
+    enabled: !!gateContractId && isFin2Contract,
+    staleTime: 0,
+  });
+  const gateItem = gateReadiness?.errors.find((e) => DISCOUNT_GATE_CODES.has(e.code)) as
+    | { code: string; detail?: unknown; fix_rpc?: string | null } | undefined;
+  // The save's own answer. Two uses: it shows while the readiness check is
+  // being re-read, so the box is there straight after the save; and it is the
+  // only place an approved discount still inside its approval is reported —
+  // the readiness check lists blockers only, so APPROVED never appears there.
+  const [savedGate, setSavedGate] = useState<DiscountGate | null>(null);
+  const readinessGate = gateItem ? asDiscountGate(gateItem.detail) : null;
+  const shownGate: { gate: DiscountGate; fixRpc: string | null } | null =
+    readinessGate
+      ? { gate: readinessGate, fixRpc: gateItem?.fix_rpc ?? null }
+      : savedGate && (savedGate.status === 'APPROVED' || (gateFetching && savedGate.blocks))
+        ? { gate: savedGate, fixRpc: null }
+        : null;
+  // While a request waits, the backend refuses any price change
+  // (SALE.VALIDATION.FINANCIAL_LOCKED): the price inputs close with it.
+  const priceLocked = !!contract?.is_financial_locked;
+
   // ── FIN1 rate step (DELIVERY 2026-09-09; used devices added mig 1235) ──
   // FIN1 no longer has rate cards, so fn_quote_calculate returns nothing for
   // it (mig 1172) and there is no table row to click. The plan is chosen with
@@ -872,6 +905,8 @@ export function PanelProductPlan(_props: Props) {
     if (quoteOverride) setLocalQuote(quoteOverride);
     setSaving(true);
     setSaveError('');
+    setSavedGate(null);
+    let gateAfterSave: DiscountGate | null = null;
     try {
       const contractId = contract?.id ?? wizardData.contractId;
       if (!contractId) return;
@@ -935,12 +970,13 @@ export function PanelProductPlan(_props: Props) {
           const hasCustomTerm = quote.base_term_months != null && quote.term_months !== quote.base_term_months;
           const isFin2 = quote.finance_model === 'FIN2';
           if (hasCustomTerm || isFin2) {
-            await apiClient.rpc('fn_contract_apply_negotiation', {
+            const applied = await apiClient.rpc<{ discount_gate?: unknown }>('fn_contract_apply_negotiation', {
               p_contract_id: contractId,
               p_installment_amount: quote.installment_amount,
               ...(hasCustomTerm ? { p_value_month: quote.term_months } : {}),
               ...(isFin2 ? { p_down_payment: quote.down_amount } : {}),
             });
+            gateAfterSave = asDiscountGate(applied?.discount_gate);
           }
         }
       } else if (mode === 'new' && localModelId && localVariantId) {
@@ -985,28 +1021,41 @@ export function PanelProductPlan(_props: Props) {
           const hasCustomTerm = quote.base_term_months != null && quote.term_months !== quote.base_term_months;
           const isFin2 = quote.finance_model === 'FIN2';
           if (hasCustomTerm || isFin2) {
-            await apiClient.rpc('fn_contract_apply_negotiation', {
+            const applied = await apiClient.rpc<{ discount_gate?: unknown }>('fn_contract_apply_negotiation', {
               p_contract_id: contractId,
               p_installment_amount: quote.installment_amount,
               ...(hasCustomTerm ? { p_value_month: quote.term_months } : {}),
               ...(isFin2 ? { p_down_payment: quote.down_amount } : {}),
             });
+            gateAfterSave = asDiscountGate(applied?.discount_gate);
           }
         }
       }
 
       invalidateContract();
-      addSnackbar({
-        message: (
-          <div className="alert alert-success">
-            <CheckCircle size={18} />
-            <div><div className="alert-title">{t('common.saved')}</div></div>
-          </div>
-        ),
-      });
+      queryClient.invalidateQueries({ queryKey: ['contract-readiness', contractId] });
+      // Below the ceiling: the price is saved but the contract can't open on it
+      // yet. "Saved" alone would read as done — the gate box under the agreed
+      // price says what is needed instead.
+      setSavedGate(gateAfterSave);
+      if (!gateAfterSave?.blocks) {
+        addSnackbar({
+          message: (
+            <div className="alert alert-success">
+              <CheckCircle size={18} />
+              <div><div className="alert-title">{t('common.saved')}</div></div>
+            </div>
+          ),
+        });
+      }
     } catch (err) {
       if (err instanceof ApiError) {
-        const tr = translateApiError(err, t);
+        // The agreed-price save is refused for anyone without the right to ask
+        // for a discount (DISCOUNT.APPROVAL_SUBMIT), whatever the discount.
+        // The catalog's sentence is about sending a request; here it is the save.
+        const tr = err.code === 'SALE.AUTH.PERMISSION_DENIED' && quote?.finance_model === 'FIN2'
+          ? t('discountGate.saveDenied')
+          : translateApiError(err, t);
         setSaveError(tr || err.code || err.message);
       } else {
         setSaveError(String(err));
@@ -1036,9 +1085,9 @@ export function PanelProductPlan(_props: Props) {
         grade: getConditionLabel(fin1HintGrade, t),
       });
 
-  const canConfirm = mode === 'used'
+  const canConfirm = !priceLocked && (mode === 'used'
     ? !!localTargetAssetId && !!localQuote && !saving && hasChanges
-    : !!localModelId && !saving && hasChanges;
+    : !!localModelId && !saving && hasChanges);
 
   return (
     <div className="flex flex-col h-full">
@@ -1354,7 +1403,7 @@ export function PanelProductPlan(_props: Props) {
                     && (selectedAsset ? selectedAsset.condition_grade === 'USED_A' || selectedAsset.condition_grade === 'USED_B' : !!contract?.is_used_asset)}
                 />
               )}
-              <Fin2Calculator fin2Rows={fin2Rows} fin2Terms={fin2Terms} t={t} saving={saving} onUse={(r) => {
+              <Fin2Calculator fin2Rows={fin2Rows} fin2Terms={fin2Terms} t={t} saving={saving} locked={priceLocked} onUse={(r) => {
                 void handleConfirm({
                   variant_id: localVariantId!,
                   item_name: localVariantName,
@@ -1372,6 +1421,20 @@ export function PanelProductPlan(_props: Props) {
                   base_term_months: r.baseTerm,
                 });
               }} />
+              {shownGate && gateContractId != null && (
+                <DiscountGateBox
+                  gate={shownGate.gate}
+                  fixRpc={shownGate.fixRpc}
+                  contractId={gateContractId}
+                  // The shortcut saved a new installment on the contract: the
+                  // plan held here follows, or the footer would offer to save
+                  // the old one back.
+                  onChanged={({ installment }) => {
+                    if (installment == null) return;
+                    setLocalQuote((q) => (q ? { ...q, installment_amount: installment } : q));
+                  }}
+                />
+              )}
             </PlanSection>
           )}
 
@@ -1642,11 +1705,13 @@ interface CalcResult {
   installment: number;
 }
 
-function Fin2Calculator({ fin2Rows, fin2Terms, t, saving, onUse }: {
+function Fin2Calculator({ fin2Rows, fin2Terms, t, saving, locked, onUse }: {
   fin2Rows: PricingRow[];
   fin2Terms: number[];
   t: (key: string, opts?: Record<string, unknown>) => string;
   saving: boolean;
+  /** A discount request is waiting: the backend refuses any price change. */
+  locked: boolean;
   onUse: (r: CalcResult) => void;
 }) {
   // 3 free user inputs — no auto-overwrite. The » icons fill on demand.
@@ -1750,6 +1815,12 @@ function Fin2Calculator({ fin2Rows, fin2Terms, t, saving, onUse }: {
         <Calculator size={14} className="text-primary-fg" />
         <span className="text-sm font-medium text-primary-fg">{t('contract.agreedPrice', { defaultValue: 'Agreed price' })}</span>
       </div>
+      {locked && (
+        <div className="flex items-start gap-1.5 mb-3 text-xs text-subtle">
+          <Info size={12} className="shrink-0 mt-0.5" />
+          <span>{t('discountGate.priceLocked')}</span>
+        </div>
+      )}
 
       <div className="flex gap-3 mb-3">
         <div className="flex flex-col gap-1 flex-1">
@@ -1762,6 +1833,7 @@ function Fin2Calculator({ fin2Rows, fin2Terms, t, saving, onUse }: {
             error={termOverMax}
             placeholder={fin2Terms.join(', ')}
             value={termInput}
+            disabled={locked}
             onChange={(e) => setTermInput(e.target.value)}
             endIcon={fillIcon(termFillValue != null, termFillTip)}
             onEndIconClick={termFillValue != null ? fillTerm : undefined}
@@ -1775,7 +1847,7 @@ function Fin2Calculator({ fin2Rows, fin2Terms, t, saving, onUse }: {
         </div>
         <div className="flex flex-col gap-1 flex-1">
           <label className="form-label">{t('priceCheck.downPayment')}</label>
-          <MaskedInput size="sm" mask="number" decimalScale={0} placeholder={t('priceCheck.thb')} value={downInput} onChange={(raw) => setDownInput(raw)} className="w-full" />
+          <MaskedInput size="sm" mask="number" decimalScale={0} placeholder={t('priceCheck.thb')} value={downInput} disabled={locked} onChange={(raw) => setDownInput(raw)} className="w-full" />
         </div>
         <div className="flex flex-col gap-1 flex-1">
           <label className="form-label">{t('priceCheck.installment')}</label>
@@ -1785,6 +1857,7 @@ function Fin2Calculator({ fin2Rows, fin2Terms, t, saving, onUse }: {
             decimalScale={0}
             placeholder={t('priceCheck.thb')}
             value={installmentInput}
+            disabled={locked}
             onChange={(raw) => setInstallmentInput(raw)}
             endIcon={fillIcon(installmentFillValue != null, installmentFillTip)}
             onEndIconClick={installmentFillValue != null ? fillInstallment : undefined}
@@ -1837,7 +1910,7 @@ function Fin2Calculator({ fin2Rows, fin2Terms, t, saving, onUse }: {
             <Button
               size="sm"
               color="primary"
-              disabled={saving}
+              disabled={saving || locked}
               onClick={() => onUse({
                 termMonths: result.termMonths,
                 baseTerm: result.baseTerm,

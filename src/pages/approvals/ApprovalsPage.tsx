@@ -6,7 +6,7 @@ import {
   Badge, Select, Button, TextArea, Tooltip,
   useSnackbarContext,
 } from 'tsp-form';
-import { ArrowLeft, ArrowRightFromLine, CheckCircle, XCircle, Inbox, ImageOff } from 'lucide-react';
+import { ArrowLeft, ArrowRightFromLine, CheckCircle, XCircle, Inbox, ImageOff, ExternalLink } from 'lucide-react';
 import { apiClient, ApiError } from '../../lib/api';
 import { DateTime } from '../../components/DateTime';
 import { ConditionBadge } from '../../components/ConditionBadge';
@@ -540,6 +540,36 @@ function SimpleApprovalPanel({
     };
   }, [row.policy_type, row.payload_snapshot]);
 
+  // A sale discount over the ceiling (work order 2026-12-04, mig 1884): the
+  // approver decides from the deal itself — the device, and down / installment /
+  // term at the rate against what was agreed — not from one percent alone.
+  const negotiation = useMemo(() => {
+    if (row.type !== 'NEGOTIATION' || row.policy_type === 'CONTRACT_PAYOFF') return null;
+    const snap = (row.payload_snapshot ?? {}) as Record<string, unknown>;
+    const gate = (snap.discount_gate ?? {}) as Record<string, unknown>;
+    const num = (v: unknown) => (v == null || v === '' || Number.isNaN(Number(v)) ? null : Number(v));
+    const str = (v: unknown) => (typeof v === 'string' && v.trim() ? v : null);
+    if (!snap.discount_gate && snap.installment_rate == null) return null;
+    return {
+      product: str(snap.product_display_name) ?? row.product_name,
+      downRate: num(snap.down_payment_rate),
+      downAgreed: num(snap.down_payment_negotiated),
+      installmentRate: num(snap.installment_rate),
+      installmentAgreed: num(snap.installment_negotiated),
+      termRate: num(snap.term_rate),
+      termAgreed: num(snap.term_negotiated),
+      totalRate: num(gate.target_amount),
+      totalAgreed: num(gate.final_amount),
+      discount: num(gate.discount_amount),
+      requestedPct: num(gate.requested_discount_percent) ?? row.discount_percent,
+      maxPct: num(gate.max_discount_percent) ?? num(snap.max_discount_percent),
+      minInstallment: num(gate.min_installment_amount),
+      reason: str(snap.requested_reason),
+      expiresAt: str(snap.expires_at),
+      contractId: num(gate.contract_id),
+    };
+  }, [row.type, row.policy_type, row.payload_snapshot, row.product_name, row.discount_percent]);
+
   const buildRpcCall = (action: 'approve' | 'reject' | 'cancel'): { rpc: string; params: Record<string, unknown> } => {
     const trimmed = reason.trim();
     switch (row.type) {
@@ -628,7 +658,7 @@ function SimpleApprovalPanel({
           <DetailRow label={t('approvals.label')} value={row.display_label} />
           <DetailRow label={t('approvals.branch')} value={row.branch_name ?? '—'} />
           <DetailRow label={t('approvals.customer')} value={row.customer_name ?? '—'} />
-          <DetailRow label={t('approvals.product')} value={row.product_name ?? '—'} />
+          <DetailRow label={t('approvals.product')} value={negotiation?.product ?? row.product_name ?? '—'} />
           <DetailRow label={t('approvals.requestedBy')} value={row.requested_by_name ?? '—'} />
           <DetailRow label={t('approvals.requestedAt')}>
             <DateTime value={row.requested_at} className="text-right text-xs" />
@@ -639,8 +669,55 @@ function SimpleApprovalPanel({
             </DetailRow>
           )}
           <hr className="border-line my-3" />
+          {negotiation ? (
+            <>
+              {/* Each figure as "at the rate → agreed": the approver sees what moved. */}
+              <div className="flex items-center justify-between gap-4 text-xs text-subtle">
+                <span />
+                <span>{t('approvals.rateToAgreed')}</span>
+              </div>
+              <DetailRow label={t('approvals.downPayment')} value={`${formatNumber(negotiation.downRate)} → ${formatNumber(negotiation.downAgreed)}`} mono />
+              <DetailRow label={t('approvals.installment')} value={`${formatNumber(negotiation.installmentRate)} → ${formatNumber(negotiation.installmentAgreed)}`} mono />
+              <DetailRow
+                label={t('approvals.term')}
+                value={negotiation.termRate === negotiation.termAgreed
+                  ? t('approvals.termMonths', { n: negotiation.termAgreed ?? '—' })
+                  : `${t('approvals.termMonths', { n: negotiation.termRate ?? '—' })} → ${t('approvals.termMonths', { n: negotiation.termAgreed ?? '—' })}`}
+                mono
+              />
+              <DetailRow label={t('approvals.totalPrice')} value={`${formatNumber(negotiation.totalRate)} → ${formatNumber(negotiation.totalAgreed)}`} mono />
+              <DetailRow label={t('approvals.discountAmount')} value={formatNumber(negotiation.discount)} mono />
+              <DetailRow
+                label={t('approvals.discountVsCeiling')}
+                value={`${negotiation.requestedPct != null ? negotiation.requestedPct.toFixed(1) : '—'}% / ${negotiation.maxPct != null ? formatNumber(negotiation.maxPct) : '—'}%`}
+                mono
+              />
+              {negotiation.minInstallment != null && (
+                <DetailRow label={t('approvals.minInstallmentSelf')} value={formatNumber(negotiation.minInstallment)} mono />
+              )}
+              <hr className="border-line my-3" />
+              <DetailRow label={t('approvals.requestReason')} value={negotiation.reason ?? '—'} />
+              {negotiation.expiresAt && isPending && (
+                <DetailRow label={t('approvals.expiresAt')}>
+                  <DateTime value={negotiation.expiresAt} className="text-right text-xs" />
+                </DetailRow>
+              )}
+              {negotiation.contractId != null && (
+                <div className="flex justify-end">
+                  <Link
+                    to={`/admin/contracts/new/${negotiation.contractId}?panel=productPlan`}
+                    className="text-xs font-medium text-primary-fg hover:underline inline-flex items-center gap-1"
+                  >
+                    {t('approvals.openContract')}
+                    <ExternalLink size={12} />
+                  </Link>
+                </div>
+              )}
+            </>
+          ) : (
           <DetailRow label={t('approvals.amount')} value={formatNumber(row.amount)} mono />
-          {row.discount_percent != null && (
+          )}
+          {!negotiation && row.discount_percent != null && (
             <DetailRow label={t('approvals.discountPercent')} value={`${row.discount_percent}%`} mono />
           )}
           {/* A request to settle a contract early carries its own ceiling, so

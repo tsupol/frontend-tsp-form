@@ -8,6 +8,7 @@ import { useAuth } from '../../../contexts/AuthContext';
 import { LiftBlacklistModal } from '../../customers/BlacklistModals';
 import type { ModalId } from './WorkspaceTypes';
 import { ERROR_TO_MODAL } from './WorkspaceTypes';
+import { DiscountGateBox, DISCOUNT_GATE_CODES, asDiscountGate } from './DiscountGateBox';
 
 // ============================================================================
 // The one place a "contract is not ready to open" answer is rendered.
@@ -244,7 +245,17 @@ export function ReadinessChecklist({
 
   // The blacklist rows are pulled out and rendered above the plain list.
   const blacklistItems = useMemo(() => errors.filter((e) => e.code === BLACKLIST_CODE), [errors]);
-  const plainErrors = useMemo(() => errors.filter((e) => e.code !== BLACKLIST_CODE), [errors]);
+  // A discount over the ceiling is its own box too: what the status is, the
+  // figures, and the step this user may take (fix_rpc) — never a bare line
+  // that reads like "no permission" (work order 2026-12-04 §4.2).
+  const discountItems = useMemo(
+    () => contractId == null ? [] : errors.filter((e) => DISCOUNT_GATE_CODES.has(e.code) && !!asDiscountGate(e.detail)),
+    [errors, contractId],
+  );
+  const plainErrors = useMemo(
+    () => errors.filter((e) => e.code !== BLACKLIST_CODE && !discountItems.includes(e)),
+    [errors, discountItems],
+  );
 
   if (errors.length === 0 && warnings.length === 0) return null;
 
@@ -283,6 +294,16 @@ export function ReadinessChecklist({
           item={item}
           contractId={contractId}
           onLifted={() => onRecheck?.()}
+        />
+      ))}
+
+      {discountItems.map((item, i) => (
+        <DiscountGateBox
+          key={`discount-${i}`}
+          gate={asDiscountGate(item.detail)!}
+          fixRpc={item.fix_rpc}
+          contractId={contractId!}
+          onChanged={() => onRecheck?.()}
         />
       ))}
 

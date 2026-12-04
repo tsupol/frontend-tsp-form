@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 import { PageNav, PageNavPanel, Select, Button, MobileHeader, Badge, Modal } from 'tsp-form';
@@ -57,6 +57,10 @@ function WorkspaceContent() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { contractId: paramContractId } = useParams<{ contractId?: string }>();
+  // ?panel=productPlan: a link that means one step (a discount decided on the
+  // approvals page, its notification) opens on that step instead of the default.
+  const [searchParams] = useSearchParams();
+  const linkedPanel = searchParams.get('panel');
   const { user, isDealPartner } = useAuth();
   const navGuard = useNavGuard();
   const loadedRef = useRef(false);
@@ -241,7 +245,19 @@ function WorkspaceContent() {
           brandName: resolvedBrandName,
           variantId: resolvedVariantId,
           variantName: resolvedVariantName,
-          selectedQuote: (stepWorkspace?.selectedQuote as import('./workspace/WorkspaceTypes').Quote | undefined) ?? null,
+          selectedQuote: (() => {
+            const q = (stepWorkspace?.selectedQuote as import('./workspace/WorkspaceTypes').Quote | undefined) ?? null;
+            // The saved step is a UI cache; a FIN2 price can change on the
+            // contract without passing through it (the discount box's "use
+            // installment X"). The contract's own down and installment win,
+            // or the panel would offer to save the older figures back.
+            if (!q || q.finance_model !== 'FIN2' || c.commercial_model !== 'FIN2') return q;
+            return {
+              ...q,
+              ...(c.down_payment != null ? { down_amount: c.down_payment } : {}),
+              ...(c.installment_amount != null ? { installment_amount: c.installment_amount } : {}),
+            };
+          })(),
           savingBalance: c.saving_balance ?? 0,
           savingTargetAmount: stepSaving?.saving_target_amount ?? c.saving_target_amount ?? 0,
           hasIdPhoto,
@@ -254,7 +270,9 @@ function WorkspaceContent() {
         // When resuming a contract that's already past the form stage (PENDING_PAYMENT
         // or activated), default the right panel to Review & Pay so the user lands on
         // the receipt / payment step instead of the (already-filled) Customer card.
-        if (isPaid || isPendingPayment) {
+        if (linkedPanel === 'productPlan' && !isPaid && !isPendingPayment) {
+          setOpenModal('productPlan');
+        } else if (isPaid || isPendingPayment) {
           setOpenModal('reviewPay');
         } else {
           // Still in DRAFT/SAVING — if the contract is already validate-ready

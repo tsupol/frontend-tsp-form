@@ -92,6 +92,12 @@ export type NotificationRow = {
     call_uid?: string;
     caller_user_id?: number;
     caller_name?: string;
+    // A sale discount over the ceiling (mig 1884): request_id, contract_id,
+    // contract_code, branch_name and requested_by_name above, plus these.
+    // reason_text (above) carries the refusal reason.
+    discount_percent?: number;
+    max_discount_percent?: number;
+    requested_reason?: string;
   } | null;
   contract_ids: number[] | null;
   created_at: string;
@@ -130,7 +136,7 @@ export function resolveCategory(evt: string, fallback: string): NotifCategory | 
   if (evt.startsWith('chat_')) return 'chat';
   if (evt.startsWith('signing_') || evt.startsWith('bind_') || evt.startsWith('contract_')) return 'contract';
   if (evt.startsWith('bill_') || evt === 'slip_uploaded') return 'payment';
-  if (evt.endsWith('_approval_required_staff') || evt.startsWith('buyback_') || evt.startsWith('partner_case_') || evt.startsWith('partner_settlement_')) return 'approval';
+  if (evt.endsWith('_approval_required_staff') || evt.startsWith('negotiation_') || evt.startsWith('buyback_') || evt.startsWith('partner_case_') || evt.startsWith('partner_settlement_')) return 'approval';
   return fallback;
 }
 
@@ -178,6 +184,16 @@ export function deeplinkFor(row: NotificationRow): string | null {
   if (evt === 'po_approval_required_staff') {
     const poId = row.payload?.po_id;
     return poId ? `/admin/inventory/po/${poId}` : '/admin/approvals';
+  }
+  // A sale discount over the ceiling (work order 2026-12-04): the approver
+  // lands on the request; the requester lands on the contract's price step,
+  // where the result shows and the next step is.
+  if (evt === 'negotiation_submitted_staff') {
+    const requestId = row.payload?.request_id;
+    return requestId ? approvalPath('NEGOTIATION', requestId) : '/admin/approvals';
+  }
+  if ((evt === 'negotiation_approved_staff' || evt === 'negotiation_rejected_staff') && row.payload?.contract_id) {
+    return `/admin/contracts/new/${row.payload.contract_id}?panel=productPlan`;
   }
   // ABM enrollment OTP — not contract-related; the full SMS lives on the
   // ABM account OTP screen (UI_SUMMARY/137).
@@ -377,6 +393,17 @@ export function detailFor(row: NotificationRow, t: ReturnType<typeof useTranslat
     case 'partner_case_approved_adjusted_staff': return t('notifCenter.detail.partner_case_approved_adjusted_staff');
     case CASE_RETURNED: return returnedLine(row, 'case', reasonName);
     case 'partner_case_submitted_staff': return row.payload?.branch_name?.trim() || null;
+    // What is asked, against what the branch may give, and why.
+    case 'negotiation_submitted_staff': {
+      const p = row.payload;
+      const asked = p?.discount_percent != null && p?.max_discount_percent != null
+        ? t('notifCenter.detail.negotiation_submitted_staff', {
+            pct: Number(p.discount_percent).toFixed(1), max: Number(p.max_discount_percent),
+          })
+        : null;
+      return [asked, p?.requested_by_name?.trim(), p?.requested_reason?.trim()].filter(Boolean).join(' · ') || null;
+    }
+    case 'negotiation_rejected_staff': return row.payload?.reason_text?.trim() || null;
     // The fund's desk: which shop, and what it typed when withdrawing.
     case 'partner_case_withdrawn_staff':
       return [row.payload?.branch_name?.trim(), row.payload?.withdraw_reason?.trim()]
@@ -649,6 +676,7 @@ export function NotificationMenuItem({ collapsed, isMobile, unreadCount }: Props
                       ) : cat === 'approval' ? (
                         <div className="text-xs leading-snug truncate mt-0.5 inline-flex items-center gap-1.5 min-w-0 flex-wrap">
                           {(row.payload?.po_code || row.payload?.code) && <span className="text-primary-fg truncate">{row.payload.po_code || row.payload.code}</span>}
+                          {row.event_type.startsWith('negotiation_') && code && <span className="text-primary-fg shrink-0">{code}</span>}
                           {row.payload?.settlement_code && (
                             <><span className="text-primary-fg shrink-0">{row.payload.settlement_code}</span>
                               {code && <><span className="text-subtle">·</span><span className="text-subtle truncate">{code}</span></>}</>
