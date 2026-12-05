@@ -13002,7 +13002,8 @@
     "saved": "Saved \"{{result}}\"",
     "cannotLog": "This task is closed — no more results can be saved",
     "lastCheck": "Last check",
-    "otherPhone": "Another phone of the contract"
+    "otherPhone": "Another phone of the contract",
+    "groupAll": "All"
   },
   "lostModeStuck": {
     "title": "Devices stuck in Lost Mode",
@@ -13060,7 +13061,6 @@
     },
     "tasksN": "Repo tasks {{n}}",
     "becomesTask": "Task after {{d}} silent days",
-    "overdueNote": "Collectors handle these",
     "band": "Silent {{dur}}",
     "waitNet": "Waiting for internet",
     "isTask": "Repo task",
@@ -13082,7 +13082,7 @@
       "overHead": "Over the head = how long locked / silent · red number = nobody has checked yet",
       "stuck": "Red ring + padlock = stuck in Lost Mode",
       "task": "Orange ring, full colour = repo task",
-      "faded": "Faded = watching (not a task yet, or overdue — collectors handle it)",
+      "faded": "Faded = watching (not a task yet)",
       "checked": "Someone has checked",
       "noFix": "Never located (tasks only)",
       "distance": "The longer silent, the farther from the shop"

@@ -12,7 +12,7 @@ import { FIGURE_H, HEIGHT_PX, project } from '../../call-center/queue/queueWorld
 import {
   GROUPS, SIGN_Y, STUCK_GROUPS, STUCK_RING, TASK_RING, WatchWorld, isStaffLock, layoutWatch, silentFigureId,
 } from './watchWorld';
-import type { SilentTaskRow } from '../silentWatch/silentWatchApi';
+import type { SilentGroup, SilentTaskRow } from '../silentWatch/silentWatchApi';
 import type { LostModeStuckRow } from '../lostModeStuckApi';
 import { useWatchTime } from './watchText';
 
@@ -25,7 +25,7 @@ export const WatchScene = forwardRef<WatchSceneHandle, {
   stuck: LostModeStuckRow[];
   /** null = no road (the viewer may not see silent devices). */
   levels: number[] | null;
-  taskDays: { pre: number; paying: number } | null;
+  taskDays: Record<SilentGroup, number> | null;
   title: string;
   sub: string;
   picked: WatchPick;
@@ -340,8 +340,7 @@ export const WatchScene = forwardRef<WatchSceneHandle, {
         const tasks = all.filter(s => s.in_pool).length;
         const note = tasks > 0
           ? t('deviceWatch.tasksN', { n: tasks })
-          : G.code === 'OVERDUE' ? t('deviceWatch.overdueNote')
-            : taskDays ? t('deviceWatch.becomesTask', { d: G.code === 'PRE_FIRST_DUE' ? taskDays.pre : taskDays.paying }) : '';
+          : taskDays ? t('deviceWatch.becomesTask', { d: taskDays[G.code] }) : '';
         return (
           <div key={G.code} className="dq-lanesign"
             style={{ ...screen(road.laneX[gi] + road.laneW[gi] / 2, SIGN_Y, -0.25), borderColor: G.tone, color: G.tone, opacity: all.length ? 1 : 0.55, transform: `translate(-50%, -100%) scale(${ts})` }}>

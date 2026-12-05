@@ -16,7 +16,11 @@ export type SilentView = 'TASK' | 'WATCH' | 'CLOSED';
 export type SilentGroup = 'PRE_FIRST_DUE' | 'PAYING' | 'OVERDUE';
 export type SilentCloseReason = 'DEVICE_RETURNED' | 'CONTRACT_ENDED' | 'UNENROLLED';
 
-export interface SilentCounts { tasks: number; unchecked: number; watch: number }
+export interface SilentCounts {
+  tasks: number; unchecked: number; watch: number;
+  /** Tasks per payment group over the whole scope; does not follow the filters (nnf-mdm 538). */
+  tasks_by_group?: Record<SilentGroup, number>;
+}
 
 export interface SilentWatchCan {
   can_view: boolean;
@@ -64,7 +68,8 @@ export interface SilentTaskList {
   items: SilentTaskRow[];
   counts: SilentCounts;
   branches: SilentBranchCount[];
-  thresholds: { levels_hours: number[]; task_hours_pre_first_due: number; task_hours_paying: number };
+  thresholds: { levels_hours: number[]; task_hours_pre_first_due: number; task_hours_paying: number; task_hours_overdue: number };
+  filters?: { group_code: SilentGroup | null };
 }
 
 export interface SilentFix {
@@ -164,6 +169,8 @@ export interface SilentListFilters {
   view: SilentView;
   branchId: number | null;
   uncheckedOnly: boolean;
+  /** Filtered by the backend, never on screen: the list is paged. */
+  groupCode: SilentGroup | null;
   keyword: string;
   pageIndex: number;
   pageSize: number;
@@ -189,11 +196,12 @@ export function useSilentTaskList(f: SilentListFilters) {
   // look like a search that found everything.
   const keyword = f.keyword.trim().length >= 2 ? f.keyword.trim() : null;
   return useQuery({
-    queryKey: ['silent-watch', 'list', f.view, f.branchId, f.uncheckedOnly, keyword, f.pageIndex, f.pageSize],
+    queryKey: ['silent-watch', 'list', f.view, f.branchId, f.uncheckedOnly, f.groupCode, keyword, f.pageIndex, f.pageSize],
     queryFn: () => apiClient.rpc<SilentTaskList>('fn_silent_task_list', {
       p_view: f.view,
       p_branch_id: f.branchId,
       p_unchecked_only: f.uncheckedOnly,
+      p_group_code: f.groupCode,
       p_keyword: keyword,
       p_limit: f.pageSize,
       p_offset: f.pageIndex * f.pageSize,

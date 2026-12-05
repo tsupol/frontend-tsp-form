@@ -23,7 +23,7 @@ import { QueueSheet } from '../../call-center/queue/QueueSheet';
 import '../../simulation/simulation.css';
 import '../../call-center/queue/queue.css';
 import './watch.css';
-import { useSilentWatchCan, type SilentTaskRow } from '../silentWatch/silentWatchApi';
+import { useSilentWatchCan, type SilentGroup, type SilentTaskRow } from '../silentWatch/silentWatchApi';
 import { SilentDetailPanel } from '../silentWatch/SilentDetailPanel';
 import { useLostModeStuckList, type LostModeStuckRow } from '../lostModeStuckApi';
 import { StuckRow } from '../LostModeStuckPage';
@@ -119,7 +119,12 @@ function DeviceWatchView() {
 
   const thr = silentQ.data?.thresholds ?? null;
   const levels = useMemo(() => (canView && thr ? thr.levels_hours : null), [canView, thr]);
-  const taskDays = thr ? { pre: thr.task_hours_pre_first_due / 24, paying: thr.task_hours_paying / 24 } : null;
+  // Every lane becomes work at its own threshold, overdue included (nnf-mdm 538) — read, never hard-coded.
+  const taskDays: Record<SilentGroup, number> | null = thr ? {
+    PRE_FIRST_DUE: thr.task_hours_pre_first_due / 24,
+    PAYING: thr.task_hours_paying / 24,
+    OVERDUE: thr.task_hours_overdue / 24,
+  } : null;
 
   // Counts of what is on screen.
   const sys = stuck.filter(r => !isStaffLock(r)).length;

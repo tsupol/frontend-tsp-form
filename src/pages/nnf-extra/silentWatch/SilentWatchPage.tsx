@@ -17,11 +17,13 @@ import { DateTime } from '../../../components/DateTime';
 import { EntityCodeLink } from '../../../components/EntityCodeLink';
 import { ApiError } from '../../../lib/api';
 import { translateApiError } from '../../../lib/apiErrors';
-import { useSilentTaskList, type SilentTaskRow, type SilentView } from './silentWatchApi';
+import { useSilentTaskList, type SilentGroup, type SilentTaskRow, type SilentView } from './silentWatchApi';
 import { GroupBadge, LevelBadge, ResultBadge, TestDataBadge, useSilentDuration } from './silentWatchBits';
 import { SilentDetailPanel } from './SilentDetailPanel';
 
 const VIEWS: SilentView[] = ['TASK', 'WATCH', 'CLOSED'];
+/** The task tab's group filter (nnf-mdm 538): '' = every group. */
+const GROUPS: ('' | SilentGroup)[] = ['', 'OVERDUE', 'PAYING', 'PRE_FIRST_DUE'];
 const BASE = '/admin/nnf-extra/silent-watch';
 
 export function SilentWatchPage() {
@@ -36,6 +38,7 @@ export function SilentWatchPage() {
 
   const [branchId, setBranchId] = useState<string>('');
   const [uncheckedOnly, setUncheckedOnly] = useState(false);
+  const [groupCode, setGroupCode] = useState<'' | SilentGroup>('');
   const [keywordInput, setKeywordInput] = useState('');
   const [keyword, setKeyword] = useState('');
   const [pageIndex, setPageIndex] = useState(0);
@@ -43,7 +46,10 @@ export function SilentWatchPage() {
 
   const { data, error, isFetching, refetch } = useSilentTaskList({
     view, branchId: branchId ? Number(branchId) : null,
-    uncheckedOnly: view !== 'CLOSED' && uncheckedOnly, keyword, pageIndex, pageSize,
+    uncheckedOnly: view !== 'CLOSED' && uncheckedOnly,
+    // Only the task tab has the group buttons (work order 2026-12-05 §3.1).
+    groupCode: view === 'TASK' && groupCode ? groupCode : null,
+    keyword, pageIndex, pageSize,
   });
   const rows = data?.items ?? [];
   const counts = data?.counts;
@@ -150,7 +156,7 @@ export function SilentWatchPage() {
               </div>
 
               {/* Filters — the keyword searches on Enter, never per keystroke */}
-              <div className="flex-none p-2 border-b border-line flex items-center gap-2 flex-wrap">
+              <div className={`flex-none p-2 flex items-center gap-2 flex-wrap ${view === 'TASK' ? '' : 'border-b border-line'}`}>
                 <div className="flex-1 min-w-48">
                   <Input
                     value={keywordInput}
@@ -183,6 +189,32 @@ export function SilentWatchPage() {
                   </label>
                 )}
               </div>
+              {/* Group buttons: the backend filters, the numbers are its per-group task counts
+                  over the whole scope — they stay put while switching. */}
+              {view === 'TASK' && (
+                <div className="flex-none px-2 pb-2 border-b border-line">
+                  <div className="flex flex-wrap gap-1.5" data-testid="silent-group-filter">
+                    {GROUPS.map((g) => {
+                      const n = g ? counts?.tasks_by_group?.[g] : counts?.tasks;
+                      return (
+                        <Button
+                          key={g || 'all'}
+                          size="sm"
+                          variant={groupCode === g ? 'solid' : 'outline'}
+                          color={groupCode === g ? 'primary' : 'default'}
+                          onClick={() => { setGroupCode(g); setPageIndex(0); }}
+                          aria-pressed={groupCode === g}
+                          data-group={g || 'all'}
+                          className="whitespace-nowrap"
+                        >
+                          {g ? t(`silentWatch.group.${g}`) : t('silentWatch.groupAll')}
+                          {n != null && <span className="ml-1 tabular-nums">{n}</span>}
+                        </Button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
               {keyword && keyword.length < 2 && (
                 <div className="flex-none px-3 py-1 text-xs text-subtle border-b border-line">{t('silentWatch.searchTooShort')}</div>
               )}
