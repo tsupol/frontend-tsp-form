@@ -3,10 +3,10 @@
 import { Component, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ArrowLeftRight, Mic, MicOff, Phone, PhoneIncoming, PhoneOff, Volume2, X } from 'lucide-react';
-import { Button, IconText, Modal } from 'tsp-form';
+import { Badge, Button, IconText, Modal } from 'tsp-form';
 import { useVoiceCall, type UiCall } from './CallProvider';
 import { CallQuality } from './CallQuality';
-import { clock, endText, qualityHint } from './voiceCall';
+import { clock, endText, forAccountText, qualityHint } from './voiceCall';
 
 /** The time now, while something on the screen counts it. */
 function useNow(active: boolean) {
@@ -52,6 +52,9 @@ function IncomingBox() {
         <div className="text-sm text-subtle">{t('voiceCall.incoming.title')}</div>
         <div className="text-xl font-semibold max-w-full break-words">{shown?.peer.name}</div>
         {shown?.peer.branch_name && <div className="text-sm text-subtle">{shown.peer.branch_name}</div>}
+        {shown?.for_account && (
+          <Badge size="sm" color="info" className="mt-1 max-w-full" truncate data-testid="call-for-account">{forAccountText(t, shown.for_account)}</Badge>
+        )}
         {left != null && <div className="text-xs text-subtle tabular-nums mt-1">{t('voiceCall.incoming.left', { s: left })}</div>}
       </div>
       <div className="modal-footer">
@@ -107,6 +110,7 @@ function Strip() {
     >
       <div className="min-w-0 flex-1 flex flex-wrap items-center gap-x-2">
         <IconText className="font-semibold min-w-0" truncate startIcon={ended ? <PhoneOff /> : <Phone />}>{call.peer.name}</IconText>
+        {call.for_account && <span className="text-xs min-w-0 break-words" data-testid="call-for-account">{forAccountText(t, call.for_account)}</span>}
         <span role="status" className="min-w-0 break-words" data-testid="call-status">{statusText(call, t)}</span>
         {talking && <span className="tabular-nums">{clock((now - call.connected_at!) / 1000)}</span>}
         {call.phase === 'active' && call.peerSpeaking && <Volume2 size={14} aria-hidden />}

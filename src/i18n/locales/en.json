@@ -14021,7 +14021,8 @@
       "missed": "Missed",
       "more": "More",
       "goSettings": "Go to calling settings",
-      "ongoing": "In progress"
+      "ongoing": "In progress",
+      "ownAccount": "Your account"
     },
     "settings": {
       "nameTitle": "Calling name",
@@ -14056,7 +14057,8 @@
       "micDenied": "The browser did not allow the microphone — click the lock in the address bar and allow it",
       "micError": "Cannot open the microphone",
       "lastPassed": "Last passed",
-      "allowNotify": "Allow incoming-call alerts while on another tab"
+      "allowNotify": "Allow incoming-call alerts while on another tab",
+      "standIns": "This account also takes calls for: {{list}}"
     },
     "error": {
       "network": "Connection failed, try again",
@@ -14064,7 +14066,9 @@
       "micBlocked": "The browser did not allow the microphone — click the lock in the address bar, allow the microphone, then call again",
       "micMissing": "No microphone found on this computer — plug in a headset or microphone, then call again",
       "mic": "Cannot open the microphone — close other programs that use it, then call again (test it in Settings → Calling)"
-    }
+    },
+    "forAccount": "To account {{name}} · {{company}}",
+    "forOtherAccount": "To another account of yours"
   },
   "discountGate": {
     "needsRequest": "Below the rate — discount {{requested}}% is over the {{max}}% ceiling",

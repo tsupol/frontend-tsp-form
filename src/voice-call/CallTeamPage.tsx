@@ -9,7 +9,7 @@ import { DateTime } from '../components/DateTime';
 import { formatRelativeAgo } from '../lib/format';
 import { useVoiceCall } from './CallProvider';
 import type { Person, RecentCall } from './types';
-import { callErrorText, CALL_SETTINGS_PATH, clock, endText, useCallDirectory, useRecentCalls } from './voiceCall';
+import { callErrorText, CALL_SETTINGS_PATH, clock, endText, forAccountText, useCallDirectory, useRecentCalls } from './voiceCall';
 
 /** What became of a past call: the colour and the shape both say it. */
 type Kind = 'out' | 'in' | 'missed' | 'failed' | 'declined';
@@ -71,8 +71,11 @@ export default function CallTeamPage() {
   const reason = dir.data ? dir.data.reason : me.reason;
   const down = reason === 'SERVICE_DOWN' || reason === 'LIVEKIT_DOWN' || reason === 'NOT_CONFIGURED';
 
+  const standIns = me.stand_ins ?? [];
   const person = (p: Person) => {
     const on = online.has(p.user_id);
+    // Another account of this same person: calling it is calling oneself (CALL_SELF).
+    const own = standIns.some(s => s.user_id === p.user_id);
     return (
       <div className="flex items-center gap-3 px-3 py-2" data-testid="call-person" data-online={on}>
         <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${on ? 'bg-success' : 'border border-line'}`}
@@ -81,13 +84,14 @@ export default function CallTeamPage() {
           <div className="flex items-center gap-2 min-w-0">
             <span className="text-sm font-medium truncate min-w-0">{p.calling_name}</span>
             {p.busy && <Badge size="xs" color="warning">{t('voiceCall.team.busy')}</Badge>}
+            {own && <Badge size="xs" color="info" data-testid="call-own-account">{t('voiceCall.team.ownAccount')}</Badge>}
           </div>
           <div className="text-xs text-subtle">
             {p.branch_name ?? t('voiceCall.team.companyLevel')}
             {!on && <> · {t('voiceCall.team.offline')}</>}
           </div>
         </div>
-        <Button size="sm" color="success" variant={on ? 'solid' : 'outline'} startIcon={<Phone />} disabled={!!reason || inCall}
+        <Button size="sm" color="success" variant={on ? 'solid' : 'outline'} startIcon={<Phone />} disabled={!!reason || inCall || own}
           onClick={() => { void startCall({ user_id: p.user_id, calling_name: p.calling_name, branch_name: p.branch_name }); }}>
           {t('voiceCall.action.call')}
         </Button>
@@ -105,6 +109,11 @@ export default function CallTeamPage() {
         </span>
         <div className="min-w-0 flex-1">
           <div className={`text-sm font-medium truncate ${r.missed ? 'text-danger-fg' : ''}`}>{r.other_name}</div>
+          {r.for_other_account && (
+            <div className="text-xs text-info-fg truncate" data-testid="call-past-for-account">
+              {forAccountText(t, standIns.find(s => s.user_id === r.callee_user_id))}
+            </div>
+          )}
           <div className="text-xs text-subtle">
             <DateTime value={r.created_at} /> · {formatRelativeAgo(r.created_at, i18n.language, { thSuffix: true }).rel}
           </div>

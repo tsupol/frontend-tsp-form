@@ -6,9 +6,14 @@ import { translateApiError } from '../lib/apiErrors';
 import { useAuth } from '../contexts/AuthContext';
 import { MicError } from './media';
 import { isBad, type NetLevels } from './quality';
-import type { Directory, EndReason, Me, Recent, Side } from './types';
+import type { Directory, EndReason, Me, Recent, Side, StandIn } from './types';
 
 export const CALL_SETTINGS_PATH = '/admin/settings/calling';
+
+/** "ถึงบัญชี {calling name} · {company}": a call to one of this person's linked accounts. */
+export function forAccountText(t: TFunction, s: StandIn | null | undefined): string {
+  return s ? t('voiceCall.forAccount', { name: s.calling_name, company: s.company_name }) : t('voiceCall.forOtherAccount');
+}
 export const CALL_TEAM_PATH = '/admin/call-team';
 
 /** A refusal is final; a network failure is tried again. */

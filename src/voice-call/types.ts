@@ -61,6 +61,18 @@ export interface Me {
   reason: NotReady | null;
   channels: { mine: string; presence: string } | null;
   name_length: { min: number; max: number };
+  /** This person's other accounts (user switch links) whose calls ring here too
+   *  (mig 1900). Only these channels may be subscribed; `[]` for most people. */
+  stand_ins?: StandIn[];
+}
+
+/** One linked account this one takes calls for; may be in another company. */
+export interface StandIn {
+  user_id: number;
+  company_id: number;
+  company_name: string;
+  calling_name: string;
+  channel: string;
 }
 
 export interface Person {
@@ -117,6 +129,9 @@ export interface RecentCall {
   talk_seconds: number | null;
   missed: boolean;
   is_fault: boolean;
+  /** The account that was called (mig 1901): an incoming call may be to a linked account. */
+  callee_user_id?: number | null;
+  for_other_account?: boolean;
 }
 /** fn_voice_call_my_recent */
 export interface Recent { calls: RecentCall[]; next_before_id: number | null }

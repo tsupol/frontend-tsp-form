@@ -14,7 +14,9 @@ import { fmtCurrency } from '../lib/format';
 import { approvalPath } from '../lib/approvalLinks';
 import { usePartnerCaseReturnReasons } from '../pages/partner-cases/usePartnerCases';
 import { useSettlementReturnReasons } from '../pages/partner-settlement/usePartnerSettlement';
-import { CALL_TEAM_PATH } from '../voice-call/voiceCall';
+import { CALL_TEAM_PATH, forAccountText } from '../voice-call/voiceCall';
+import { useVoiceCall } from '../voice-call/CallProvider';
+import type { Me } from '../voice-call/types';
 
 // ── Types ───────────────────────────────────────────────────────────────────
 
@@ -92,6 +94,8 @@ export type NotificationRow = {
     call_uid?: string;
     caller_user_id?: number;
     caller_name?: string;
+    /** voice_call_missed_staff: the account that was called (mig 1901). */
+    for_user_id?: number;
     // A sale discount over the ceiling (mig 1884): request_id, contract_id,
     // contract_code, branch_name and requested_by_name above, plus these.
     // reason_text (above) carries the refusal reason.
@@ -302,10 +306,16 @@ export function titleFor(row: NotificationRow, t: ReturnType<typeof useTranslati
 // (customer · contract code) is meaningless for events that aren't about a
 // contract — it renders as two empty [placeholders]. The feed's `body` is
 // server-rendered per event and per language, so it always says something true.
-function subtitleFallbackOf(row: NotificationRow, t: ReturnType<typeof useTranslation>['t']): string | null {
-  // A missed call: who called, under the name colleagues know.
+function subtitleFallbackOf(row: NotificationRow, t: ReturnType<typeof useTranslation>['t'], callMe?: Me): string | null {
+  // A missed call: who called, under the name colleagues know — and which of
+  // this person's linked accounts they called, when not this one (mig 1901).
   const caller = row.event_type === 'voice_call_missed_staff' ? row.payload?.caller_name?.trim() : null;
-  if (caller) return t('notifCenter.missedCallFrom', { name: caller });
+  if (caller) {
+    const text = t('notifCenter.missedCallFrom', { name: caller });
+    const forId = Number(row.payload?.for_user_id);
+    if (!forId || !callMe || forId === callMe.user_id) return text;
+    return `${text} (${forAccountText(t, callMe.stand_ins?.find(s => s.user_id === forId))})`;
+  }
   // ABM OTP: the account the code belongs to. Prefer the payload field over
   // the feed body so the pairing holds even if the body wording changes.
   if (row.event_type === 'abm_otp_received') {
@@ -477,6 +487,7 @@ type Props = {
 
 export function NotificationMenuItem({ collapsed, isMobile, unreadCount }: Props) {
   const { t } = useTranslation();
+  const { me: callMe } = useVoiceCall();
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -628,7 +639,7 @@ export function NotificationMenuItem({ collapsed, isMobile, unreadCount }: Props
               const cat = resolveCategory(row.event_type, row.category);
               const title = titleFor(row, t);
               const templated = usesContractSubtitle(row, t);
-              const subtitleFallback = subtitleFallbackOf(row, t);
+              const subtitleFallback = subtitleFallbackOf(row, t, callMe);
 
               // Event-specific extras (composed FE-side from payload fields).
               const extras: React.ReactNode[] = [];

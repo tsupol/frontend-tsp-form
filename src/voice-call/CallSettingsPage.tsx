@@ -141,6 +141,13 @@ export default function CallSettingsPage() {
               <p className="text-xs text-warning-fg">{t('voiceCall.settings.needNameFirst')}</p>
             )}
             <p className="text-xs text-subtle">{t('voiceCall.settings.enableHint')}</p>
+            {(me.stand_ins?.length ?? 0) > 0 && (
+              <p className="text-sm" data-testid="call-stand-ins">
+                {t('voiceCall.settings.standIns', {
+                  list: me.stand_ins!.map(s => `${s.calling_name} (${s.company_name})`).join(', '),
+                })}
+              </p>
+            )}
             <ErrorNote text={enableError} />
           </Section>
 

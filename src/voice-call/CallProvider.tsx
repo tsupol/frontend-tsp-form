@@ -25,7 +25,7 @@ import { wsClient } from '../lib/api/ws';
 import { joinCall, JoinAborted, LoadError, MicError, tones, type CallMedia } from './media';
 import { levelFromLoss, liveStats, NetMeter, PEER_GONE_AFTER_MS, type NetLevels } from './quality';
 import type {
-  AnswerResult, CallSignal, CallState, Current, EndReason, Incoming, Me, MediaGrant, PresenceSignal, QualitySummary, Recent, Side, StartResult,
+  AnswerResult, CallSignal, CallState, Current, EndReason, Incoming, Me, MediaGrant, PresenceSignal, QualitySummary, Recent, Side, StandIn, StartResult,
 } from './types';
 import { callErrorText, DIRECTORY_KEY, mediaErrorText, RECENT_KEY, useCallMe } from './voiceCall';
 
@@ -69,6 +69,8 @@ export interface UiCall {
   state: CallState;
   rev: number;
   peer: { user_id: number; name: string; branch_name?: string | null };
+  /** A call to one of this person's linked accounts, not to the one signed in. */
+  for_account: StandIn | null;
   leg_uid: string | null;
   ring_until: string | null;
   /** When talking began. */
@@ -140,7 +142,7 @@ const isLive = (c: UiCall | null): c is UiCall => !!c && c.phase !== 'ended';
 const isWaiting = (s: CallState) => s === 'DIALING' || s === 'RINGING';
 
 const blank = (p: Pick<UiCall, 'call_uid' | 'role' | 'phase' | 'state' | 'peer'> & Partial<UiCall>): UiCall => ({
-  rev: 0, leg_uid: null, ring_until: null, connected_at: null, muted: false, reconnecting: false,
+  rev: 0, for_account: null, leg_uid: null, ring_until: null, connected_at: null, muted: false, reconnecting: false,
   net: { me: 'unknown', peer: 'unknown' },
   peerSpeaking: false, end_reason: null, ended_by: null, error: null, ...p,
 });
@@ -158,6 +160,17 @@ export function CallProvider({ children }: { children: ReactNode }) {
   const channels = me?.feature_on && me.profile.enabled ? me.channels : null;
   const mineChannel = channels?.mine ?? null;
   const presenceChannel = channels?.presence ?? null;
+  // Linked accounts' calls ring here whether or not this account takes calls
+  // (work order 2026-12-05 §2); a fresh list comes with each sign-in's `me`.
+  const standKey = (me?.stand_ins ?? []).map(s => s.channel).join('|');
+  const meRef = useRef(me);
+  meRef.current = me;
+  /** Which linked account a call to `calleeId` is for; null = the one signed in. */
+  const standInFor = useCallback((calleeId: number | null | undefined): StandIn | null => {
+    const m = meRef.current;
+    if (!m || calleeId == null || calleeId === m.user_id) return null;
+    return m.stand_ins?.find(s => s.user_id === calleeId) ?? null;
+  }, []);
 
   const [call, setCallState] = useState<UiCall | null>(null);
   const callRef = useRef<UiCall | null>(null);
@@ -404,6 +417,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
       const c = blank({
         call_uid: uid, role: 'callee', phase: 'incoming', state: r.state, rev: r.rev, leg_uid: r.leg_uid, ring_until: r.deadline_at,
         peer: { user_id: r.caller.user_id, name: r.caller.calling_name, branch_name: r.caller.branch_name },
+        for_account: standInFor(r.callee_user_id),
       });
       if (r.action === 'IN_CALL') { // this very tab answered, then reloaded
         const back: UiCall = { ...c, phase: 'connecting', connected_at: r.connected_at ? Date.parse(r.connected_at) : null };
@@ -423,7 +437,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
     } finally {
       asking.current.delete(uid);
     }
-  }, [rejoin, setCall]);
+  }, [rejoin, setCall, standInFor]);
 
   const onSignal = useCallback((data: unknown) => {
     const s = data as CallSignal | null;
@@ -503,12 +517,13 @@ export function CallProvider({ children }: { children: ReactNode }) {
       leg_uid: callee ? live.my_answered_leg_uid : null, ring_until: live.deadline_at,
       connected_at: live.connected_at ? Date.parse(live.connected_at) : null,
       peer: { user_id: (callee ? live.staff_user_id : live.callee_user_id) ?? 0, name },
+      for_account: callee ? standInFor(live.callee_user_id) : null,
     });
     setCall(back);
     if (!mine) return; // the sound is in another tab: never taken without being asked to
     if (!callee && isWaiting(live.state)) tones.ringBack();
     await rejoin(back);
-  }, [endedByDb, finish, hush, patch, rejoin, ringHere, setCall]);
+  }, [endedByDb, finish, hush, patch, rejoin, ringHere, setCall, standInFor]);
 
   // Still ringing after its time: the word that it ended was lost. Asked, not decided.
   const ringUid = call?.phase === 'incoming' ? call.call_uid : null;
@@ -524,10 +539,14 @@ export function CallProvider({ children }: { children: ReactNode }) {
   }, [ringUid, ringUntil, resync]);
 
   useEffect(() => {
-    if (!mineChannel || !presenceChannel) return;
+    const own = !!mineChannel && !!presenceChannel;
+    const stand = standKey ? standKey.split('|') : [];
+    if (!own && stand.length === 0) return;
     const offs = [
-      wsClient.subscribe(mineChannel, onSignal),
-      wsClient.subscribe(presenceChannel, onPresence),
+      // Without its own calling on, an account never says it is online in its company.
+      ...(own ? [wsClient.subscribe(mineChannel, onSignal), wsClient.subscribe(presenceChannel, onPresence)] : []),
+      // Subscribing a linked account's channel is what makes that account online (nnf-ws).
+      ...stand.map(ch => wsClient.subscribe(ch, onSignal)),
       wsClient.onHello(() => { void resync(); }),
     ];
     void resync();
@@ -535,7 +554,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
       offs.forEach(off => off());
       setOnline(NONE);
     };
-  }, [mineChannel, presenceChannel, onSignal, onPresence, resync]);
+  }, [mineChannel, presenceChannel, standKey, onSignal, onPresence, resync]);
 
   // Another person signed in (or nobody): their call is not this one's.
   useEffect(() => () => {
