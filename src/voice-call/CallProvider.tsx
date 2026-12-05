@@ -25,9 +25,9 @@ import { wsClient } from '../lib/api/ws';
 import { joinCall, JoinAborted, LoadError, MicError, tones, type CallMedia } from './media';
 import { levelFromLoss, liveStats, NetMeter, PEER_GONE_AFTER_MS, type NetLevels } from './quality';
 import type {
-  AnswerResult, CallSignal, CallState, Current, EndReason, Incoming, Me, MediaGrant, PresenceSignal, QualitySummary, Recent, Side, StandIn, StartResult,
+  AnswerResult, CallJson, CallOptions, CallSignal, CallState, Current, EndReason, Incoming, Me, MediaGrant, PresenceSignal, QualitySummary, Recent, Side, StandIn, StartResult,
 } from './types';
-import { callErrorText, DIRECTORY_KEY, mediaErrorText, RECENT_KEY, useCallMe } from './voiceCall';
+import { callErrorText, DIRECTORY_KEY, mediaErrorText, OPTIONS_KEY, personName, RECENT_KEY, useCallMe } from './voiceCall';
 
 const TAB_KEY = 'voiceCall.tab';
 const JOINED_KEY = 'voiceCall.joined';
@@ -65,6 +65,9 @@ export type Phase = 'outgoing' | 'incoming' | 'connecting' | 'active' | 'elsewhe
 export interface UiCall {
   call_uid: string;
   role: 'caller' | 'callee';
+  /** CUSTOMER = a call to a customer's NNF app from a contract (work order 2026-12-05). */
+  kind: 'INTERNAL' | 'CUSTOMER';
+  contract_id: number | null;
   phase: Phase;
   state: CallState;
   rev: number;
@@ -87,6 +90,8 @@ export interface UiCall {
 }
 
 type Callee = { user_id: number; calling_name: string; branch_name?: string | null };
+/** A lessee of a contract, from fn_voice_call_options. `sub` is the line under the name. */
+export type CustomerCallee = { contract_id: number; customer_id: number; name: string; sub?: string | null };
 
 interface VoiceCall {
   me: Me | undefined;
@@ -97,6 +102,7 @@ interface VoiceCall {
   /** In a call, or one is ringing. */
   inCall: boolean;
   startCall: (person: Callee) => Promise<void>;
+  startCustomerCall: (person: CustomerCallee) => Promise<void>;
   answer: () => Promise<void>;
   hangUp: () => Promise<void>;
   moveHere: () => Promise<void>;
@@ -109,7 +115,7 @@ const nothing = async () => {};
 const NONE: ReadonlySet<number> = new Set();
 /** Outside the provider there is simply no calling: never a crash. */
 const CallCtx = createContext<VoiceCall>({
-  me: undefined, available: false, online: NONE, call: null, inCall: false, startCall: nothing, answer: nothing,
+  me: undefined, available: false, online: NONE, call: null, inCall: false, startCall: nothing, startCustomerCall: nothing, answer: nothing,
   hangUp: nothing, moveHere: nothing, toggleMute: nothing, dismiss: () => {}, refreshMe: nothing,
 });
 export const useVoiceCall = () => useContext(CallCtx);
@@ -142,7 +148,7 @@ const isLive = (c: UiCall | null): c is UiCall => !!c && c.phase !== 'ended';
 const isWaiting = (s: CallState) => s === 'DIALING' || s === 'RINGING';
 
 const blank = (p: Pick<UiCall, 'call_uid' | 'role' | 'phase' | 'state' | 'peer'> & Partial<UiCall>): UiCall => ({
-  rev: 0, for_account: null, leg_uid: null, ring_until: null, connected_at: null, muted: false, reconnecting: false,
+  kind: 'INTERNAL', contract_id: null, rev: 0, for_account: null, leg_uid: null, ring_until: null, connected_at: null, muted: false, reconnecting: false,
   net: { me: 'unknown', peer: 'unknown' },
   peerSpeaking: false, end_reason: null, ended_by: null, error: null, ...p,
 });
@@ -157,9 +163,12 @@ export function CallProvider({ children }: { children: ReactNode }) {
   const meQ = useCallMe();
   const { refetch: refetchMe, userId } = meQ;
   const me = meQ.data;
-  const channels = me?.feature_on && me.profile.enabled ? me.channels : null;
+  // A customer call reports on this person's own channel too, whether or not
+  // they take colleagues' calls: `own` is for colleague calling, mineChannel for both.
+  const channels = me?.feature_on ? me.channels : null;
   const mineChannel = channels?.mine ?? null;
-  const presenceChannel = channels?.presence ?? null;
+  const presenceChannel = me?.profile.enabled ? channels?.presence ?? null : null;
+  const ownOn = !!me?.profile.enabled && !!mineChannel && !!presenceChannel;
   // Linked accounts' calls ring here whether or not this account takes calls
   // (work order 2026-12-05 §2); a fresh list comes with each sign-in's `me`.
   const standKey = (me?.stand_ins ?? []).map(s => s.channel).join('|');
@@ -238,6 +247,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
   const refresh = useCallback(() => {
     void qc.invalidateQueries({ queryKey: RECENT_KEY });
     void qc.invalidateQueries({ queryKey: DIRECTORY_KEY });
+    void qc.invalidateQueries({ queryKey: OPTIONS_KEY }); // who on a contract can be called now
   }, [qc]);
 
   /** The screen says over before the backend knows: what it says of the call is read again once it does. */
@@ -281,8 +291,11 @@ export function CallProvider({ children }: { children: ReactNode }) {
   const endedByDb = useCallback(async (uid: string) => {
     const c = callRef.current;
     if (!c || !isOn(uid)) return;
-    await endWith(c, ask<Recent>('fn_voice_call_my_recent', { p_limit: 5 }, 2)
-      .then(r => r.calls.find(x => x.call_uid === uid) ?? null).catch(() => null));
+    // The history holds colleague calls only; a customer call's own record says why it ended.
+    await endWith(c, c.kind === 'CUSTOMER'
+      ? ask<CallJson>('fn_voice_call_timeline', { p_call_uid: uid }, 2).catch(() => null)
+      : ask<Recent>('fn_voice_call_my_recent', { p_limit: 5 }, 2)
+        .then(r => r.calls.find(x => x.call_uid === uid) ?? null).catch(() => null));
   }, [endWith, isOn]);
 
   const rejoinRef = useRef<(c: UiCall) => Promise<void>>(nothing);
@@ -503,8 +516,18 @@ export function CallProvider({ children }: { children: ReactNode }) {
     if (isLive(c)) finish(c.call_uid, null, null);
     const callee = live.my_side === 'COLLEAGUE';
     if (callee && !live.my_answered_leg_uid) { await ringHere(live.call_uid); return; } // still ringing
+    const customer = live.kind === 'CUSTOMER';
     let name = live.display_name;
-    if (!callee) { // the call does not name who is being called; the history does
+    let sub: string | null = null;
+    if (customer) { // the customer is named by the contract's options, not the call
+      const uid = live.call_uid;
+      const o = live.contract_id != null
+        ? await ask<CallOptions>('fn_voice_call_options', { p_contract_id: live.contract_id }, 1).catch(() => null) : null;
+      const p = o?.people.find(x => x.customer_id === live.customer_id);
+      name = p ? personName(p) : tRef.current('voiceCall.customer.peerFallback');
+      sub = o?.contract_code_display ?? null;
+      if (isLive(callRef.current) || heard.current.get(uid)?.state === 'ENDED') return;
+    } else if (!callee) { // the call does not name who is being called; the history does
       const uid = live.call_uid;
       const r = await ask<Recent>('fn_voice_call_my_recent', { p_limit: 5 }, 1).catch(() => null);
       name = r?.calls.find(x => x.call_uid === uid)?.other_name ?? tRef.current('voiceCall.peer.colleague');
@@ -516,7 +539,8 @@ export function CallProvider({ children }: { children: ReactNode }) {
       phase: !mine ? 'elsewhere' : isWaiting(live.state) ? 'outgoing' : 'connecting',
       leg_uid: callee ? live.my_answered_leg_uid : null, ring_until: live.deadline_at,
       connected_at: live.connected_at ? Date.parse(live.connected_at) : null,
-      peer: { user_id: (callee ? live.staff_user_id : live.callee_user_id) ?? 0, name },
+      kind: customer ? 'CUSTOMER' : 'INTERNAL', contract_id: live.contract_id ?? null,
+      peer: { user_id: customer ? 0 : (callee ? live.staff_user_id : live.callee_user_id) ?? 0, name, branch_name: sub },
       for_account: callee ? standInFor(live.callee_user_id) : null,
     });
     setCall(back);
@@ -539,7 +563,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
   }, [ringUid, ringUntil, resync]);
 
   useEffect(() => {
-    const own = !!mineChannel && !!presenceChannel;
+    const own = ownOn && !!mineChannel && !!presenceChannel;
     const stand = standKey ? standKey.split('|') : [];
     if (!own && stand.length === 0) return;
     const offs = [
@@ -554,7 +578,22 @@ export function CallProvider({ children }: { children: ReactNode }) {
       offs.forEach(off => off());
       setOnline(NONE);
     };
-  }, [mineChannel, presenceChannel, standKey, onSignal, onPresence, resync]);
+  }, [ownOn, mineChannel, presenceChannel, standKey, onSignal, onPresence, resync]);
+
+  // Someone who takes no colleague calls may still call customers: a customer
+  // call left going (a reload) is looked for once, and while one is on, their
+  // own channel is listened to for it.
+  const quiet = !!mineChannel && !ownOn && !standKey;
+  const customerLive = isLive(call) && call.kind === 'CUSTOMER';
+  useEffect(() => {
+    if (quiet) void resync();
+  }, [quiet, resync]);
+  useEffect(() => {
+    // Linked accounts' channels don't carry this account's own calls: ownOn alone decides.
+    if (ownOn || !customerLive || !mineChannel) return;
+    const offs = [wsClient.subscribe(mineChannel, onSignal), wsClient.onHello(() => { void resync(); })];
+    return () => offs.forEach(off => off());
+  }, [ownOn, customerLive, mineChannel, onSignal, resync]);
 
   // Another person signed in (or nobody): their call is not this one's.
   useEffect(() => () => {
@@ -566,42 +605,63 @@ export function CallProvider({ children }: { children: ReactNode }) {
   }, [userId, hush, releaseMedia, setCall]);
 
   // ── What the person does ──────────────────────────────────────────────────
-  const startCall = useCallback(async (person: Callee) => {
+  /** Makes a call: a colleague (start_internal) or a customer (start). */
+  const dial = useCallback(async (
+    shown: Pick<UiCall, 'peer' | 'kind' | 'contract_id'>,
+    fn: string,
+    body: (requestId: string) => Record<string, unknown>,
+  ) => {
     const before = callRef.current;
     if (isLive(before)) return;
     const requestId = newId();
     const pending = `pending:${requestId}`;
-    setCall(blank({
-      call_uid: pending, role: 'caller', phase: 'outgoing', state: 'DIALING',
-      peer: { user_id: person.user_id, name: person.calling_name, branch_name: person.branch_name },
-    }));
+    setCall(blank({ call_uid: pending, role: 'caller', phase: 'outgoing', state: 'DIALING', ...shown }));
     let r: StartResult;
     try {
       // The same request id is the same call, so it may be sent again.
-      r = await ask<StartResult>('fn_voice_call_start_internal', { p_callee_user_id: person.user_id, p_request_id: requestId });
+      r = await ask<StartResult>(fn, body(requestId));
     } catch (e) {
+      if (codeOf(e) === 'SALE.CONFLICT.VOICE_CALL_STAFF_BUSY') { // a call of mine is still on: show that one
+        setCall(null);
+        void resync();
+        return;
+      }
       finish(pending, null, null, callErrorText(e, tRef.current));
+      if (shown.kind === 'CUSTOMER') refresh(); // who can be called has changed
       return;
     }
     const c = callRef.current;
     if (!isLive(c) || c.call_uid !== pending) { // hung up while waiting: end it, and never open the microphone
       over.current.add(r.call_uid);
-      void sayEnd({ role: 'caller', call_uid: r.call_uid, leg_uid: r.leg_uid });
+      void sayEnd({ role: 'caller', call_uid: r.call_uid, leg_uid: r.leg_uid ?? null });
       return;
     }
     const later = heard.current.get(r.call_uid);
     const now = later && later.rev > r.rev ? later : r;
-    setCall({ ...c, call_uid: r.call_uid, state: now.state, rev: now.rev, leg_uid: r.leg_uid, ring_until: r.deadline_at });
+    setCall({ ...c, call_uid: r.call_uid, state: now.state, rev: now.rev, leg_uid: r.leg_uid ?? null, ring_until: r.deadline_at });
     if (now.state === 'ENDED') { await endedByDb(r.call_uid); return; }
     tones.ringBack();
     try {
       await startMedia(r.call_uid, r);
     } catch (e) { // no way to the sound: hang up now rather than let it ring for nothing
       console.warn('[voice-call] media', e);
-      void sayEnd({ role: 'caller', call_uid: r.call_uid, leg_uid: r.leg_uid });
+      void sayEnd({ role: 'caller', call_uid: r.call_uid, leg_uid: r.leg_uid ?? null });
       finish(r.call_uid, 'CANCELLED', 'STAFF', mediaErrorText(e, tRef.current));
     }
-  }, [endedByDb, finish, sayEnd, setCall, startMedia]);
+  }, [endedByDb, finish, refresh, resync, sayEnd, setCall, startMedia]);
+
+  const startCall = useCallback((person: Callee) => dial(
+    { kind: 'INTERNAL', contract_id: null, peer: { user_id: person.user_id, name: person.calling_name, branch_name: person.branch_name } },
+    'fn_voice_call_start_internal',
+    requestId => ({ p_callee_user_id: person.user_id, p_request_id: requestId }),
+  ), [dial]);
+
+  // One request id per press (work order §1): pressing again is a new call.
+  const startCustomerCall = useCallback((person: CustomerCallee) => dial(
+    { kind: 'CUSTOMER', contract_id: person.contract_id, peer: { user_id: 0, name: person.name, branch_name: person.sub ?? null } },
+    'fn_voice_call_start',
+    requestId => ({ p_contract_id: person.contract_id, p_customer_id: person.customer_id, p_request_id: requestId }),
+  ), [dial]);
 
   const answer = useCallback(async () => {
     const c = callRef.current;
@@ -661,8 +721,8 @@ export function CallProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<VoiceCall>(() => ({
     me, available: !!me?.feature_on, online, call, inCall: isLive(call),
-    startCall, answer, hangUp, moveHere, toggleMute, dismiss, refreshMe: refetchMe,
-  }), [me, online, call, startCall, answer, hangUp, moveHere, toggleMute, dismiss, refetchMe]);
+    startCall, startCustomerCall, answer, hangUp, moveHere, toggleMute, dismiss, refreshMe: refetchMe,
+  }), [me, online, call, startCall, startCustomerCall, answer, hangUp, moveHere, toggleMute, dismiss, refetchMe]);
 
   return <CallCtx.Provider value={value}>{children}</CallCtx.Provider>;
 }

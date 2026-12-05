@@ -13,6 +13,7 @@ import { ChatThreadPanel } from '../pages/chat/ChatThreadPanel';
 import { ChatDockList } from './ChatDockList';
 import { MediaLightbox } from './MediaLightbox';
 import { ChatAppointmentButton } from '../pages/chat/ChatAppointment';
+import { CallCustomerButton } from '../voice-call/CustomerCall';
 import type { ChatInboxRow } from '../pages/chat/chatTypes';
 
 /** Pointer travel (px) past which a press counts as a drag, not a click. A few
@@ -212,6 +213,12 @@ export function ChatDock() {
                 // start a drag.
                 <span className="shrink-0 inline-flex" onPointerDown={(e) => e.stopPropagation()}>
                   <ChatAppointmentButton contractId={contractId} row={inboxRow} iconOnly />
+                </span>
+              )}
+              {!listView && contractId !== null && (
+                // Same drag-handle guard as the appointment button: its picker is a React child here.
+                <span className="shrink-0 inline-flex" onPointerDown={(e) => e.stopPropagation()}>
+                  <CallCustomerButton contractId={contractId} iconOnly />
                 </span>
               )}
               {!listView && contractId !== null && (

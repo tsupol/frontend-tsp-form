@@ -30,6 +30,10 @@ export interface CallJson {
   display_name: string;
   staff_user_id: number;
   callee_user_id: number | null;
+  /** A customer call's contract and lessee; null on a colleague call. */
+  contract_id?: number | null;
+  customer_id?: number | null;
+  customer_role?: LesseeRole | null;
 }
 
 /** The way into the sound room: good for the first connect only (2 minutes). */
@@ -95,8 +99,43 @@ export interface Directory {
   people: Person[];
 }
 
-/** fn_voice_call_start_internal · fn_voice_call_rejoin */
-export type StartResult = CallJson & MediaGrant & { leg_uid: string; same_request?: boolean };
+/** fn_voice_call_start_internal · fn_voice_call_start · fn_voice_call_rejoin.
+ *  fn_voice_call_start (a customer call) sends no leg_uid. */
+export type StartResult = CallJson & MediaGrant & { leg_uid?: string; same_request?: boolean; devices?: number };
+
+// ── Calling a customer (work order 2026-12-05 call_customer_button) ──────────
+export type LesseeRole = 'PRIMARY' | 'CO_LESSEE';
+/** Why the whole contract can't be called from here (null = it can). */
+export type ContractCallBlock =
+  | 'FEATURE_OFF' | 'NO_PERMISSION' | 'CONTRACT_NOT_ACTIVE' | 'NOT_CONFIGURED' | 'STAFF_BUSY' | 'SERVICE_DOWN' | 'LIVEKIT_DOWN';
+/** Why this one lessee can't be called. When the contract is blocked, every person carries that reason. */
+export type PersonCallBlock = ContractCallBlock | 'CUSTOMER_BUSY' | 'NO_APP' | 'APP_UPDATE_NEEDED' | 'ANDROID_ONLY';
+
+export interface CallOptionsPerson {
+  customer_id: number;
+  role: LesseeRole;
+  first_name: string | null;
+  last_name: string | null;
+  ios_devices: number;
+  android_devices: number;
+  /** Phones that can take a call now: the "ready to take calls" line reads this. */
+  callable_devices: number;
+  can_call: boolean;
+  reason: PersonCallBlock | null;
+  live_call_uid: string | null;
+  live_call_is_mine: boolean | null;
+}
+
+/** fn_voice_call_options */
+export interface CallOptions {
+  contract_id: number;
+  contract_code_display: string;
+  can_call: boolean;
+  reason: ContractCallBlock | null;
+  my_live_call: CallJson | null;
+  live_calls: CallJson[];
+  people: CallOptionsPerson[];
+}
 
 /** fn_voice_call_incoming */
 export type Incoming = CallJson & {

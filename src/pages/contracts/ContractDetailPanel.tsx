@@ -51,6 +51,7 @@ import { ActionDoneView } from './ActionDoneView';
 import { ContractPhoneSyncPanel } from './ContractPhoneSyncPanel';
 import { BranchPinInput } from '../../components/BranchPinInput';
 import { MediaLightbox, MediaThumbButton } from '../../components/MediaLightbox';
+import { CallCustomerButton, useCallReadiness } from '../../voice-call/CustomerCall';
 import { CustomerLoginCard, useCustomerLoginInfo, useInvalidateLoginInfo, type CustomerLoginInfo } from '../../components/CustomerLoginCard';
 import { OwnerBadge } from '../../components/OwnerBadge';
 import type { OwnerType } from '../../lib/ownerTypes';
@@ -463,7 +464,8 @@ export function ContractDetailPanel({ contractId, isMobile }: { contractId: numb
           {/* Chat with the customer without leaving the contract — opens the
               floating dock on this contract's thread (doc 66 §④). Contracts
               with no chat yet open an empty room; the first message starts it. */}
-          <div className="ml-auto shrink-0">
+          <div className="ml-auto shrink-0 flex items-center gap-1">
+            <CallCustomerButton contractId={contract.id} iconOnly />
             <Button
               variant="ghost"
               size="sm"
@@ -1938,6 +1940,8 @@ function CustomersTab({ contractId, customerId, customerName, contractCode, t, o
     enabled: coLesseeIds.length > 0,
   });
   const loginById = new Map(customerLogins.map(l => [l.id, l]));
+  // "Ready to take calls" per lessee (call_customer_button §3); same cache as the call button.
+  const callReadiness = useCallReadiness(contractId);
 
   if (isLoading) return <div className="p-8 text-center text-subtler">{t('common.loading')}</div>;
 
@@ -2032,6 +2036,7 @@ function CustomersTab({ contractId, customerId, customerName, contractCode, t, o
               customer={login}
               onChanged={() => invalidateLogin(login.id)}
               noCard
+              callReady={callReadiness?.(login.id)}
             />
           </div>
         )}
@@ -2093,6 +2098,7 @@ function CustomersTab({ contractId, customerId, customerName, contractCode, t, o
               customer={primaryLogin}
               onChanged={() => invalidateLogin(primaryLogin.id)}
               noCard
+              callReady={callReadiness?.(primaryLogin.id)}
             />
           </div>
         )}

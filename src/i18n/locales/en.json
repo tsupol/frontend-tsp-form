@@ -14092,7 +14092,32 @@
       "mic": "Cannot open the microphone — close other programs that use it, then call again (test it in Settings → Calling)"
     },
     "forAccount": "To account {{name}} · {{company}}",
-    "forOtherAccount": "To another account of yours"
+    "forOtherAccount": "To another account of yours",
+    "customer": {
+      "button": "Call customer",
+      "pickTitle": "Call customer",
+      "pickHint": "Choose who to call",
+      "call": "Call",
+      "ready_one": "Ready to take calls (1 phone)",
+      "ready_other": "Ready to take calls ({{count}} phones)",
+      "notReady": "Not ready to take calls",
+      "readyLabel": "Calls in the app",
+      "peerFallback": "Customer",
+      "reason": {
+        "FEATURE_OFF": "Calling isn't turned on for this company",
+        "NO_PERMISSION": "You haven't been given calling to customers",
+        "CONTRACT_NOT_ACTIVE": "The contract isn't active, so it can't be called",
+        "NOT_CONFIGURED": "Calling hasn't been set up",
+        "SERVICE_DOWN": "Calling is down for now",
+        "LIVEKIT_DOWN": "Calling is down for now",
+        "STAFF_BUSY": "You have another call still on",
+        "CUSTOMER_BUSY": "On another call",
+        "NO_APP": "Hasn't logged in to the app",
+        "APP_UPDATE_NEEDED": "Needs an app update",
+        "ANDROID_ONLY": "The Android app can't take calls yet",
+        "UNKNOWN": "Can't be called right now"
+      }
+    }
   },
   "discountGate": {
     "needsRequest": "Below the rate — discount {{requested}}% is over the {{max}}% ceiling",

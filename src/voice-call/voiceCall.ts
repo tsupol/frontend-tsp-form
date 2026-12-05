@@ -6,7 +6,7 @@ import { translateApiError } from '../lib/apiErrors';
 import { useAuth } from '../contexts/AuthContext';
 import { MicError } from './media';
 import { isBad, type NetLevels } from './quality';
-import type { Directory, EndReason, Me, Recent, Side, StandIn } from './types';
+import type { CallOptions, CallOptionsPerson, Directory, EndReason, Me, Recent, Side, StandIn } from './types';
 
 export const CALL_SETTINGS_PATH = '/admin/settings/calling';
 
@@ -39,6 +39,8 @@ export function useCallMe() {
 }
 
 export const DIRECTORY_KEY = ['voice-call', 'directory'];
+/** fn_voice_call_options, per contract: one cache for every button and ready line of it. */
+export const OPTIONS_KEY = ['voice-call', 'options'];
 export const RECENT_KEY = ['voice-call', 'recent'];
 
 export function useCallDirectory(userId: number | undefined) {
@@ -100,4 +102,27 @@ export function qualityHint(net: NetLevels, showPeer: boolean, name: string, t: 
   if (isBad(net.me)) return { text: t(`voiceCall.net.hint.me_${net.me}`), lost: net.me === 'lost' };
   if (showPeer && isBad(net.peer)) return { text: t(`voiceCall.net.hint.peer_${net.peer}`, { name }), lost: net.peer === 'lost' };
   return null;
+}
+
+/** A lessee's name as the options give it. */
+export const personName = (p: Pick<CallOptionsPerson, 'first_name' | 'last_name'>) =>
+  [p.first_name, p.last_name].filter(Boolean).join(' ') || '—';
+
+/**
+ * Who on a contract can be called (work order 2026-12-05 call_customer_button §2).
+ * Asked when the page opens, again when the button is pressed, and after a call
+ * ends (the provider invalidates OPTIONS_KEY) — never on a timer or on focus.
+ * Not for shop (partner) accounts: the RPC isn't granted to them.
+ */
+export function useCallOptions(contractId: number | null | undefined) {
+  const { isDealPartner } = useAuth();
+  return useQuery({
+    queryKey: [...OPTIONS_KEY, contractId],
+    queryFn: () => apiClient.rpc<CallOptions>('fn_voice_call_options', { p_contract_id: contractId }),
+    enabled: contractId != null && !isDealPartner,
+    staleTime: Infinity,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    retry: false,
+  });
 }

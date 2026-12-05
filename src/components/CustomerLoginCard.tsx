@@ -14,6 +14,8 @@ import { DateTime } from './DateTime';
 import { CustomerActivityModal } from './CustomerActivityModal';
 import { ResetCustomerLoginModal } from './ResetCustomerLoginModal';
 import { CustomerLogoutOtpModal } from './CustomerLogoutOtpModal';
+import { CallReadyLine } from '../voice-call/CustomerCall';
+import type { CallOptionsPerson } from '../voice-call/types';
 import { translateApiError } from '../lib/apiErrors';
 
 export interface CustomerLoginInfo {
@@ -35,9 +37,11 @@ interface Props {
   /** When true, drop the card chrome (border/bg/padding) and let the parent
    *  separate this section with a `border-t` line instead. */
   noCard?: boolean;
+  /** This person in the contract's calling options: shows "ready to take calls". Contract page only. */
+  callReady?: CallOptionsPerson | null;
 }
 
-export function CustomerLoginCard({ customer, onChanged, noCard = false }: Props) {
+export function CustomerLoginCard({ customer, onChanged, noCard = false, callReady }: Props) {
   const { t, i18n } = useTranslation();
   const { can } = useAuth();
   const allowed = can('CONTRACT.CUSTOMER_RESET_PASSWORD');
@@ -100,6 +104,11 @@ export function CustomerLoginCard({ customer, onChanged, noCard = false }: Props
                 )}
               </div>
             </Row>
+            {callReady && (
+              <Row label={t('voiceCall.customer.readyLabel')}>
+                <CallReadyLine person={callReady} />
+              </Row>
+            )}
           </div>
 
           {(allowed || canLogoutOtp) && (

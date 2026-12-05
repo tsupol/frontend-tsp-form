@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useCallback, useRef, type ReactNode } from 'react';
+import { CallCustomerButton } from '../../voice-call/CustomerCall';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { contractMenuFrom } from '../../lib/contractMenuPath';
 import { useTranslation } from 'react-i18next';
@@ -1354,6 +1355,7 @@ export function ContractActionButtons({ contract, onRefresh, requestedAction, on
             >
               {t('nav.chat')}
             </Button>
+            <CallCustomerButton contractId={contract.id} />
             {secondaryActions.length > 0 && (
               <Button
                 ref={moreTriggerRef}
