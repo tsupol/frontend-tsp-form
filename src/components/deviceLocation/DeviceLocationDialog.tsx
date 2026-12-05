@@ -15,7 +15,7 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Badge, Button, DataTable, IconText, Modal, Tooltip } from 'tsp-form';
+import { Badge, Button, CollapsiblePanel, DataTable, IconText, Modal, Tooltip } from 'tsp-form';
 import { AlertTriangle, ExternalLink, Home, Loader2, MapPin, MapPinOff, PenLine, RefreshCw, Smartphone, Sunrise, Wrench } from 'lucide-react';
 import { ApiError } from '../../lib/api';
 import { translateApiError } from '../../lib/apiErrors';
@@ -32,6 +32,18 @@ import type { MapFocus } from './LocationMap';
 const LocationMap = lazy(() => import('./LocationMap'));
 
 const ROW_GRID = 'grid grid-cols-[0.75rem_minmax(0,1fr)_minmax(0,0.8fr)_3.5rem] gap-2 items-center';
+
+// A left-half section: runs to the edges like the map, opens and closes. The
+// header line is the panel's own; the content draws the line under itself, so
+// a closed section leaves one line, not two. Title tokens sized to the dialog:
+// --spacing-title-h is worked out on :root, so it is set here too, or the
+// chevron box keeps the page-size height. Rows inside have no lines between
+// them, only space, so the lines left are the ones between sections. The header
+// sits on a darker band (the panel has no prop for it) so it reads apart from
+// its rows.
+const SECTION = 'shrink-0 border-0 rounded-none [--text-title:0.875rem] [--spacing-title-y:0.375rem] [--spacing-title-h:2rem] [&>.cpanel-header]:bg-surface-shallow';
+const SECTION_BODY = 'border-b border-line py-1.5';
+const SECTION_CHEVRON = { size: 16 };
 
 function errorText(err: unknown, t: ReturnType<typeof useTranslation>['t']): string {
   if (err instanceof ApiError) {
@@ -204,11 +216,11 @@ export function DeviceLocationDialog({ open, target, lastFixAt, onClose }: {
         ) : (
           // Phone: one column that scrolls as a whole, map first. Wider: two halves.
           <div className="flex-1 min-h-0 flex flex-col md:flex-row better-scroll md:overflow-y-visible">
-            {/* Right half: the map fills it and the chosen fix stays under it. */}
-            <div className="md:order-2 md:w-1/2 min-w-0 md:min-h-0 flex flex-col gap-2 p-4 md:pl-2 better-scroll max-md:overflow-y-visible">
-              <Suspense fallback={<div className="h-64 md:h-auto md:flex-1 rounded-md border border-line" />}>
+            {/* Right half: the map runs to its edges, a divider, then the chosen fix. */}
+            <div className="md:order-2 md:w-1/2 min-w-0 md:min-h-0 flex flex-col better-scroll max-md:overflow-y-visible max-md:border-b border-line">
+              <Suspense fallback={<div className="h-64 md:h-auto md:flex-1" />}>
                 <LocationMap
-                  className="h-64 md:h-auto md:flex-1 md:min-h-64 rounded-md border border-line overflow-hidden"
+                  className="h-64 md:h-auto md:flex-1 md:min-h-64 overflow-hidden"
                   fixes={mapFixes}
                   clusters={mapClusters}
                   signs={mapSigns}
@@ -224,14 +236,14 @@ export function DeviceLocationDialog({ open, target, lastFixAt, onClose }: {
                 />
               </Suspense>
               {selectedSign
-                ? <div className="shrink-0"><SignCard fix={selectedSign} docName={docName(selectedSign)} /></div>
-                : selected && <div className="shrink-0"><FixCard row={selected} multiPhone={multiPhone} /></div>}
+                ? <div className="shrink-0 border-t border-line"><SignCard fix={selectedSign} docName={docName(selectedSign)} /></div>
+                : selected && <div className="shrink-0 border-t border-line"><FixCard row={selected} multiPhone={multiPhone} /></div>}
             </div>
 
             {/* Left half: the answer stays on top, groups and fixes scroll under it. */}
             <div className="md:order-1 md:w-1/2 min-w-0 md:min-h-0 flex flex-col md:border-r border-line">
               {(residence || summary) && (
-                <div className="shrink-0 px-4 pt-4 md:pt-3 pb-3 flex flex-col gap-2 md:border-b border-line" data-testid="location-pinned">
+                <div className="shrink-0 px-4 pt-4 md:pt-3 pb-3 flex flex-col gap-2 border-b border-line" data-testid="location-pinned">
                   {residence && (
                     <ResidenceBand residence={residence} canFocus={home != null} onFocus={() => home && focusOn(home.lat, home.lon, home.radiusM)} />
                   )}
@@ -251,10 +263,7 @@ export function DeviceLocationDialog({ open, target, lastFixAt, onClose }: {
                   )}
                 </div>
               )}
-              <div className="md:flex-1 md:min-h-0 md:overflow-y-auto better-scroll px-4 pb-4 flex flex-col gap-3" data-testid="location-left-scroll">
-                {/* Top spacing that scrolls away: padding on the scroller would
-                    leave a strip above the sticky header where rows show through. */}
-                <div aria-hidden className="max-md:hidden shrink-0 h-0" />
+              <div className="md:flex-1 md:min-h-0 md:overflow-y-auto better-scroll flex flex-col" data-testid="location-left-scroll">
                 {signs.length > 0 && (
                   <SigningList signs={signs} pickedId={selectedSign?.party_id ?? null} docName={docName} onPick={setSignId} />
                 )}
@@ -269,20 +278,19 @@ export function DeviceLocationDialog({ open, target, lastFixAt, onClose }: {
                   <ClusterList clusters={clusters} onPick={(c) => focusOn(c.lat, c.lon, c.radius_m)} />
                 )}
                 {/* The table does not scroll by itself: this half scrolls, and its
-                    header sticks to the top of it. `overflow-clip` keeps the
-                    rounded frame without breaking the sticky header. */}
+                    header sticks to the top of it. */}
                 {data.reason_code ? (
                   // No fix of the phone (only signing points): the reason, as before this box existed.
-                  <div className="py-6 flex flex-col items-center gap-2 text-subtle text-sm border border-line rounded-md shrink-0" data-testid="location-no-fixes">
+                  <div className="py-6 flex flex-col items-center gap-2 text-subtle text-sm shrink-0" data-testid="location-no-fixes">
                     <MapPinOff size={22} className="text-subtler" />
                     {t(`deviceLocation.reason.${data.reason_code}`, { defaultValue: data.reason_code })}
                   </div>
                 ) : (
-                <div className="border border-line rounded-md overflow-clip shrink-0">
+                <div className="shrink-0">
                   <DataTable<LocationRow>
                     data={rows}
                     renderHeader={() => (
-                      <div className={`${ROW_GRID} px-3 py-2 text-xs font-medium text-subtle`}>
+                      <div className={`${ROW_GRID} px-4 py-2 text-xs font-medium text-subtle`}>
                         <span />
                         <span>{t('deviceLocation.col.time')}</span>
                         <span>{t('deviceLocation.col.source')}</span>
@@ -294,7 +302,7 @@ export function DeviceLocationDialog({ open, target, lastFixAt, onClose }: {
                       return (
                         <button
                           type="button"
-                          className={`${ROW_GRID} w-full text-left px-3 py-1.5 text-sm cursor-pointer bg-transparent border-none`}
+                          className={`${ROW_GRID} w-full text-left px-4 py-1.5 text-sm cursor-pointer bg-transparent border-none`}
                           onClick={() => pickFix(r.id)}
                         >
                           <ClusterDot no={r.cluster_no} away={r.with_customer === false} />
@@ -323,7 +331,7 @@ export function DeviceLocationDialog({ open, target, lastFixAt, onClose }: {
                     getRowProps={(row) => ({ 'data-state': row.original.id === selected?.id ? 'selected' : undefined })}
                     enableKeyboardNav
                     onRowActivate={(row) => pickFix(row.original.id)}
-                    className={`h-auto! [&_.data-table-content]:overflow-visible! [&_.data-table-content]:pb-0! ${isFetching ? 'opacity-60' : ''} transition-opacity`}
+                    className={`h-auto! [&_.data-table-content]:overflow-visible! [&_.data-table-content]:pb-0! [--color-table-header-bg:var(--color-surface-shallow)] ${isFetching ? 'opacity-60' : ''} transition-opacity`}
                   />
                 </div>
                 )}
@@ -342,7 +350,7 @@ function FixCard({ row, multiPhone }: { row: LocationRow; multiPhone: boolean })
   const when = useLocationWhen();
   const away = row.with_customer === false;
   return (
-    <div className="px-3 py-2 rounded-md border border-line bg-surface flex flex-col gap-1" data-testid="location-fix-card">
+    <div className="px-4 py-3 flex flex-col gap-1" data-testid="location-fix-card">
       <div className="flex items-center gap-2 flex-wrap">
         <span className="font-semibold">{when.at(row.when)}</span>
         <Badge size="xs" color={row.when.days_ago <= 1 ? 'success' : 'default'}>{when.ago(row.when)}</Badge>
@@ -386,12 +394,10 @@ function SigningList({ signs, pickedId, docName, onPick }: {
   const { t } = useTranslation();
   const when = useLocationWhen();
   return (
-    <div className="border border-line rounded-md shrink-0" data-testid="location-signing">
-      <div className="px-3 py-1.5 border-b border-line flex flex-col">
-        <span className="text-xs font-medium text-subtle">{t('deviceLocation.signing.title', { count: signs.length })}</span>
-        <span className="text-xs text-subtler">{t('deviceLocation.signing.hint')}</span>
-      </div>
-      <div className="divide-y divide-line">
+    <CollapsiblePanel title={t('deviceLocation.signing.title', { count: signs.length })} className={SECTION} chevronProps={SECTION_CHEVRON}>
+      <div className={SECTION_BODY} data-testid="location-signing">
+      <div className="px-4 pb-1 text-xs text-subtler">{t('deviceLocation.signing.hint')}</div>
+      <div className="flex flex-col">
         {signs.map((s) => {
           const faded = s.signing_status === 'VOIDED' || s.signing_status === 'SUPERSEDED';
           return (
@@ -400,7 +406,7 @@ function SigningList({ signs, pickedId, docName, onPick }: {
               type="button"
               data-party-id={s.party_id}
               data-state={s.party_id === pickedId ? 'selected' : undefined}
-              className={`w-full text-left px-3 py-1.5 flex items-start gap-2 border-none cursor-pointer ${
+              className={`w-full text-left px-4 py-2 flex items-start gap-2 border-none cursor-pointer ${
                 s.party_id === pickedId ? 'bg-table-row-selected' : 'bg-transparent hover:bg-surface-hover'
               }`}
               onClick={() => onPick(s.party_id)}
@@ -430,7 +436,8 @@ function SigningList({ signs, pickedId, docName, onPick }: {
           );
         })}
       </div>
-    </div>
+      </div>
+    </CollapsiblePanel>
   );
 }
 
@@ -439,7 +446,7 @@ function SignCard({ fix, docName }: { fix: SigningFix; docName: string }) {
   const { t } = useTranslation();
   const when = useLocationWhen();
   return (
-    <div className="px-3 py-2 rounded-md border border-line bg-surface flex flex-col gap-1" data-testid="location-sign-card">
+    <div className="px-4 py-3 flex flex-col gap-1" data-testid="location-sign-card">
       <div className="flex items-center gap-2 flex-wrap">
         <span className="font-semibold">{when.at(fix.when)}</span>
         <Badge size="xs" color="default">{when.ago(fix.when)}</Badge>
@@ -467,16 +474,14 @@ function ClusterList({ clusters, onPick }: { clusters: LocationCluster[]; onPick
   const { t } = useTranslation();
   const when = useLocationWhen();
   return (
-    <div className="border border-line rounded-md shrink-0" data-testid="location-clusters">
-      <div className="px-3 py-1.5 text-xs font-medium text-subtle border-b border-line">
-        {t('deviceLocation.cluster.title', { count: clusters.length })}
-      </div>
-      <div className="divide-y divide-line">
+    <CollapsiblePanel title={t('deviceLocation.cluster.title', { count: clusters.length })} className={SECTION} chevronProps={SECTION_CHEVRON}>
+      <div className={SECTION_BODY} data-testid="location-clusters">
+      <div className="flex flex-col">
         {clusters.map((c) => (
           <button
             key={c.cluster_no}
             type="button"
-            className="w-full text-left px-3 py-1.5 flex items-start gap-2 bg-transparent border-none cursor-pointer hover:bg-surface-hover"
+            className="w-full text-left px-4 py-2 flex items-start gap-2 bg-transparent border-none cursor-pointer hover:bg-surface-hover"
             onClick={() => onPick(c)}
           >
             <span className="mt-1.5"><ClusterDot no={c.cluster_no} /></span>
@@ -496,7 +501,8 @@ function ClusterList({ clusters, onPick }: { clusters: LocationCluster[]; onPick
           </button>
         ))}
       </div>
-    </div>
+      </div>
+    </CollapsiblePanel>
   );
 }
 
@@ -510,11 +516,11 @@ function PhoneList({ phones, pickedId, onPick }: {
   const { t } = useTranslation();
   const bucketName = useBucketName();
   return (
-    <div className="border border-line rounded-md shrink-0" data-testid="location-phones">
-      <div className="px-3 py-1.5 text-xs font-medium text-subtle border-b border-line flex items-center gap-2">
-        <span>{t('deviceLocation.phone.title', { count: phones.length })}</span>
+    <CollapsiblePanel title={t('deviceLocation.phone.title', { count: phones.length })} className={SECTION} chevronProps={SECTION_CHEVRON}>
+      <div className={SECTION_BODY} data-testid="location-phones">
+      <div className="px-4 pb-1 text-xs flex items-center gap-2">
         {pickedId == null ? (
-          <span className="font-normal text-subtler">{t('deviceLocation.phone.pickHint')}</span>
+          <span className="text-subtler">{t('deviceLocation.phone.pickHint')}</span>
         ) : (
           <button
             type="button"
@@ -525,14 +531,14 @@ function PhoneList({ phones, pickedId, onPick }: {
           </button>
         )}
       </div>
-      <div className="divide-y divide-line">
+      <div className="flex flex-col">
         {phones.map((p) => (
           <button
             key={p.asset_id}
             type="button"
             data-asset-id={p.asset_id}
             data-state={p.asset_id === pickedId ? 'selected' : undefined}
-            className={`w-full text-left px-3 py-1.5 flex items-start gap-2 border-none cursor-pointer ${
+            className={`w-full text-left px-4 py-2 flex items-start gap-2 border-none cursor-pointer ${
               p.asset_id === pickedId ? 'bg-table-row-selected' : 'bg-transparent hover:bg-surface-hover'
             }`}
             onClick={() => onPick(p.asset_id)}
@@ -555,7 +561,8 @@ function PhoneList({ phones, pickedId, onPick }: {
           </button>
         ))}
       </div>
-    </div>
+      </div>
+    </CollapsiblePanel>
   );
 }
 
