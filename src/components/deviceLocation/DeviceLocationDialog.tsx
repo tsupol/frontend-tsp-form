@@ -8,22 +8,25 @@
 // Contract page (nnf-mdm 473): fixes of every phone the contract has used —
 // primary, loaner, former — each row naming its phone, and a fix taken while the
 // phone was away from the customer (e.g. in repair) labelled, never hidden.
+// Contract page (nnf-mdm 539): where each signer was when they signed a document,
+// in a box of its own above the fixes and as slate squares on the map — the
+// phone that opened the signing page, never shown as the leased phone.
 
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Badge, Button, DataTable, Modal, Tooltip } from 'tsp-form';
-import { AlertTriangle, ExternalLink, Home, Loader2, MapPin, MapPinOff, RefreshCw, Smartphone, Sunrise, Wrench } from 'lucide-react';
+import { Badge, Button, DataTable, IconText, Modal, Tooltip } from 'tsp-form';
+import { AlertTriangle, ExternalLink, Home, Loader2, MapPin, MapPinOff, PenLine, RefreshCw, Smartphone, Sunrise, Wrench } from 'lucide-react';
 import { ApiError } from '../../lib/api';
 import { translateApiError } from '../../lib/apiErrors';
 import { DateTime } from '../DateTime';
 import {
   useBucketName, useDeviceLocations, useLocationViewCan,
   type DeviceLocations, type LocationCluster, type LocationPhone, type LocationRow, type LocationRowPhone,
-  type LocationTarget, type PhoneRole, type ResidenceVerdict,
+  type LocationTarget, type PhoneRole, type ResidenceVerdict, type SigningFix,
 } from './deviceLocationApi';
 import { useLocationWhen } from './locationWhen';
-import { AWAY_COLOR, clusterColor } from './mapColors';
+import { AWAY_COLOR, SIGN_COLOR, clusterColor } from './mapColors';
 import type { MapFocus } from './LocationMap';
 
 const LocationMap = lazy(() => import('./LocationMap'));
@@ -43,6 +46,15 @@ function ClusterDot({ no, away }: { no: number | null; away?: boolean }) {
     return <span className="inline-block w-2.5 h-2.5 rounded-full shrink-0 border-2 border-dashed bg-transparent" style={{ borderColor: AWAY_COLOR }} aria-hidden />;
   }
   return <span className="inline-block w-2.5 h-2.5 rounded-full shrink-0" style={{ background: clusterColor(no) }} aria-hidden />;
+}
+
+/** The signing square of the map, small, beside text. */
+function SignMark() {
+  return (
+    <span className="inline-flex items-center justify-center w-3.5 h-3.5 rounded-[4px] shrink-0 text-white ring-1 ring-white" style={{ background: SIGN_COLOR }} aria-hidden>
+      <PenLine size={9} strokeWidth={2.6} />
+    </span>
+  );
 }
 
 const ROLE_COLOR: Record<PhoneRole, 'default' | 'info' | 'secondary'> = { PRIMARY: 'default', LOANER: 'info', FORMER: 'secondary' };
@@ -83,9 +95,11 @@ export function DeviceLocationDialog({ open, target, lastFixAt, onClose }: {
   const [focus, setFocus] = useState<MapFocus | null>(null);
   /** One phone picked from the phone list; null = every phone. */
   const [phoneId, setPhoneId] = useState<number | null>(null);
+  /** A signing point picked (its party_id); it takes the pin from the fixes. */
+  const [signId, setSignId] = useState<number | null>(null);
 
   useEffect(() => {
-    if (open) { setSelectedId(null); setFocus(null); setPhoneId(null); }
+    if (open) { setSelectedId(null); setFocus(null); setPhoneId(null); setSignId(null); }
   }, [open]);
 
   const { data, error, isLoading, isFetching, refetch } = useDeviceLocations(target, open);
@@ -108,8 +122,12 @@ export function DeviceLocationDialog({ open, target, lastFixAt, onClose }: {
     return phoneId == null ? all : all.filter((r) => r.phone?.asset_id === phoneId);
   }, [data?.rows, phoneId]);
   const clusters = data?.clusters ?? [];
+  const signs = data?.signing_fixes ?? [];
+  // With no fix of the phone, the newest signing point is the one shown.
+  const selectedSign: SigningFix | null = signs.find((s) => s.party_id === signId) ?? (rows.length === 0 ? signs[0] ?? null : null);
   // Opens on the newest; a fix that is gone after a refresh falls back to it.
-  const selected: LocationRow | null = rows.find((r) => r.id === selectedId) ?? rows[0] ?? null;
+  const selected: LocationRow | null = selectedSign ? null : rows.find((r) => r.id === selectedId) ?? rows[0] ?? null;
+  const pickFix = (id: number) => { setSelectedId(id); setSignId(null); };
   const residence = data?.residence ?? null;
   const home = residence?.status === 'RESIDENT' && residence.lat != null && residence.lon != null
     ? { lat: residence.lat, lon: residence.lon, radiusM: residence.radius_m }
@@ -126,6 +144,13 @@ export function DeviceLocationDialog({ open, target, lastFixAt, onClose }: {
       r.with_customer === false ? bucketName(r.asset_bucket) : null,
     ].filter(Boolean).join(' · '),
   })), [rows, multiPhone, bucketName]); // eslint-disable-line react-hooks/exhaustive-deps
+  const docName = (s: SigningFix) => (s.change_reason
+    ? t(`signing.reason_${s.change_reason}`, { defaultValue: s.change_reason })
+    : t(`deviceLocation.signing.type.${s.signing_type}`, { defaultValue: s.signing_type }));
+  const mapSigns = useMemo(() => signs.map((s) => ({
+    id: s.party_id, lat: s.lat, lon: s.lon,
+    label: [t('deviceLocation.signing.source'), docName(s), s.signer_name, `${when.at(s.when)} · ${when.ago(s.when)}`].filter(Boolean).join(' · '),
+  })), [signs]); // eslint-disable-line react-hooks/exhaustive-deps
   const mapClusters = useMemo(() => clusters.map((c) => ({
     clusterNo: c.cluster_no, lat: c.lat, lon: c.lon, radiusM: c.radius_m, fixes: c.fixes,
     label: t('deviceLocation.cluster.mapLabel', { no: c.cluster_no, fixes: c.fixes, days: c.days }),
@@ -135,7 +160,8 @@ export function DeviceLocationDialog({ open, target, lastFixAt, onClose }: {
     setFocus((f) => ({ tick: (f?.tick ?? 0) + 1, lat, lon, radiusM }));
 
   const ready = !error && !isLoading && !!data;
-  const showSplit = ready && !data.reason_code;
+  // A contract with no fix of its phone still opens the map when someone signed somewhere.
+  const showSplit = ready && (!data.reason_code || signs.length > 0);
   const summary = data?.summary && data.summary.first_when && data.summary.last_when ? data.summary : null;
 
   return (
@@ -185,14 +211,21 @@ export function DeviceLocationDialog({ open, target, lastFixAt, onClose }: {
                   className="h-64 md:h-auto md:flex-1 md:min-h-64 rounded-md border border-line overflow-hidden"
                   fixes={mapFixes}
                   clusters={mapClusters}
-                  selected={selected ? { id: selected.id, lat: selected.lat, lon: selected.lon, radiusM: selected.accuracy_m } : null}
+                  signs={mapSigns}
+                  selected={selectedSign
+                    // Negative: a signing point and a fix never share an id.
+                    ? { id: -selectedSign.party_id, lat: selectedSign.lat, lon: selectedSign.lon }
+                    : selected ? { id: selected.id, lat: selected.lat, lon: selected.lon, radiusM: selected.accuracy_m } : null}
                   home={home}
                   focus={focus}
-                  onSelectFix={setSelectedId}
+                  onSelectFix={pickFix}
+                  onSelectSign={setSignId}
                   showAllLabel={t('deviceLocation.showAll')}
                 />
               </Suspense>
-              {selected && <div className="shrink-0"><FixCard row={selected} multiPhone={multiPhone} /></div>}
+              {selectedSign
+                ? <div className="shrink-0"><SignCard fix={selectedSign} docName={docName(selectedSign)} /></div>
+                : selected && <div className="shrink-0"><FixCard row={selected} multiPhone={multiPhone} /></div>}
             </div>
 
             {/* Left half: the answer stays on top, groups and fixes scroll under it. */}
@@ -222,6 +255,9 @@ export function DeviceLocationDialog({ open, target, lastFixAt, onClose }: {
                 {/* Top spacing that scrolls away: padding on the scroller would
                     leave a strip above the sticky header where rows show through. */}
                 <div aria-hidden className="max-md:hidden shrink-0 h-0" />
+                {signs.length > 0 && (
+                  <SigningList signs={signs} pickedId={selectedSign?.party_id ?? null} docName={docName} onPick={setSignId} />
+                )}
                 {multiPhone && (
                   <PhoneList
                     phones={phones}
@@ -235,6 +271,13 @@ export function DeviceLocationDialog({ open, target, lastFixAt, onClose }: {
                 {/* The table does not scroll by itself: this half scrolls, and its
                     header sticks to the top of it. `overflow-clip` keeps the
                     rounded frame without breaking the sticky header. */}
+                {data.reason_code ? (
+                  // No fix of the phone (only signing points): the reason, as before this box existed.
+                  <div className="py-6 flex flex-col items-center gap-2 text-subtle text-sm border border-line rounded-md shrink-0" data-testid="location-no-fixes">
+                    <MapPinOff size={22} className="text-subtler" />
+                    {t(`deviceLocation.reason.${data.reason_code}`, { defaultValue: data.reason_code })}
+                  </div>
+                ) : (
                 <div className="border border-line rounded-md overflow-clip shrink-0">
                   <DataTable<LocationRow>
                     data={rows}
@@ -252,7 +295,7 @@ export function DeviceLocationDialog({ open, target, lastFixAt, onClose }: {
                         <button
                           type="button"
                           className={`${ROW_GRID} w-full text-left px-3 py-1.5 text-sm cursor-pointer bg-transparent border-none`}
-                          onClick={() => setSelectedId(r.id)}
+                          onClick={() => pickFix(r.id)}
                         >
                           <ClusterDot no={r.cluster_no} away={r.with_customer === false} />
                           <span className="min-w-0 flex flex-col gap-0.5">
@@ -279,10 +322,11 @@ export function DeviceLocationDialog({ open, target, lastFixAt, onClose }: {
                     }}
                     getRowProps={(row) => ({ 'data-state': row.original.id === selected?.id ? 'selected' : undefined })}
                     enableKeyboardNav
-                    onRowActivate={(row) => setSelectedId(row.original.id)}
+                    onRowActivate={(row) => pickFix(row.original.id)}
                     className={`h-auto! [&_.data-table-content]:overflow-visible! [&_.data-table-content]:pb-0! ${isFetching ? 'opacity-60' : ''} transition-opacity`}
                   />
                 </div>
+                )}
               </div>
             </div>
           </div>
@@ -324,8 +368,94 @@ function FixCard({ row, multiPhone }: { row: LocationRow; multiPhone: boolean })
       )}
       <div className="flex items-center justify-between gap-3 text-xs text-subtle flex-wrap">
         <span className="font-mono">{row.lat}, {row.lon}</span>
-        <a href={row.map_url} target="_blank" rel="noreferrer" className="text-primary-fg hover:underline inline-flex items-center gap-1 shrink-0">
-          {t('deviceLocation.openGoogleMaps')}<ExternalLink size={12} />
+        <a href={row.map_url} target="_blank" rel="noreferrer" className="text-primary-fg no-underline hover:underline shrink-0">
+          <IconText endIcon={<ExternalLink />}>{t('deviceLocation.openGoogleMaps')}</IconText>
+        </a>
+      </div>
+    </div>
+  );
+}
+
+/** Where each signer was when they signed, newest first (nnf-mdm 539). */
+function SigningList({ signs, pickedId, docName, onPick }: {
+  signs: SigningFix[];
+  pickedId: number | null;
+  docName: (s: SigningFix) => string;
+  onPick: (partyId: number) => void;
+}) {
+  const { t } = useTranslation();
+  const when = useLocationWhen();
+  return (
+    <div className="border border-line rounded-md shrink-0" data-testid="location-signing">
+      <div className="px-3 py-1.5 border-b border-line flex flex-col">
+        <span className="text-xs font-medium text-subtle">{t('deviceLocation.signing.title', { count: signs.length })}</span>
+        <span className="text-xs text-subtler">{t('deviceLocation.signing.hint')}</span>
+      </div>
+      <div className="divide-y divide-line">
+        {signs.map((s) => {
+          const faded = s.signing_status === 'VOIDED' || s.signing_status === 'SUPERSEDED';
+          return (
+            <button
+              key={s.party_id}
+              type="button"
+              data-party-id={s.party_id}
+              data-state={s.party_id === pickedId ? 'selected' : undefined}
+              className={`w-full text-left px-3 py-1.5 flex items-start gap-2 border-none cursor-pointer ${
+                s.party_id === pickedId ? 'bg-table-row-selected' : 'bg-transparent hover:bg-surface-hover'
+              }`}
+              onClick={() => onPick(s.party_id)}
+            >
+              <span className="mt-1"><SignMark /></span>
+              <span className="min-w-0 flex-1 flex flex-col gap-0.5">
+                <span className="text-sm flex items-center gap-1.5 flex-wrap">
+                  <span className="text-subtle">{t('deviceLocation.signing.source')}</span>
+                  <span className="font-medium">{docName(s)}</span>
+                  {faded && (
+                    <Badge size="xs" color="default" data-signing-status={s.signing_status}>
+                      {t(`signing.status_${s.signing_status}`, { defaultValue: s.signing_status })}
+                    </Badge>
+                  )}
+                  {s.cluster_no != null && (
+                    <Badge size="xs" color="default" startIcon={<ClusterDot no={s.cluster_no} />} data-cluster-no={s.cluster_no}>
+                      {t('deviceLocation.signing.inCluster', { no: s.cluster_no })}
+                    </Badge>
+                  )}
+                </span>
+                <span className="text-xs text-subtle">
+                  {[s.signer_name, t(`signing.role_${s.party_role}`, { defaultValue: s.party_role })].filter(Boolean).join(' · ')}
+                </span>
+                <span className="text-xs text-subtle">{when.at(s.when)} · {when.ago(s.when)}</span>
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/** The chosen signing point, under the map. */
+function SignCard({ fix, docName }: { fix: SigningFix; docName: string }) {
+  const { t } = useTranslation();
+  const when = useLocationWhen();
+  return (
+    <div className="px-3 py-2 rounded-md border border-line bg-surface flex flex-col gap-1" data-testid="location-sign-card">
+      <div className="flex items-center gap-2 flex-wrap">
+        <span className="font-semibold">{when.at(fix.when)}</span>
+        <Badge size="xs" color="default">{when.ago(fix.when)}</Badge>
+      </div>
+      <div className="text-xs text-subtle flex items-center gap-x-3 gap-y-0.5 flex-wrap">
+        <span className="inline-flex items-center gap-1"><SignMark />{t('deviceLocation.signing.source')} · {docName}</span>
+        <span>{[fix.signer_name, t(`signing.role_${fix.party_role}`, { defaultValue: fix.party_role })].filter(Boolean).join(' · ')}</span>
+        {fix.cluster_no != null && (
+          <span className="inline-flex items-center gap-1"><ClusterDot no={fix.cluster_no} />{t('deviceLocation.signing.inCluster', { no: fix.cluster_no })}</span>
+        )}
+      </div>
+      <div className="text-xs text-subtler">{t('deviceLocation.signing.hint')}</div>
+      <div className="flex items-center justify-between gap-3 text-xs text-subtle flex-wrap">
+        <span className="font-mono">{fix.lat}, {fix.lon}</span>
+        <a href={fix.map_url} target="_blank" rel="noreferrer" className="text-primary-fg no-underline hover:underline shrink-0">
+          <IconText endIcon={<ExternalLink />}>{t('deviceLocation.openGoogleMaps')}</IconText>
         </a>
       </div>
     </div>
@@ -440,8 +570,8 @@ function DeviceLine({ data }: { data: DeviceLocations }) {
     <div className="text-xs text-subtle flex items-baseline gap-x-3 gap-y-0.5 flex-wrap font-normal" data-testid="location-device-line">
       {device && (
         // A new tab: this window sits on a page the person is working on.
-        <Link to={`/admin/inventory/assets/${device.asset_id}`} target="_blank" className="text-primary-fg hover:underline inline-flex items-center gap-1">
-          {device.asset_code}<ExternalLink size={11} />
+        <Link to={`/admin/inventory/assets/${device.asset_id}`} target="_blank" className="text-primary-fg no-underline hover:underline">
+          <IconText endIcon={<ExternalLink />}>{device.asset_code}</IconText>
         </Link>
       )}
       {device?.product_display_name && <span className="text-fg">{device.product_display_name}</span>}
@@ -480,8 +610,8 @@ function ResidenceBand({ residence, canFocus, onFocus }: {
             </button>
           )}
           {residence.map_url && (
-            <a href={residence.map_url} target="_blank" rel="noreferrer" className="text-xs text-primary-fg hover:underline inline-flex items-center gap-1">
-              {t('deviceLocation.openGoogleMaps')}<ExternalLink size={12} />
+            <a href={residence.map_url} target="_blank" rel="noreferrer" className="text-xs text-primary-fg no-underline hover:underline">
+              <IconText endIcon={<ExternalLink />}>{t('deviceLocation.openGoogleMaps')}</IconText>
             </a>
           )}
         </span>

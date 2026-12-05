@@ -165,6 +165,35 @@ export interface DeviceLocations {
   rows: LocationRow[];
   /** Contract page only: every phone of the contract, the one held now first. */
   phones?: LocationPhone[] | null;
+  /** Contract page only (nnf-mdm 539): where each signer was when they signed a
+   *  document, newest first. `[]` = none · `null` = device page. Not in `rows`,
+   *  `total`, groups or the home verdict. */
+  signing_fixes?: SigningFix[] | null;
+}
+
+/** The phone or tablet that opened the signing page — not the leased phone. */
+export interface SigningFix {
+  party_id: number;
+  signing_id: number;
+  signing_code: string;
+  /** FULL_CONTRACT · ADDENDUM · CUSTODY */
+  signing_type: string;
+  /** sale.ref_signing_change_reasons code: which document */
+  change_reason: string | null;
+  /** SEALED · COLLECTING · VOIDED · SUPERSEDED — a voided one still shows. */
+  signing_status: string;
+  party_role: string;
+  party_index: number;
+  signer_name: string | null;
+  signed_at: string;
+  when: LocationWhen;
+  lat: number;
+  lon: number;
+  /** Always DOCUMENT_SIGNING. */
+  source_code: string;
+  /** The group of the phone's fixes it lies within 300 m of; null = none. */
+  cluster_no: number | null;
+  map_url: string;
 }
 
 export interface LocationTarget {

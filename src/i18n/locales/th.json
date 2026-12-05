@@ -10522,7 +10522,16 @@
     "change_customerId": "รหัสลูกค้า",
     "change_noNote": "ไม่ได้บันทึกหมายเหตุของการเปลี่ยนแปลง",
     "reason_DEVICE_DEPOSIT": "ฝากเครื่อง",
-    "reason_DEVICE_RETURN": "รับเครื่องคืน"
+    "reason_DEVICE_RETURN": "รับเครื่องคืน",
+    "reason_LOAN_ASSIGN": "มอบเครื่องยืมทดแทน",
+    "reason_LOAN_RETURN": "รับคืนเครื่องยืมทดแทน",
+    "reason_REPO_HANDOVER": "ส่งมอบเครื่องคืน (งานยึด)",
+    "reason_ATTACH_PRIMARY_CUSTOMER": "เปลี่ยน/กำหนดผู้เช่าหลัก",
+    "reason_UNBIND": "ปลดเครื่อง",
+    "reason_PARTNER_RETURN": "รับคืนเครื่อง (สัญญาร้าน deal partner)",
+    "reason_RESUME_RESCHEDULE": "ปลดพักชำระ (เลื่อนตารางผ่อน)",
+    "reason_REPOSSESSION": "รับเครื่องคืนเข้าร้าน",
+    "reason_TERM_AMENDMENT": "แก้ไขเงื่อนไขสัญญา"
   },
   "situation": {
     "CURRENT": "ปกติ",
@@ -12055,7 +12064,10 @@
   },
   "fundDayBalance": {
     "viewLabel": "เลือกแบบที่ดู",
-    "view": { "chart": "กราฟ", "table": "ตาราง" },
+    "view": {
+      "chart": "กราฟ",
+      "table": "ตาราง"
+    },
     "button": "งบรายวัน",
     "title": "งบดุลกองทุนรายวัน",
     "asOfNine": "งบ ณ 09:00 ทุกวัน + ตอนนี้",
@@ -12440,6 +12452,17 @@
         "PRIMARY": "เครื่องหลัก",
         "LOANER": "เครื่องสำรอง",
         "FORMER": "เครื่องเดิม"
+      }
+    },
+    "signing": {
+      "title": "จุดเซ็นเอกสาร ({{count}})",
+      "hint": "พิกัดของมือถือหรือแท็บเล็ตที่ใช้เปิดหน้าเซ็น ไม่ใช่เครื่องที่เช่า",
+      "source": "เซ็นเอกสาร",
+      "inCluster": "ตรงกับกลุ่มจุดที่ {{no}}",
+      "type": {
+        "FULL_CONTRACT": "สัญญาฉบับเต็ม",
+        "ADDENDUM": "ใบแนบท้าย",
+        "CUSTODY": "ใบฝาก/คืนเครื่อง"
       }
     }
   },

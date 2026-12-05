@@ -6,7 +6,7 @@
 import { useEffect, useRef } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { AWAY_COLOR, clusterColor } from './mapColors';
+import { AWAY_COLOR, SIGN_COLOR, clusterColor } from './mapColors';
 import { ShowAllButton } from './ShowAllButton';
 
 export interface MapPoint {
@@ -48,6 +48,15 @@ function countIcon(count: number, color: string): L.DivIcon {
   });
 }
 
+/** Where someone signed a document (nnf-mdm 539): the signing phone, not the
+ *  leased one, so it is drawn as its own shape and never joins a group. */
+export interface MapSign {
+  id: number;
+  lat: number;
+  lon: number;
+  label: string;
+}
+
 /** A request to bring a place into view; `tick` changes on every request. */
 export interface MapFocus {
   tick: number;
@@ -68,6 +77,14 @@ const pinIcon = L.divIcon({
   html: '<svg width="28" height="36" viewBox="0 0 28 36" xmlns="http://www.w3.org/2000/svg"><path d="M14 0C6.3 0 0 6.2 0 13.9 0 24.3 14 36 14 36s14-11.7 14-22.1C28 6.2 21.7 0 14 0z" fill="#dc2626" stroke="#ffffff" stroke-width="1.5"/><circle cx="14" cy="14" r="5" fill="#ffffff"/></svg>',
 });
 
+// A slate square with a pen: unlike the round fix dots and the house.
+const signIcon = L.divIcon({
+  className: '',
+  iconSize: [22, 22],
+  iconAnchor: [11, 11],
+  html: `<svg width="22" height="22" viewBox="0 0 22 22" xmlns="http://www.w3.org/2000/svg"><rect x="1" y="1" width="20" height="20" rx="5" fill="${SIGN_COLOR}" stroke="#ffffff" stroke-width="1.5"/><path d="M7 15l1-3.2 5.6-5.6a1.4 1.4 0 0 1 2 2L10 13.8 7 15z" fill="none" stroke="#ffffff" stroke-width="1.5" stroke-linejoin="round"/></svg>`,
+});
+
 const homeIcon = L.divIcon({
   className: '',
   iconSize: [30, 30],
@@ -76,11 +93,13 @@ const homeIcon = L.divIcon({
 });
 
 export default function LocationMap({
-  fixes, clusters, selected, home, focus, onSelectFix, showAllLabel, className = '',
+  fixes, clusters, signs = [], selected, home, focus, onSelectFix, onSelectSign, showAllLabel, className = '',
 }: {
   showAllLabel: string;
   fixes: MapFix[];
   clusters: MapCluster[];
+  signs?: MapSign[];
+  onSelectSign?: (id: number) => void;
   selected: (MapPoint & { id: number }) | null;
   home: MapPoint | null;
   focus?: MapFocus | null;
@@ -93,8 +112,11 @@ export default function LocationMap({
   const fixLayer = useRef<L.LayerGroup | null>(null);
   const homeLayer = useRef<L.LayerGroup | null>(null);
   const pinLayer = useRef<L.LayerGroup | null>(null);
+  const signLayer = useRef<L.LayerGroup | null>(null);
   const onSelectRef = useRef(onSelectFix);
   onSelectRef.current = onSelectFix;
+  const onSignRef = useRef(onSelectSign);
+  onSignRef.current = onSelectSign;
   const fitRef = useRef<{ bounds: L.LatLngBounds; at: number } | null>(null);
 
   useEffect(() => {
@@ -108,6 +130,7 @@ export default function LocationMap({
     clusterLayer.current = L.layerGroup().addTo(map);
     homeLayer.current = L.layerGroup().addTo(map);
     fixLayer.current = L.layerGroup().addTo(map);
+    signLayer.current = L.layerGroup().addTo(map);
     pinLayer.current = L.layerGroup().addTo(map);
     mapRef.current = map;
 
@@ -129,13 +152,22 @@ export default function LocationMap({
 
   // Every fix and every group; the view fits all of them when they arrive.
   const fixKey = fixes.map((f) => f.id).join(',');
+  const signKey = signs.map((s) => s.id).join(',');
   useEffect(() => {
     const map = mapRef.current;
     const cl = clusterLayer.current;
     const fl = fixLayer.current;
-    if (!map || !cl || !fl) return;
+    const sl = signLayer.current;
+    if (!map || !cl || !fl || !sl) return;
     cl.clearLayers();
     fl.clearLayers();
+    sl.clearLayers();
+    for (const s of signs) {
+      L.marker([s.lat, s.lon], { icon: signIcon, keyboard: false, zIndexOffset: 500 })
+        .bindTooltip(s.label, { direction: 'top' })
+        .on('click', () => onSignRef.current?.(s.id))
+        .addTo(sl);
+    }
     for (const c of clusters) {
       const color = clusterColor(c.clusterNo);
       L.circle([c.lat, c.lon], {
@@ -156,13 +188,14 @@ export default function LocationMap({
         .addTo(fl);
     }
     showAll(true);
-  }, [fixKey, clusters.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [fixKey, signKey, clusters.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /** Every fix and the house in view. */
   function showAll(justDrawn = false) {
     const map = mapRef.current;
     if (!map) return;
     const points: L.LatLngTuple[] = fixes.map((f) => [f.lat, f.lon]);
+    for (const s of signs) points.push([s.lat, s.lon]);
     if (home) points.push([home.lat, home.lon]);
     if (points.length === 1) { map.setView(points[0], ZOOM); return; }
     if (points.length === 0) return;
@@ -209,7 +242,7 @@ export default function LocationMap({
   return (
     <div className={`relative isolate z-0 ${className}`}>
       <div ref={hostRef} className="h-full w-full" />
-      {fixes.length > 1 && <ShowAllButton label={showAllLabel} onClick={() => showAll()} />}
+      {fixes.length + signs.length > 1 && <ShowAllButton label={showAllLabel} onClick={() => showAll()} />}
     </div>
   );
 }

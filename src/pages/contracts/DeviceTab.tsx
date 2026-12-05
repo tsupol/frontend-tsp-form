@@ -592,6 +592,8 @@ export function DeviceTab({ contract, onRequestAction }: DeviceTabProps) {
             <div className="flex items-center justify-between gap-3 flex-wrap">
               <div className="text-sm text-subtle">{t('contract.device_noPrimary')}</div>
               <div className="flex items-center gap-2">
+                {/* No phone, yet where the customer signed may be known (nnf-mdm 539). */}
+                <DeviceLocationButton contractId={contract.id} />
                 {/* Undo an accidental unbind — brings the just-removed device back
                     through the real inventory path. Only offered while the undo
                     window is open (backend readiness check). PIN required. */}

@@ -5,6 +5,9 @@
 const CLUSTER_COLORS = ['#2563eb', '#9333ea', '#ea580c', '#0891b2', '#ca8a04', '#db2777'];
 const NO_CLUSTER_COLOR = '#6b7280';
 
+// Where a document was signed (nnf-mdm 539): slate, a colour no group of fixes takes.
+export const SIGN_COLOR = '#334155';
+
 // A fix taken while the phone was not with the customer (in repair, at a shop).
 export const AWAY_COLOR = '#6b7280';
 

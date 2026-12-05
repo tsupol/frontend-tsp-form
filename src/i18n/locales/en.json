@@ -10559,7 +10559,16 @@
     "change_customerId": "Customer ID",
     "change_noNote": "No change note recorded.",
     "reason_DEVICE_DEPOSIT": "Device deposit",
-    "reason_DEVICE_RETURN": "Device return"
+    "reason_DEVICE_RETURN": "Device return",
+    "reason_LOAN_ASSIGN": "Loaner handed out",
+    "reason_LOAN_RETURN": "Loaner returned",
+    "reason_REPO_HANDOVER": "Device handed back (repossession)",
+    "reason_ATTACH_PRIMARY_CUSTOMER": "Set primary lessee",
+    "reason_UNBIND": "Device unbound",
+    "reason_PARTNER_RETURN": "Device returned (partner shop contract)",
+    "reason_RESUME_RESCHEDULE": "Payment pause lifted (reschedule)",
+    "reason_REPOSSESSION": "Device taken back into shop",
+    "reason_TERM_AMENDMENT": "Contract terms amended"
   },
   "situation": {
     "CURRENT": "Current",
@@ -12101,7 +12110,10 @@
   },
   "fundDayBalance": {
     "viewLabel": "View as",
-    "view": { "chart": "Chart", "table": "Table" },
+    "view": {
+      "chart": "Chart",
+      "table": "Table"
+    },
     "button": "Daily Balance",
     "title": "Fund daily balance sheet",
     "asOfNine": "Balance sheet as of 09:00 each day + now",
@@ -12502,6 +12514,17 @@
         "PRIMARY": "Primary phone",
         "LOANER": "Loaner phone",
         "FORMER": "Former phone"
+      }
+    },
+    "signing": {
+      "title": "Where documents were signed ({{count}})",
+      "hint": "Location of the phone or tablet that opened the signing page, not the leased phone",
+      "source": "Signed a document",
+      "inCluster": "Matches group {{no}}",
+      "type": {
+        "FULL_CONTRACT": "Full contract",
+        "ADDENDUM": "Addendum",
+        "CUSTODY": "Deposit / return form"
       }
     }
   },
