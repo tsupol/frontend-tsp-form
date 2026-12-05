@@ -13,7 +13,7 @@ import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 import { MobileHeader, Badge, Button, Tooltip } from 'tsp-form';
 import {
-  ArrowRightFromLine, Phone, KeyRound, BellOff, EyeOff, ExternalLink,
+  ArrowRightFromLine, Phone, KeyRound, KeySquare, BellOff, EyeOff, ExternalLink,
 } from 'lucide-react';
 import { apiClient } from '../../lib/api';
 import { useAuth } from '../../contexts/AuthContext';
@@ -21,6 +21,7 @@ import { DateTime } from '../../components/DateTime';
 import { EntityCodeLink } from '../../components/EntityCodeLink';
 import { formatTel } from '../../lib/format';
 import { ResetCustomerLoginModal } from '../../components/ResetCustomerLoginModal';
+import { CustomerLogoutOtpModal } from '../../components/CustomerLogoutOtpModal';
 import {
   nnfAppKeys, isInstallingNow,
   type AppAccessRow, type AppAnomalyRow, type AppActionCode, type AnomalyCode,
@@ -33,8 +34,10 @@ export function NnfAppPage() {
   const { user, can } = useAuth();
   const isCompanyUser = !user?.branch_id; // company users span branches
   const canReset = can('CONTRACT.CUSTOMER_RESET_PASSWORD');
+  const canLogoutOtp = can('CONTRACT.CUSTOMER_LOGOUT_OTP');
   const [tab, setTab] = useState<Tab>('access');
   const [resetTarget, setResetTarget] = useState<{ id: number; name: string | null } | null>(null);
+  const [otpTarget, setOtpTarget] = useState<{ id: number; name: string | null } | null>(null);
 
   const access = useQuery({
     queryKey: nnfAppKeys.access('default'),
@@ -110,6 +113,8 @@ export function NnfAppPage() {
             showBranch={isCompanyUser}
             canReset={canReset}
             onReset={(id, name) => setResetTarget({ id, name })}
+            canLogoutOtp={canLogoutOtp}
+            onLogoutOtp={(id, name) => setOtpTarget({ id, name })}
           />
         ) : (
           <AnomalyTab
@@ -128,19 +133,29 @@ export function NnfAppPage() {
         onClose={() => setResetTarget(null)}
         onDone={() => access.refetch()}
       />
+      <CustomerLogoutOtpModal
+        open={otpTarget !== null}
+        customerId={otpTarget?.id ?? null}
+        customerName={otpTarget?.name}
+        onClose={() => setOtpTarget(null)}
+      />
     </>
   );
 }
 
 // ── Tab ① Needs help ──────────────────────────────────────────────────────────
 
-function AccessTab({ rows, loading, error, showBranch, canReset, onReset }: {
+type LesseeAction = (customerId: number, name: string | null) => void;
+
+function AccessTab({ rows, loading, error, showBranch, canReset, onReset, canLogoutOtp, onLogoutOtp }: {
   rows: AppAccessRow[];
   loading: boolean;
   error: boolean;
   showBranch: boolean;
   canReset: boolean;
-  onReset: (customerId: number, name: string | null) => void;
+  onReset: LesseeAction;
+  canLogoutOtp: boolean;
+  onLogoutOtp: LesseeAction;
 }) {
   const { t } = useTranslation();
 
@@ -161,17 +176,21 @@ function AccessTab({ rows, loading, error, showBranch, canReset, onReset }: {
           showBranch={showBranch}
           canReset={canReset}
           onReset={onReset}
+          canLogoutOtp={canLogoutOtp}
+          onLogoutOtp={onLogoutOtp}
         />
       ))}
     </div>
   );
 }
 
-function AccessCard({ row, showBranch, canReset, onReset }: {
+function AccessCard({ row, showBranch, canReset, onReset, canLogoutOtp, onLogoutOtp }: {
   row: AppAccessRow;
   showBranch: boolean;
   canReset: boolean;
-  onReset: (customerId: number, name: string | null) => void;
+  onReset: LesseeAction;
+  canLogoutOtp: boolean;
+  onLogoutOtp: LesseeAction;
 }) {
   const { t } = useTranslation();
   const installing = isInstallingNow(row);
@@ -228,15 +247,29 @@ function AccessCard({ row, showBranch, canReset, onReset }: {
               )}
               {/* Reset only for actions that call for it, and only with perms. */}
               {canReset && (l.action_code === 'RESET' || l.action_code === 'ONBOARD_RESET') && (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="btn-icon-sm"
-                  startIcon={<KeyRound size={13} />}
-                  onClick={() => onReset(l.customer_id, l.customer_name)}
-                  title={t('nnfApp.reset.title', { name: l.customer_name ?? '' })}
-                  aria-label={t('nnfApp.reset.confirm')}
-                />
+                <Tooltip content={t('nnfApp.reset.title', { name: l.customer_name ?? '' })}>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="btn-icon-sm"
+                    startIcon={<KeyRound size={13} />}
+                    onClick={() => onReset(l.customer_id, l.customer_name)}
+                    aria-label={t('nnfApp.reset.confirm')}
+                  />
+                </Tooltip>
+              )}
+              {/* Logout code: any lessee — a wrong-device login is not an action_code. */}
+              {canLogoutOtp && (
+                <Tooltip content={t('customer.logoutOtp.button')}>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="btn-icon-sm"
+                    startIcon={<KeySquare size={13} />}
+                    onClick={() => onLogoutOtp(l.customer_id, l.customer_name)}
+                    aria-label={t('customer.logoutOtp.button')}
+                  />
+                </Tooltip>
               )}
             </div>
           </div>

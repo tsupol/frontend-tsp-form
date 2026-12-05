@@ -103,6 +103,23 @@ export const resetCustomerLogin = (customerId: number, reason: string) =>
     p_reason: reason,
   });
 
+// ── Logout code (mig 1894) ────────────────────────────────────────────────────
+// A 6-digit code the customer types to log out of the app. Shown once: the
+// database keeps no copy, so never store or log `otp`. Creating one cancels the
+// customer's previous unused code.
+
+export interface LogoutOtpResult {
+  customer_id: number;
+  /** 6 digits as a string — may start with 0. */
+  otp: string;
+  expires_at: string;
+  valid_minutes: number;
+  max_attempts: number;
+}
+
+export const createCustomerLogoutOtp = (customerId: number) =>
+  apiClient.rpc<LogoutOtpResult>('fn_customer_logout_otp_create', { p_customer_id: customerId });
+
 // ── Query keys ────────────────────────────────────────────────────────────────
 
 export const nnfAppKeys = {

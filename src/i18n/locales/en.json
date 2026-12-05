@@ -4811,6 +4811,30 @@
       "entry_BACKFILL_EARN": "Earlier installment paid",
       "entry_INSTALLMENT_REVERSAL": "Payment reversed",
       "entry_CONTRACT_FORFEIT": "Contract cancelled"
+    },
+    "logoutOtp": {
+      "button": "Create logout code",
+      "title": "Create logout code",
+      "confirmBody": "Create a 6-digit code this customer needs to log out of the app. It works for 1 hour.",
+      "confirmCancelsOld": "Any earlier unused code will be cancelled.",
+      "create": "Create code",
+      "doneHeadline": "Logout code",
+      "expiredHeadline": "This code has expired",
+      "expiresAt": "Expires",
+      "timeLeft": "{{time}} left",
+      "expired": "Expired",
+      "rules": "Good for",
+      "rulesValue": "1 device · {{attempts}} wrong tries",
+      "createAgain": "Create a new code",
+      "shownOnce": "Read this code to the customer now. Once this box closes it can't be shown again; you'd have to create a new one.",
+      "oldAppHint": "Older app (no \"shop code\" field): the customer types their password followed by these 6 digits, together in the password field, e.g. password 0812345678 + code {{otp}} = {{example}}",
+      "closeTitle": "Close the code?",
+      "closeBody": "This code won't be shown again. If the customer hasn't written it down, you'll need to create a new one.",
+      "closeConfirm": "Close",
+      "closeCancel": "Back to the code",
+      "errNoPermission": "You don't have permission to create a logout code for this customer.",
+      "errNotFound": "Customer not found.",
+      "errNoAnswer": "No answer from the server, so it's unknown whether a code was made. Create it again (any code that was made gets cancelled)."
     }
   },
   "dashboard": {

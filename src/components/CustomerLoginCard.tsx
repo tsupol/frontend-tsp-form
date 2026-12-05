@@ -5,7 +5,7 @@ import {
   Badge, Button, Modal, Input, useSnackbarContext,
 } from 'tsp-form';
 import {
-  KeyRound, Unlock, Activity, CheckCircle, XCircle, Lock, Clock, AlertCircle, Loader2,
+  KeyRound, KeySquare, Unlock, Activity, CheckCircle, XCircle, Lock, Clock, AlertCircle, Loader2,
 } from 'lucide-react';
 import { apiClient, ApiError } from '../lib/api';
 import { useAuth } from '../contexts/AuthContext';
@@ -13,6 +13,7 @@ import { formatDateTime, formatSmart } from '../lib/format';
 import { DateTime } from './DateTime';
 import { CustomerActivityModal } from './CustomerActivityModal';
 import { ResetCustomerLoginModal } from './ResetCustomerLoginModal';
+import { CustomerLogoutOtpModal } from './CustomerLogoutOtpModal';
 import { translateApiError } from '../lib/apiErrors';
 
 export interface CustomerLoginInfo {
@@ -40,8 +41,10 @@ export function CustomerLoginCard({ customer, onChanged, noCard = false }: Props
   const { t, i18n } = useTranslation();
   const { can } = useAuth();
   const allowed = can('CONTRACT.CUSTOMER_RESET_PASSWORD');
+  const canLogoutOtp = can('CONTRACT.CUSTOMER_LOGOUT_OTP');
 
   const [resetOpen, setResetOpen] = useState(false);
+  const [otpOpen, setOtpOpen] = useState(false);
   const [unlockOpen, setUnlockOpen] = useState(false);
   const [activityOpen, setActivityOpen] = useState(false);
 
@@ -99,17 +102,29 @@ export function CustomerLoginCard({ customer, onChanged, noCard = false }: Props
             </Row>
           </div>
 
-          {allowed && (
+          {(allowed || canLogoutOtp) && (
             <div className="flex flex-wrap gap-1.5 pt-2 border-t border-line">
-              <Button
-                size="sm"
-                variant="outline"
-                startIcon={<KeyRound size={13} />}
-                onClick={() => setResetOpen(true)}
-              >
-                {t('customer.login.resetPassword')}
-              </Button>
-              {customer.is_currently_locked && (
+              {allowed && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  startIcon={<KeyRound size={13} />}
+                  onClick={() => setResetOpen(true)}
+                >
+                  {t('customer.login.resetPassword')}
+                </Button>
+              )}
+              {canLogoutOtp && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  startIcon={<KeySquare size={13} />}
+                  onClick={() => setOtpOpen(true)}
+                >
+                  {t('customer.logoutOtp.button')}
+                </Button>
+              )}
+              {allowed && customer.is_currently_locked && (
                 <Button
                   size="sm"
                   variant="outline"
@@ -131,6 +146,12 @@ export function CustomerLoginCard({ customer, onChanged, noCard = false }: Props
         customerName={customer.full_name}
         onClose={() => setResetOpen(false)}
         onDone={() => onChanged?.()}
+      />
+      <CustomerLogoutOtpModal
+        open={otpOpen}
+        customerId={customer.id}
+        customerName={customer.full_name}
+        onClose={() => setOtpOpen(false)}
       />
       <UnlockModal
         open={unlockOpen}
