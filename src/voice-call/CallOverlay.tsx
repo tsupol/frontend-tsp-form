@@ -69,6 +69,9 @@ function IncomingBox() {
   );
 }
 
+/** Thai words sit high in this font; tsp-form's IconText and Badge move them down this much. */
+const SHIFT = { transform: 'translateY(var(--text-shift-y, 0px))' } as const;
+
 function statusText(c: UiCall, t: ReturnType<typeof useTranslation>['t']): string {
   if (c.error) return c.error;
   if (c.phase === 'ended') return endText(t, c.role, c.end_reason, c.ended_by);
@@ -100,6 +103,9 @@ function Strip() {
       : call.reconnecting
         ? 'bg-warning-soft border-warning-border text-warning-fg'
         : 'bg-success-soft border-success-border text-success-fg';
+  // The status in another colour than the name, so the two don't read as one name.
+  // An error or a reconnect keeps the strip's colour: there the words are the warning.
+  const statusTone = call.error || call.reconnecting ? '' : ended || call.phase === 'elsewhere' ? 'text-subtle' : 'text-fg';
   const press = (act: () => Promise<void>) => { setBusy(true); void act().finally(() => setBusy(false)); };
   return (
     // Above an open modal on a wide screen: a call can be muted or hung up there too.
@@ -110,9 +116,10 @@ function Strip() {
     >
       <div className="min-w-0 flex-1 flex flex-wrap items-center gap-x-2">
         <IconText className="font-semibold min-w-0" truncate startIcon={ended ? <PhoneOff /> : <Phone />}>{call.peer.name}</IconText>
-        {call.for_account && <span className="text-xs min-w-0 break-words" data-testid="call-for-account">{forAccountText(t, call.for_account)}</span>}
-        <span role="status" className="min-w-0 break-words" data-testid="call-status">{statusText(call, t)}</span>
-        {talking && <span className="tabular-nums">{clock((now - call.connected_at!) / 1000)}</span>}
+        {/* IconText moves its words down by --text-shift-y: the words beside it move the same, or they sit higher. */}
+        {call.for_account && <span className="text-xs min-w-0 break-words" style={SHIFT} data-testid="call-for-account">{forAccountText(t, call.for_account)}</span>}
+        <span role="status" className={`min-w-0 break-words ${statusTone}`} style={SHIFT} data-testid="call-status">{statusText(call, t)}</span>
+        {talking && <span className={`tabular-nums ${statusTone}`} style={SHIFT}>{clock((now - call.connected_at!) / 1000)}</span>}
         {call.phase === 'active' && call.peerSpeaking && <Volume2 size={14} aria-hidden />}
         {inRoom && <CallQuality net={call.net} showPeer={showPeer} />}
         {hint && <span className={`basis-full text-xs ${hint.lost ? 'text-danger-fg' : 'text-warning-fg'}`} data-testid="call-net-hint">{hint.text}</span>}
