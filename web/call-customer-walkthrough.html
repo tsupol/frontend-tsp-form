@@ -1,0 +1,486 @@
+<!doctype html>
+<html lang="th" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ปุ่มโทรหาลูกค้า — จอจริงทีละขั้น</title>
+<style>
+  :root {
+    --bg: #0f1115;
+    --panel: #171a21;
+    --panel-2: #1e222b;
+    --line: #2b313d;
+    --text: #e7eaf0;
+    --dim: #9aa3b2;
+    --accent: #6aa9ff;
+    --shop: #f0a13c;
+    --fund: #63c9a8;
+    --warn: #e0705f;
+    --ok: #63c9a8;
+  }
+  :root[data-theme="light"] {
+    --bg: #f6f7f9;
+    --panel: #ffffff;
+    --panel-2: #f0f2f6;
+    --line: #dde1e8;
+    --text: #1a1e26;
+    --dim: #5d6672;
+    --accent: #1f6fd6;
+    --shop: #b96d10;
+    --fund: #17805f;
+    --warn: #b23b2a;
+    --ok: #17805f;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 15px/1.65 "Segoe UI", "Noto Sans Thai", system-ui, sans-serif;
+  }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 0 20px 100px; }
+  header.top {
+    padding: 42px 0 26px;
+    border-bottom: 1px solid var(--line);
+    margin-bottom: 32px;
+  }
+  h1 { font-size: 30px; margin: 0 0 10px; letter-spacing: -0.4px; }
+  .sub { color: var(--dim); font-size: 15px; max-width: 70ch; }
+  .themebtn {
+    position: fixed; top: 14px; right: 14px; z-index: 50;
+    background: var(--panel); color: var(--dim); border: 1px solid var(--line);
+    border-radius: 8px; padding: 6px 12px; cursor: pointer; font-size: 13px;
+  }
+  .themebtn:hover { color: var(--text); }
+
+  /* --- easy / detailed switch --- */
+  .screen {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+    padding: 0; margin: 20px 0; overflow: hidden;
+  }
+  .screen > .bar {
+    background: var(--panel-2); border-bottom: 1px solid var(--line);
+    padding: 10px 16px; font-size: 13px; color: var(--dim);
+    display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap;
+  }
+  .screen > .bar b { color: var(--text); font-weight: 600; font-size: 14px; }
+  .screen > .bar code { font-size: 12px; }
+  .screen > .body { padding: 16px 18px; }
+  .screen > .body > :first-child { margin-top: 0; }
+  .screen > .body > :last-child { margin-bottom: 0; }
+
+  ul.sees { margin: 0 0 12px; padding-left: 20px; }
+  ul.sees li { margin-bottom: 5px; }
+  .label { color: var(--text); background: var(--panel-2); border: 1px solid var(--line);
+           border-radius: 5px; padding: 1px 7px; font-size: 13.5px; white-space: nowrap; }
+  code { background: var(--panel-2); border: 1px solid var(--line); border-radius: 5px;
+         padding: 1px 6px; font-size: 12.5px; font-family: "Cascadia Mono", Consolas, monospace; }
+
+  figure.shot { margin: 16px 0 6px; }
+  figure.shot img {
+    width: 100%; display: block; border-radius: 8px;
+    border: 1px solid var(--line); background: var(--bg);
+  }
+  figure.shot figcaption {
+    color: var(--dim); font-size: 12.5px; margin-top: 7px; padding-left: 2px;
+  }
+  .screen > .body > figure.shot:last-child { margin-bottom: 0; }
+
+  /* --- hotspots: hover cuts the box out and magnifies it --- */
+  .pic { position: relative; line-height: 0; border-radius: 8px; }
+
+  .hs {
+    position: absolute; border: 2px solid var(--accent); border-radius: 5px;
+    background: transparent; cursor: zoom-in; padding: 0;
+    opacity: .34; transition: opacity .16s;
+  }
+  .pic .hs:hover, .pic .hs.pin { opacity: 1; z-index: 4; }
+  .hs::before {
+    content: attr(data-n);
+    position: absolute; top: -11px; left: -11px;
+    width: 22px; height: 22px; border-radius: 50%;
+    background: var(--accent); color: #07101f;
+    font: 600 12px/22px "Segoe UI", system-ui, sans-serif;
+    text-align: center;
+  }
+
+  /* the magnified cut-out */
+  .loupe {
+    position: absolute; z-index: 9; pointer-events: none;
+    opacity: 0; visibility: hidden; transform: translateY(6px) scale(.98);
+    transform-origin: top center;
+    transition: opacity .17s ease, transform .17s ease, visibility .17s;
+    width: max-content; max-width: min(96%, 760px);
+  }
+  .pic.on .loupe.show { opacity: 1; visibility: visible; transform: translateY(0) scale(1); }
+  .loupe .crop {
+    border: 2px solid var(--accent); border-radius: 9px; overflow: hidden;
+    background: var(--bg); box-shadow: 0 18px 48px rgba(0,0,0,.62);
+    background-repeat: no-repeat;
+  }
+  :root[data-theme="light"] .loupe .crop { box-shadow: 0 18px 44px rgba(20,25,35,.28); }
+  .loupe .say {
+    margin-top: 8px; background: var(--panel); color: var(--text);
+    border: 1px solid var(--accent); border-radius: 8px;
+    padding: 9px 13px; font: 400 13.5px/1.55 "Segoe UI", "Noto Sans Thai", system-ui, sans-serif;
+    box-shadow: 0 10px 30px rgba(0,0,0,.45); white-space: normal;
+  }
+  :root[data-theme="light"] .loupe .say { box-shadow: 0 10px 26px rgba(20,25,35,.18); }
+  .loupe .say b { color: var(--accent); font-weight: 600; }
+  .loupe .say .n {
+    display: inline-block; width: 17px; height: 17px; border-radius: 50%;
+    background: var(--accent); color: #07101f; font: 600 11px/17px system-ui;
+    text-align: center; margin-right: 6px; position: relative; top: -1px;
+  }
+
+  figure.shot > .hint {
+    color: var(--dim); font-size: 12.5px; margin-top: 7px; padding-left: 2px;
+  }
+  figure.shot > .hint .k {
+    display: inline-block; width: 15px; height: 15px; border-radius: 50%;
+    background: var(--accent); color: #07101f; font: 600 10px/15px system-ui;
+    text-align: center; margin-right: 4px; position: relative; top: -1px;
+  }
+  .hs .tip { display: none; }
+  @media (hover: none) { .hs { opacity: .75; } }
+
+  h1 { font-size: 28px; margin: 0 0 8px; letter-spacing: -0.4px; }
+  .tabs {
+    position: sticky; top: 0; z-index: 20; background: var(--bg);
+    display: flex; gap: 6px; flex-wrap: wrap; padding: 12px 0; margin-bottom: 8px;
+    border-bottom: 1px solid var(--line);
+  }
+  .tabs button {
+    background: var(--panel); color: var(--dim); border: 1px solid var(--line);
+    border-radius: 8px; padding: 7px 14px; cursor: pointer;
+    font: 500 14px/1.3 "Segoe UI", "Noto Sans Thai", system-ui, sans-serif;
+  }
+  .tabs button:hover { color: var(--text); }
+  .tabs button.sel { background: var(--accent); color: #07101f; border-color: var(--accent); font-weight: 600; }
+  .tabs button .n { opacity: .7; margin-right: 6px; font-variant-numeric: tabular-nums; }
+  section.tab { display: none; }
+  section.tab.sel { display: block; }
+  .chip {
+    display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 10px; border-radius: 999px;
+    border: 1px solid var(--line); color: var(--dim); background: var(--panel-2); white-space: nowrap;
+  }
+  .chip.ok { background: rgba(99,201,168,.14); color: var(--ok); border-color: rgba(99,201,168,.4); }
+  .chip.wait { background: rgba(240,161,60,.14); color: var(--shop); border-color: rgba(240,161,60,.4); }
+  .chip.stub { background: rgba(106,169,255,.12); color: var(--accent); border-color: rgba(106,169,255,.4); }
+  .screen > .bar .chips { margin-left: auto; display: flex; gap: 6px; }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 13px; color: var(--dim); margin: 10px 0 0; align-items: center; }
+  ul.states { list-style: none; padding: 0; margin: 0; }
+  ul.states li { display: flex; justify-content: space-between; gap: 12px; align-items: center;
+    padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+  ul.states li:last-child { border-bottom: 0; }
+  ul.states .what { color: var(--dim); font-size: 13px; }
+  .themebtn { position: fixed; top: 14px; right: 14px; z-index: 50; }
+</style>
+</head>
+<body>
+<button class="themebtn" id="tb">สลับ light / dark</button>
+<div class="wrap">
+<header class="top" style="padding:34px 0 14px;margin-bottom:0;border-bottom:0">
+  <h1>ปุ่มโทรหาลูกค้า</h1>
+  <div class="sub">ใบงาน #7 <code>call_customer_button</code> · ทุกรูปถ่ายจากแอปจริงบน DEV (1280×800) · ชี้กรอบในรูปเพื่อขยายส่วนนั้น กดเพื่อค้างไว้</div>
+  <div class="legend">
+    <span class="chip ok">เทสแล้ว</span>เทสบน DEV ผ่าน
+    <span class="chip stub">ข้อมูลจำลอง (stub)</span>จอจริง แต่คำตอบของ <code>fn_voice_call_options</code> ถูกแก้ระหว่างทางเพื่อให้สถานะนั้นขึ้น
+    <span class="chip wait">ยังไม่ได้เทส</span>
+  </div>
+</header>
+
+<nav class="tabs" id="tabs">
+  <button data-t="1"><span class="n">1</span>ปุ่มอยู่ 4 ที่</button>
+  <button data-t="2"><span class="n">2</span>ปุ่มตามสถานะ</button>
+  <button data-t="3"><span class="n">3</span>เลือกคนที่จะโทร</button>
+  <button data-t="4"><span class="n">4</span>แถบสาย</button>
+  <button data-t="5"><span class="n">5</span>พร้อมรับสาย</button>
+</nav>
+
+<!-- 1 -->
+<section class="tab" data-t="1">
+  <div class="screen">
+    <div class="bar"><b>หน้าสัญญา</b><code>contracts/search/72?tab=customers</code><span class="chips"><span class="chip ok">เทสแล้ว</span></span></div>
+    <div class="body">
+      <figure class="shot"><div class="pic">
+        <img src="shots/cc-01-contract.png" alt="หน้าสัญญา CT-2605-000012-9 แท็บลูกค้า">
+        <button class="hs" data-n="1" style="left:93.6%;top:6.5%;width:3.2%;height:4.6%"><span class="tip"><b>หัวหน้าสัญญา</b> ไอคอนโทรศัพท์ข้างปุ่มแชท</span></button>
+        <button class="hs" data-n="2" style="left:85.8%;top:89.5%;width:8.5%;height:5.2%"><span class="tip"><b>แถบปุ่มล่าง</b> "โทรหาลูกค้า" ถัดจากปุ่ม "แชท"</span></button>
+      </div>
+      <figcaption>CT-2605-000012-9 · ผู้จัดการสาขา A1 ที่มีสิทธิ์โทร</figcaption></figure>
+    </div>
+  </div>
+  <div class="screen">
+    <div class="bar"><b>หน้าแชท</b><code>chat?contract=72</code><span class="chips"><span class="chip ok">เทสแล้ว</span></span></div>
+    <div class="body">
+      <figure class="shot"><div class="pic">
+        <img src="shots/cc-05-chat-page.png" alt="หน้าแชท สัญญา CT-2605-000012-9">
+        <button class="hs" data-n="3" style="left:88.5%;top:12.4%;width:8.0%;height:4.9%"><span class="tip"><b>หัวห้องแชท</b> "โทรหาลูกค้า" ถัดจาก "นัดชำระ"</span></button>
+      </div>
+      <figcaption>ห้องแชทของสัญญาเดียวกัน</figcaption></figure>
+    </div>
+  </div>
+  <div class="screen">
+    <div class="bar"><b>chat dock</b><span>เปิดจากปุ่ม "แชท" ในหน้าสัญญา</span><span class="chips"><span class="chip ok">เทสแล้ว</span></span></div>
+    <div class="body">
+      <figure class="shot"><div class="pic">
+        <img src="shots/cc-06-dock.png" alt="chat dock เปิดอยู่บนหน้าสัญญา">
+        <button class="hs" data-n="4" style="left:86.0%;top:28.3%;width:3.2%;height:4.6%"><span class="tip"><b>หัว chat dock</b> ไอคอนโทรศัพท์ ระหว่างนัดชำระกับเปิดหน้าแชท</span></button>
+      </div>
+      <figcaption>dock ลอยทับหน้าสัญญา</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<!-- 2 -->
+<section class="tab" data-t="2">
+  <div class="screen">
+    <div class="bar"><b>โทรได้</b><span>ปุ่มกดได้</span><span class="chips"><span class="chip ok">เทสแล้ว</span></span></div>
+    <div class="body">
+      <figure class="shot"><div class="pic">
+        <img src="shots/cc-01-contract.png" alt="ปุ่มโทรหาลูกค้ากดได้">
+        <button class="hs" data-n="1" style="left:85.8%;top:89.5%;width:8.5%;height:5.2%"><span class="tip"><b>กดได้</b> <code>fn_voice_call_options</code> ตอบ can_call true</span></button>
+      </div>
+      <figcaption>ผู้จัดการสาขา A1 · สัญญาใช้งานอยู่</figcaption></figure>
+    </div>
+  </div>
+  <div class="screen">
+    <div class="bar"><b>CONTRACT_NOT_ACTIVE</b><span>ปุ่มกดไม่ได้ ชี้แล้วขึ้นเหตุผล</span><span class="chips"><span class="chip ok">เทสแล้ว</span><span class="chip stub">ข้อมูลจำลอง (stub)</span></span></div>
+    <div class="body">
+      <figure class="shot"><div class="pic">
+        <img src="shots/cc-02-not-active.png" alt="tooltip สัญญาไม่ได้ใช้งานอยู่ โทรไม่ได้">
+        <button class="hs" data-n="1" style="left:85.9%;top:6.6%;width:13.8%;height:11.6%"><span class="tip"><b>tooltip</b> "โทรหาลูกค้า / สัญญาไม่ได้ใช้งานอยู่ โทรไม่ได้"</span></button>
+        <button class="hs" data-n="2" style="left:85.8%;top:89.5%;width:8.5%;height:5.2%"><span class="tip"><b>ปุ่มล่างเป็นสีจาง</b> กดไม่ได้ด้วยเหตุผลเดียวกัน</span></button>
+      </div>
+      <figcaption>สถานะอื่นที่ทำงานแบบเดียวกัน: NOT_CONFIGURED "ระบบโทรยังไม่ถูกตั้งค่า" · SERVICE_DOWN "ระบบโทรใช้ไม่ได้ชั่วคราว"</figcaption></figure>
+    </div>
+  </div>
+  <div class="screen">
+    <div class="bar"><b>NO_PERMISSION</b><span>ไม่มีปุ่มเลย</span><span class="chips"><span class="chip ok">เทสแล้ว</span></span></div>
+    <div class="body">
+      <figure class="shot"><div class="pic">
+        <img src="shots/cc-04-no-permission.png" alt="พนักงานสาขาไม่มีปุ่มโทร">
+        <button class="hs" data-n="1" style="left:93.4%;top:6.9%;width:5.5%;height:4.1%"><span class="tip"><b>หัวหน้าสัญญา</b> เหลือแค่ปุ่มแชท ไม่มีไอคอนโทรศัพท์</span></button>
+        <button class="hs" data-n="2" style="left:81.2%;top:94.2%;width:11.6%;height:4.6%"><span class="tip"><b>แถบปุ่มล่าง</b> "แชท" ตามด้วย "เพิ่มเติม" ไม่มี "โทรหาลูกค้า"</span></button>
+      </div>
+      <figcaption>พนักงานสาขา A1 (ui_branch_staff_a1) · FEATURE_OFF ก็ซ่อนปุ่มแบบนี้</figcaption></figure>
+    </div>
+  </div>
+  <div class="screen">
+    <div class="bar"><b>STAFF_BUSY</b><span>กำลังโทรอยู่ ปุ่มกดไม่ได้</span><span class="chips"><span class="chip ok">เทสแล้ว</span></span></div>
+    <div class="body">
+      <figure class="shot"><div class="pic">
+        <img src="shots/cc-09-calling.png" alt="ระหว่างโทร ปุ่มโทรหาลูกค้ากดไม่ได้">
+        <button class="hs" data-n="1" style="left:85.8%;top:89.5%;width:8.5%;height:5.2%"><span class="tip"><b>ปุ่มจาง</b> tooltip "คุณมีสายอื่นค้างอยู่"</span></button>
+      </div>
+      <figcaption>สายจริงที่โทรไปหามือถือทดสอบ · ถ่ายหลัง refresh หน้า</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<!-- 3 -->
+<section class="tab" data-t="3">
+  <div class="screen">
+    <div class="bar"><b>หน้าต่าง "โทรหาลูกค้า"</b><span>ขึ้นทุกครั้ง แม้มีผู้เช่าคนเดียว</span><span class="chips"><span class="chip ok">เทสแล้ว</span></span></div>
+    <div class="body">
+      <figure class="shot"><div class="pic">
+        <img src="shots/cc-03-picker.png" alt="หน้าต่างเลือกคนที่จะโทร 1 คน">
+        <button class="hs" data-n="1" style="left:33.4%;top:50.2%;width:33.1%;height:8.6%"><span class="tip"><b>1 แถวต่อผู้เช่า</b> ชื่อ, บทบาท, "พร้อมรับสาย (2 เครื่อง)" และปุ่ม "โทร"</span></button>
+      </div>
+      <figcaption>CT-2605-000012-9 มีผู้เช่าหลักคนเดียว</figcaption></figure>
+    </div>
+  </div>
+  <div class="screen">
+    <div class="bar"><b>ผู้เช่า 3 คน คนละสถานะ</b><span>โทรได้เฉพาะคนที่พร้อม</span><span class="chips"><span class="chip ok">เทสแล้ว</span><span class="chip stub">ข้อมูลจำลอง (stub)</span></span></div>
+    <div class="body">
+      <figure class="shot"><div class="pic">
+        <img src="shots/cc-08-picker-reasons.png" alt="หน้าต่างเลือกคน 3 แถว">
+        <button class="hs" data-n="1" style="left:33.4%;top:43.0%;width:33.1%;height:7.9%"><span class="tip"><b>พร้อม</b> "พร้อมรับสาย (1 เครื่อง)" ปุ่ม "โทร" กดได้</span></button>
+        <button class="hs" data-n="2" style="left:33.4%;top:50.4%;width:33.1%;height:7.6%"><span class="tip"><b>NO_APP</b> "ยังไม่ได้ login แอป" ปุ่มกดไม่ได้</span></button>
+        <button class="hs" data-n="3" style="left:33.4%;top:57.8%;width:33.1%;height:7.6%"><span class="tip"><b>CUSTOMER_BUSY</b> "กำลังคุยสายอื่น" ปุ่มกดไม่ได้</span></button>
+      </div>
+      <figcaption>CT-2605-000033-5 · ชื่อทั้ง 3 คนตั้งขึ้นใน stub</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<!-- 4 -->
+<section class="tab" data-t="4">
+  <div class="screen">
+    <div class="bar"><b>แถบสายบนสุดของจอ</b><span>แถบเดียวกับสายโทรหาเพื่อนร่วมงาน</span><span class="chips"><span class="chip ok">เทสแล้ว</span></span></div>
+    <div class="body">
+      <figure class="shot"><div class="pic">
+        <img src="shots/cc-09-calling.png" alt="แถบสาย กำลังเรียก">
+        <button class="hs" data-n="1" style="left:17.6%;top:0.6%;width:18%;height:4.0%"><span class="tip"><b>ชื่อลูกค้า · กำลังเรียก…</b> สายจริง ถ่ายหลัง refresh หน้า แถบกลับมาพร้อมชื่อ</span></button>
+        <button class="hs" data-n="2" style="left:93.0%;top:0.3%;width:6.2%;height:4.6%"><span class="tip"><b>ยกเลิก</b> กดแล้วแถบขึ้น "ยกเลิกแล้ว"</span></button>
+      </div>
+      <figcaption>โทรหา นราพัฒน์ แสงปัดสา · มือถือทดสอบดังจริง</figcaption></figure>
+    </div>
+  </div>
+  <div class="screen">
+    <div class="bar"><b>สถานะอื่นของแถบ</b><span>ไม่มีรูป</span></div>
+    <div class="body">
+      <ul class="states">
+        <li><span>ยกเลิกแล้ว <span class="what">· พนักงานกดยกเลิกก่อนลูกค้ารับ</span></span><span class="chip ok">เทสแล้ว (ไม่มีรูป)</span></li>
+        <li><span>กำลังดัง… <span class="what">· มือถือลูกค้ากำลังดัง</span></span><span class="chip wait">ยังไม่ได้เทส</span></li>
+        <li><span>กำลังต่อเสียง… <span class="what">· ลูกค้ากดรับ</span></span><span class="chip wait">ยังไม่ได้เทส</span></li>
+        <li><span>กำลังคุย <span class="what">· คุยกันอยู่</span></span><span class="chip wait">ยังไม่ได้เทส</span></li>
+        <li><span>ลูกค้าวางสาย <span class="what">· จอเอาเหตุผลการจบสายมาจาก <code>fn_voice_call_timeline</code></span></span><span class="chip wait">ยังไม่ได้เทส</span></li>
+        <li><span>คุณภาพสาย <span class="what">· รอ BE ส่ง <code>leg_uid</code> ใน <code>fn_voice_call_start</code> (ASK ส่งแล้ว)</span></span><span class="chip wait">รอ BE</span></li>
+      </ul>
+      <p class="hint" style="color:var(--dim);font-size:12.5px;margin:10px 0 0">4 สถานะที่ยังไม่ได้เทส ต้องมีมือถือที่ login แอปลูกค้าไว้รับสายจริง</p>
+    </div>
+  </div>
+</section>
+
+<!-- 5 -->
+<section class="tab" data-t="5">
+  <div class="screen">
+    <div class="bar"><b>พร้อมรับสาย</b><span>ส่วน "บัญชี app ลูกค้า" ในแท็บลูกค้า</span><span class="chips"><span class="chip ok">เทสแล้ว</span></span></div>
+    <div class="body">
+      <figure class="shot"><div class="pic">
+        <img src="shots/cc-01-contract.png" alt="บรรทัดรับสายในแอป พร้อมรับสาย 2 เครื่อง">
+        <button class="hs" data-n="1" style="left:56.4%;top:43.2%;width:40.8%;height:4.4%"><span class="tip"><b>รับสายในแอป</b> "พร้อมรับสาย (2 เครื่อง)" นับจากเครื่องที่รับสายได้</span></button>
+      </div>
+      <figcaption>บรรทัดใหม่ใต้ "บัญชี app ลูกค้า"</figcaption></figure>
+    </div>
+  </div>
+  <div class="screen">
+    <div class="bar"><b>ยังไม่พร้อมรับสาย</b><span>บอกเหตุผลต่อท้าย</span><span class="chips"><span class="chip ok">เทสแล้ว</span><span class="chip stub">ข้อมูลจำลอง (stub)</span></span></div>
+    <div class="body">
+      <figure class="shot"><div class="pic">
+        <img src="shots/cc-07-not-ready.png" alt="บรรทัดรับสายในแอป ยังไม่พร้อมรับสาย ต้องอัปเดตแอป">
+        <button class="hs" data-n="1" style="left:56.4%;top:43.2%;width:40.8%;height:4.4%"><span class="tip"><b>APP_UPDATE_NEEDED</b> "ยังไม่พร้อมรับสาย · ต้องอัปเดตแอป"</span></button>
+      </div>
+      <figcaption>เหตุผลอื่นที่ขึ้นตรงนี้: "ยังไม่ได้ login แอป" · "แอป Android ยังรับสายไม่ได้"</figcaption></figure>
+    </div>
+  </div>
+  <div class="screen">
+    <div class="bar"><b>คนที่ไม่มีสิทธิ์โทรก็เห็น</b><span>ไม่มีปุ่ม แต่บรรทัดนี้ยังขึ้น</span><span class="chips"><span class="chip ok">เทสแล้ว</span></span></div>
+    <div class="body">
+      <figure class="shot"><div class="pic">
+        <img src="shots/cc-04-no-permission.png" alt="พนักงานสาขาเห็นบรรทัดพร้อมรับสาย">
+        <button class="hs" data-n="1" style="left:56.4%;top:43.2%;width:41.6%;height:4.4%"><span class="tip"><b>ยังเห็น</b> "พร้อมรับสาย (2 เครื่อง)" แม้ไม่มีสิทธิ์โทร</span></button>
+      </div>
+      <figcaption>พนักงานสาขา A1 (NO_PERMISSION)</figcaption></figure>
+    </div>
+  </div>
+</section>
+</div>
+
+<script>
+  (function () {
+    var root = document.documentElement;
+    try { var th = localStorage.getItem('cc-theme'); if (th) root.setAttribute('data-theme', th); } catch (e) {}
+    var btns = document.querySelectorAll('#tabs button');
+    var secs = document.querySelectorAll('section.tab');
+    function go(t) {
+      btns.forEach(function (b) { b.classList.toggle('sel', b.dataset.t === t); });
+      secs.forEach(function (s) { s.classList.toggle('sel', s.dataset.t === t); });
+      try { localStorage.setItem('cc-tab', t); } catch (e) {}
+    }
+    btns.forEach(function (b) { b.addEventListener('click', function () { go(b.dataset.t); window.scrollTo(0, 0); }); });
+    var saved = '1';
+    try { saved = localStorage.getItem('cc-tab') || '1'; } catch (e) {}
+    go(saved);
+
+    document.querySelectorAll('.pic').forEach(function (pic) {
+      var img = pic.querySelector('img');
+      var loupe = document.createElement('div');
+      loupe.className = 'loupe';
+      loupe.innerHTML = '<div class="crop"></div><div class="say"></div>';
+      pic.appendChild(loupe);
+      var crop = loupe.querySelector('.crop');
+      var say = loupe.querySelector('.say');
+
+      function show(hs) {
+        var pw = pic.clientWidth;
+        if (!pw) return;
+        var fx = parseFloat(hs.style.left) / 100;
+        var fy = parseFloat(hs.style.top) / 100;
+        var fw = parseFloat(hs.style.width) / 100;
+        var fh = parseFloat(hs.style.height) / 100;
+        var ph = img.clientHeight;
+
+        // magnify so the cut-out is readable, capped by the picture's width
+        var maxW = Math.min(pw * 0.92, 720);
+        var z = Math.min(3.2, Math.max(1.6, maxW / (fw * pw)));
+        var cw = fw * pw * z, ch = fh * ph * z;
+        var maxH = Math.max(120, ph * 0.72);
+        if (ch > maxH) { z *= maxH / ch; cw = fw * pw * z; ch = fh * ph * z; }
+
+        crop.style.width = Math.round(cw) + 'px';
+        crop.style.height = Math.round(ch) + 'px';
+        crop.style.backgroundImage = 'url("' + img.getAttribute('src') + '")';
+        crop.style.backgroundSize = Math.round(pw * z) + 'px ' + Math.round(ph * z) + 'px';
+        crop.style.backgroundPosition = '-' + Math.round(fx * pw * z) + 'px -' + Math.round(fy * ph * z) + 'px';
+
+        say.innerHTML = '<span class="n">' + hs.dataset.n + '</span>' + hs.querySelector('.tip').innerHTML;
+
+        // place it under the box, or above when there is more room there;
+        // the whole thing (crop + note) must stay inside the picture
+        var boxTop = fy * ph, boxBottom = (fy + fh) * ph;
+        var gap = 12, noteH = 58;
+        var roomBelow = ph - boxBottom - gap;
+        var roomAbove = boxTop - gap;
+        var below = roomBelow >= roomAbove;
+        var room = Math.max(90, (below ? roomBelow : roomAbove) - noteH);
+        if (ch > room) {
+          var k = room / ch;
+          cw = Math.round(cw * k); ch = Math.round(ch * k); z *= k;
+          crop.style.width = cw + 'px';
+          crop.style.height = ch + 'px';
+          crop.style.backgroundSize = Math.round(pw * z) + 'px ' + Math.round(ph * z) + 'px';
+          crop.style.backgroundPosition = '-' + Math.round(fx * pw * z) + 'px -' + Math.round(fy * ph * z) + 'px';
+        }
+        loupe.style.left = '0px';
+        loupe.style.right = '0px';
+        loupe.style.marginLeft = 'auto';
+        loupe.style.marginRight = 'auto';
+        if (below) {
+          loupe.style.top = Math.round(boxBottom + gap) + 'px';
+          loupe.style.bottom = 'auto';
+        } else {
+          loupe.style.bottom = Math.round(ph - boxTop + gap) + 'px';
+          loupe.style.top = 'auto';
+        }
+        loupe.classList.add('show');
+        pic.classList.add('on');
+      }
+      function hide() {
+        if (pic.querySelector('.hs.pin')) return;
+        loupe.classList.remove('show');
+        pic.classList.remove('on');
+      }
+
+      pic.querySelectorAll('.hs').forEach(function (hs) {
+        hs.addEventListener('mouseenter', function () { show(hs); });
+        hs.addEventListener('mouseleave', hide);
+        hs.addEventListener('click', function (e) {
+          e.preventDefault();
+          var was = hs.classList.contains('pin');
+          pic.querySelectorAll('.hs.pin').forEach(function (o) { o.classList.remove('pin'); });
+          if (was) { loupe.classList.remove('show'); pic.classList.remove('on'); }
+          else { hs.classList.add('pin'); show(hs); }
+        });
+      });
+    });
+    document.addEventListener('click', function (e) {
+      if (e.target.closest('.hs')) return;
+      document.querySelectorAll('.pic.on').forEach(function (p) {
+        p.querySelectorAll('.hs.pin').forEach(function (o) { o.classList.remove('pin'); });
+        p.classList.remove('on');
+        var l = p.querySelector('.loupe'); if (l) l.classList.remove('show');
+      });
+    });
+
+    document.getElementById('tb').addEventListener('click', function () {
+      var next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+      root.setAttribute('data-theme', next);
+      try { localStorage.setItem('cc-theme', next); } catch (e) {}
+    });
+  })();
+</script>
+</body>
+</html>
