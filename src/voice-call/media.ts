@@ -357,19 +357,37 @@ export const tones = {
     if (timer) clearInterval(timer);
     timer = null;
   },
+  /** One 1-second beep. Through a chosen speaker only where the browser can pick one;
+   *  iOS Safari kept an <audio> on a WebAudio stream sounding after the beep ended
+   *  (Ohm's iPhone, 2026-12-05), so there it plays straight out, like the ringing. */
   testSpeaker(speakerId?: string) {
     try {
-      ctx ??= new AudioContext();
-      void ctx.resume().catch(() => {});
-      const dest = ctx.createMediaStreamDestination();
-      const osc = ctx.createOscillator();
+      const c = (ctx ??= new AudioContext());
+      void c.resume().catch(() => {});
+      const gain = c.createGain();
+      gain.gain.value = 0.2;
+      const osc = c.createOscillator();
       osc.frequency.value = 660;
-      osc.connect(dest);
+      osc.connect(gain);
+      if (!speakerId || !canPickSpeaker) {
+        gain.connect(c.destination);
+        osc.start();
+        osc.stop(c.currentTime + 1);
+        return;
+      }
+      const dest = c.createMediaStreamDestination();
+      gain.connect(dest);
       osc.start();
-      osc.stop(ctx.currentTime + 1);
+      osc.stop(c.currentTime + 1);
       const el = new Audio();
       el.srcObject = dest.stream;
       void playThrough(el, speakerId);
+      setTimeout(() => {
+        el.pause();
+        el.srcObject = null;
+        dest.stream.getTracks().forEach((tr) => tr.stop());
+        gain.disconnect();
+      }, 1300);
     } catch { /* no sound on this device */ }
   },
 };
