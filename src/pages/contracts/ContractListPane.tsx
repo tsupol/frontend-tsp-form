@@ -459,11 +459,15 @@ export function ContractListPane({
                             </span>
                           </div>
                         )}
-                        <div className="flex items-center gap-3 mt-1 text-xs text-subtle">
-                          <span>{contract.branch_name}</span>
-                          <OwnerBadge size="xs" ownerType={contract.owner_type as OwnerType | null} ownerName={contract.owner_name} />
+                        {/* Narrow rail: the branch gives way (truncates); the owner
+                            badge and "ค้าง N งวด" keep one line each. */}
+                        <div className="flex items-center gap-3 mt-1 text-xs text-subtle min-w-0">
+                          <span className="truncate min-w-0">{contract.branch_name}</span>
+                          <span className="shrink-0 inline-flex">
+                            <OwnerBadge size="xs" ownerType={contract.owner_type as OwnerType | null} ownerName={contract.owner_name} />
+                          </span>
                           {contract.overdue_count != null && contract.overdue_count > 0 && (
-                            <span className="text-danger font-medium">
+                            <span className="text-danger font-medium whitespace-nowrap shrink-0">
                               {t('contract.overdueN', { count: contract.overdue_count })}
                             </span>
                           )}
