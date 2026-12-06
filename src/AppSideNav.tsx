@@ -422,14 +422,14 @@ export const AppSideNav = () => {
             {icon}
             <span
               key="dot"
-              className="absolute -top-1.5 -right-2 inline-flex items-center justify-center min-w-[14px] h-[14px] px-1 pt-px rounded-full text-[9px] font-semibold tabular-nums ring-1 ring-bg"
+              className="nav-count-dot absolute -top-1.5 -right-2 inline-flex items-center justify-center min-w-[14px] h-[14px] px-1 rounded-full text-[9px] font-semibold tabular-nums ring-1 ring-bg"
               style={{
                 background: 'var(--color-badge-warning-bg, color-mix(in srgb, var(--color-warning) 20%, var(--color-surface)))',
                 color: 'var(--color-badge-warning-fg, var(--color-warning-fade, var(--color-warning)))',
               }}
               aria-label={`${dotLabel} pending`}
             >
-              {dotLabel}
+              <span>{dotLabel}</span>
             </span>
           </span>
         ),

@@ -237,6 +237,34 @@ input[type="number"
     }
 }
 
+/* The count dot on a collapsed side-menu icon (AppSideNav): 14px tall, 9px digits.
+   Noto Sans Thai keeps more room above the digits than below, so centred digits sit
+   high. Same fix as the Badge above: a place in the layout (top), measured per screen
+   scale so top and bottom gaps match to the device pixel. */
+.nav-count-dot > span {
+    position: relative;
+    top: var(--nav-dot-text-top, 1.5px);
+}
+@media (min-resolution: 1.7dppx) and (max-resolution: 1.85dppx) {
+    .nav-count-dot { --nav-dot-text-top: 1px; }
+}
+@media (min-resolution: 1.9dppx) {
+    .nav-count-dot { --nav-dot-text-top: 1.25px; }
+}
+
+/* Side menu scrollbar: none until the pointer is over the menu, then the same thin,
+   theme-coloured bar as tsp-form's better-scroll. With no bar there is no gutter, so the
+   count dot on a collapsed icon (which reaches past the 38px a gutter leaves) is not cut.
+   Nothing moves when the bar appears: .side-menu-content-inner has a fixed width.
+   Trial here; moves to tsp-form's side-menu.css with the next library release. */
+.side-menu-content {
+    scrollbar-width: none;
+}
+.side-menu-content:hover {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-scrollbar-thumb) transparent;
+}
+
 /* When a side-menu parent item carries a count badge, suppress its expand
    chevron so the badge sits in the same x-column as leaf-item badges.
    Click-to-expand and hover-flyout still work — the chevron was only a hint. */
