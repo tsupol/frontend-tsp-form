@@ -1,4 +1,6 @@
 import { useTranslation } from 'react-i18next';
+import { UsersRound } from 'lucide-react';
+import { Button } from 'tsp-form';
 import { DateTime } from '../../components/DateTime';
 import { ageText, baht, type HqCreditDay, type HqPayoutDay, type HqPool, type SimBranch, type SimHq } from './simulationTypes';
 import { SimWindow } from './SimWindow';
@@ -8,11 +10,16 @@ import type { WindowStack } from './useWindowStack';
 // its day table, the shops it serves and the documents it is holding. Every figure is
 // the RPC's own (pools[] counts, never re-counted from cases/settlements).
 
-export function HqPoolCard({ hq, pool, branches, canChat, stack, onClose }: {
+export function HqPoolCard({ hq, pool, branches, canChat, canStaff, staffOn, onStaff, stack, onClose }: {
   hq: SimHq;
   pool: HqPool;
   branches: SimBranch[];
   canChat: boolean;
+  /** [พนักงาน] (pool IMPLEMENT 2026-12-06 §2): the grant alone, on every kind of pool. */
+  canStaff: boolean;
+  /** This pool's staff window is the one open — the button is filled, a press closes it. */
+  staffOn: boolean;
+  onStaff: () => void;
   stack: WindowStack;
   onClose: () => void;
 }) {
@@ -27,6 +34,14 @@ export function HqPoolCard({ hq, pool, branches, canChat, stack, onClose }: {
   return (
     <SimWindow id="hq" stack={stack} onClose={onClose} className="sim__detail" data-testid="sim-hq-card"
       head={<h3>{pool.name}<small>{t(`simulation.hq.kind_${pool.kind}`)}</small></h3>}>
+      {canStaff && (
+        <div className="sim__actions mb-2">
+          <Button color={staffOn ? 'primary' : undefined} variant={staffOn ? undefined : 'outline'} size="sm" className="flex-1" startIcon={<UsersRound />}
+            data-testid="sim-pool-staff" onClick={onStaff}>
+            {t('staffOnline.open')}
+          </Button>
+        </div>
+      )}
       <dl>
         {pool.kind === 'CREDIT' && (() => {
           const d = (pool.days as HqCreditDay[]).find(x => x.day === today);

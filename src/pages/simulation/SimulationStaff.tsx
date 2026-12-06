@@ -14,7 +14,8 @@ import { SimWindow } from './SimWindow';
 import type { WindowStack } from './useWindowStack';
 
 // The staff window (UI 177 · IMPLEMENT 2026-12-06 simulation_staff_online): who had the NNF web
-// open, from when to when, for one shop or the whole company — a day as a timeline, a month as a
+// open, from when to when, for one shop, the whole company or one pool room of the company
+// building (only its members, pool IMPLEMENT 2026-12-06) — a day as a timeline, a month as a
 // person × day grid. "Online" means the web was open, never that someone was working, so the
 // words stay neutral (§8 last row). Every figure is the RPC's; the screen only counts people,
 // takes the earliest real first_in, an average, people per hour and the heat step (§6).
@@ -22,7 +23,22 @@ import type { WindowStack } from './useWindowStack';
 // reconnect (§7), and the answer lives in memory only (gcTime 0; logout clears the cache).
 
 interface Account { user_id: number; username: string; display_name: string | null }
-interface Scope { level: 'BRANCH' | 'COMPANY'; company_id: number | null; branch_id: number | null; branch_type: string | null }
+interface Scope {
+  level: 'BRANCH' | 'COMPANY' | 'POOL';
+  company_id: number | null;
+  branch_id: number | null;
+  branch_type: string | null;
+  /** POOL only (mig 1915); null for a shop or the whole company. */
+  pool_id: number | null;
+  pool_kind: string | null;
+  pool_name: string | null;
+}
+
+/** Whose staff the window shows: a shop, the whole company, or a pool room of the company
+ *  building (IMPLEMENT 2026-12-06 simulation_staff_online_pool) — only its members, as the RPC
+ *  answers for p_pool_id; never the company's answer cut down here. */
+export type StaffTarget = SimPanelTarget | { scope: 'pool'; poolId: number; name: string };
+const staffTargetKey = (t: StaffTarget) => (t.scope === 'pool' ? `p${t.poolId}` : panelTargetKey(t));
 interface Person {
   person_user_id: number;
   accounts: Account[] | null;
@@ -494,7 +510,7 @@ function MonthView({ res, wide, onPickDay }: { res: MonthRes; wide: boolean; onP
 }
 
 export function SimulationStaff({ target, stack, onClose, onForbidden }: {
-  target: SimPanelTarget;
+  target: StaffTarget;
   stack: WindowStack;
   onClose: () => void;
   onForbidden: (err: ApiError) => void;
@@ -507,8 +523,11 @@ export function SimulationStaff({ target, stack, onClose, onForbidden }: {
   // Today as the database said it last — caps ›, the date picker and the month picker.
   const [today, setToday] = useState<string | null>(null);
   const wide = target.scope === 'company';
-  const scopeParams = target.scope === 'branch' ? { p_branch_id: target.branch.id } : { p_company_id: target.companyId };
-  const key = panelTargetKey(target);
+  // One scope id only — a pool never goes with p_branch_id / p_company_id (pool §2).
+  const scopeParams = target.scope === 'branch' ? { p_branch_id: target.branch.id }
+    : target.scope === 'pool' ? { p_pool_id: target.poolId }
+    : { p_company_id: target.companyId };
+  const key = staffTargetKey(target);
 
   const opts = { staleTime: 0, gcTime: 0, refetchOnWindowFocus: false, refetchOnReconnect: false, refetchOnMount: 'always' as const, retry: false };
   const dayQ = useQuery({
@@ -546,6 +565,7 @@ export function SimulationStaff({ target, stack, onClose, onForbidden }: {
     const code = q.error instanceof ApiError ? q.error.code : '';
     if (code === 'CORE.NOT_FOUND.BRANCH') return t('staffOnline.errBranch');
     if (code === 'CORE.NOT_FOUND.COMPANY') return t('staffOnline.errCompany');
+    if (code === 'PARTNER.NOT_FOUND.POOL') return t('staffOnline.errPool');
     return t('staffOnline.errGeneric');
   })();
 
@@ -565,8 +585,9 @@ export function SimulationStaff({ target, stack, onClose, onForbidden }: {
   const win = lastWin.current;
   const since = (view === 'day' ? dayQ.data?.recorded_since : monthQ.data?.recorded_since) ?? null;
 
-  const name = target.scope === 'branch'
-    ? target.branch.name
+  // A pool's header is its name from hq.pools[] (pool §2 "เราเลือก").
+  const name = target.scope === 'branch' ? target.branch.name
+    : target.scope === 'pool' ? target.name
     : `${target.name} · ${t('simulation.wholeCompany', { count: target.branchIds.length })}`;
 
   return (

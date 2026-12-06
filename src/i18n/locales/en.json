@@ -14260,8 +14260,8 @@
     "action_DATA_CORRECTION": "Data corrected (system team)"
   },
   "staffOnline": {
-    "open": "Staff",
-    "title": "Staff",
+    "open": "Staff online",
+    "title": "Staff online",
     "note": {
       "online": "Online time = the NNF web is open — not a measure of work",
       "window": "Counted {{from}}–{{to}} only",
@@ -14333,6 +14333,7 @@
     },
     "errBranch": "This branch is not in your scope",
     "errCompany": "This company is not in your scope",
+    "errPool": "Department not in your scope",
     "errGeneric": "Could not read the data — press refresh to try again",
     "prevDay": "Previous day",
     "nextDay": "Next day",

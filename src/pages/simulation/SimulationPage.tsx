@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button, DataTable, MobileHeader, PageNav, PageNavPanel, Skeleton, useSnackbarContext } from 'tsp-form';
-import { ArrowRightFromLine, Bike, CarFront, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, House, Minus, PersonStanding, Plus, XCircle, Zap } from 'lucide-react';
+import { ArrowRightFromLine, Bike, CarFront, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, House, Minus, PersonStanding, Plus, UsersRound, XCircle, Zap } from 'lucide-react';
 import { ApiError } from '../../lib/api';
 import { translateApiError } from '../../lib/apiErrors';
 import { DateTime } from '../../components/DateTime';
@@ -16,7 +16,7 @@ import { useChatters, useCustomers } from './useCustomers';
 import { PILE_ICON } from './simulationIcons';
 import { SimulationCollection } from './SimulationCollection';
 import { SimulationOpened } from './SimulationOpened';
-import { SimulationStaff } from './SimulationStaff';
+import { SimulationStaff, type StaffTarget } from './SimulationStaff';
 import { BranchRanking } from '../../components/BranchRanking';
 import { HqPoolCard } from './HqPoolCard';
 import { SimWindow } from './SimWindow';
@@ -43,6 +43,7 @@ const SimulationScene = lazy(() => import('./SimulationScene').then(m => ({ defa
 const COMPANY_KEY = 'nnf.simulation.company';
 /** The one floating window: opened contracts, collection (§7 · §7b · §7c) or branch ranking (§7d, company only). */
 type WinKind = 'opened' | 'collect' | 'ranking' | 'staff';
+type WinScope = 'branch' | 'company' | 'pool';
 // UI 177: the [พนักงาน] button — its own grant, apart from the Simulation one.
 const STAFF_ONLINE_PERMISSION = 'REPORT.STAFF_ONLINE.VIEW';
 const PANEL_KEY = 'nnf.simulation.panelClosed';
@@ -227,8 +228,9 @@ function SimulationFloor({ ready, isMobile }: { ready: boolean; isMobile: boolea
   const [picked, setPicked] = useState<number | null>(null);
   // One window at a time: opened contracts, or collection (§7 · §7b) — of the picked shop
   // (scope 'branch', follows the selection) or of the whole company from the branch card's
-  // buttons (scope 'company', §7c: stays put while shops are picked).
-  const [win, setWin] = useState<{ kind: WinKind; scope: 'branch' | 'company'; id: number } | null>(null);
+  // buttons (scope 'company', §7c: stays put while shops are picked). Scope 'pool' is the staff
+  // window of a pool room in the company building (id = hq.pools[].id), its only window.
+  const [win, setWin] = useState<{ kind: WinKind; scope: WinScope; id: number } | null>(null);
   // A tapped person's window (SimPersonWindow): tapping the same person again closes it.
   const [person, setPerson] = useState<PersonPick | null>(null);
   const pickPerson = (p: PersonPick) => setPerson(cur => (cur && cur.kind === p.kind && cur.id === p.id ? null : p));
@@ -303,16 +305,19 @@ function SimulationFloor({ ready, isMobile }: { ready: boolean; isMobile: boolea
     setPicked(next);
     setPickedHq(null);
     if (win?.scope === 'branch') setWin(next == null ? null : { ...win, id: next });
+    // A pool's staff window becomes that shop's, on the same day (pool §3.3).
+    else if (win?.scope === 'pool') setWin(next == null ? null : { kind: 'staff', scope: 'branch', id: next });
   };
   // Arrow keys in the list move the selection, so they must never toggle it off.
   const pickRow = (id: number) => {
     setPicked(id);
     setPickedHq(null);
     if (win?.scope === 'branch') setWin({ ...win, id });
+    else if (win?.scope === 'pool') setWin({ kind: 'staff', scope: 'branch', id });
   };
   // The shop card's pair and the branch card's pair share the one window: pressing the open
   // one again closes it, any other replaces it.
-  const toggleWin = (kind: WinKind, scope: 'branch' | 'company', id: number) =>
+  const toggleWin = (kind: WinKind, scope: WinScope, id: number) =>
     setWin(w => (w?.kind === kind && w.scope === scope && w.id === id ? null : { kind, scope, id }));
   const switchCompany = (id: number) => {
     setCompany(id);
@@ -322,10 +327,21 @@ function SimulationFloor({ ready, isMobile }: { ready: boolean; isMobile: boolea
     setWin(null);
     setPickedHq(null);
   };
+  // Pool §3.3: the whole company's window stays; an open staff window (a shop's or a pool's)
+  // follows to this pool, same day; a shop's other windows close (a pool has none of them).
+  // Tapping the open room again closes its card, and its window with it.
   const pickHq = (i: number) => {
-    setPickedHq(v => (v === i ? null : i));
+    const next = pickedHq === i ? null : i;
+    const pool = next == null ? null : hq?.pools[next] ?? null;
+    setPickedHq(next);
     setPicked(null);
-    setWin(w => (w?.scope === 'company' ? w : null));
+    setWin(w => (w?.scope === 'company' ? w
+      : w?.kind === 'staff' && pool ? { kind: 'staff', scope: 'pool', id: pool.id }
+      : null));
+  };
+  const closeHq = () => {
+    setPickedHq(null);
+    setWin(w => (w?.scope === 'pool' ? null : w));
   };
 
   // In the shop now = today's contracts; earlier days' are counted apart as files left.
@@ -364,9 +380,11 @@ function SimulationFloor({ ready, isMobile }: { ready: boolean; isMobile: boolea
     [current?.id, current?.name, current?.company_type, branchIdsKey], // eslint-disable-line react-hooks/exhaustive-deps
   );
   const winBranch = win?.scope === 'branch' ? branches.find(b => b.id === win.id) ?? null : null;
+  const winPool = win?.scope === 'pool' ? hq?.pools.find(p => p.id === win.id) ?? null : null;
   const winTarget: SimPanelTarget | null = win?.scope === 'company'
     ? (companyTarget?.scope === 'company' && companyTarget.companyId === win.id ? companyTarget : null)
     : winBranch ? { scope: 'branch', branch: winBranch } : null;
+  const staffTarget: StaffTarget | null = winPool ? { scope: 'pool', poolId: winPool.id, name: winPool.name } : winTarget;
   // The whole-company pair (§7c): company level and up only — can_see_profit, never role_code.
   const companyOn = (kind: WinKind) => win?.scope === 'company' && win.kind === kind;
   const shopOn = (kind: 'opened' | 'collect' | 'staff') => win?.scope === 'branch' && win.kind === kind;
@@ -516,7 +534,7 @@ function SimulationFloor({ ready, isMobile }: { ready: boolean; isMobile: boolea
                 {(canProfit || canStaffCompany) && current && <small>{t('simulation.companyButtonsHint', { name: current.name, count: branches.length })}</small>}
               </h3>
               {(canProfit || canStaffCompany) && current && (
-                <div className="sim__overview-actions" data-testid="sim-company-actions">
+                <div className="sim__overview-actions sim__actions" data-testid="sim-company-actions">
                   {canProfit && (
                     <Button color={companyOn('opened') ? 'primary' : undefined} variant={companyOn('opened') ? undefined : 'outline'} size="sm" className="flex-1"
                       data-testid="sim-company-opened" onClick={() => toggleWin('opened', 'company', current.id)}>
@@ -537,7 +555,7 @@ function SimulationFloor({ ready, isMobile }: { ready: boolean; isMobile: boolea
                     </Button>
                   )}
                   {canStaffCompany && (
-                    <Button color={companyOn('staff') ? 'primary' : undefined} variant={companyOn('staff') ? undefined : 'outline'} size="sm" className="flex-1"
+                    <Button color={companyOn('staff') ? 'primary' : undefined} variant={companyOn('staff') ? undefined : 'outline'} size="sm" className="flex-1" startIcon={<UsersRound />}
                       data-testid="sim-company-staff" onClick={() => toggleWin('staff', 'company', current.id)}>
                       {t('staffOnline.open')}
                     </Button>
@@ -613,7 +631,7 @@ function SimulationFloor({ ready, isMobile }: { ready: boolean; isMobile: boolea
                 head={<h3>{detail.name}<small>{detail.code}{detail.day_closed ? ` · ${t('simulation.dayClosed')}` : ''}</small></h3>}>
                 {/* เปิดสัญญา for everyone, เก็บค่างวด when can_see_collection — side by side,
                     the open one filled; pressing it again closes it. */}
-                <div className="flex gap-2 mb-2">
+                <div className="sim__actions mb-2">
                   <Button color={shopOn('opened') ? 'primary' : undefined} variant={shopOn('opened') ? undefined : 'outline'} size="sm" className="flex-1" data-testid="sim-open-opened"
                     onClick={() => toggleWin('opened', 'branch', detail.id)}>
                     {t('simulation.opened.open')}
@@ -626,7 +644,7 @@ function SimulationFloor({ ready, isMobile }: { ready: boolean; isMobile: boolea
                   )}
                   {/* UI 177: every shop type, deal partner shops included. */}
                   {canStaff && (
-                    <Button color={shopOn('staff') ? 'primary' : undefined} variant={shopOn('staff') ? undefined : 'outline'} size="sm" className="flex-1" data-testid="sim-open-staff"
+                    <Button color={shopOn('staff') ? 'primary' : undefined} variant={shopOn('staff') ? undefined : 'outline'} size="sm" className="flex-1" startIcon={<UsersRound />} data-testid="sim-open-staff"
                       onClick={() => toggleWin('staff', 'branch', detail.id)}>
                       {t('staffOnline.open')}
                     </Button>
@@ -732,7 +750,9 @@ function SimulationFloor({ ready, isMobile }: { ready: boolean; isMobile: boolea
             )}
 
             {hq && hqPool && (
-              <HqPoolCard hq={hq} pool={hqPool} branches={branches} canChat={canChat} stack={stack} onClose={() => setPickedHq(null)} />
+              <HqPoolCard hq={hq} pool={hqPool} branches={branches} canChat={canChat} stack={stack} onClose={closeHq}
+                canStaff={canStaff} staffOn={win?.kind === 'staff' && win.scope === 'pool' && win.id === hqPool.id}
+                onStaff={() => toggleWin('staff', 'pool', hqPool.id)} />
             )}
 
             {winTarget && (winTarget.scope === 'branch' || canProfit) && win?.kind === 'collect' && canCollect && (
@@ -745,8 +765,8 @@ function SimulationFloor({ ready, isMobile }: { ready: boolean; isMobile: boolea
                 <BranchRanking companyId={winTarget.companyId} companyName={winTarget.name} />
               </SimWindow>
             )}
-            {winTarget && win?.kind === 'staff' && (winTarget.scope === 'branch' ? canStaff : canStaffCompany) && (
-              <SimulationStaff target={winTarget} stack={stack} onClose={() => setWin(null)} onForbidden={onStaffForbidden} />
+            {staffTarget && win?.kind === 'staff' && (staffTarget.scope === 'company' ? canStaffCompany : canStaff) && (
+              <SimulationStaff target={staffTarget} stack={stack} onClose={() => setWin(null)} onForbidden={onStaffForbidden} />
             )}
             {winTarget && (winTarget.scope === 'branch' || canProfit) && win?.kind === 'opened' && (
               <SimulationOpened target={winTarget} generatedAt={data.generated_at} stack={stack} onClose={() => setWin(null)} />
