@@ -7,11 +7,12 @@ import { type ReactNode } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Badge } from 'tsp-form';
-import { Smartphone, MonitorSmartphone, ListChecks, MapPinned, Map as MapIcon, MonitorX, LockKeyhole, ScanEye } from 'lucide-react';
+import { Smartphone, MonitorSmartphone, ListChecks, MapPinned, Map as MapIcon, MonitorX, LockKeyhole, ScanEye, Replace } from 'lucide-react';
 import { useNavGuard } from '../../contexts/NavGuardContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { useLocationViewCan } from '../../components/deviceLocation/deviceLocationApi';
 import { useSilentWatchCan } from './silentWatch/silentWatchApi';
+import { usePartsTaskCan } from './partsTask/partsApi';
 import { useNavCounts, NAV_COUNT_CAP } from '../../hooks/useNavCounts';
 
 type Item = { path: string; labelKey: string; icon: typeof ListChecks; count?: number; prefix?: boolean };
@@ -33,11 +34,16 @@ export function NnfExtraLayout({ children }: { children: ReactNode }) {
   const { isDealPartner } = useAuth();
   const locationCan = useLocationViewCan().data;
   const canViewSilent = useSilentWatchCan().data?.can_view === true;
-  const { silentWatchCount, lostModeStuckCount } = useNavCounts();
+  const canViewParts = usePartsTaskCan().data?.can_view === true;
+  const { silentWatchCount, lostModeStuckCount, partsTaskCount } = useNavCounts();
   const items: Item[] = [
     ...NAV_ITEMS,
     ...(canViewSilent
       ? [{ path: '/admin/nnf-extra/silent-watch', labelKey: 'nav.silentWatch', icon: MonitorX, count: silentWatchCount, prefix: true }]
+      : []),
+    // Same people as silent watch (work order 2026-12-06 §2): fn_parts_task_can only.
+    ...(canViewParts
+      ? [{ path: '/admin/nnf-extra/parts-task', labelKey: 'nav.partsTask', icon: Replace, count: partsTaskCount, prefix: true }]
       : []),
     ...(!isDealPartner
       ? [{ path: '/admin/nnf-extra/lost-mode-stuck', labelKey: 'nav.lostModeStuck', icon: LockKeyhole, count: lostModeStuckCount },

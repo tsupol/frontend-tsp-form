@@ -362,7 +362,7 @@ function FactsTable({ current, picked }: { current: DupSlip; picked: DupMatch | 
             return (
               <div
                 key={r.key}
-                className={`${FACT_COLS} items-baseline ${diff ? 'bg-warning-soft' : ''}`}
+                className={`${FACT_COLS} items-baseline ${diff ? 'bg-warning-soft/50' : ''}`}
                 data-testid={`slip-dup-fact-${r.key}`}
                 data-differs={diff || undefined}
               >

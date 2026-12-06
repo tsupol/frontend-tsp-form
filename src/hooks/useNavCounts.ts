@@ -202,6 +202,9 @@ export function useNavCounts() {
     // Silent devices nobody has checked yet, in the caller's own scope — a
     // personal number like my_book, not tied to the scope params (163 §3).
     silentWatchCount: n('silent_watch'),
+    // Parts-change tasks still waiting for acknowledgement, in the caller's own
+    // scope — personal like silent_watch (work order 2026-12-06 §5.8, nnf 1908).
+    partsTaskCount: n('parts_task'),
     // Devices stuck in Lost Mode under the scope sent (164 §2) — every staff role.
     lostModeStuckCount: n('lost_mode_stuck'),
     unreadNotifCount: n('notifications'),

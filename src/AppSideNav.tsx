@@ -71,9 +71,12 @@ import {
   MapPinned,
   Map as MapIcon,
   Medal,
+  // Parts-change tasks
+  Replace,
 } from 'lucide-react';
 import { useLocationViewCan } from './components/deviceLocation/deviceLocationApi';
 import { useSilentWatchCan } from './pages/nnf-extra/silentWatch/silentWatchApi';
+import { usePartsTaskCan } from './pages/nnf-extra/partsTask/partsApi';
 import { useAuth } from './contexts/AuthContext';
 import { filterSideNavForShop } from './lib/shopMenu';
 import { SHOP_STAGES, SHOP_STAGE_GROUP_LABEL } from './lib/shopStages';
@@ -290,6 +293,8 @@ export const AppSideNav = () => {
   // Silent watch: only the RPC knows — the repo team reaches it through the
   // company's repo right, which no permission row shows (UI_SUMMARY 163 §2).
   const canViewSilent = useSilentWatchCan().data?.can_view === true;
+  // Parts-change tasks: the same rule — fn_parts_task_can alone (work order 2026-12-06 §2).
+  const canViewParts = usePartsTaskCan().data?.can_view === true;
   // Company inventory approves POs and buybacks only (NOTICE 2026-10-30), so its
   // badge counts those kinds rather than counters.pending_approvals.
   const approvalScope = useApprovalScope();
@@ -388,6 +393,7 @@ export const AppSideNav = () => {
     fundDayUnclosedCount,
     silentWatchCount,
     lostModeStuckCount,
+    partsTaskCount,
   } = useNavCounts();
 
   // Render an icon with an optional count badge.
@@ -557,13 +563,17 @@ export const AppSideNav = () => {
       key: 'nnf-extra',
       // Device-watch work waiting: silent devices nobody checked + devices
       // stuck in Lost Mode (both from the counters RPC, 163 §3 / 164 §2).
-      ...iconWithCount(<Sparkles size="1rem" />, (canViewSilent ? silentWatchCount : 0) + (isDealPartner ? 0 : lostModeStuckCount)),
+      ...iconWithCount(<Sparkles size="1rem" />, (canViewSilent ? silentWatchCount : 0) + (canViewParts ? partsTaskCount : 0) + (isDealPartner ? 0 : lostModeStuckCount)),
       label: t('nav.nnfExtra'),
       path: '/admin/nnf-extra/mdm-devices',
       children: [
         { key: 'mdm-devices', icon: <ListChecks size="1rem" />, label: t('nav.mdmDevices'), path: '/admin/nnf-extra/mdm-devices' },
         ...(canViewSilent
           ? [{ key: 'silent-watch', ...iconWithCount(<MonitorX size="1rem" />, silentWatchCount), label: t('nav.silentWatch'), path: '/admin/nnf-extra/silent-watch' }]
+          : []),
+        // Parts-change tasks (work order 2026-12-06): fn_parts_task_can.can_view only.
+        ...(canViewParts
+          ? [{ key: 'parts-task', ...iconWithCount(<Replace size="1rem" />, partsTaskCount), label: t('nav.partsTask'), path: '/admin/nnf-extra/parts-task' }]
           : []),
         // Every staff role sees it (owner 11-13); a shop session has no list yet.
         ...(!isDealPartner

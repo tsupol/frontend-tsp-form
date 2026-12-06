@@ -27,6 +27,7 @@ import { identifierFormatReason, isAppleBrand } from '../../lib/validators';
 import { getBucketLabel, getBucketColor, getConditionLabel, getConditionTextColor, CONDITION_VALUES, codeDisplay } from './inventoryUtils';
 import { RegisterAssetModal } from './RegisterAssetModal';
 import { AssetMdmTab } from './AssetMdmTab';
+import { AssetPartsTab } from './AssetPartsTab';
 import { AddIdentifierModal } from './AddIdentifierModal';
 import { AssetEvidenceTab } from './AssetEvidenceTab';
 import { OverflowTabs } from '../../components/OverflowTabs';
@@ -1036,8 +1037,12 @@ export function AssetsPage() {
 // Detail tabs
 // ============================================================================
 
-type AssetTab = 'overview' | 'evidence' | 'mdm' | 'security';
-const ASSET_TABS: AssetTab[] = ['overview', 'evidence', 'mdm', 'security'];
+type AssetTab = 'overview' | 'evidence' | 'mdm' | 'parts' | 'security';
+const ASSET_TABS: AssetTab[] = ['overview', 'evidence', 'mdm', 'parts', 'security'];
+// อะไหล่ (work order 2026-12-06 parts health) is for every staff member who can
+// open the asset; the RPC refuses shop sessions outright (PARTS_NOT_FOR_PARTNER),
+// so a shop gets no tab rather than a tab that can only say no.
+const PARTNER_ASSET_TABS: AssetTab[] = ASSET_TABS.filter((tab) => tab !== 'parts');
 
 // ============================================================================
 // Detail panel
@@ -1069,7 +1074,8 @@ function AssetDetailPanel({
   const { handlePrint: printAssetSticker, portal: stickerPortal } = useAssetStickerPrint();
   // INVENTORY.VARIANT_CORRECT audience (per DELIVERY doc). Client-side visibility
   // only; the RPC re-checks permission + contract-binding.
-  const { user } = useAuth();
+  const { user, isDealPartner } = useAuth();
+  const assetTabs = isDealPartner ? PARTNER_ASSET_TABS : ASSET_TABS;
   const canCorrectVariant = ['BRANCH_MANAGER', 'COMPANY_INVENTORY', 'COMPANY_ADMIN', 'HOLDING_ADMIN', 'SYSTEM_DEV']
     .includes(user?.role_code ?? '');
   // INVENTORY.MODEL_CORRECT — crosses model families (vs correct-variant, same
@@ -1087,7 +1093,7 @@ function AssetDetailPanel({
 
   const [searchParams, setSearchParams] = useSearchParams();
   const tabParam = searchParams.get('tab');
-  const activeTab: AssetTab = (ASSET_TABS as readonly string[]).includes(tabParam ?? '')
+  const activeTab: AssetTab = (assetTabs as readonly string[]).includes(tabParam ?? '')
     ? (tabParam as AssetTab)
     : 'overview';
   const handleTabChange = (next: AssetTab) => {
@@ -1141,7 +1147,7 @@ function AssetDetailPanel({
 
       {/* Tabs */}
       <OverflowTabs
-        tabs={ASSET_TABS}
+        tabs={assetTabs}
         activeTab={activeTab}
         onTabChange={handleTabChange}
         renderLabel={(tab) => t(`asset.tab_${tab}`)}
@@ -1184,6 +1190,8 @@ function AssetDetailPanel({
           onAddSerial={() => setAddIdentifierType('SERIAL_NO')}
         />
       )}
+
+      {activeTab === 'parts' && <AssetPartsTab assetId={asset.asset_id} />}
 
       {activeTab === 'security' && (
         <AssetDeviceLockTab asset={asset} t={t} onRefresh={onRefresh} addSnackbar={addSnackbar} />

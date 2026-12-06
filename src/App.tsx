@@ -86,6 +86,7 @@ import { NnfExtraLayout } from './pages/nnf-extra/NnfExtraLayout';
 import { LocationAccessPage } from './pages/nnf-extra/LocationAccessPage';
 import { CustomerMapPage } from './pages/nnf-extra/CustomerMapPage';
 import { SilentWatchPage } from './pages/nnf-extra/silentWatch/SilentWatchPage';
+import { PartsTaskPage } from './pages/nnf-extra/partsTask/PartsTaskPage';
 import { LostModeStuckPage } from './pages/nnf-extra/LostModeStuckPage';
 import { DeviceWatchPage } from './pages/nnf-extra/deviceWatch/DeviceWatchPage';
 import { PaymentSubmissionsPage } from './pages/PaymentSubmissionsPage';
@@ -1535,6 +1536,16 @@ function App() {
           <ProtectedRoute>
             <AdminLayout>
               <NnfExtraLayout><SilentWatchPage /></NnfExtraLayout>
+            </AdminLayout>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/admin/nnf-extra/parts-task/:taskId?"
+        element={
+          <ProtectedRoute>
+            <AdminLayout>
+              <NnfExtraLayout><PartsTaskPage /></NnfExtraLayout>
             </AdminLayout>
           </ProtectedRoute>
         }

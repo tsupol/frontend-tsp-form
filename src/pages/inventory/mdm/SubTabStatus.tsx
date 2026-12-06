@@ -13,7 +13,8 @@
 // panel gates itself on can('MDM.APP_CONTROL') and calls only
 // fn_mdm_device_allowance_status/_set, both granted to nnf_partner. Anything
 // added to this tab must use endpoints granted to nnf_partner too, or the shop
-// sees an error here.
+// sees an error here. (Exception: the parts line, which does not call its RPC
+// for a shop session at all.)
 // ============================================================================
 
 import { useTranslation } from 'react-i18next';
@@ -30,6 +31,7 @@ import { MdmStoryBox } from './MdmStoryBox';
 import { useMdmStory } from './useMdmStory';
 import { DeviceProfilesApps } from './DeviceProfilesApps';
 import { MdmDeviceAllowancePanel } from './MdmDeviceAllowancePanel';
+import { PartsSummaryLine } from './PartsSummaryLine';
 
 export function SubTabStatus({
   status,
@@ -56,6 +58,9 @@ export function SubTabStatus({
       {/* "What's happening now" — the first thing a staffer on a call needs.
           Every line is composed by the DB (§3.0); we only print it. */}
       {story && <MdmStoryBox story={story} onGoToEnroll={onNotEnrolled} />}
+
+      {/* Parts summary → the อะไหล่ tab (work order 2026-12-06 §3.2). Not called for shops. */}
+      <PartsSummaryLine assetId={status.asset_id} />
 
       {/* Device info glance (§3.1). has_basic_info === false → nothing to show
           yet; the pull buttons live in the accordion below. */}

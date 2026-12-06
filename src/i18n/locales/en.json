@@ -1250,6 +1250,7 @@
     "tab_overview": "Overview",
     "tab_evidence": "Evidence Photos",
     "tab_mdm": "MDM",
+    "tab_parts": "Parts",
     "tab_security": "Device Lock",
     "mdm": {
       "title": "MDM enrollment",
@@ -4951,6 +4952,9 @@
     "noLostModeStuck": "No device stuck in Lost Mode",
     "silentWatch": "Silent devices",
     "silentWatchSub": "Not checked by anyone yet",
+    "partsTask": "Parts changed",
+    "partsTaskSub": "Waiting for acknowledgement",
+    "noPartsTask": "No parts-change tasks waiting",
     "noSilentWatch": "No unchecked silent devices"
   },
   "reportSide": {
@@ -7084,6 +7088,7 @@
     "locationAccess": "Location Access",
     "customerMap": "Customer Map",
     "silentWatch": "Silent Watch",
+    "partsTask": "Parts Change",
     "lostModeStuck": "Lost Mode Stuck",
     "deviceWatch": "Device Watch",
     "repoYard": "Repo yard",
@@ -14253,5 +14258,193 @@
     "action_PAYMENT_RELINK": "Payment relinked",
     "action_BILL_CANCELLED_CLOSED_DAY": "Bill cancelled after day close",
     "action_DATA_CORRECTION": "Data corrected (system team)"
+  },
+  "partsTask": {
+    "h": {
+      "at": "Time",
+      "contract": "Contract",
+      "customer": "Customer",
+      "tel": "Phone",
+      "state": "Contract status",
+      "day": "Contract day",
+      "paid": "Instalments",
+      "overdue": "Overdue",
+      "where": "Device was",
+      "custodian": "Custodian"
+    },
+    "col": {
+      "prev": "Previous report",
+      "find": "When the new value arrived"
+    },
+    "title": "Parts changed",
+    "subtitle": "Devices whose parts changed, as the device reported — look, note and acknowledge on one page",
+    "reload": "Reload",
+    "testData": "Test data",
+    "view": {
+      "OPEN": "Waiting",
+      "ACKED": "Acknowledged",
+      "WATCH": "Watch"
+    },
+    "empty": {
+      "OPEN": "No tasks waiting",
+      "ACKED": "No acknowledged tasks yet",
+      "WATCH": "No device with abnormal parts"
+    },
+    "emptySearch": "Nothing matches the search",
+    "searchPlaceholder": "Contract no., name, phone, serial, asset code, then Enter",
+    "searchTooShort": "Type at least 2 characters",
+    "allBranches": "All branches",
+    "kindAll": "All",
+    "kind": {
+      "PARTS": "Parts",
+      "BATTERY": "Battery"
+    },
+    "selectHint": "Pick an item on the left to see it",
+    "watchHint": "Click a row to open that device's Parts tab",
+    "noAccess": "You can't see parts-change tasks",
+    "noAccessHint": "This work is open to the people who look after the company's or branch's devices and to people granted it",
+    "component": {
+      "Display": "Display",
+      "Camera": "Camera",
+      "FaceID": "Face ID",
+      "TouchID": "Touch ID",
+      "Baseband": "Cellular (baseband)",
+      "NFC": "NFC",
+      "UWB": "UWB",
+      "Battery": "Battery"
+    },
+    "partValue": {
+      "ok": "OK",
+      "error": "Problem",
+      "non-genuine": "Not genuine",
+      "pending-repair": "Repair not finished"
+    },
+    "batteryValue": {
+      "normal": "Normal",
+      "service-recommended": "Service recommended",
+      "non-genuine": "Not genuine",
+      "unknown": "Unknown",
+      "unsupported": "Not supported"
+    },
+    "valueGone": "No longer in the device's report",
+    "firstValue": "First value reported",
+    "window": "Changed between",
+    "windowUnknownStart": "unknown start",
+    "disposition": {
+      "CARE": "With the customer",
+      "HOLD": "With the shop (repair / deposit / in transit)",
+      "IDLE_IN_STOCK": "In stock",
+      "RELEASE_TO_STOCK": "Back to stock (repossessed / closed)",
+      "RELEASE_TO_OWNER": "Transferred to the customer",
+      "UNKNOWN": "Not specified"
+    },
+    "reporting": {
+      "REPORTING": "Device reporting",
+      "NOT_REPORTED_YET": "No report from the device yet",
+      "OS_NOT_SUPPORTED": "iOS version not supported",
+      "NOT_IN_MDM": "Device not in MDM"
+    },
+    "reportingHint": {
+      "NOT_REPORTED_YET": "The device is in MDM but has not sent any data yet",
+      "OS_NOT_SUPPORTED": "The device's iOS version is not supported yet (battery needs iOS 17+, parts need iOS 27+)",
+      "NOT_IN_MDM": "The device is not in MDM, so it sends no reports",
+      "NOT_IN_MDM_HISTORY": "The device has left MDM. The data below runs up to the day it left:",
+      "NOT_IN_MDM_HISTORY_NO_DATE": "The device is no longer in MDM. The data below runs up to the day it left.",
+      "batteryOnly": "This device can only report its battery. Parts will report once it updates to iOS 27"
+    },
+    "sec": {
+      "reporting": "Device reporting",
+      "current": "Current state",
+      "tasks": "Tasks for this device ({{n}})",
+      "history": "Every reported value ({{n}})",
+      "task": "What changed",
+      "windowContracts": "Contracts bound in that window ({{n}})",
+      "now": "Device today",
+      "otherTasks": "Other tasks for this device ({{n}})",
+      "evidence": "Evidence from the device"
+    },
+    "f": {
+      "lastReport": "Last report",
+      "firstReport": "First report",
+      "inMdm": "MDM",
+      "parts": "Parts",
+      "holderNow": "Holder now",
+      "opened": "Opened",
+      "branch": "Branch",
+      "company": "Company"
+    },
+    "since": "since",
+    "missingIsUnknown": "A part not listed is unknown (the device reports only the parts it has) — not OK",
+    "status": {
+      "OPEN": "To acknowledge",
+      "ACKED": "Acknowledged"
+    },
+    "action": {
+      "NOTE": "Note",
+      "ACK": "Acknowledged"
+    },
+    "openedAt": "Opened",
+    "changeCount": "{{n}} changes",
+    "prevHolder": "Holder at the previous report",
+    "prevHolderUnknown": "No holder recorded for the previous report",
+    "holderAtFind": "Holder when the new value arrived",
+    "holderChanged": "Holder changed in the window",
+    "noContract": "No contract",
+    "inStock": "In stock",
+    "loaner": "Loaner",
+    "stateThen": "Contract then",
+    "stateNow": "today",
+    "contractDay": "Day {{n}} of the contract",
+    "paidOf": "Paid {{paid}}/{{total}}",
+    "overdueDays": "{{n}} days overdue",
+    "notOverdue": "Not overdue",
+    "custodian": "Custodian: {{name}}",
+    "ackedAt": "Acknowledged",
+    "notes": "Notes ({{n}})",
+    "noNotes": "No notes yet",
+    "notePlaceholder": "Type a note, e.g. called the customer…",
+    "noteTooLong": "The note is over {{max}} characters",
+    "saveNote": "Save note",
+    "ack": "Acknowledge",
+    "ackConfirmTitle": "Acknowledge this task?",
+    "ackConfirmBody": "This can't be undone. The task moves to Acknowledged (notes can still be added later).",
+    "ackConfirmBodyWithNote": "This can't be undone. The note you typed is saved with it (notes can still be added later).",
+    "noteSaved": "Note saved",
+    "ackSaved": "Acknowledged",
+    "alreadyAcked": "Someone already acknowledged this task. Reloaded the latest (notes can still be added).",
+    "waiting": "Waiting · opened {{ago}}",
+    "noteCount": "{{n}} notes",
+    "hasOpenTask": "Task waiting",
+    "leftMdm": "Left MDM",
+    "inMdm": "In MDM",
+    "lastReportShort": "last report",
+    "isTask": "Task",
+    "goToTask": "View task",
+    "holderThen": "Holder then",
+    "holderBefore": "before",
+    "activated": "Started",
+    "handedOver": "Handed over",
+    "closed": "Closed",
+    "asOf": "as of",
+    "openAsset": "Device page",
+    "showEvidence": "Show evidence",
+    "hideEvidence": "Hide",
+    "evidenceHint": "The raw data the device sent in this task's latest report",
+    "summary": {
+      "label": "Parts:",
+      "noData": "No data yet",
+      "allOk": "Every reported part OK",
+      "openTasks": "{{n}} task(s) waiting"
+    },
+    "limits": {
+      "title": "What this data can and can't tell",
+      "l1": "The device reports this itself · parts: iOS 27+ · battery: iOS 17+",
+      "l2": "\"Not genuine\" exists only for the display, camera and battery — other parts report only OK / problem",
+      "l3": "The battery gives only a level (normal / service recommended), not a percentage · Apple's threshold is stricter than the device's Settings warning",
+      "l4": "A genuine part taken from another device has no separate value · a genuine-to-genuine battery swap shows only when the value returns to \"normal\"",
+      "l5": "A part not listed is unknown, not OK",
+      "l6": "Times shown are when the report reached the system — a device that was off for days may have had parts changed while off (see the change window)",
+      "l7": "The system only knows who held the device when the value changed, not who changed the part — staff draw the conclusion"
+    }
   }
 }

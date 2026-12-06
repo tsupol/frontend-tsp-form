@@ -24,6 +24,7 @@ import {
   Store,
   LockKeyhole,
   MonitorX,
+  Replace,
   FileCheck2,
   Unlink,
 } from 'lucide-react';
@@ -51,6 +52,7 @@ import { AccountQrModal, type AccountQr } from '../components/AccountQrModal';
 import { useBranchPaymentAccounts, type BranchPaymentAccount } from '../components/BranchPaymentAccountField';
 import { BankAccountLine } from '../components/BankAccountLine';
 import { useSilentWatchCan } from './nnf-extra/silentWatch/silentWatchApi';
+import { usePartsTaskCan } from './nnf-extra/partsTask/partsApi';
 import { nextStepAmount, nextStepColor, type ReadyToCloseRow } from './contracts/readyToClose';
 import type { DeviceUnboundRow } from './contracts/deviceUnbound';
 import { CollectionTodayCard } from '../components/CollectionTodayCard';
@@ -293,6 +295,9 @@ export function DashboardPage() {
   const lostModeStuckCount = countersQuery.data?.counters?.lost_mode_stuck ?? 0;
   const silentWatchCount = countersQuery.data?.counters?.silent_watch ?? 0;
   const canViewSilent = useSilentWatchCan().data?.can_view === true;
+  // Parts-change tasks (work order 2026-12-06): a personal number like silent_watch.
+  const partsTaskCount = countersQuery.data?.counters?.parts_task ?? 0;
+  const canViewParts = usePartsTaskCan().data?.can_view === true;
 
   const unclosedRow = unclosedQuery.data?.[0];
   const approvalsRow = approvalsQuery.data?.[0];
@@ -589,6 +594,20 @@ export function DashboardPage() {
                 subtitle={silentWatchCount > 0 ? t('dashboard.silentWatchSub') : undefined}
                 to="/admin/nnf-extra/silent-watch"
                 emptyText={t('dashboard.noSilentWatch')}
+              />
+            )}
+
+            {canViewParts && (
+              <CountCard
+                icon={<Replace size={20} />}
+                title={t('dashboard.partsTask')}
+                count={partsTaskCount}
+                isLoading={countersQuery.isLoading}
+                isError={countersQuery.isError}
+                error={countersQuery.error}
+                subtitle={partsTaskCount > 0 ? t('dashboard.partsTaskSub') : undefined}
+                to="/admin/nnf-extra/parts-task"
+                emptyText={t('dashboard.noPartsTask')}
               />
             )}
 
