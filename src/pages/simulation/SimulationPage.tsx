@@ -16,6 +16,7 @@ import { useChatters, useCustomers } from './useCustomers';
 import { PILE_ICON } from './simulationIcons';
 import { SimulationCollection } from './SimulationCollection';
 import { SimulationOpened } from './SimulationOpened';
+import { SimulationStaff } from './SimulationStaff';
 import { BranchRanking } from '../../components/BranchRanking';
 import { HqPoolCard } from './HqPoolCard';
 import { SimWindow } from './SimWindow';
@@ -41,7 +42,9 @@ const SimulationScene = lazy(() => import('./SimulationScene').then(m => ({ defa
 
 const COMPANY_KEY = 'nnf.simulation.company';
 /** The one floating window: opened contracts, collection (§7 · §7b · §7c) or branch ranking (§7d, company only). */
-type WinKind = 'opened' | 'collect' | 'ranking';
+type WinKind = 'opened' | 'collect' | 'ranking' | 'staff';
+// UI 177: the [พนักงาน] button — its own grant, apart from the Simulation one.
+const STAFF_ONLINE_PERMISSION = 'REPORT.STAFF_ONLINE.VIEW';
 const PANEL_KEY = 'nnf.simulation.panelClosed';
 const TABS_KEY = 'nnf.simulation.tabsClosed';
 const LEGEND_KEY = 'nnf.simulation.legendClosed';
@@ -214,6 +217,7 @@ function CompanyTabs({ children, activeId, onMinimize }: { children: ReactNode; 
 
 function SimulationFloor({ ready, isMobile }: { ready: boolean; isMobile: boolean }) {
   const { t } = useTranslation();
+  const { hasPermission } = useMyPermissions();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { addSnackbar } = useSnackbarContext();
@@ -271,6 +275,10 @@ function SimulationFloor({ ready, isMobile }: { ready: boolean; isMobile: boolea
   const canFuture = !!data?.can_see_future;
   const canCollect = !!data?.can_see_collection;
   const showTabs = data?.viewer_scope === 'HOLDING' || data?.viewer_scope === 'GLOBAL';
+  // [พนักงาน] (UI 177 §2): the grant alone on the shop card; on the branch card also not a
+  // branch-level viewer — never can_see_profit, never role_code.
+  const canStaff = hasPermission(STAFF_ONLINE_PERMISSION);
+  const canStaffCompany = canStaff && !!data && data.viewer_scope !== 'BRANCH';
   // Chat waiting (§2e, mig 1628): the flag alone decides; false draws nothing about chat.
   const canChat = !!data?.can_see_chat;
   const chat = useMemo(() => (canChat ? data?.chat ?? [] : []), [canChat, data]);
@@ -361,7 +369,14 @@ function SimulationFloor({ ready, isMobile }: { ready: boolean; isMobile: boolea
     : winBranch ? { scope: 'branch', branch: winBranch } : null;
   // The whole-company pair (§7c): company level and up only — can_see_profit, never role_code.
   const companyOn = (kind: WinKind) => win?.scope === 'company' && win.kind === kind;
-  const shopOn = (kind: 'opened' | 'collect') => win?.scope === 'branch' && win.kind === kind;
+  const shopOn = (kind: 'opened' | 'collect' | 'staff') => win?.scope === 'branch' && win.kind === kind;
+  // 403 from the staff RPCs: close the window and say so, reload the permissions so the button
+  // goes — but stay on the page (§5), unlike the Simulation's own 403.
+  const onStaffForbidden = (err: ApiError) => {
+    setWin(w => (w?.kind === 'staff' ? null : w));
+    queryClient.invalidateQueries({ queryKey: ['my-permissions'] });
+    addSnackbar({ message: <div className="alert alert-danger"><XCircle size={16} /><span>{translateApiError(err, t)}</span></div> });
+  };
   const grades = t('simulation.gradeSplit', { n: newCount, m: openedRows.length - newCount });
 
   const empty = !!data && companies.length === 0;
@@ -498,25 +513,35 @@ function SimulationFloor({ ready, isMobile }: { ready: boolean; isMobile: boolea
                 {t('simulation.branches')}
                 {/* The branch card lists many branches, so buttons on it mean the whole company
                     (owner 11-15) — the small line says so. */}
-                {canProfit && current && <small>{t('simulation.companyButtonsHint', { name: current.name, count: branches.length })}</small>}
+                {(canProfit || canStaffCompany) && current && <small>{t('simulation.companyButtonsHint', { name: current.name, count: branches.length })}</small>}
               </h3>
-              {canProfit && current && (
+              {(canProfit || canStaffCompany) && current && (
                 <div className="sim__overview-actions" data-testid="sim-company-actions">
-                  <Button color={companyOn('opened') ? 'primary' : undefined} variant={companyOn('opened') ? undefined : 'outline'} size="sm" className="flex-1"
-                    data-testid="sim-company-opened" onClick={() => toggleWin('opened', 'company', current.id)}>
-                    {t('simulation.opened.open')}
-                  </Button>
-                  {canCollect && (
+                  {canProfit && (
+                    <Button color={companyOn('opened') ? 'primary' : undefined} variant={companyOn('opened') ? undefined : 'outline'} size="sm" className="flex-1"
+                      data-testid="sim-company-opened" onClick={() => toggleWin('opened', 'company', current.id)}>
+                      {t('simulation.opened.open')}
+                    </Button>
+                  )}
+                  {canProfit && canCollect && (
                     <Button color={companyOn('collect') ? 'primary' : undefined} variant={companyOn('collect') ? undefined : 'outline'} size="sm" className="flex-1"
                       data-testid="sim-company-collect" onClick={() => toggleWin('collect', 'company', current.id)}>
                       {t('simulation.collection.openShort')}
                     </Button>
                   )}
                   {/* §7d: the third button — branch ranking, whole company only. */}
-                  <Button color={companyOn('ranking') ? 'primary' : undefined} variant={companyOn('ranking') ? undefined : 'outline'} size="sm" className="flex-1"
-                    data-testid="sim-company-ranking" onClick={() => toggleWin('ranking', 'company', current.id)}>
-                    {t('simulation.ranking.open')}
-                  </Button>
+                  {canProfit && (
+                    <Button color={companyOn('ranking') ? 'primary' : undefined} variant={companyOn('ranking') ? undefined : 'outline'} size="sm" className="flex-1"
+                      data-testid="sim-company-ranking" onClick={() => toggleWin('ranking', 'company', current.id)}>
+                      {t('simulation.ranking.open')}
+                    </Button>
+                  )}
+                  {canStaffCompany && (
+                    <Button color={companyOn('staff') ? 'primary' : undefined} variant={companyOn('staff') ? undefined : 'outline'} size="sm" className="flex-1"
+                      data-testid="sim-company-staff" onClick={() => toggleWin('staff', 'company', current.id)}>
+                      {t('staffOnline.open')}
+                    </Button>
+                  )}
                 </div>
               )}
               <DataTable<SimBranch>
@@ -597,6 +622,13 @@ function SimulationFloor({ ready, isMobile }: { ready: boolean; isMobile: boolea
                     <Button color={shopOn('collect') ? 'primary' : undefined} variant={shopOn('collect') ? undefined : 'outline'} size="sm" className="flex-1"
                       onClick={() => toggleWin('collect', 'branch', detail.id)}>
                       {t('simulation.collection.openShort')}
+                    </Button>
+                  )}
+                  {/* UI 177: every shop type, deal partner shops included. */}
+                  {canStaff && (
+                    <Button color={shopOn('staff') ? 'primary' : undefined} variant={shopOn('staff') ? undefined : 'outline'} size="sm" className="flex-1" data-testid="sim-open-staff"
+                      onClick={() => toggleWin('staff', 'branch', detail.id)}>
+                      {t('staffOnline.open')}
                     </Button>
                   )}
                 </div>
@@ -712,6 +744,9 @@ function SimulationFloor({ ready, isMobile }: { ready: boolean; isMobile: boolea
                 head={<h3>{t('branchRanking.title')} · {winTarget.name}</h3>}>
                 <BranchRanking companyId={winTarget.companyId} companyName={winTarget.name} />
               </SimWindow>
+            )}
+            {winTarget && win?.kind === 'staff' && (winTarget.scope === 'branch' ? canStaff : canStaffCompany) && (
+              <SimulationStaff target={winTarget} stack={stack} onClose={() => setWin(null)} onForbidden={onStaffForbidden} />
             )}
             {winTarget && (winTarget.scope === 'branch' || canProfit) && win?.kind === 'opened' && (
               <SimulationOpened target={winTarget} generatedAt={data.generated_at} stack={stack} onClose={() => setWin(null)} />

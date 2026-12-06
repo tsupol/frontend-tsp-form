@@ -14259,6 +14259,92 @@
     "action_BILL_CANCELLED_CLOSED_DAY": "Bill cancelled after day close",
     "action_DATA_CORRECTION": "Data corrected (system team)"
   },
+  "staffOnline": {
+    "open": "Staff",
+    "title": "Staff",
+    "note": {
+      "online": "Online time = the NNF web is open — not a measure of work",
+      "window": "Counted {{from}}–{{to}} only",
+      "linked": "Linked accounts count as one person"
+    },
+    "companyLevel": "Company level (no branch)",
+    "incomplete_today": "Part of today was not recorded (the recorder paused) — figures may be lower than real",
+    "incomplete_thatDay": "Part of that day was not recorded (the recorder paused) — figures may be lower than real",
+    "notRecorded": "This scope is not recorded yet",
+    "beforeRecording": "The chosen day is before recording started — nothing was recorded that day",
+    "stat": {
+      "online_today": "Online today",
+      "online_thatDay": "Online that day",
+      "now": "Now",
+      "asOf": "as of {{time}}",
+      "firstIn": "First in",
+      "firstInSub": "overnight tabs not counted",
+      "average": "Average online",
+      "averageSub": "per person"
+    },
+    "people_one": "{{count}} person",
+    "people_other": "{{count}} people",
+    "hours": "{{hm}} h",
+    "nobody_today": "Nobody online {{from}}–{{to}} today",
+    "nobody_thatDay": "Nobody online {{from}}–{{to}} that day",
+    "timelineLabel": "Staff online timeline",
+    "accounts_one": "{{count}} account",
+    "accounts_other": "{{count}} accounts",
+    "leftOpen": "Left open",
+    "now": "now",
+    "periods_one": "{{count}} period",
+    "periods_other": "{{count}} periods",
+    "nowAt": "now {{time}}",
+    "perHour": "People online per hour",
+    "total": "Total {{hm}} h",
+    "longestGap": "longest gap {{hm}} h",
+    "carriedNote": "First period was left open from before {{from}} (a tab left open) — not a real start time",
+    "overlapNote": "Two accounts online together for {{n}} min (not counted twice)",
+    "rowIncomplete": "part of the day not recorded",
+    "legend": {
+      "online": "Online (NNF web open)",
+      "carried": "Left open from before {{from}}",
+      "stillOnline": "Still online now"
+    },
+    "absent_today_one": "Not online today: {{count}} account",
+    "absent_today_other": "Not online today: {{count}} accounts",
+    "absent_thatDay_one": "Not online that day: {{count}} account",
+    "absent_thatDay_other": "Not online that day: {{count}} accounts",
+    "monthEmpty": "No online record this month",
+    "openTimeline": "Open timeline",
+    "monthHint": "Point at a cell for that day's times · click to open its timeline",
+    "daysOn": "Days online",
+    "avgPerDay": "Avg/day",
+    "heat": {
+      "s0": "under 2 h",
+      "s1": "2–4",
+      "s2": "4–6",
+      "s3": "6–8",
+      "s4": "8 h or more"
+    },
+    "legendTitle": {
+      "heat": "Online hours per day",
+      "marks": "Marks in a cell"
+    },
+    "mark": {
+      "carried": "Left open overnight",
+      "incomplete": "Part of the day not recorded",
+      "blank": "No online record, not yet, or before recording started"
+    },
+    "errBranch": "This branch is not in your scope",
+    "errCompany": "This company is not in your scope",
+    "errGeneric": "Could not read the data — press refresh to try again",
+    "prevDay": "Previous day",
+    "nextDay": "Next day",
+    "pickDate": "Pick a date",
+    "today": "Today",
+    "viewLabel": "View",
+    "view_day": "Day",
+    "view_month": "Month",
+    "refresh": "Refresh (read the data again)",
+    "since": "Recording started",
+    "sinceTail": "nothing before that"
+  },
   "partsTask": {
     "h": {
       "at": "Time",
