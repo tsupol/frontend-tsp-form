@@ -251,7 +251,13 @@ export function PaymentSubmissionsPage() {
               </span>
             )}
           </div>
-          <span className="text-sm font-semibold tabular-nums shrink-0">{fmtCurrency(row.amount)}</span>
+          <span className="shrink-0 flex items-baseline gap-1.5">
+            {/* A reviewer changed the amount (UI 178): what the customer typed rides along. */}
+            {row.amount_adjusted && row.customer_amount != null && (
+              <span className="text-[11px] text-warning-fg tabular-nums">{t('slipAdjust.customerTypedShort', { amount: fmtCurrency(row.customer_amount) })}</span>
+            )}
+            <span className="text-sm font-semibold tabular-nums">{fmtCurrency(row.amount)}</span>
+          </span>
         </div>
         <div className="flex items-start justify-between gap-3 mt-1.25">
         <div className="min-w-0 flex items-center flex-wrap gap-1.5">

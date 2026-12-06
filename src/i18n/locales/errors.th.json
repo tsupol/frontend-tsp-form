@@ -1745,5 +1745,8 @@
   "SALE.STATE.CANNOT_CANCEL_WALLET_JOURNAL_basic": "บิลนี้เป็นรายการหักกระเป๋าของบิลอื่น — ยกเลิกที่บิลนั้นแทน",
   "sale.state.cannot_cancel_wallet_journal": "บิลนี้เป็นรายการหักกระเป๋าของบิล {{parent_bill_code}} — ยกเลิกที่บิลนั้นแทน",
   "SALE.VALIDATION.NO_OUTSTANDING_BALANCE": "สัญญานี้ไม่มียอดค้างให้ปิดยอดแล้ว",
-  "sale.validation.no_outstanding_balance": "สัญญานี้ไม่มียอดค้างให้ปิดยอดแล้ว"
+  "sale.validation.no_outstanding_balance": "สัญญานี้ไม่มียอดค้างให้ปิดยอดแล้ว",
+  "SALE.STATE.SLIP_AMOUNT_NOT_ADJUSTABLE": "ตอนนี้แก้ยอดสลิปนี้ไม่ได้",
+  "SALE.VALIDATION.SLIP_AMOUNT_UNCHANGED": "ยอดใหม่เท่ากับยอดปัจจุบัน",
+  "SALE.NOT_FOUND.SUBMISSION": "ไม่พบสลิป"
 }

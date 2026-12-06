@@ -1367,6 +1367,9 @@ function SlipEventCard({ submission, lang, onOpen }: {
             <span className="text-sm font-medium tabular-nums">
               {fmtCurrency(submission.amount)}
             </span>
+            {submission.amount_adjusted && submission.customer_amount != null && (
+              <span className="text-[11px] text-warning-fg tabular-nums">{t('slipAdjust.customerTypedShort', { amount: fmtCurrency(submission.customer_amount) })}</span>
+            )}
             <Badge size="xs" color={submissionStatusColor(submission.status)}>
               {t(`paymentSubmissions.status_${submission.status}`)}
             </Badge>

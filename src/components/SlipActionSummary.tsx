@@ -21,6 +21,9 @@ export function SlipActionSummary({ row, showRejection = false }: {
         <span className="flex-1" />
         <span className="font-medium tabular-nums shrink-0">{fmtCurrency(row.amount)}</span>
       </div>
+      {row.amount_adjusted && row.customer_amount != null && (
+        <div className="text-xs text-warning-fg text-right tabular-nums">{t('slipAdjust.adjustedFrom', { amount: fmtCurrency(row.customer_amount) })}</div>
+      )}
       <div className="text-xs text-subtle mt-0.5 flex items-center gap-1.5 min-w-0">
         {/* New tab: checking the contract mid-form must not lose what was typed. */}
         <Link

@@ -5,7 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Badge, Button, IconText,
 } from 'tsp-form';
-import { XCircle, AlertTriangle, ImageOff, ExternalLink, CheckCircle, Loader2, Copy, Columns2 } from 'lucide-react';
+import { XCircle, AlertTriangle, ImageOff, ExternalLink, CheckCircle, Loader2, Copy, Columns2, PencilLine, History } from 'lucide-react';
 import { SlipDupCompareModal } from './SlipDupCompareModal';
 import { apiClient, ApiError } from '../lib/api';
 import { wsClient } from '../lib/api/ws';
@@ -31,6 +31,8 @@ import { BankAccountSelect } from './BankAccountSelect';
 import { SlipSentDayBand } from './SlipSentDay';
 import { ErrorWayOutLink } from './ApiErrorAlert';
 import { useSlipStaffNote } from './SlipStaffNote';
+import { SlipAmountAdjustModal } from './SlipAmountAdjustModal';
+import { SlipHistoryModal } from './SlipHistoryModal';
 import { useJumpFlash, type JumpRequest } from '../hooks/useJumpFlash';
 
 export type SubmissionStatus = 'PENDING_REVIEW' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
@@ -152,6 +154,12 @@ export interface SubmissionRow {
   recon_checked_at?: string | null;
   recon_checked_by?: number | null;
   recon_checked_by_name?: string | null;
+  // mig 1914 (UI 178): the amount the sender typed, frozen; `amount` is the one
+  // approved and may have been changed by a reviewer. can_adjust_amount is the
+  // database's verdict for the แก้ยอด button — the screen never works it out.
+  customer_amount?: number | null;
+  amount_adjusted?: boolean | null;
+  can_adjust_amount?: boolean | null;
 }
 
 /**
@@ -384,7 +392,11 @@ export function useSubmissionReview({
   const [withdrawOpen, setWithdrawOpen] = useState(false);
   const [reopenOpen, setReopenOpen] = useState(false);
   const [rejectOpen, setRejectOpen] = useState(false);
-  useEffect(() => { if (!active) { setPayoffOpen(false); setWithdrawOpen(false); setReopenOpen(false); setRejectOpen(false); } }, [active]);
+  const [adjustOpen, setAdjustOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  useEffect(() => {
+    if (!active) { setPayoffOpen(false); setWithdrawOpen(false); setReopenOpen(false); setRejectOpen(false); setAdjustOpen(false); setHistoryOpen(false); }
+  }, [active]);
 
   const overlays = (
     <>
@@ -414,6 +426,8 @@ export function useSubmissionReview({
         onClose={() => setReopenOpen(false)}
         onFinished={onChanged}
       />
+      <SlipAmountAdjustModal open={adjustOpen} row={row} onClose={() => setAdjustOpen(false)} />
+      <SlipHistoryModal open={historyOpen} row={row} onClose={() => setHistoryOpen(false)} />
       {billDayConfirm.dialog}
       {staffNote.dialog}
       <MediaLightbox
@@ -436,6 +450,8 @@ export function useSubmissionReview({
   const canApprove = allowed.includes('APPROVE');
   const canReject = allowed.includes('REJECT');
   const canReopen = allowed.includes('REOPEN');
+  // แก้ยอด (UI 178 §2): the database's verdict, shown only to someone who sees อนุมัติ.
+  const canAdjust = isPending && canApprove && row.can_adjust_amount === true && !isDealPartner;
   // allowed_actions says what the slip allows; the person also needs the payment
   // permissions (DELIVERY §6) — a company admin reviews slips but cannot take money,
   // and withdraws without them (no PIN). UI visibility only; the backend decides.
@@ -637,9 +653,28 @@ export function useSubmissionReview({
                     {row.ocr_amount != null ? <span className="tabular-nums">{fmtCurrency(row.ocr_amount)}</span> : '—'}
                   </OcrMismatchMark>
                 )}
-                <span className="tabular-nums">{fmtCurrency(row.amount)}</span>
+                <span className="tabular-nums font-medium" data-testid="slip-amount">{fmtCurrency(row.amount)}</span>
               </span>
             </DetailRow>
+            {/* A reviewer changed the amount: whoever presses อนุมัติ must see that
+                (178 §7), with what the customer typed beside it. */}
+            {row.amount_adjusted && row.customer_amount != null && (
+              <div className="text-xs text-warning-fg text-right tabular-nums" data-testid="slip-amount-adjusted">
+                {t('slipAdjust.adjustedFrom', { amount: fmtCurrency(row.customer_amount) })}
+              </div>
+            )}
+            {canAdjust && (
+              <div className="flex justify-end">
+                <Button
+                  variant="outline" size="sm" startIcon={<PencilLine />}
+                  disabled={!!busy}
+                  onClick={() => guardNote(() => setAdjustOpen(true))}
+                  data-testid="slip-adjust-button"
+                >
+                  {t('slipAdjust.button')}
+                </Button>
+              </div>
+            )}
             <DetailRow label={t('paymentSubmissions.transferAt')}>
               <span className="text-right inline-flex items-center gap-2 flex-wrap justify-end">
                 {row.ocr_date_match === true && <OcrMatchMark row={row} />}
@@ -724,6 +759,12 @@ export function useSubmissionReview({
                 )}
               </>
             )}
+            {/* Every slip, whatever its status: asked only when opened (178 §7). */}
+            <div className="pt-1">
+              <Button variant="ghost" size="sm" startIcon={<History />} onClick={() => setHistoryOpen(true)} data-testid="slip-history-button">
+                {t('slipHistory.open')}
+              </Button>
+            </div>
           </div>
         </div>
       </div>

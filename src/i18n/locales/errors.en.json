@@ -1744,5 +1744,8 @@
   "SALE.STATE.CANNOT_CANCEL_WALLET_JOURNAL_basic": "This bill is the wallet deduction of another bill — cancel that bill instead.",
   "sale.state.cannot_cancel_wallet_journal": "This bill is the wallet deduction of bill {{parent_bill_code}} — cancel that bill instead.",
   "SALE.VALIDATION.NO_OUTSTANDING_BALANCE": "This contract has no outstanding balance to settle",
-  "sale.validation.no_outstanding_balance": "This contract has no outstanding balance to settle"
+  "sale.validation.no_outstanding_balance": "This contract has no outstanding balance to settle",
+  "SALE.STATE.SLIP_AMOUNT_NOT_ADJUSTABLE": "This slip's amount can't be changed now",
+  "SALE.VALIDATION.SLIP_AMOUNT_UNCHANGED": "The new amount is the same as the current one",
+  "SALE.NOT_FOUND.SUBMISSION": "Slip not found"
 }
