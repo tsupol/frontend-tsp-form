@@ -577,7 +577,7 @@
   "SALE.VALIDATION.CASHOUT_EXCEEDS_COMPANY_CREDIT": "จำนวนเงินเกินเครดิตที่ถอนได้ (เครดิตฝั่ง HOLDING ถอนไม่ได้)",
   "SALE.VALIDATION.INSTALLMENTS_NOT_COMPLETE": "ต้องชำระค่างวดครบทุกงวดก่อนคืนประกัน",
   "SALE.VALIDATION.INVALID_CASHOUT_CHANNEL": "ช่องทางต้องเป็นเงินสดหรือโอนเท่านั้น",
-  "SALE.VALIDATION.PROMISE_DATE_MUST_BE_FUTURE": "วันที่นัดต้องเป็นอนาคต",
+  "SALE.VALIDATION.PROMISE_DATE_MUST_BE_FUTURE": "วันนัดต้องไม่ก่อนวันนี้",
   "SALE.VALIDATION.APPOINTMENT_NOT_FOUND": "ไม่พบนัดหมาย",
   "SALE.STATE.APPOINTMENT_NOT_ACTIVE": "นัดหมายนี้ไม่ได้อยู่ในสถานะใช้งานแล้ว",
   "CONTRACT.VALIDATION.PHONE_SYNC_REASON_REQUIRED": "ต้องระบุเหตุผลในการ sync เบอร์โทร",

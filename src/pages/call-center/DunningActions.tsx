@@ -10,6 +10,7 @@ import { Modal, Button, TextArea, Badge, Select, InputDatePicker, useSnackbarCon
 import { Flag, XCircle, CheckCircle, Eye, EyeOff, ShieldAlert, Calendar, Keyboard, Send } from 'lucide-react';
 import { ApiError } from '../../lib/api';
 import { makeDatePickerFormat } from '../../lib/format';
+import { ModalErrorBand } from '../../components/ModalErrorBand';
 import {
   ccKeys, useFlagLevels, setManualFlag, logPromiseToPay, revealIcloudPassword,
   tradeTargets, tradeOffer, flagTone,
@@ -241,9 +242,9 @@ export function PromiseModal({
             />
           </div>
           <div className="text-xs text-subtle">{t('callCenter.promiseSuppressesHint')}</div>
-          {error && <div className="alert alert-danger"><XCircle size={16} /><span>{error}</span></div>}
         </div>
       </div>
+      <ModalErrorBand message={error} onDismiss={() => setError('')} />
       <div className="modal-footer">
         <Button variant="ghost" onClick={onClose} disabled={saving}>{t('common.cancel')}</Button>
         <Button color="primary" onClick={save} disabled={!canSave}>{t('callCenter.logPromise')}</Button>

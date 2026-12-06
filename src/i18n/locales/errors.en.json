@@ -577,7 +577,7 @@
   "SALE.VALIDATION.CASHOUT_EXCEEDS_COMPANY_CREDIT": "Amount exceeds cashable credit (HOLDING credit cannot be cashed out)",
   "SALE.VALIDATION.INSTALLMENTS_NOT_COMPLETE": "All installments must be paid before insurance cashout",
   "SALE.VALIDATION.INVALID_CASHOUT_CHANNEL": "Channel must be CASH or TRANSFER",
-  "SALE.VALIDATION.PROMISE_DATE_MUST_BE_FUTURE": "Promise date must be in the future",
+  "SALE.VALIDATION.PROMISE_DATE_MUST_BE_FUTURE": "Promise date cannot be in the past.",
   "SALE.VALIDATION.APPOINTMENT_NOT_FOUND": "Appointment not found",
   "SALE.STATE.APPOINTMENT_NOT_ACTIVE": "This appointment is no longer active",
   "CONTRACT.VALIDATION.PHONE_SYNC_REASON_REQUIRED": "A reason is required to sync the phone number",

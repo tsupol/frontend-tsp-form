@@ -119,12 +119,12 @@ export function AppointmentCreateModal({
   // and a fresh booking must not turn into "rescheduled" on its done step.
   const [reschedule, setReschedule] = useState(!!current);
 
-  // The calendar starts tomorrow (the DB rejects today and earlier). The 14-day
-  // ceiling is left to the DB, whose answer names the last allowed day.
-  const tomorrow = (() => {
+  // The calendar starts today (mig 1916: a same-day promise is allowed; earlier days
+  // are rejected). The 14-day ceiling is left to the DB, whose answer names the last
+  // allowed day. Not recomputed while open: past midnight the DB's error says so.
+  const today = (() => {
     const d = new Date();
     d.setHours(0, 0, 0, 0);
-    d.setDate(d.getDate() + 1);
     return d;
   })();
 
@@ -168,7 +168,7 @@ export function AppointmentCreateModal({
     },
   });
 
-  const canSubmit = !!promiseDate && promiseDate >= tomorrow && pinOk(pinMode, pin) && !mutation.isPending;
+  const canSubmit = !!promiseDate && promiseDate >= today && pinOk(pinMode, pin) && !mutation.isPending;
   const title = reschedule ? t('contract.appointment_reschedule') : t('contract.action_appointment_create');
 
   return (
@@ -211,7 +211,7 @@ export function AppointmentCreateModal({
                     locale={i18n.language}
                     calendar="gregorian"
                     dateFormat={makeDatePickerFormat(i18n.language)}
-                    datePickerProps={{ minDate: tomorrow }}
+                    datePickerProps={{ minDate: today }}
                     typingMode={isTyping}
                     onTypingModeChange={setIsTyping}
                     typingMask="##/##/####"
@@ -225,8 +225,8 @@ export function AppointmentCreateModal({
                       if (month < 1 || month > 12 || day < 1 || day > 31) return null;
                       const d = new Date(year, month - 1, day);
                       if (d.getFullYear() !== year || d.getMonth() !== month - 1 || d.getDate() !== day) return null;
-                      // Mirror minDate — typed past/today dates are rejected too.
-                      if (d < tomorrow) return null;
+                      // Mirror minDate — typed past dates are rejected too.
+                      if (d < today) return null;
                       return d;
                     }}
                   />
