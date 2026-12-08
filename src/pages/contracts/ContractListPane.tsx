@@ -15,11 +15,12 @@ import { ContractDetailSlot } from './ContractDetailSlot';
 import { OwnerBadge } from '../../components/OwnerBadge';
 import type { OwnerType } from '../../lib/ownerTypes';
 import { SearchInput } from '../../components/SearchInput';
+import { PaySignal, type PaySignalFields } from '../../components/paySignal/PaySignal';
 import { useDropMissingPick } from '../../lib/stagePick';
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
-export interface ContractSearchResult {
+export interface ContractSearchResult extends PaySignalFields {
   id: number;
   code: string;
   code_display: string | null;
@@ -429,6 +430,9 @@ export function ContractListPane({
                       className="w-full text-left px-4 py-2.5 flex items-center gap-3 transition-colors cursor-pointer"
                       onClick={() => { setSelectedId(contract.id); if (isMobile) goTo('detail'); }}
                     >
+                      {/* Pay signal (UI 180), the row's first column so a list of
+                          them reads as one column; absent key = nothing drawn. */}
+                      <PaySignal row={contract} interactive={false} />
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-2 min-w-0">
                           <span className="font-medium text-sm truncate">{contract.code_display ?? contract.code}</span>

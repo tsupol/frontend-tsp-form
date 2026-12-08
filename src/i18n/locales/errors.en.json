@@ -1771,5 +1771,15 @@
   "mdm.parts_task.note_required": "Please type a note",
   "MDM.VALIDATION.PARTS_NOTE_TOO_LONG": "The note is over 2,000 characters",
   "mdm.validation.parts_note_too_long": "The note is over 2,000 characters",
-  "mdm.parts_task.note_too_long": "The note is over 2,000 characters"
+  "mdm.parts_task.note_too_long": "The note is over 2,000 characters",
+  "CHAT.ACCESS_DENIED": "You don't have access to this chat (another company's contract)",
+  "CUSTOMER.VALIDATION.PROFILE_CHANGES_INVALID": "Nothing to save was sent",
+  "CUSTOMER.VALIDATION.PROFILE_UNKNOWN_FIELD": "This screen sent a field the system doesn't know ({{field}})",
+  "CUSTOMER.VALIDATION.OCCUPATION_INVALID": "This occupation is no longer in the list. The list has been reloaded; pick again",
+  "CUSTOMER.VALIDATION.CONTACT_PERSON_NAME_REQUIRED": "Enter the contact's name",
+  "CUSTOMER.VALIDATION.CONTACT_PERSON_TEL_REQUIRED": "Enter the contact's phone number",
+  "CUSTOMER.VALIDATION.CONTACT_PERSON_KIND_INVALID": "Unknown contact type",
+  "CUSTOMER.NOT_FOUND.CONTACT_PERSON": "This contact no longer exists. The list has been reloaded",
+  "CUSTOMER.STATE.CONTACT_PERSON_ENDED": "Someone else already changed this contact. The list has been reloaded",
+  "CUSTOMER.NOT_FOUND": "Customer not found"
 }

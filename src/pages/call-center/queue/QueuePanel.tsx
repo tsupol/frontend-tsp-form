@@ -30,6 +30,7 @@ import { fetchMdmStory } from '../../inventory/mdm/mdmApi';
 import { MdmStoryBox } from '../../inventory/mdm/MdmStoryBox';
 import { MdmReliefPanel } from '../../inventory/mdm/MdmReliefPanel';
 import { LANES, baht, contactLong, type QueueBranch, type QueuePerson } from './queueApi';
+import { PaySignal } from '../../../components/paySignal/PaySignal';
 import { REPO_LOOK } from './repoLook';
 
 const EVENTS = ['CALL', 'TOLD_REFERENCE', 'FIELD_VISIT', 'NOTE'] as const;
@@ -446,6 +447,8 @@ export function PanelTitle({ person: p, nextLabel, onNext }: { person: QueuePers
         >
           {t(`dunningQueue.lane.${p.lane}`)}
         </Badge>
+        {/* How fast this customer pays (UI 180) — tap for every installment. */}
+        <PaySignal row={p} contractId={p.id} size={20} />
       </h3>
       {/* Greyed out when everyone here has been opened this round, with the reason on hover. */}
       <Tooltip content={nextLabel ?? t('dunningQueue.noNext')}>

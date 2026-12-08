@@ -3,6 +3,7 @@
 // who just paid. The screen never re-sorts or re-buckets — it only draws.
 
 import { useQuery, keepPreviousData } from '@tanstack/react-query';
+import type { PaySignalFields } from '../../../components/paySignal/PaySignal';
 import { apiClient } from '../../../lib/api';
 
 export type QueueLane =
@@ -13,7 +14,7 @@ export type QueueLane =
 /** Where the contract stands with the repo team (mig 1681). NONE = no badge. */
 export type RepoState = 'NONE' | 'WITH_REPO' | 'WITH_LEGAL' | 'RETURNED';
 
-export interface QueuePerson {
+export interface QueuePerson extends PaySignalFields {
   id: number;
   code: string;
   branch_id: number;

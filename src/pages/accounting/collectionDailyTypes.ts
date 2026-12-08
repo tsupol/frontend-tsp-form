@@ -9,6 +9,8 @@
  * to `expected_total` because the database guarantees it, not because we sum.
  * ─────────────────────────────────────────────────────────────────────────── */
 
+import type { PaySignalFields } from '../../components/paySignal/PaySignal';
+
 /** The seven follow-up groups, in the RPC's order (§4). */
 export const GROUP_CODES = ['NO_PROMISE', 'BROKEN', 'PROMISED', 'SLIP_PENDING', 'NOT_DUE', 'PAID', 'CLOSED'] as const;
 export type GroupCode = typeof GROUP_CODES[number];
@@ -72,7 +74,7 @@ export interface DayGroupSummary {
   remaining: number;
 }
 
-export interface DayListRow {
+export interface DayListRow extends PaySignalFields {
   installment_id: number;
   contract_id: number;
   contract_code_display: string;

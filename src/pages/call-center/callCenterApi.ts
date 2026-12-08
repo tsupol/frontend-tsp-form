@@ -8,6 +8,7 @@
 // Backend contract: UI_FEEDBACK/2026-07-20_DELIVERY_call_center_phase1_implementation_guide.md
 
 import { useQuery } from '@tanstack/react-query';
+import type { PaySignalFields } from '../../components/paySignal/PaySignal';
 import { apiClient } from '../../lib/api';
 
 // ── Types ────────────────────────────────────────────────────────────────────
@@ -18,7 +19,7 @@ export type DunningSkipReason = 'PAUSED' | 'DEVICE_IN_REPAIR' | 'DEVICE_DEPOSITE
 export type CurrentStage = 'NEW' | 'WORKING' | 'PROMISED' | 'BROKEN_PROMISE' | 'HOPELESS' | null;
 
 /** One row of the collector's book — v_my_book. */
-export interface BookRow {
+export interface BookRow extends PaySignalFields {
   contract_id: number;
   contract_code_display: string;
   customer_id: number | null;

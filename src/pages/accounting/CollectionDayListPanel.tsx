@@ -12,6 +12,7 @@ import { ForbearanceHistoryButton } from '../../components/ForbearanceHistory';
 import { CollectionBranchTable } from '../../components/CollectionDailyChart';
 import { useChatDock } from '../../contexts/ChatDockContext';
 import { ContractMdmStoryWindow, MdmStatusButton } from '../inventory/mdm/ContractMdmStory';
+import { PaySignal } from '../../components/paySignal/PaySignal';
 import {
   GROUP_COLOR, collectedLabelKey, holderParam,
   type CollectionDay, type CollectionDayList, type DayListRow, type GroupCode, type HolderFilter,
@@ -324,8 +325,12 @@ function DayRow({ r, onOpen, onChat, onMdm }: { r: DayListRow; onOpen: () => voi
           {r.is_late && <Badge color="warning" variant="outline" size="xs">{t('collectionDaily.lateBadge')}</Badge>}
           <MdmChip code={r.mdm_status_code} onOpen={onMdm} />
         </div>
-        <div className="text-xs text-subtle truncate">
-          {r.customer_name ?? '-'} · {r.branch_name} · {t('collectionDaily.payNo', { no: r.pay_no, total: r.total_installments })}
+        <div className="flex items-center gap-1 min-w-0">
+          {/* The contract's pay signal (UI 180), not this row's installment. */}
+          <PaySignal row={r} contractId={r.contract_id} size={16} />
+          <div className="text-xs text-subtle truncate min-w-0">
+            {r.customer_name ?? '-'} · {r.branch_name} · {t('collectionDaily.payNo', { no: r.pay_no, total: r.total_installments })}
+          </div>
         </div>
         {r.tel && (
           <IconText

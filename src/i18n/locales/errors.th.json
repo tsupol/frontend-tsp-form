@@ -1772,5 +1772,15 @@
   "mdm.parts_task.note_required": "กรุณาพิมพ์ข้อความโน้ต",
   "MDM.VALIDATION.PARTS_NOTE_TOO_LONG": "โน้ตยาวเกิน 2,000 ตัวอักษร",
   "mdm.validation.parts_note_too_long": "โน้ตยาวเกิน 2,000 ตัวอักษร",
-  "mdm.parts_task.note_too_long": "โน้ตยาวเกิน 2,000 ตัวอักษร"
+  "mdm.parts_task.note_too_long": "โน้ตยาวเกิน 2,000 ตัวอักษร",
+  "CHAT.ACCESS_DENIED": "ไม่พบแชทนี้ในสิทธิ์ของคุณ (เป็นสัญญาของบริษัทอื่น)",
+  "CUSTOMER.VALIDATION.PROFILE_CHANGES_INVALID": "ไม่มีข้อมูลที่จะบันทึก",
+  "CUSTOMER.VALIDATION.PROFILE_UNKNOWN_FIELD": "จอส่งช่องที่ระบบไม่รู้จัก ({{field}})",
+  "CUSTOMER.VALIDATION.OCCUPATION_INVALID": "อาชีพนี้ไม่อยู่ในรายการแล้ว โหลดรายการใหม่แล้ว กรุณาเลือกใหม่",
+  "CUSTOMER.VALIDATION.CONTACT_PERSON_NAME_REQUIRED": "กรอกชื่อผู้ติดต่อ",
+  "CUSTOMER.VALIDATION.CONTACT_PERSON_TEL_REQUIRED": "กรอกเบอร์ผู้ติดต่อ",
+  "CUSTOMER.VALIDATION.CONTACT_PERSON_KIND_INVALID": "ประเภทผู้ติดต่อไม่ถูกต้อง",
+  "CUSTOMER.NOT_FOUND.CONTACT_PERSON": "ไม่พบผู้ติดต่อนี้แล้ว โหลดรายการใหม่แล้ว",
+  "CUSTOMER.STATE.CONTACT_PERSON_ENDED": "มีคนแก้ผู้ติดต่อนี้ไปแล้ว โหลดรายการใหม่แล้ว",
+  "CUSTOMER.NOT_FOUND": "ไม่พบลูกค้า"
 }

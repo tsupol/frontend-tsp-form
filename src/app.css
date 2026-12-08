@@ -1241,3 +1241,8 @@ div:has(> .checkbox-hidden) {
 .admin-pane .h-dvh {
   height: calc(100dvh - var(--admin-strips-h, 0px));
 }
+
+/* Pay signal (UI 180): the unlit bars. The line colour is right on light but
+   vanishes on dark, where all four slots must still read (BE 180 §1b). */
+.pay-signal-unlit { fill: color-mix(in oklab, var(--color-subtler) 55%, var(--color-line)); }
+[data-theme="light"] .pay-signal-unlit { fill: var(--color-line); }

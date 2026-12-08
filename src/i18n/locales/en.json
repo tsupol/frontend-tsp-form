@@ -3474,7 +3474,8 @@
       "noRecord": "No record of it being opened yet",
       "openedHint": "The customer's app opened this chat — not proof they read the message"
     },
-    "allBranches": "All branches"
+    "allBranches": "All branches",
+    "outOfScope": "You don't have access to this chat. It belongs to a contract of another company."
   },
   "collectionMonthly": {
     "title": "Billed vs Collected",
@@ -14533,5 +14534,58 @@
       "l6": "Times shown are when the report reached the system — a device that was off for days may have had parts changed while off (see the change window)",
       "l7": "The system only knows who held the device when the value changed, not who changed the part — staff draw the conclusion"
     }
+  },
+  "paySignal": {
+    "headline": {
+      "new": "New customer",
+      "unpaid": "Not paid",
+      "early_one": "Paid {{count}} day early",
+      "early_other": "Paid {{count}} days early",
+      "onTime": "Paid on the due date",
+      "late_one": "Paid {{count}} day late",
+      "late_other": "Paid {{count}} days late"
+    },
+    "sentence": {
+      "new": "New customer: the first installment is not due yet",
+      "unpaid": "Installment {{no}} · due {{due}} · not paid",
+      "paid": "Installment {{no}} · due {{due}} · slip sent {{paid}} → {{result}}"
+    },
+    "result": {
+      "early_one": "{{count}} day early",
+      "early_other": "{{count}} days early",
+      "onTime": "on the due date",
+      "late_one": "{{count}} day late",
+      "late_other": "{{count}} days late"
+    },
+    "owingNow": "Installment {{no}} (due {{due}}) is overdue now; the signal comes from the installment before it",
+    "history": "Every installment so far",
+    "payNo": "#{{no}}",
+    "column": "Pay signal"
+  },
+  "occupation": {
+    "title": "Occupation",
+    "occupation": "Occupation",
+    "detail": "Occupation details",
+    "detailPlaceholder": "e.g. workplace, position, what they sell",
+    "notSet": "Not set",
+    "add": "Add",
+    "clear": "Clear occupation",
+    "workContacts": "Workplace contacts",
+    "workContactsHint": "Someone who can confirm the customer's work (boss, HR, shop owner). Not a reference person.",
+    "noWorkContacts": "None yet",
+    "contactCount_one": "{{count}} contact",
+    "contactCount_other": "{{count}} contacts",
+    "addContact": "Add contact",
+    "contactName": "Name",
+    "contactTel": "Phone",
+    "contactNote": "Note",
+    "contactNotePlaceholder": "e.g. section head",
+    "nameRequired": "Enter a name",
+    "telRequired": "Enter a phone number",
+    "removeConfirm": "Remove this contact?",
+    "saveOccupation": "Save occupation",
+    "saved": "Occupation saved",
+    "missingLine": "Add occupation details",
+    "missingWho": "Not filled in yet: {{names}}"
   }
 }

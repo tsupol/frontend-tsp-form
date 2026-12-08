@@ -20,6 +20,7 @@ import { RowTransferModal } from './DunningActions';
 import { ContractDunningDetail } from './ContractDunningDetail';
 import { TransferView, TransferOfferDetail } from './TransferView';
 import { SearchInput } from '../../components/SearchInput';
+import { PaySignal } from '../../components/paySignal/PaySignal';
 import { DunningQueueView } from './queue/DunningQueueView';
 
 type View = 'focus' | 'book' | 'transfer' | 'queue';
@@ -522,6 +523,7 @@ export function CallCenterPage() {
                             {c.untouched && (
                               <Badge size="sm" color="danger" data-testid="cc-untouched-badge">{t('callCenter.untouchedBadge')}</Badge>
                             )}
+                            <PaySignal row={c} contractId={c.contract_id} size={16} />
                             <span className="text-xs text-subtle truncate min-w-0">{c.customer_name}</span>
                             {pendingTradeByContract.has(c.contract_id) && (
                               <Badge size="sm" color="info">
