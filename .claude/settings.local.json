@@ -1,4 +1,5 @@
 {
+  "advisorModel": "fable",
   "permissions": {
     "allow": [
       "WebSearch",
@@ -12,7 +13,14 @@
       "mcp__paas-dock__*",
       "mcp__dev-api__*",
       "mcp__playwright__*",
-      "PowerShell(*)"
+      "PowerShell(*)",
+      "mcp__rules__*",
+      "mcp__db-manager__*",
+      "mcp__mail__*",
+      "mcp__claude-in-chrome__*",
+      "mcp__Claude_Browser__*",
+      "mcp__devlog__query_logs",
+      "Skill(update-config)"
     ]
   }
 }
