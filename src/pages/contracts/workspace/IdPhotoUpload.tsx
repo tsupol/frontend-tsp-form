@@ -1,15 +1,8 @@
-import { useState, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { UploadedImage } from 'tsp-form';
 import { CheckCircle, Upload } from 'lucide-react';
-import { useMediaUrl, useUploadSpec } from '../../../hooks/useMediaUrl';
-import {
-  IdPhotoCropModal,
-  buildWebpVariantsFromImage,
-  pickPrimaryLabel,
-  type IdPhotoCropResult,
-  type ResizedTarget,
-} from '../../../components/IdPhotoCropModal';
+import { useMediaUrl } from '../../../hooks/useMediaUrl';
+import { useIdPhotoPicker } from './useIdPhotoPicker';
 
 export function IdPhotoUpload({ icon, label, type, fileUrl, uploading, onUpload, disabled, cacheBust = 0, presentWithoutKey }: {
   icon: React.ReactNode;
@@ -26,58 +19,10 @@ export function IdPhotoUpload({ icon, label, type, fileUrl, uploading, onUpload,
 }) {
   const { url: displayUrl } = useMediaUrl(fileUrl, cacheBust);
   const { t } = useTranslation();
-  const spec = useUploadSpec(type);
-  const fileInputRef = useRef<HTMLInputElement>(null);
-
-  const [pickedFile, setPickedFile] = useState<File | null>(null);
-
-  const isDisabled = disabled || uploading || !spec.spec;
+  const picker = useIdPhotoPicker(type, onUpload, disabled || uploading);
+  const isDisabled = picker.isDisabled;
   const hasPhoto = presentWithoutKey || !!fileUrl;
   const showThumb = !!fileUrl;
-
-  const handlePickFile = () => {
-    if (isDisabled) return;
-    fileInputRef.current?.click();
-  };
-
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const f = e.target.files?.[0];
-    e.target.value = '';
-    if (!f) return;
-    setPickedFile(f);
-  };
-
-  const handleCropConfirm = async (result: IdPhotoCropResult) => {
-    const sourceFile = pickedFile;
-    if (!sourceFile || !spec.spec) return;
-    try {
-      const baseName = sourceFile.name.replace(/\.[^.]+$/, '');
-      const targets: ResizedTarget[] = spec.spec.sizes.map(s => ({ label: s.label, width: s.width }));
-      const variants = await buildWebpVariantsFromImage(result.croppedImage, baseName, targets, spec.spec.quality);
-      const primaryLabel = pickPrimaryLabel(targets);
-      const primary = variants[primaryLabel]?.file ?? Object.values(variants)[0]?.file;
-      if (!primary) throw new Error('No variant produced');
-
-      const image: UploadedImage = {
-        id: Math.random().toString(36).slice(2),
-        originalFile: sourceFile,
-        originalWidth: result.croppedImage.naturalWidth,
-        originalHeight: result.croppedImage.naturalHeight,
-        originalSize: sourceFile.size,
-        file: primary,
-        preview: '',
-        width: result.croppedImage.naturalWidth,
-        height: result.croppedImage.naturalHeight,
-        size: primary.size,
-        variants,
-      };
-
-      setPickedFile(null);
-      onUpload([image]);
-    } finally {
-      URL.revokeObjectURL(result.croppedUrl);
-    }
-  };
 
   // Same box as the documents step's other sections: title row inside, its
   // status beside the title, the picture below.
@@ -94,7 +39,7 @@ export function IdPhotoUpload({ icon, label, type, fileUrl, uploading, onUpload,
 
       <button
         type="button"
-        onClick={handlePickFile}
+        onClick={picker.pick}
         disabled={isDisabled}
         className={
           'w-full block ' +
@@ -130,20 +75,7 @@ export function IdPhotoUpload({ icon, label, type, fileUrl, uploading, onUpload,
         )}
       </button>
 
-      <input
-        ref={fileInputRef}
-        type="file"
-        accept="image/*"
-        className="hidden"
-        onChange={handleFileChange}
-        disabled={isDisabled}
-      />
-
-      <IdPhotoCropModal
-        source={pickedFile}
-        onConfirm={handleCropConfirm}
-        onCancel={() => setPickedFile(null)}
-      />
+      {picker.elements}
     </div>
   );
 }

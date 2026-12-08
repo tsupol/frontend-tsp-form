@@ -31,6 +31,9 @@ import { useAuth } from '../../contexts/AuthContext';
 import { SearchInput } from '../../components/SearchInput';
 import { AddToBlacklistModal, LiftBlacklistModal } from './BlacklistModals';
 import { OccupationRows } from '../../components/occupation/OccupationRows';
+import { CustomerIdCardButton } from '../../components/CustomerIdCard';
+import { useCustomerIdCard } from '../../hooks/useCustomerIdCard';
+import { ModalErrorBand } from '../../components/ModalErrorBand';
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -453,6 +456,15 @@ function CustomerDetail({ customerId, customer }: { customerId: number; customer
     enabled: !!customerId,
   });
 
+  // The ID card itself, asked fresh (UI 181 B3): the header shows it small,
+  // flags its absence, and offers add / replace.
+  const { card: idCard, isFetched: idCardFetched } = useCustomerIdCard(customerId);
+  const canUploadIdCard = can('CUSTOMER.DOCUMENT_UPLOAD');
+  const [idCardError, setIdCardError] = useState('');
+  // A replaced card keeps its storage key: bump so the thumbnail re-asks.
+  const [idCardVersion, setIdCardVersion] = useState(0);
+  useEffect(() => { setIdCardError(''); }, [customerId]);
+
   const { data: blacklist = [] } = useQuery({
     queryKey: ['customer-blacklist-entry', customerId],
     queryFn: () => apiClient.get<BlacklistEntry[]>(
@@ -517,7 +529,12 @@ function CustomerDetail({ customerId, customer }: { customerId: number; customer
     ? passesThaiCidChecksum(idDigits)
     : null;
   const age = ageFrom(customer.date_of_birth);
-  const idPhotoKeys = documents.filter(d => d.file_url).map(d => normalizeKey(d.file_url!));
+  // The ID card first (the thumbnail opens it), then the customer's other documents.
+  const idCardKey = idCard?.file_url ? normalizeKey(idCard.file_url) : null;
+  const idPhotoKeys = [
+    ...(idCardKey ? [idCardKey] : []),
+    ...documents.filter(d => d.file_url).map(d => normalizeKey(d.file_url!)).filter(k => k !== idCardKey),
+  ];
 
   const phoneContacts = contacts.filter(c => PHONE_TYPES.includes(c.contact_type));
   const otherContacts = contacts.filter(c => !PHONE_TYPES.includes(c.contact_type));
@@ -542,51 +559,58 @@ function CustomerDetail({ customerId, customer }: { customerId: number; customer
     <div className="flex-1 min-h-0 flex flex-col">
       {/* ── Header: who they are and how to call them ── */}
       <div className="flex-none px-4 md:px-6 pt-4 pb-3 flex flex-col gap-3 border-b border-line">
-        <div className="flex items-start gap-3">
-          {idPhotoKeys.length > 0 ? (
-            <MediaThumbButton
-              mediaKey={idPhotoKeys[0]}
-              alt={t('partnerCase.idCardPhoto')}
-              onClick={() => setPhotoIndex(0)}
-              className="w-16 h-12 shrink-0 rounded border border-line overflow-hidden cursor-zoom-in hover:opacity-80 transition-opacity bg-surface-shallow"
-            />
-          ) : (
-            <Tooltip content={t('customer.noIdPhoto')} placement="top">
-              <span className="w-16 h-12 shrink-0 rounded border border-dashed border-line flex items-center justify-center text-subtler">
-                <ImageOff size={16} />
-              </span>
-            </Tooltip>
-          )}
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-2 min-w-0">
-              <h2 className="text-lg font-semibold truncate">{customer.full_name}</h2>
-              {!customer.is_active && <Badge size="xs" color="default">{t('customer.inactive')}</Badge>}
-            </div>
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm text-subtle">
-              <span>{t(`contract.idType_${customer.id_type}`, { defaultValue: customer.id_type })}</span>
-              <span className="tabular-nums text-fg">{customer.id_type === 'CITIZEN_ID' ? formatCid(customer.id_number) : customer.id_number}</span>
-              {cidValid !== null && (
-                <ValidMark ok={cidValid} tip={cidValid ? t('partnerCase.cidValid') : t('partnerCase.cidInvalid')} />
-              )}
-              {canEditIdentity && (
-                <Tooltip content={t('customer.editIdentity.title')} placement="top">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    startIcon={<Pencil size={14} />}
-                    onClick={() => setEditIdentityOpen(true)}
-                    aria-label={t('customer.editIdentity.title')}
-                  />
-                </Tooltip>
-              )}
-            </div>
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm text-subtle mt-0.5">
-              {customer.tel && <TelLink tel={customer.tel} />}
-              {age != null && <span>{t('partnerCase.ageYears', { age })}</span>}
-              <span>{t('customer.registeredAt')} <DateTime value={customer.created_at} showTime={false} /></span>
+        {/* Who they are on the left, the actions on the right. When the pane is
+            too narrow for both, the actions drop to their own row: the name is
+            never cut short to make room for buttons. */}
+        <div className="flex flex-wrap items-start gap-x-3 gap-y-2">
+          <div className="flex items-start gap-3 min-w-0 flex-1 basis-96">
+            {idCardKey ? (
+              <MediaThumbButton
+                mediaKey={idCardKey}
+                cacheBust={idCardVersion}
+                alt={t('partnerCase.idCardPhoto')}
+                onClick={() => setPhotoIndex(0)}
+                className="w-16 h-12 shrink-0 rounded border border-line overflow-hidden cursor-zoom-in hover:opacity-80 transition-opacity bg-surface-shallow"
+              />
+            ) : (
+              <Tooltip content={t('customer.noIdPhoto')} placement="top">
+                <span className="w-16 h-12 shrink-0 rounded border border-dashed border-line flex items-center justify-center text-subtler">
+                  <ImageOff size={16} />
+                </span>
+              </Tooltip>
+            )}
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
+                <h2 className="text-lg font-semibold break-words min-w-0">{customer.full_name}</h2>
+                {!customer.is_active && <Badge size="xs" color="default">{t('customer.inactive')}</Badge>}
+                {idCardFetched && !idCard && <Badge size="xs" color="warning">{t('customer.noIdPhoto')}</Badge>}
+              </div>
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm text-subtle">
+                <span>{t(`contract.idType_${customer.id_type}`, { defaultValue: customer.id_type })}</span>
+                <span className="tabular-nums text-fg">{customer.id_type === 'CITIZEN_ID' ? formatCid(customer.id_number) : customer.id_number}</span>
+                {cidValid !== null && (
+                  <ValidMark ok={cidValid} tip={cidValid ? t('partnerCase.cidValid') : t('partnerCase.cidInvalid')} />
+                )}
+                {canEditIdentity && (
+                  <Tooltip content={t('customer.editIdentity.title')} placement="top">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      startIcon={<Pencil size={14} />}
+                      onClick={() => setEditIdentityOpen(true)}
+                      aria-label={t('customer.editIdentity.title')}
+                    />
+                  </Tooltip>
+                )}
+              </div>
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm text-subtle mt-0.5">
+                {customer.tel && <TelLink tel={customer.tel} />}
+                {age != null && <span>{t('partnerCase.ageYears', { age })}</span>}
+                <span>{t('customer.registeredAt')} <DateTime value={customer.created_at} showTime={false} /></span>
+              </div>
             </div>
           </div>
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2">
             {/* Blacklist: add when clean, lift when flagged. LIFT is
                 COMPANY_ADMIN-only, so a BM sees a flagged customer with no lift
                 button rather than one that fails on submit. */}
@@ -611,6 +635,14 @@ function CustomerDetail({ customerId, customer }: { customerId: number; customer
                   {t('blacklist.add.action')}
                 </Button>
               )}
+            {canUploadIdCard && idCardFetched && (
+              <CustomerIdCardButton
+                customerId={customerId}
+                hasCard={!!idCard}
+                onError={setIdCardError}
+                onUploaded={() => { setIdCardVersion(v => v + 1); showSuccess(t('customerIdCard.saved')); }}
+              />
+            )}
             {canEdit && (
               <Button variant="outline" size="sm" startIcon={<Pencil size={14} />} onClick={() => setEditInfoOpen(true)}>
                 {t('common.edit')}
@@ -618,6 +650,13 @@ function CustomerDetail({ customerId, customer }: { customerId: number; customer
             )}
           </div>
         </div>
+
+        {idCardError && (
+          <div className="alert alert-danger">
+            <XCircle size={16} className="shrink-0" />
+            <span>{idCardError}</span>
+          </div>
+        )}
 
         {/* A blacklisted customer can't open a new contract — every role
             must see it first, with why. */}
@@ -1042,7 +1081,6 @@ function EditInfoModal({ open, onClose, customer, onSuccess }: {
         <button type="button" className="modal-close-btn" onClick={onClose}>&times;</button>
       </div>
       <div className="modal-content">
-        {error && <div className="alert alert-danger mb-3"><XCircle size={14} /><span>{error}</span></div>}
         <div className="form-grid">
           <div className="flex flex-col">
             <label className="form-label">{t('customer.prefix')}</label>
@@ -1087,6 +1125,7 @@ function EditInfoModal({ open, onClose, customer, onSuccess }: {
           </div>
         </div>
       </div>
+      <ModalErrorBand message={error} />
       <div className="modal-footer">
         <Button variant="ghost" onClick={onClose}>{t('common.cancel')}</Button>
         <Button color="primary" onClick={handleSave} disabled={saving || !form.first_name.trim() || !form.last_name.trim()}>

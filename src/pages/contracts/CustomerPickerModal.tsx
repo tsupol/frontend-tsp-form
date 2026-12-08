@@ -1,15 +1,15 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
 import { Modal, Button, Input, Select, MaskedInput, InputDatePicker } from 'tsp-form';
 import type { UploadedImage } from 'tsp-form';
-import { Search, Loader2, CheckCircle, XCircle, Keyboard } from 'lucide-react';
+import { Search, Loader2, CheckCircle, XCircle, Keyboard, AlertTriangle } from 'lucide-react';
 import { apiClient, ApiError } from '../../lib/api';
 import { translateApiError } from '../../lib/apiErrors';
 import { passesThaiCidChecksum } from '../../lib/ocr/extractIdCard';
 import { toLocalDateStr, parseLocalDate, makeDatePickerFormat } from '../../lib/format';
-import { beMediaUploadFromImage } from '../../lib/beMedia';
-import { invalidateMediaUrl } from '../../lib/upload';
+import { CustomerIdCardSlot } from '../../components/CustomerIdCard';
+import { useCustomerIdCard, uploadCustomerIdCard, describeIdCardError } from '../../hooks/useCustomerIdCard';
 import { IdCardScanner, type DetectedIdCardFields } from '../../components/IdCardScanner';
 import { ModalErrorBand } from '../../components/ModalErrorBand';
 import { useCustomerMatch, type MatchedCustomer } from './workspace/useCustomerMatch';
@@ -60,9 +60,12 @@ interface Props {
   disabledReason?: (customerId: number) => string | null;
   onClose: () => void;
   onPick: (customerId: number, fullName: string) => Promise<void> | void;
+  /** The picked customer must have an ID card photo (adding a co-lessee, UI
+   *  181 B1): the window shows their card box, and the button waits for a card. */
+  requireIdCard?: boolean;
 }
 
-export function CustomerPickerModal({ open, title, disabledReason, onClose, onPick }: Props) {
+export function CustomerPickerModal({ open, title, disabledReason, onClose, onPick, requireIdCard = false }: Props) {
   const { t, i18n } = useTranslation();
   const queryClient = useQueryClient();
 
@@ -86,8 +89,16 @@ export function CustomerPickerModal({ open, title, disabledReason, onClose, onPi
   const [error, setError] = useState('');
 
   // OCR-scanned ID card — uploaded as ID_CARD_FRONT once we have a new
-  // customer_id (register path only; an existing customer keeps their docs).
-  const pendingScanRef = useRef<UploadedImage | null>(null);
+  // customer_id (register path only; an existing customer keeps their docs,
+  // and gets the card box below instead).
+  const [pendingScan, setPendingScan] = useState<UploadedImage | null>(null);
+  // A customer already saved who still needs a card before the pick goes
+  // through: registered here but the card upload failed, or refused by the
+  // DB with *_ID_CARD_REQUIRED. The button then picks this one again.
+  const [cardFor, setCardFor] = useState<{ id: number; name: string } | null>(null);
+  const cardCustomerId = requireIdCard ? (cardFor?.id ?? selected?.id ?? null) : null;
+  const { card, isFetched: cardFetched, isChecking: cardChecking } = useCustomerIdCard(cardCustomerId);
+  const waitingForCard = cardCustomerId != null && (!cardFetched || cardChecking || !card);
 
   useEffect(() => {
     if (!open) return;
@@ -95,7 +106,7 @@ export function CustomerPickerModal({ open, title, disabledReason, onClose, onPi
     setLastName(''); setDateOfBirth(''); setTel(''); setTel2('');
     setSelected(null); resetMatch(); setHasSearched(false);
     setSubmitting(false); setError('');
-    pendingScanRef.current = null;
+    setPendingScan(null); setCardFor(null);
   }, [open, resetMatch]);
 
   // Editing the ID or name after a search makes its result stale — clear it.
@@ -123,31 +134,6 @@ export function CustomerPickerModal({ open, title, disabledReason, onClose, onPi
     if (f.dob) setDateOfBirth(f.dob);
   };
 
-  // Persist the scanned ID card image as the customer's ID_CARD_FRONT document.
-  const persistScannedIdCard = async (custId: number, image: UploadedImage) => {
-    try {
-      const results = await beMediaUploadFromImage({
-        type: 'customer_id_card',
-        image,
-        params: { customer_id: custId },
-      });
-      const key = results.lg?.key ?? Object.values(results)[0]?.key;
-      if (!key) throw new Error('be-media returned no key');
-      await apiClient.rpc('fn_customer_document_upload', {
-        p_customer_id: custId,
-        p_doc_type: 'ID_CARD_FRONT',
-        p_file_url: `/${key}`,
-      });
-      invalidateMediaUrl(key);
-      queryClient.invalidateQueries({ queryKey: ['entity-media', 'CUSTOMER', custId] });
-    } catch (err) {
-      // Customer is saved; only the ID photo failed. Surface the real reason
-      // (never swallow — this class of error hid a cross-holding DB collision).
-      console.error('[id-card] persist failed', err);
-      setError(err instanceof ApiError ? translateApiError(err, t) : (err instanceof Error ? err.message : String(err)));
-    }
-  };
-
   const canSearch = !!(idNumber.trim() || firstName.trim() || lastName.trim());
   const isExisting = !!selected;
   // CITIZEN_ID must pass the Thai 13-digit checksum before we register — the
@@ -157,6 +143,8 @@ export function CustomerPickerModal({ open, title, disabledReason, onClose, onPi
   // ID_MATCH_NAME_MISMATCH: this CID belongs to a different-named customer —
   // registering would overwrite that person, so it is blocked outright.
   const canRegisterAndPick = !blocked && !!idNumber.trim() && !!firstName.trim() && !!lastName.trim() && !!tel.trim() && !!dateOfBirth && cidValid;
+  // A new customer's card can only come from the scanner above.
+  const newNeedsScan = requireIdCard && !selected && !cardFor && !pendingScan;
 
   // A failed match call is NOT "no customer found" — show the real error.
   const searchError = searchErrorObj
@@ -168,7 +156,7 @@ export function CustomerPickerModal({ open, title, disabledReason, onClose, onPi
     : '';
 
   const handleSearch = async () => {
-    setSelected(null); setHasSearched(true); setError('');
+    setSelected(null); setHasSearched(true); setError(''); setCardFor(null);
     await runMatch({ idType, idNumber, firstName, lastName });
   };
 
@@ -195,7 +183,7 @@ export function CustomerPickerModal({ open, title, disabledReason, onClose, onPi
     setDateOfBirth(dob ?? '');
     setTel(m.tel ?? '');
     setTel2(m.tel2 ?? '');
-    setError('');
+    setError(''); setCardFor(null);
   };
 
   const submitWithCustomer = async (customerId: number, fullName: string) => {
@@ -205,6 +193,12 @@ export function CustomerPickerModal({ open, title, disabledReason, onClose, onPi
       onClose();
     } catch (err) {
       if (err instanceof ApiError) {
+        // No card on file (the card was swapped meanwhile, or this pick has no
+        // gate of its own): open the card box for the person named.
+        if (err.code === 'CONTRACT.VALIDATION.CO_LESSEE_ID_CARD_REQUIRED') {
+          const need = Number(err.messageParams?.customer_id ?? customerId);
+          setCardFor({ id: Number.isFinite(need) ? need : customerId, name: fullName });
+        }
         const tr = translateApiError(err, t);
         setError(tr || err.code || err.message);
       } else {
@@ -216,6 +210,10 @@ export function CustomerPickerModal({ open, title, disabledReason, onClose, onPi
   };
 
   const handleConfirm = async () => {
+    if (cardFor) {
+      await submitWithCustomer(cardFor.id, cardFor.name);
+      return;
+    }
     if (selected) {
       await submitWithCustomer(selected.id, selected.full_name);
       return;
@@ -226,7 +224,7 @@ export function CustomerPickerModal({ open, title, disabledReason, onClose, onPi
         : t('workspace.citizenIdInvalid', { defaultValue: 'Invalid citizen ID — checksum does not match' }));
       return;
     }
-    if (blocked || !canRegisterAndPick) return;
+    if (blocked || !canRegisterAndPick || newNeedsScan) return;
     setSubmitting(true); setError('');
     // Check again right before registering, with the exact values about to be
     // saved: the register RPC keys on the ID alone and would overwrite whoever
@@ -252,11 +250,28 @@ export function CustomerPickerModal({ open, title, disabledReason, onClose, onPi
         setSubmitting(false);
         return;
       }
-      // Persist any scanned ID card before we attach/close.
-      if (pendingScanRef.current) {
-        const img = pendingScanRef.current;
-        pendingScanRef.current = null;
-        void persistScannedIdCard(res.customer_id, img);
+      // The scanned card goes up before the pick (UI 181): a co-lessee with no
+      // card is refused. The customer is saved either way, so for a co-lessee
+      // a failed upload stops in the card box to retry. Attach / swap have no
+      // such gate: the upload runs beside the pick, as before.
+      if (pendingScan && !requireIdCard) {
+        const img = pendingScan;
+        setPendingScan(null);
+        void uploadCustomerIdCard(queryClient, res.customer_id, img).catch((upErr) => {
+          console.error('[id-card] upload failed', upErr);
+          setError(describeIdCardError(upErr, t));
+        });
+      } else if (pendingScan) {
+        try {
+          await uploadCustomerIdCard(queryClient, res.customer_id, pendingScan);
+          setPendingScan(null);
+        } catch (upErr) {
+          console.error('[id-card] upload failed', upErr);
+          setError(describeIdCardError(upErr, t));
+          setCardFor({ id: res.customer_id, name: res.full_name });
+          setSubmitting(false);
+          return;
+        }
       }
       await submitWithCustomer(res.customer_id, res.full_name);
     } catch (err) {
@@ -283,7 +298,8 @@ export function CustomerPickerModal({ open, title, disabledReason, onClose, onPi
             <div className="mb-3">
               <IdCardScanner
                 onDetected={handleOcrDetected}
-                onPersist={(img) => { pendingScanRef.current = img; }}
+                onPersist={(img) => { setPendingScan(img); }}
+                onClear={() => setPendingScan(null)}
                 disabled={submitting}
                 currentFields={{ cid: idNumber, prefix, firstName, lastName, dob: dateOfBirth }}
                 onCopyCid
@@ -407,6 +423,24 @@ export function CustomerPickerModal({ open, title, disabledReason, onClose, onPi
               disabledReason={disabledReason ? (c) => disabledReason(c.id) : undefined}
             />
           )}
+
+          {/* UI 181 B1: the picked person's ID card — shown if on file, taken
+              here if not. Asked fresh each time a person is picked. */}
+          {cardCustomerId != null && (
+            <div className="mt-3 flex flex-col gap-2">
+              {cardFetched && !card && (
+                <div className="alert alert-warning">
+                  <AlertTriangle size={16} />
+                  <span>{t('customerIdCard.needCard')}</span>
+                </div>
+              )}
+              <CustomerIdCardSlot customerId={cardCustomerId} onError={setError} onUploaded={() => setError('')} />
+            </div>
+          )}
+
+          {newNeedsScan && canRegisterAndPick && (
+            <div className="text-sm text-subtle mt-3">{t('customerIdCard.scanFirst')}</div>
+          )}
         </div>
         <ModalErrorBand message={error || searchError} />
         <div className="modal-footer">
@@ -414,12 +448,13 @@ export function CustomerPickerModal({ open, title, disabledReason, onClose, onPi
           <Button
             color="primary"
             onClick={handleConfirm}
-            disabled={submitting || searching || (!isExisting && !canRegisterAndPick)}
+            disabled={submitting || searching || waitingForCard
+              || (!isExisting && !cardFor && (!canRegisterAndPick || newNeedsScan))}
             startIcon={submitting ? <Loader2 size={14} className="animate-spin" /> : undefined}
           >
             {submitting
               ? t('common.saving')
-              : isExisting
+              : isExisting || cardFor
                 ? t('workspace.useThisCustomer', { defaultValue: 'Use this customer' })
                 : t('wizard.registerCustomer', { defaultValue: 'Register & use' })}
           </Button>

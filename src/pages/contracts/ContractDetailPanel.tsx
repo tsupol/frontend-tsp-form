@@ -2236,6 +2236,7 @@ function CustomersTab({ contractId, customerId, customerName, contractCode, t, o
           }
           return null;
         }}
+        requireIdCard={pickerMode === 'co_lessee'}
         onClose={() => setPickerMode(null)}
         onPick={async (cid, name) => {
           if (pickerMode === 'attach') await handleAttach(cid, name);
@@ -2273,6 +2274,9 @@ function CustomersTab({ contractId, customerId, customerName, contractCode, t, o
           // needs a refresh.
           queryClient.invalidateQueries({ queryKey: ['contract-signings', contractId] });
           queryClient.invalidateQueries({ queryKey: ['contract-signing-parties', contractId] });
+          // mig 1923: voiding an open-set addendum can finish the opening, so
+          // the contract may now be ACTIVE — read its state again.
+          queryClient.invalidateQueries({ queryKey: ['contract-detail', contractId] });
         }}
         t={t}
       />
@@ -2291,6 +2295,13 @@ function CustomersTab({ contractId, customerId, customerName, contractCode, t, o
 }
 
 // ── Remove co-lessee confirm + PIN modal ─────────────────────────────────────
+
+/** mig 1923 adds the contract's state after the removal (it may have finished
+ *  opening: ACTIVE) and, rarely, why the opening could not be re-checked. */
+interface RemoveCoLesseeResult {
+  contract_state?: string | null;
+  gate_recompute_error?: string | null;
+}
 
 // Two callers of the same RPC (fn_contract_remove_co_lessee):
 //  - the branch/shop itself: branch PIN, reason optional;
@@ -2312,6 +2323,7 @@ function RemoveCoLesseeModal({ target, contractId, contractCode, asCompany, onCl
   const [submitting, setSubmitting] = useState(false);
   const [view, setView] = useState<'form' | 'done'>('form');
   const [confirmClose, setConfirmClose] = useState(false);
+  const [gateError, setGateError] = useState<string | null>(null);
   // The parent clears the target on close; keep the last one so the closing
   // animation still shows the name.
   const lastTarget = useRef(target);
@@ -2319,7 +2331,7 @@ function RemoveCoLesseeModal({ target, contractId, contractCode, asCompany, onCl
   const shown = target ?? lastTarget.current;
 
   useEffect(() => {
-    if (target) { setPin(''); setReason(''); setError(''); setSubmitting(false); setView('form'); setConfirmClose(false); }
+    if (target) { setPin(''); setReason(''); setError(''); setSubmitting(false); setView('form'); setConfirmClose(false); setGateError(null); }
   }, [target]);
 
   const isDirty = view === 'form' && (pin !== '' || reason.trim() !== '');
@@ -2336,12 +2348,13 @@ function RemoveCoLesseeModal({ target, contractId, contractCode, asCompany, onCl
     if (!target || !canSubmit) return;
     setSubmitting(true); setError('');
     try {
-      await apiClient.rpc('fn_contract_remove_co_lessee', {
+      const res = await apiClient.rpc<RemoveCoLesseeResult>('fn_contract_remove_co_lessee', {
         p_contract_id: contractId,
         p_customer_id: target.customer_id,
         p_reason: reason.trim() || null,
         p_pin: asCompany ? null : (pin || null),
       });
+      setGateError(res?.gate_recompute_error ?? null);
       setView('done');
       onSuccess();
     } catch (err) {
@@ -2373,6 +2386,15 @@ function RemoveCoLesseeModal({ target, contractId, contractCode, asCompany, onCl
             headline={t('contract.removed_co_lessee', { customer: shown?.customer_name ?? '' })}
             contractCode={contractCode}
             detailRows={reason.trim() ? [{ label: t('contract.removeCoLesseeCompany_reasonShort'), value: reason.trim() }] : undefined}
+            tone={gateError ? 'warning' : 'success'}
+            extras={gateError ? (
+              // Removed, but the contract's opening could not be re-checked
+              // (the fund office removed it without the right to open contracts).
+              <div className="alert alert-warning">
+                <AlertTriangle size={16} />
+                <span>{t('customerIdCard.gateRecomputeFailed')}</span>
+              </div>
+            ) : undefined}
             onClose={forceClose}
           />
         ) : (

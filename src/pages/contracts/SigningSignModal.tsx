@@ -31,6 +31,9 @@ import { SignatureCapture } from './workspace/SignatureCapture';
 import { ActionDoneView } from './ActionDoneView';
 import { SnapshotOverviewDiff } from './SnapshotOverviewDiff';
 import { translateApiError } from '../../lib/apiErrors';
+import { CustomerIdCardSlot } from '../../components/CustomerIdCard';
+import { useCustomerIdCard } from '../../hooks/useCustomerIdCard';
+import { ModalErrorBand } from '../../components/ModalErrorBand';
 
 interface PendingParty {
   signing_id: number;
@@ -71,6 +74,11 @@ interface Props {
   party: PendingParty | null;
 }
 
+const ID_CARD_REQUIRED_CODES = new Set([
+  'CONTRACT.VALIDATION.CUSTOMER_ID_CARD_REQUIRED',
+  'CONTRACT.VALIDATION.CO_LESSEE_ID_CARD_REQUIRED',
+]);
+
 function describeApiError(
   err: unknown,
   t: (k: string, opts?: Record<string, unknown>) => string,
@@ -94,6 +102,13 @@ export function SigningSignModal({ open, onClose, contractId, party }: Props) {
   // Consent checkbox state — reset on every open so each party confirms
   // their own ceremony. Continue button only enables once ticked.
   const [consentChecked, setConsentChecked] = useState(false);
+  // UI 181: the DB refuses a signature from a lessee / co-lessee with no ID
+  // card on file (*_ID_CARD_REQUIRED, params.customer_id). The window then
+  // shows that person's card box; once it holds a card, the same signature
+  // (already uploaded) is sent again — no second drawing.
+  const [cardFor, setCardFor] = useState<number | null>(null);
+  const [lastMediaId, setLastMediaId] = useState<number | null>(null);
+  const { card: neededCard } = useCustomerIdCard(cardFor);
 
   // BE-driven before/after preview (mig 226). Per docs we MUST refetch right
   // before the signature is captured because the cache shifts on intervening
@@ -115,6 +130,8 @@ export function SigningSignModal({ open, onClose, contractId, party }: Props) {
       setUploading(false);
       setResult(null);
       setConsentChecked(false);
+      setCardFor(null);
+      setLastMediaId(null);
     }
   }, [open]);
 
@@ -130,11 +147,18 @@ export function SigningSignModal({ open, onClose, contractId, party }: Props) {
     },
     onSuccess: (res) => {
       setResult(res);
+      setCardFor(null);
       setView('done');
       queryClient.invalidateQueries({ queryKey: ['contract-signings', contractId] });
       queryClient.invalidateQueries({ queryKey: ['contract-signing-parties', contractId] });
     },
-    onError: (err) => setError(describeApiError(err, t)),
+    onError: (err) => {
+      if (err instanceof ApiError && ID_CARD_REQUIRED_CODES.has(err.code)) {
+        const need = Number(err.messageParams?.customer_id ?? party?.customer_id);
+        if (Number.isFinite(need)) setCardFor(need);
+      }
+      setError(describeApiError(err, t));
+    },
   });
 
   const handleUpload = async (images: UploadedImage[]) => {
@@ -190,6 +214,7 @@ export function SigningSignModal({ open, onClose, contractId, party }: Props) {
         p_sort_order: 0,
         p_caption: null,
       });
+      setLastMediaId(attached.media_id);
       mutation.mutate(attached.media_id);
     } catch (err) {
       setError(describeApiError(err, t));
@@ -290,22 +315,33 @@ export function SigningSignModal({ open, onClose, contractId, party }: Props) {
                 <span className="text-sm font-medium">{party.frozen_full_name ?? '—'}</span>
               </div>
             )}
-            {error && (
-              <div className="alert alert-danger mb-3 animate-pop-in">
-                <XCircle size={16} />
-                <span>{error}</span>
-              </div>
+            {cardFor != null ? (
+              // Signature is in; only the ID card is missing. Take it here,
+              // then send the same signature again.
+              <CustomerIdCardSlot customerId={cardFor} onError={setError} onUploaded={() => setError('')} />
+            ) : (
+              <SignatureCapture
+                fileUrl={null}
+                uploading={submitting}
+                disabled={submitting}
+                onUpload={handleUpload}
+                startInEditing
+              />
             )}
-            <SignatureCapture
-              fileUrl={null}
-              uploading={submitting}
-              disabled={submitting}
-              onUpload={handleUpload}
-              startInEditing
-            />
           </div>
+          <ModalErrorBand message={error} />
           <div className="modal-footer">
             <Button onClick={handleClose} disabled={submitting}>{t('common.close')}</Button>
+            {cardFor != null && lastMediaId != null && (
+              <Button
+                color="primary"
+                onClick={() => { setError(''); mutation.mutate(lastMediaId); }}
+                disabled={submitting || !neededCard}
+                startIcon={mutation.isPending ? <Loader2 className="animate-spin" /> : undefined}
+              >
+                {t('customerIdCard.signAgain')}
+              </Button>
+            )}
           </div>
         </>
       )}

@@ -20,6 +20,8 @@ import { useCustomerMatch, type MatchedCustomer } from './useCustomerMatch';
 import { CustomerMatchResults } from './CustomerMatchResults';
 import { coLesseesQueryKey } from './useContractCoLessees';
 import { OccupationRows } from '../../../components/occupation/OccupationRows';
+import { CustomerIdCardSlot } from '../../../components/CustomerIdCard';
+import { useCustomerIdCard, uploadCustomerIdCard, describeIdCardError } from '../../../hooks/useCustomerIdCard';
 
 const KNOWN_TH_PREFIXES = new Set(['นาย', 'นาง', 'นางสาว']);
 
@@ -69,6 +71,9 @@ export function PanelCoLessee({ onClose: _onClose }: Props) {
         p_customer_id: customerId,
       });
       invalidateCoLessees();
+      // mig 1923: the removal can finish the opening (contract_state ACTIVE).
+      queryClient.invalidateQueries({ queryKey: ['contract-detail', workspace.contractId] });
+      queryClient.invalidateQueries({ queryKey: ['contract-readiness'] });
       if (expandedCoLessee === customerId) setExpandedCoLessee(null);
     } catch (err) {
       if (err instanceof ApiError) {
@@ -97,8 +102,13 @@ export function PanelCoLessee({ onClose: _onClose }: Props) {
   const { result: matchResult, matching: searching, errorObj: matchErrorObj, runMatch, checkBeforeRegister, reset: resetMatch, blocked: idNameMismatch } = useCustomerMatch();
   const [hasSearched, setHasSearched] = useState(false);
 
-  // Pending scanned ID card image — uploaded to backend once we have a customer_id.
+  // Pending scanned ID card image — uploaded once we have a customer_id, and
+  // before the co-lessee is added (UI 181 B2).
   const pendingScanRef = useRef<UploadedImage | null>(null);
+  // The customer the DB refused for having no ID card: the form shows their
+  // card box, and the button adds them again once it holds a card.
+  const [idCardNeededFor, setIdCardNeededFor] = useState<number | null>(null);
+  const { card: neededCard } = useCustomerIdCard(idCardNeededFor);
 
   // Track dirty state for nav guard
   useEffect(() => {
@@ -110,6 +120,9 @@ export function PanelCoLessee({ onClose: _onClose }: Props) {
   // ID_MATCH_NAME_MISMATCH can't keep the button blocked after a fix.
   useEffect(() => {
     if (hasSearched && !selectedCustomer) { resetMatch(); setHasSearched(false); }
+    // A refusal for a missing card is about the person as they were typed;
+    // once the ID or name changes, the button goes back to its normal path.
+    setIdCardNeededFor(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [idNumber, firstName, lastName]);
 
@@ -129,34 +142,9 @@ export function PanelCoLessee({ onClose: _onClose }: Props) {
     setSelectedCustomer(null); setResult(null); setApiError('');
     resetMatch(); setHasSearched(false);
     pendingScanRef.current = null;
+    setIdCardNeededFor(null);
   };
 
-  // Persist the OCR-scanned ID card as the co-lessee's ID_CARD_FRONT document.
-  const persistScannedIdCard = async (custId: number, image: UploadedImage) => {
-    try {
-      const results = await beMediaUploadFromImage({
-        type: 'customer_id_card',
-        image,
-        params: { customer_id: custId },
-      });
-      const key = results.lg?.key ?? Object.values(results)[0]?.key;
-      if (!key) throw new Error('be-media returned no key');
-      await apiClient.rpc('fn_customer_document_upload', {
-        p_customer_id: custId,
-        p_doc_type: 'ID_CARD_FRONT',
-        p_file_url: `/${key}`,
-      });
-      invalidateMediaUrl(key);
-      queryClient.invalidateQueries({ queryKey: ['co-lessee-idcard', custId] });
-      queryClient.invalidateQueries({ queryKey: ['co-lessee-status'] });
-      queryClient.invalidateQueries({ queryKey: ['co-lessee-all-complete'] });
-    } catch (err) {
-      // Co-lessee is saved; only the ID photo failed. Surface the real reason
-      // (never swallow — this hid a cross-holding DB collision in the field).
-      console.error('[co-lessee id-card] persist failed', err);
-      setApiError(err instanceof ApiError ? translateApiError(err, t) : (err instanceof Error ? err.message : String(err)));
-    }
-  };
 
   // Apply OCR-detected fields. Each scan overwrites the previous values so
   // re-scanning works; skipped for an existing customer to protect their data.
@@ -181,6 +169,7 @@ export function PanelCoLessee({ onClose: _onClose }: Props) {
   const handleSearch = async () => {
     setHasSearched(true);
     setSelectedCustomer(null);
+    setIdCardNeededFor(null);
     await runMatch({ idType, idNumber, firstName, lastName });
   };
 
@@ -207,6 +196,7 @@ export function PanelCoLessee({ onClose: _onClose }: Props) {
     setDateOfBirth(dob ?? '');
     setTel(m.tel ?? '');
     setApiError(''); setResult(null);
+    setIdCardNeededFor(null);
   };
 
   const attachCoLessee = async (custId: number) => {
@@ -219,36 +209,58 @@ export function PanelCoLessee({ onClose: _onClose }: Props) {
       setApiError(t('workspace.coLesseeAlreadyAttached'));
       return;
     }
+    // The scanned card goes up FIRST (UI 181 B2): once the full contract is
+    // out, the DB refuses a co-lessee with no card. A failed upload stops here
+    // and keeps the image, so pressing the button again retries it.
+    if (pendingScanRef.current) {
+      try {
+        await uploadCustomerIdCard(queryClient, custId, pendingScanRef.current);
+        pendingScanRef.current = null;
+      } catch (err) {
+        console.error('[co-lessee id-card] upload failed', err);
+        setApiError(describeIdCardError(err, t));
+        return;
+      }
+    }
     try {
       await apiClient.rpc('fn_contract_add_co_lessee', {
         p_contract_id: workspace.contractId,
         p_customer_id: custId,
         p_relation: null,
       });
-      // Persist any scanned ID card image before we reset form state.
-      if (pendingScanRef.current) {
-        const img = pendingScanRef.current;
-        pendingScanRef.current = null;
-        void persistScannedIdCard(custId, img);
-      }
       invalidateCoLessees();
       resetForm();
       setShowAddForm(false);
       setExpandedCoLessee(custId);
     } catch (err) {
       if (err instanceof ApiError) {
+        // No card on file: open the card box for that person, in this form.
+        if (err.code === 'CONTRACT.VALIDATION.CO_LESSEE_ID_CARD_REQUIRED') {
+          const need = Number(err.messageParams?.customer_id ?? custId);
+          setIdCardNeededFor(Number.isFinite(need) ? need : custId);
+        }
         const tr = translateApiError(err, t);
         setApiError(tr || err.code || err.message);
+      } else {
+        setApiError(err instanceof Error ? err.message : String(err));
       }
     }
   };
 
   const handleUseOrRegister = async () => {
     setApiError('');
+    // Refused for a missing card, card now added: add that same person again
+    // (a newly registered one is already saved — don't register twice).
+    if (idCardNeededFor != null) {
+      setSubmitting(true);
+      try { await attachCoLessee(idCardNeededFor); } finally { setSubmitting(false); }
+      return;
+    }
     // Never register/overwrite when the CID belongs to a different-named customer.
     if (idNameMismatch) return;
     if (selectedCustomer) {
-      await attachCoLessee(selectedCustomer.id);
+      setSubmitting(true);
+      try { await attachCoLessee(selectedCustomer.id); } finally { setSubmitting(false); }
       return;
     }
     if (idType === 'CITIZEN_ID' && idNumber.replace(/\D/g, '').length !== 13) {
@@ -338,6 +350,18 @@ export function PanelCoLessee({ onClose: _onClose }: Props) {
             {apiError && <div className="alert alert-danger mb-3"><XCircle size={18} /><div><div className="alert-description">{apiError}</div></div></div>}
             {result?.action === 'BLOCK' && (
               <div className="alert alert-danger mb-3"><ShieldAlert size={18} /><div><div className="alert-title">{t('wizard.blacklisted')}</div></div></div>
+            )}
+
+            {/* Refused for no ID card (UI 181 B2): take the card here, then add again. */}
+            {idCardNeededFor != null && (
+              <div className="mb-3">
+                <CustomerIdCardSlot
+                  customerId={idCardNeededFor}
+                  onError={setApiError}
+                  onUploaded={() => setApiError('')}
+                />
+                {neededCard && <div className="text-sm text-subtle mt-2">{t('customerIdCard.addAgainHint')}</div>}
+              </div>
             )}
 
             <div className="mb-3">
@@ -439,7 +463,7 @@ export function PanelCoLessee({ onClose: _onClose }: Props) {
               <Button variant="outline" onClick={handleSearch} disabled={searching || !canSearch} startIcon={searching ? <Loader2 size={14} className="animate-spin" /> : <Search size={14} />}>
                 {t('workspace.checkCustomer')}
               </Button>
-              <Button color={isExisting ? 'primary' : undefined} variant={isExisting ? undefined : 'outline'} onClick={handleUseOrRegister} disabled={submitting || searching || idNameMismatch || !idNumber.trim() || !firstName.trim() || !lastName.trim() || !tel.trim() || !dateOfBirth} startIcon={submitting ? <Loader2 size={14} className="animate-spin" /> : undefined}>
+              <Button color={isExisting ? 'primary' : undefined} variant={isExisting ? undefined : 'outline'} onClick={handleUseOrRegister} disabled={submitting || searching || (idCardNeededFor != null && !neededCard) || idNameMismatch || !idNumber.trim() || !firstName.trim() || !lastName.trim() || !tel.trim() || !dateOfBirth} startIcon={submitting ? <Loader2 size={14} className="animate-spin" /> : undefined}>
                 {submitting ? t('common.saving') : buttonLabel}
               </Button>
             </div>

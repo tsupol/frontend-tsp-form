@@ -14599,5 +14599,15 @@
     "saved": "Occupation saved",
     "missingLine": "Add occupation details",
     "missingWho": "Not filled in yet: {{names}}"
+  },
+  "customerIdCard": {
+    "needCard": "This customer has no ID card photo yet. Take a photo of the card front before adding them as co-lessee",
+    "scanFirst": "Scan the front of the ID card with the camera above first. A co-lessee needs an ID card photo",
+    "addAgainHint": "The ID card is in. Press add again",
+    "addCard": "Add ID card",
+    "replaceCard": "Replace ID card",
+    "saved": "ID card photo saved",
+    "signAgain": "Send signature again",
+    "gateRecomputeFailed": "Co-lessee removed, but the contract is not active yet. Ask the branch manager to re-check the contract status, or tell the owner"
   }
 }

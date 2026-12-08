@@ -198,10 +198,13 @@ interface MediaThumbButtonProps {
   /** How to fit the image inside the button. Default 'cover' (crops to fill). */
   fit?: 'cover' | 'contain';
   onClick: () => void;
+  /** Bump after replacing the file under the same key (an ID card is always
+   *  `customers/<id>/id-card-*`), so the thumbnail asks for a fresh URL. */
+  cacheBust?: number;
 }
 
-export function MediaThumbButton({ mediaKey, alt, className, fit = 'cover', onClick }: MediaThumbButtonProps) {
-  const { url } = useMediaUrl(mediaKey ?? null);
+export function MediaThumbButton({ mediaKey, alt, className, fit = 'cover', onClick, cacheBust = 0 }: MediaThumbButtonProps) {
+  const { url } = useMediaUrl(mediaKey ?? null, cacheBust);
   if (!mediaKey) return null;
   const fitClass = fit === 'contain' ? 'object-contain' : 'object-cover';
   return (
