@@ -19,6 +19,7 @@ import type { CustomerRegisterResult, CustomerAddress } from './WorkspaceTypes';
 import { useCustomerMatch, type MatchedCustomer } from './useCustomerMatch';
 import { CustomerMatchResults } from './CustomerMatchResults';
 import { coLesseesQueryKey } from './useContractCoLessees';
+import { OccupationRows } from '../../../components/occupation/OccupationRows';
 
 const KNOWN_TH_PREFIXES = new Set(['นาย', 'นาง', 'นางสาว']);
 
@@ -778,6 +779,11 @@ function CoLesseeRow({ coLessee, contractId, expanded, onToggle, onRemove, remov
                 </div>
               </div>
             )}
+          </div>
+
+          {/* Occupation + workplace contacts: never folded (UI 179 §2 A). */}
+          <div className="px-3 py-3">
+            <OccupationRows people={[{ customerId: coLessee.customerId, name: coLessee.fullName ?? null }]} />
           </div>
 
           {/* Home Address */}

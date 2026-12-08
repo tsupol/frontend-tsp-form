@@ -21,14 +21,18 @@ const thaiPhoneMask = (digits: string) => {
 
 type ContactDraft = { id: number | null; name: string; tel: string; note: string };
 
+export type OccupationPart = 'occupation' | 'contacts';
+
 /**
- * Occupation + workplace contacts of one customer (UI 179). The occupation is a
- * form saved with the footer button and ends on a done step; workplace contacts
- * are a list edited in place (add / edit / remove, each saved on its own button),
- * so the list in front of the user is always what the database holds.
+ * One customer's occupation OR workplace contacts (UI 179): each row's button
+ * opens the window of its own part, so neither pushes the other off screen.
+ *  - `occupation`: a form saved with the footer button, ending on a done step.
+ *  - `contacts`: a list edited in place (add / edit / remove, each saved on its
+ *    own button), so the list in front of the user is what the database holds.
  */
-export function OccupationModal({ open, customerId, customerName, canEdit, onClose }: {
+export function OccupationModal({ open, part, customerId, customerName, canEdit, onClose }: {
   open: boolean;
+  part: OccupationPart;
   customerId: number | null;
   customerName: string | null;
   canEdit: boolean;
@@ -45,7 +49,7 @@ export function OccupationModal({ open, customerId, customerName, canEdit, onClo
   const refs = useOccupationRefs();
   const profiles = useCustomerProfiles(cid != null ? [cid] : []);
   const profile = cid != null ? profiles.data?.get(cid) : undefined;
-  const contacts = useContactPersons(cid, open);
+  const contacts = useContactPersons(cid, open && part === 'contacts');
   const writes = useOccupationWrites(cid ?? 0);
 
   const [view, setView] = useState<'form' | 'done'>('form');
@@ -77,7 +81,7 @@ export function OccupationModal({ open, customerId, customerName, canEdit, onClo
   const occDirty = !!profile && (code !== (profile.occupation_code ?? '') || detail.trim() !== (profile.occupation_detail ?? ''));
   const labelClass = canEdit ? 'form-label' : 'text-xs text-subtle';
   const draftDirty = !!draft && (draft.name.trim() !== '' || draft.tel !== '' || draft.note.trim() !== '');
-  const isDirty = occDirty || draftDirty;
+  const isDirty = part === 'occupation' ? occDirty : draftDirty;
 
   const handleClose = () => {
     if (view === 'done') { onClose(); return; }
@@ -188,7 +192,7 @@ export function OccupationModal({ open, customerId, customerName, canEdit, onClo
     <>
       <Modal open={open} onClose={handleClose} maxWidth="34rem" width="100%">
         <div className="modal-header">
-          <h2 className="modal-title">{t('occupation.title')}</h2>
+          <h2 className="modal-title">{part === 'occupation' ? t('occupation.occupation') : t('occupation.workContacts')}</h2>
           <button type="button" className="modal-close-btn" onClick={handleClose}>×</button>
         </div>
 
@@ -210,23 +214,24 @@ export function OccupationModal({ open, customerId, customerName, canEdit, onClo
               </div>
 
               {/* form-label is inset to line up with a control; read-only values have none. */}
-              {!profile ? <Skeleton className="h-40 w-full" /> : (
-                <>
-                  <section className="flex flex-col gap-2">
-                    <div className={labelClass}>{t('occupation.occupation')}</div>
-                    {canEdit ? (
-                      refs.isLoading ? <Skeleton className="h-40 w-full" /> : (
-                        <RadioGroup name={`occupation-${cid}`} value={code} onChange={(v) => setCode(v)} options={options} className="flex flex-col gap-2" />
-                      )
-                    ) : (
-                      <div className="text-sm">{occupationName(refs.data, profile.occupation_code, i18n.language) ?? t('occupation.notSet')}</div>
-                    )}
-                    {canEdit && code !== '' && (
-                      <div>
-                        <Button size="xs" variant="ghost" onClick={() => setCode('')}>{t('occupation.clear')}</Button>
-                      </div>
-                    )}
-                    <div>
+              {!profile ? <Skeleton className="h-40 w-full" /> : part === 'occupation' ? (
+                  <section className="form-grid pb-0">
+                    <div className="flex flex-col">
+                      <div className={labelClass}>{t('occupation.occupation')}</div>
+                      {canEdit ? (
+                        refs.isLoading ? <Skeleton className="h-40 w-full" /> : (
+                          <RadioGroup name={`occupation-${cid}`} value={code} onChange={(v) => setCode(v)} options={options} className="flex flex-col gap-2" />
+                        )
+                      ) : (
+                        <div className="text-sm">{occupationName(refs.data, profile.occupation_code, i18n.language) ?? t('occupation.notSet')}</div>
+                      )}
+                      {canEdit && code !== '' && (
+                        <div className="mt-2">
+                          <Button size="xs" variant="ghost" onClick={() => setCode('')}>{t('occupation.clear')}</Button>
+                        </div>
+                      )}
+                    </div>
+                    <div className="flex flex-col">
                       <label className={labelClass}>{t('occupation.detail')}</label>
                       {canEdit ? (
                         <Input className="w-full" value={detail} placeholder={t('occupation.detailPlaceholder')}
@@ -236,18 +241,17 @@ export function OccupationModal({ open, customerId, customerName, canEdit, onClo
                       )}
                     </div>
                   </section>
-
-                  <section className="flex flex-col gap-2 pt-3 border-t border-line">
+              ) : (
+                  <section className="flex flex-col gap-2">
                     <div className="flex items-center justify-between gap-2">
-                      <div className="text-sm font-medium">{t('occupation.workContacts')}</div>
+                      <div className="text-xs text-subtle min-w-0">{t('occupation.workContactsHint')}</div>
                       {canEdit && !draft && (
-                        <Button size="sm" variant="ghost" startIcon={<Plus size={14} />}
+                        <Button size="sm" variant="ghost" className="shrink-0" startIcon={<Plus />} data-testid="contact-person-add"
                                 onClick={() => { setDraft({ id: null, name: '', tel: '', note: '' }); setDraftErr({}); setConfirmEnd(null); }}>
                           {t('occupation.addContact')}
                         </Button>
                       )}
                     </div>
-                    <div className="text-xs text-subtle">{t('occupation.workContactsHint')}</div>
                     {contacts.isLoading ? <Skeleton className="h-10 w-full" /> : (
                       <div className="flex flex-col gap-2">
                         {(contacts.data ?? []).map(c => draft?.id === c.id ? <div key={c.id}>{draftForm}</div> : (
@@ -277,14 +281,13 @@ export function OccupationModal({ open, customerId, customerName, canEdit, onClo
                       </div>
                     )}
                   </section>
-                </>
               )}
             </div>
             <ModalErrorBand message={error} onDismiss={() => setError(null)} />
             <div className="modal-footer">
               <Button variant="ghost" onClick={handleClose} disabled={busy}>{/* Contacts save as they are added, so only an unsaved occupation makes this a cancel. */}
-                {canEdit && occDirty ? t('common.cancel') : t('common.close')}</Button>
-              {canEdit && (
+                {canEdit && part === 'occupation' && occDirty ? t('common.cancel') : t('common.close')}</Button>
+              {canEdit && part === 'occupation' && (
                 <Button color="primary" onClick={saveOccupation} disabled={busy || !occDirty} data-testid="occupation-save">
                   {busy ? t('common.saving') : t('occupation.saveOccupation')}
                 </Button>

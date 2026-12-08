@@ -6,7 +6,7 @@ import { Button, IconText, Tooltip } from 'tsp-form';
 import { Briefcase, Phone } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { formatTel } from '../../lib/format';
-import { OccupationModal } from './OccupationModal';
+import { OccupationModal, type OccupationPart } from './OccupationModal';
 import {
   occupationName, useContactPersons, useCustomerProfiles, useOccupationRefs, type CustomerProfile,
 } from './occupationApi';
@@ -33,8 +33,8 @@ export function useOccupationMissing(customerIds: number[]): boolean | undefined
 
 /**
  * 💼 occupation · 📞 workplace contacts, one block per person (UI 179 §2 A/D).
- * Always visible, never folded; [เพิ่ม]/[แก้] opens the edit window for that
- * person. A person with no profile row is one this user may not see: skipped.
+ * Always visible, never folded; each line's [เพิ่ม]/[แก้] opens the window of
+ * its own part (occupation or contacts) for that person. A person with no profile row is one this user may not see: skipped.
  *  - `rows` (default): two lines per person.
  *  - `line`: one line per person — icons, occupation, detail — for the funder's
  *    case screen (UI 179 §2 E); the contacts open from the 📞 count.
@@ -51,6 +51,9 @@ export function OccupationRows({ people, variant = 'rows', readOnly = false, que
   const canEdit = canEditPerm && !readOnly;
   const { data: profiles } = useCustomerProfiles(queryIds ?? people.map(p => p.customerId));
   const [editing, setEditing] = useState<OccupationPerson | null>(null);
+  // Not cleared on close, so the window keeps its content while it animates out.
+  const [part, setPart] = useState<OccupationPart>('occupation');
+  const open = (p: OccupationPerson, which: OccupationPart) => { setPart(which); setEditing(p); };
 
   const shown = people.filter(p => profiles?.has(p.customerId));
   if (shown.length === 0) return null;
@@ -70,11 +73,12 @@ export function OccupationRows({ people, variant = 'rows', readOnly = false, que
           showName={many}
           canEdit={canEdit}
           variant={variant}
-          onOpen={() => setEditing(p)}
+          onOpen={(which) => open(p, which)}
         />
       ))}
       <OccupationModal
         open={editing !== null}
+        part={part}
         customerId={editing?.customerId ?? null}
         customerName={editing?.name ?? null}
         canEdit={canEdit}
@@ -90,7 +94,7 @@ function PersonBlock({ person, profile, showName, canEdit, variant, onOpen }: {
   showName: boolean;
   canEdit: boolean;
   variant: 'rows' | 'line';
-  onOpen: () => void;
+  onOpen: (part: OccupationPart) => void;
 }) {
   const { t, i18n } = useTranslation();
   const { data: refs } = useOccupationRefs();
@@ -109,8 +113,9 @@ function PersonBlock({ person, profile, showName, canEdit, variant, onOpen }: {
 
   const briefcase = <Briefcase className={profile.has_occupation ? 'text-primary-fg' : 'text-subtler'} />;
   const phone = <Phone className={hasContacts ? 'text-success-fg' : 'text-subtler'} />;
-  const action = (has: boolean) => canEdit && (
-    <Button size="xs" variant="ghost" color="primary" className="shrink-0" onClick={onOpen} data-testid="occupation-open">
+  const action = (has: boolean, which: OccupationPart) => canEdit && (
+    <Button size="xs" variant="ghost" color="primary" className="shrink-0" onClick={() => onOpen(which)}
+            data-testid={which === 'occupation' ? 'occupation-open' : 'contacts-open'}>
       {has ? t('common.edit') : t('occupation.add')}
     </Button>
   );
@@ -123,13 +128,13 @@ function PersonBlock({ person, profile, showName, canEdit, variant, onOpen }: {
           {occText}
         </IconText>
         <Tooltip content={t('occupation.workContacts')}>
-          <Button size="xs" variant="ghost" className="shrink-0" startIcon={phone} onClick={onOpen}
+          <Button size="xs" variant="ghost" className="shrink-0" startIcon={phone} onClick={() => onOpen('contacts')}
                   disabled={!canEdit && !hasContacts} aria-label={t('occupation.workContacts')}
                   data-testid="occupation-contacts-open">
             {profile.work_contact_count}
           </Button>
         </Tooltip>
-        {action(profile.has_occupation)}
+        {action(profile.has_occupation, 'occupation')}
       </div>
     );
   }
@@ -141,17 +146,16 @@ function PersonBlock({ person, profile, showName, canEdit, variant, onOpen }: {
           {person.role ? `${person.role} · ` : ''}{person.name}
         </div>
       )}
-      <div className="flex items-center gap-2 min-w-0 text-sm">
-        <IconText className={`min-w-0 ${profile.has_occupation ? '' : 'text-subtle'}`} startIcon={briefcase} truncate>
-          <span className="text-subtle">{t('occupation.occupation')}:</span> {occText}
-        </IconText>
-        {action(profile.has_occupation)}
+      {/* Icon + "label:" small and muted, the value at body size. */}
+      <div className="flex items-center gap-2 min-w-0">
+        <IconText className="text-xs text-subtle shrink-0" startIcon={briefcase}>{t('occupation.occupation')}:</IconText>
+        <span className={`text-sm truncate min-w-0 ${profile.has_occupation ? '' : 'text-subtle'}`}>{occText}</span>
+        {action(profile.has_occupation, 'occupation')}
       </div>
-      <div className="flex items-center gap-2 min-w-0 text-sm">
-        <IconText className={`min-w-0 ${hasContacts ? '' : 'text-subtle'}`} startIcon={phone} truncate>
-          <span className="text-subtle">{t('occupation.workContacts')}:</span> {contactText}
-        </IconText>
-        {action(hasContacts)}
+      <div className="flex items-center gap-2 min-w-0">
+        <IconText className="text-xs text-subtle shrink-0" startIcon={phone}>{t('occupation.workContacts')}:</IconText>
+        <span className={`text-sm truncate min-w-0 ${hasContacts ? '' : 'text-subtle'}`}>{contactText}</span>
+        {action(hasContacts, 'contacts')}
       </div>
     </div>
   );
@@ -186,11 +190,15 @@ export function ContractOccupationRows({ contractId, readOnly }: { contractId: n
 }
 
 /**
- * "เพิ่มข้อมูลอาชีพ" — one line above a send/open button while anyone on the
- * contract has no occupation (UI 179 §2 B). Never blocks: the button next to it
- * still works. Hidden once everyone has one, and for users who may not edit.
+ * "เพิ่มข้อมูลอาชีพ" — an outline button beside a send/open button while anyone
+ * on the contract has no occupation (UI 179 §2 B). Never blocks: the button next
+ * to it still works. Hidden once everyone has one, and for users who may not edit.
  */
-export function OccupationMissingLine({ people }: { people: OccupationPerson[] }) {
+export function OccupationMissingLine({ people, size }: {
+  people: OccupationPerson[];
+  /** Match the button it sits beside. */
+  size?: 'xs' | 'sm';
+}) {
   const { t } = useTranslation();
   const canEdit = useCanEditOccupation();
   const { data: profiles } = useCustomerProfiles(people.map(p => p.customerId));
@@ -200,22 +208,19 @@ export function OccupationMissingLine({ people }: { people: OccupationPerson[] }
   if (!canEdit || (missing.length === 0 && editing === null)) return null;
   const many = people.length > 1;
 
+  // One secondary button per person still missing, beside the send/open button:
+  // the label is the nudge itself, so it adds no row of its own.
   return (
-    <div className="flex items-center gap-2 flex-wrap text-sm" data-testid="occupation-missing"
-         onClick={(e) => e.stopPropagation()}>
-      {missing.length > 0 && (
-        <>
-          <IconText startIcon={<Briefcase className="text-subtler" />}>{t('occupation.missingLine')}</IconText>
-          {missing.map(p => (
-            <Button key={p.customerId} size="xs" variant="outline" onClick={() => setEditing(p)}
-                    data-testid="occupation-missing-open">
-              {many ? (p.name ?? p.role ?? t('occupation.add')) : t('occupation.add')}
-            </Button>
-          ))}
-        </>
-      )}
+    <div className="contents" data-testid="occupation-missing" onClick={(e) => e.stopPropagation()}>
+      {missing.map(p => (
+        <Button key={p.customerId} size={size} variant="outline" startIcon={<Briefcase />}
+                onClick={() => setEditing(p)} data-testid="occupation-missing-open">
+          {many ? `${t('occupation.missingLine')} · ${p.name ?? p.role ?? ''}` : t('occupation.missingLine')}
+        </Button>
+      ))}
       <OccupationModal
         open={editing !== null}
+        part="occupation"
         customerId={editing?.customerId ?? null}
         customerName={editing?.name ?? null}
         canEdit
@@ -226,8 +231,8 @@ export function OccupationMissingLine({ people }: { people: OccupationPerson[] }
 }
 
 /** OccupationMissingLine for everyone on a contract. */
-export function ContractOccupationMissingLine({ contractId }: { contractId: number }) {
+export function ContractOccupationMissingLine({ contractId, size }: { contractId: number; size?: 'xs' | 'sm' }) {
   const people = useContractPeople(contractId);
   if (!people?.length) return null;
-  return <OccupationMissingLine people={people} />;
+  return <OccupationMissingLine people={people} size={size} />;
 }

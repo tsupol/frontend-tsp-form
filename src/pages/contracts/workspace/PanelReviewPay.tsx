@@ -747,18 +747,16 @@ export function PanelReviewPay({ onClose: _onClose }: { onClose: () => void }) {
             <div className="border-t border-line" />
           </>
         ) : null}
-        {/* Not a blocker: a nudge beside the button (UI 179 §2 B). */}
-        {contract?.customer_id != null && (
-          <div className="px-4 pt-3 flex justify-end">
+        <div className="px-4 py-3 flex justify-end items-center gap-2 flex-wrap">
+          {/* Not a blocker: a secondary button beside Confirm (UI 179 §2 B). */}
+          {contract?.customer_id != null && (
             <OccupationMissingLine
               people={[
                 { customerId: contract.customer_id, name: contract.customer_name ?? null },
                 ...coLesseeList.map(g => ({ customerId: g.customer_id, name: g.customer_name })),
               ]}
             />
-          </div>
-        )}
-        <div className="px-4 py-3 flex justify-end gap-2">
+          )}
           <Button
             color="primary"
             onClick={onConfirmClick}

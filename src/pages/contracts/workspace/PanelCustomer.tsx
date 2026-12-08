@@ -12,6 +12,8 @@ import { toLocalDateStr, parseLocalDate, makeDatePickerFormat } from '../../../l
 import { useMediaUrl } from '../../../hooks/useMediaUrl';
 import { useWorkspace } from './WorkspaceContext';
 import { AddressCard, AddressEditModal } from '../../../components/AddressCard';
+import { PanelSection } from './PanelSection';
+import { OccupationRows } from '../../../components/occupation/OccupationRows';
 import { IdCardScanner, type DetectedIdCardFields } from '../../../components/IdCardScanner';
 import { passesThaiCidChecksum } from '../../../lib/ocr/extractIdCard';
 import type { CustomerRegisterResult, CustomerAddress } from './WorkspaceTypes';
@@ -488,10 +490,15 @@ export function PanelCustomer({ onClose: _onClose }: Props) {
     : (isExisting ? t('workspace.useThisCustomer') : t('wizard.registerCustomer'));
 
   return (
-    <div className="p-4 flex flex-col gap-3">
+    <div className="p-4 flex flex-col gap-6">
+      {/* Zone 1: who the customer is (ID card, name, birth date, phones) — the
+          panel's own subject, so it needs no heading. */}
+      <div className="flex flex-col gap-3">
       {apiError && <div className="alert alert-danger"><XCircle size={18} /><div><div className="alert-description">{apiError}</div></div></div>}
       {result && <ResultBanner result={result} t={t} />}
 
+      {/* The customer's own details, ID card through the buttons, in one card. */}
+      <div className="card flex flex-col gap-3">
       {/* ID card scanner — autofills the form for new customers (gated inside
           handleOcrDetected when an existing customer is selected), and always
           re-persists the uploaded image as ID_CARD_FRONT. */}
@@ -634,6 +641,7 @@ export function PanelCustomer({ onClose: _onClose }: Props) {
           {submitting ? t('common.saving') : buttonLabel}
         </Button>
       </div>
+      </div>
 
       {/* Dedupe-check results — verdict-driven; blocks on ID_MATCH_NAME_MISMATCH */}
       {hasSearched && matchResult && !searching && (
@@ -643,12 +651,21 @@ export function PanelCustomer({ onClose: _onClose }: Props) {
           onSelect={handleSelectCustomer}
         />
       )}
+      </div>
 
-      {/* Addresses — disabled until customer attached */}
-      <div className="mt-6">
-        <h3 className="text-xs font-semibold text-subtle uppercase tracking-wider mb-2">
-          {t('customer.addresses')}
-        </h3>
+      {/* Zone 2: occupation + workplace contacts — always visible once a customer
+          is attached, never a checklist item (UI 179 §2 A). */}
+      {customerId && (
+        <PanelSection title={t('occupation.title')}>
+          <div className="card">
+            <OccupationRows people={[{ customerId, name: contract?.customer_name ?? null }]} />
+          </div>
+        </PanelSection>
+      )}
+
+      {/* Zone 3: addresses — disabled until customer attached */}
+      <PanelSection title={t('customer.addresses')}>
+        <div>
         <AddressCard
           label={t('customer.addressHome')}
           address={homeAddress}
@@ -669,7 +686,8 @@ export function PanelCustomer({ onClose: _onClose }: Props) {
           optional
           emptyHint={t('workspace.shippingAddressHint')}
         />
-      </div>
+        </div>
+      </PanelSection>
 
       {customerId && (
         <AddressEditModal
