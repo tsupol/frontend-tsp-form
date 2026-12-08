@@ -10,7 +10,7 @@ import { Badge, Button, Select, TextArea, useSnackbarContext } from 'tsp-form';
 import {
   Phone, Pencil, CheckCircle, XCircle,
   Users, Save, Clock, Flag, CalendarClock,
-  MessageSquare, Cloud, Truck, Undo2, Info, Receipt,
+  MessageSquare, Cloud, Truck, Undo2, Info, Receipt, Briefcase,
 } from 'lucide-react';
 import { apiClient, ApiError } from '../../lib/api';
 import { useChatDock } from '../../contexts/ChatDockContext';
@@ -35,7 +35,9 @@ import { ContactValue } from '../../components/ContactValue';
 import { contactHref } from '../../lib/contactLink';
 import { MdmReliefPanel } from '../inventory/mdm/MdmReliefPanel';
 import { InstallmentPaymentsModal } from '../../components/installmentPayments/InstallmentPaymentsModal';
+import { PaySignal } from '../../components/paySignal/PaySignal';
 import { DunningTimeline, useSummaryTail } from './DunningTimeline';
+import { ContractOccupationRows } from '../../components/occupation/OccupationRows';
 
 type DetailTab = 'overview' | 'installments' | 'contacts' | 'history';
 const TABS: DetailTab[] = ['overview', 'installments', 'contacts', 'history'];
@@ -576,6 +578,15 @@ function ContactsTab({ contractId }: { contractId: number }) {
         ))}
       </div>
 
+      {/* Occupation + workplace contacts: the caller often learns these on the call (UI 179 §2 D). */}
+      <div className="flex flex-col gap-2">
+        <div className="flex items-center gap-2">
+          <Briefcase size={14} className="text-subtle" />
+          <span className="text-sm font-medium">{t('occupation.title')}</span>
+        </div>
+        <ContractOccupationRows contractId={contractId} />
+      </div>
+
       {/* References */}
       {data.references?.length > 0 && (
         <div className="flex flex-col gap-2">
@@ -698,6 +709,7 @@ export function ContractDunningDetail({
         <div className="flex-none flex items-center gap-2 h-panel-header-h px-4 border-b border-line">
           <span className="font-semibold truncate">{row.contract_code_display}</span>
           <span className="text-sm text-subtle truncate">{row.customer_name}</span>
+          <PaySignal row={row} contractId={row.contract_id} size={22} />
           <div className="ml-auto shrink-0 flex items-center gap-2">
             <Button
               variant="outline"

@@ -11,6 +11,7 @@ import {
 import { apiClient, ApiError } from '../../../lib/api';
 import { fmtCurrency } from '../../../lib/format';
 import { printWithMarker } from '../../../lib/printDoc';
+import { OccupationMissingLine } from '../../../components/occupation/OccupationRows';
 import { useWorkspace } from './WorkspaceContext';
 import { useBillSettle, usePaidOpenBillConfirm, readBillStatus } from '../../../hooks/useBillSettle';
 import type { PaymentMethod, PaymentLine, BillOpenResult, ContractOpenState } from './WorkspaceTypes';
@@ -55,7 +56,7 @@ interface ReadinessResult {
 export function PanelReviewPay({ onClose: _onClose }: { onClose: () => void }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { data, updateData, contract, invalidateContract, setOpenModal } = useWorkspace();
+  const { data, updateData, contract, coLesseeList, invalidateContract, setOpenModal } = useWorkspace();
   const { isDealPartner } = useAuth();
   const queryClient = useQueryClient();
 
@@ -746,6 +747,17 @@ export function PanelReviewPay({ onClose: _onClose }: { onClose: () => void }) {
             <div className="border-t border-line" />
           </>
         ) : null}
+        {/* Not a blocker: a nudge beside the button (UI 179 §2 B). */}
+        {contract?.customer_id != null && (
+          <div className="px-4 pt-3 flex justify-end">
+            <OccupationMissingLine
+              people={[
+                { customerId: contract.customer_id, name: contract.customer_name ?? null },
+                ...coLesseeList.map(g => ({ customerId: g.customer_id, name: g.customer_name })),
+              ]}
+            />
+          </div>
+        )}
         <div className="px-4 py-3 flex justify-end gap-2">
           <Button
             color="primary"

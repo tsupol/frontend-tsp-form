@@ -5,6 +5,7 @@ import { apiClient } from '../../../lib/api';
 import { getAge, ADULT_AGE } from '../../../lib/format';
 import { useWorkspace } from './WorkspaceContext';
 import { SummaryCard } from './SummaryCard';
+import { OccupationRows } from '../../../components/occupation/OccupationRows';
 
 export function CardCoLessee({ onEdit, active, shake }: { onEdit?: () => void; active?: boolean; shake?: boolean }) {
   const { t } = useTranslation();
@@ -90,6 +91,12 @@ export function CardCoLessee({ onEdit, active, shake }: { onEdit?: () => void; a
                 {missing.length > 0 && (
                   <div className="text-xs text-warning-fg" style={{ marginLeft: '22px' }}>{missing.join(', ')}</div>
                 )}
+                <div className="mt-1" style={{ marginLeft: '22px' }}>
+                  <OccupationRows
+                    people={[{ customerId: g.customerId, name: g.fullName }]}
+                    queryIds={[contract!.customer_id!, ...coLessees.map(x => x.customerId)]}
+                  />
+                </div>
               </div>
             );
           })}

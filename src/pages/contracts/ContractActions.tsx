@@ -71,6 +71,7 @@ import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { useContractPartnerCases } from '../partner-cases/usePartnerCases';
 import { ShopCollectDownModal } from './ShopCollectDownModal';
 import { useMyPermissions } from '../../hooks/useMyPermissions';
+import { ContractOccupationRows } from '../../components/occupation/OccupationRows';
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -3999,6 +4000,10 @@ function PayInstallmentModal({ open, contract, onClose }: {
               <div className="mb-4 px-3 py-2.5 rounded-md bg-surface border border-line">
                 <div className="font-medium text-sm">{contract.code_display ?? contract.code}</div>
                 <div className="text-xs text-subtle">{t(`contract.state_${contract.state}`, { defaultValue: contract.state })} · {contract.commercial_model ?? ''}</div>
+                {/* What the customer says at the counter can be kept here (UI 179 §2 D). */}
+                <div className="mt-2 pt-2 border-t border-line">
+                  <ContractOccupationRows contractId={contract.id} />
+                </div>
               </div>
 
               {/* Mode switch — pay now (counter) vs slip for review. The slip

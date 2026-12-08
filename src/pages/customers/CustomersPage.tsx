@@ -4,7 +4,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import { PageNav, PageNavPanel, MobileHeader, DataTable, Input, Select, Button, Badge, Modal, LabeledCheckbox, FormErrorMessage, Tooltip, useSnackbarContext } from 'tsp-form';
-import { ArrowRightFromLine, ArrowLeft, Users, User, ImageOff, Award, Phone, MapPin, History, CheckCircle, XCircle, Trash2, Star, Plus, Pencil, UserPlus, ShieldAlert, ShieldOff } from 'lucide-react';
+import { ArrowRightFromLine, ArrowLeft, Users, User, ImageOff, Award, Phone, MapPin, History, CheckCircle, XCircle, Trash2, Star, Plus, Pencil, UserPlus, ShieldAlert, ShieldOff, Briefcase } from 'lucide-react';
 import { apiClient, ApiError } from '../../lib/api';
 import { translateApiError } from '../../lib/apiErrors';
 import { toLocalDateStr, parseLocalDate, formatTel, formatCid } from '../../lib/format';
@@ -30,6 +30,7 @@ import { CustomerRiskBadge } from '../../components/CustomerRiskBadge';
 import { useAuth } from '../../contexts/AuthContext';
 import { SearchInput } from '../../components/SearchInput';
 import { AddToBlacklistModal, LiftBlacklistModal } from './BlacklistModals';
+import { OccupationRows } from '../../components/occupation/OccupationRows';
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -713,6 +714,12 @@ function CustomerDetail({ customerId, customer }: { customerId: number; customer
                 ) : (
                   <div className="text-sm text-subtler">{t('customer.noContacts')}</div>
                 )}
+              </DetailSection>
+
+              {/* 💼📞 two lines; the work contacts are added, edited and removed
+                  in the window the buttons open (UI 179 §2 C). */}
+              <DetailSection icon={<Briefcase size={14} />} title={t('occupation.title')}>
+                <OccupationRows people={[{ customerId, name: customer.full_name ?? null }]} />
               </DetailSection>
 
               <DetailSection icon={<MapPin size={14} />} title={t('customer.addresses')}>

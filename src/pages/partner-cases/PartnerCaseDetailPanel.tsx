@@ -49,6 +49,7 @@ import { PartnerCaseReturnModal } from './PartnerCaseReturnModal';
 import { PartnerCaseCommissionSection } from './PartnerCaseCommissionSection';
 import { DownPctBadge, formatDownPct } from '../../components/DownPctBadge';
 import { DScoreStars } from '../../components/DScore';
+import { OccupationRows } from '../../components/occupation/OccupationRows';
 
 interface PartnerCaseDetailPanelProps {
   detail: PartnerCaseDetail | null;
@@ -246,6 +247,7 @@ export function PartnerCaseDetailPanel({
   const parties = snapshot?.parties ?? [];
   const lessee = parties.find(p => p.role === 'LESSEE') ?? parties[0];
   const otherParties = parties.filter(p => p !== lessee);
+  const occupationIds = [customerId, ...otherParties.map(p => p.customer_id)].filter((x): x is number => x != null);
   // Age at submit, from the DB (mig 1742) — never worked out here. The minor
   // warning reads only the DB's own flag; it warns, the buttons stay as they are.
   const age = detail.customer_age ?? null;
@@ -681,6 +683,12 @@ export function PartnerCaseDetailPanel({
             )}
             {lessee?.tel && <Field label={t('partnerCase.tel')} value={<TelLink tel={lessee.tel} />} />}
           </div>
+          {/* 💼📞 one line per person; the contacts open from the 📞 count (UI 179 §2 E). */}
+          {customerId != null && (
+            <div className="mt-3">
+              <OccupationRows variant="line" people={[{ customerId, name: detail.customer_name ?? null }]} queryIds={occupationIds} />
+            </div>
+          )}
 
           {otherParties.map((p, i) => (
             <div key={i} className="mt-3 rounded-md border border-line px-3 py-2">
@@ -695,6 +703,15 @@ export function PartnerCaseDetailPanel({
                   <Field label={t('partnerCase.age')} value={t('partnerCase.ageYears', { age: coLesseeAge(p.customer_id) })} />
                 )}
               </div>
+              {p.customer_id != null && (
+                <div className="mt-2">
+                  <OccupationRows
+                    variant="line"
+                    people={[{ customerId: p.customer_id, name: [p.first_name, p.last_name].filter(Boolean).join(' ') || null }]}
+                    queryIds={occupationIds}
+                  />
+                </div>
+              )}
             </div>
           ))}
 

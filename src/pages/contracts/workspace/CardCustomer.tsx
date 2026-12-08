@@ -2,10 +2,11 @@ import { useTranslation } from 'react-i18next';
 import { User, AlertTriangle } from 'lucide-react';
 import { useWorkspace } from './WorkspaceContext';
 import { SummaryCard } from './SummaryCard';
+import { OccupationRows } from '../../../components/occupation/OccupationRows';
 
 export function CardCustomer({ onEdit, active, shake }: { onEdit?: () => void; active?: boolean; shake?: boolean }) {
   const { t } = useTranslation();
-  const { contract, customer, getCardStatus, isReadOnly } = useWorkspace();
+  const { contract, customer, coLesseeList, getCardStatus, isReadOnly } = useWorkspace();
   const status = getCardStatus('customer');
 
   // Missing items — only customer-owned fields (contacts/refs belong to CardContactRef)
@@ -38,6 +39,14 @@ export function CardCustomer({ onEdit, active, shake }: { onEdit?: () => void; a
               <span>{missing.join(', ')}</span>
             </div>
           )}
+          {/* Occupation is never part of the checklist and stays editable on a
+              read-only contract (UI 179 §1, §6). */}
+          <div className="mt-1">
+            <OccupationRows
+              people={[{ customerId: contract.customer_id, name: contract.customer_name ?? null }]}
+              queryIds={[contract.customer_id, ...coLesseeList.map(g => g.customer_id)]}
+            />
+          </div>
         </div>
       )}
     </SummaryCard>

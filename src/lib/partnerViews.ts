@@ -32,6 +32,8 @@ const PARTNER_VIEW_MAP: Record<string, string> = {
   v_customer_contacts: 'v_partner_customer_contacts',
   v_customer_documents: 'v_partner_customer_documents',
   v_customer_references: 'v_partner_customer_references',
+  v_customer_profile: 'v_partner_customer_profile',
+  v_customer_contact_persons: 'v_partner_customer_contact_persons',
   // Assets / inventory
   v_assets: 'v_partner_assets',
   v_asset_evidence: 'v_partner_asset_evidence',

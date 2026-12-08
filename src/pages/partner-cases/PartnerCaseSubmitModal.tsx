@@ -15,6 +15,7 @@ import { apiClient, ApiError } from '../../lib/api';
 import { translateApiError, translateErrorCode } from '../../lib/apiErrors';
 import { ModalErrorBand } from '../../components/ModalErrorBand';
 import { ActionDoneView } from '../contracts/ActionDoneView';
+import { ContractOccupationMissingLine } from '../../components/occupation/OccupationRows';
 import { usePartnerCaseInvalidate, useAssetEvidence, assetAlbumPath } from './usePartnerCases';
 import type { PartnerCaseSubmitResult } from './partnerCaseTypes';
 
@@ -161,6 +162,10 @@ export function PartnerCaseSubmitModal({
               </div>
 
               <p className="text-sm text-subtle mt-3">{t('partnerCase.submitHint')}</p>
+              {/* A nudge, never a blocker (UI 179 §2 B). */}
+              {contractId != null && (
+                <div className="mt-3"><ContractOccupationMissingLine contractId={contractId} /></div>
+              )}
 
               <div className="form-grid mt-4">
                 <div className="flex flex-col">

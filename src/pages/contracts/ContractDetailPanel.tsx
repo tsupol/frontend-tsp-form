@@ -63,7 +63,9 @@ import { BankAccountInline } from '../../components/BankAccountLine';
 
 import { ContractDevicePriceBlock, type ContractDevicePriceFields } from './ContractDevicePrice';
 import { DownPaymentHistoryButton } from './DownPaymentHistory';
+import { InstallmentPaySignal, PaySignal, type PaySignalFields } from '../../components/paySignal/PaySignal';
 import { useMyPermissions } from '../../hooks/useMyPermissions';
+import { OccupationRows } from '../../components/occupation/OccupationRows';
 
 /** One blacklisted party on the contract, from v_contract_detail.blacklist_hits.
  *  A blacklisted party blocks opening NEW contracts (the checklist surfaces
@@ -78,7 +80,7 @@ interface BlacklistHit {
   created_at: string;
 }
 
-interface ContractDetail extends ContractDevicePriceFields {
+interface ContractDetail extends ContractDevicePriceFields, PaySignalFields {
   id: number;
   code: string;
   code_display: string | null;
@@ -227,6 +229,10 @@ interface Installment {
   paid_at: string | null;
   deferred_from: number | null;
   created_at: string;
+  /** UI 180 set B (staff view only; absent on the partner view). */
+  customer_paid_at?: string | null;
+  pay_days_late?: number | null;
+  pay_signal?: number | null;
 }
 
 interface ContractTxn {
@@ -449,6 +455,7 @@ export function ContractDetailPanel({ contractId, isMobile }: { contractId: numb
           >
             {contract.code_display ?? contract.code}
           </IconText>
+          <PaySignal row={contract} contractId={contract.id} size={22} />
           <div className="flex flex-wrap items-center gap-x-2 gap-y-4 max-h-5 min-w-0 overflow-hidden">
             <Badge size="xs" color={approvalExpired ? 'danger' : getStateColor(contract.state)}>
               {approvalExpired ? t('partnerCase.outcome_EXPIRED') : getStateLabel(contract.state, t)}
@@ -1626,6 +1633,9 @@ function InstallmentsTab({ contractId, contract, t }: {
               <th className="text-right px-3 py-2 font-medium text-subtle">{t('contract.amount')}</th>
               <th className="text-right px-3 py-2 font-medium text-subtle">{t('contract.paid')}</th>
               <th className="text-left px-3 py-2 font-medium text-subtle">{t('common.status')}</th>
+              {installments.some(i => i.pay_signal !== undefined) && (
+                <th className="text-left px-3 py-2 font-medium text-subtle">{t('paySignal.column')}</th>
+              )}
               <th className="px-3 py-2" aria-label={t('installmentPayments.open')} />
             </tr>
           </thead>
@@ -1649,6 +1659,9 @@ function InstallmentsTab({ contractId, contract, t }: {
                     <div className="text-xs text-subtle mt-0.5"><DateTime value={inst.paid_at} /></div>
                   )}
                 </td>
+                {inst.pay_signal !== undefined && (
+                  <td className="px-3 py-2"><InstallmentPaySignal row={inst} /></td>
+                )}
                 <td className="px-3 py-2 text-right">
                   {/* No money in this installment yet → nothing to show (mig 1668 §3.1). */}
                   <Button
@@ -1947,6 +1960,8 @@ function CustomersTab({ contractId, customerId, customerName, contractCode, t, o
 
   const coLesseeList = coLessees;
   const primaryDetail = customerId != null ? detailById.get(customerId) : null;
+  // Everyone's 💼📞 in one request (UI 179 §3).
+  const occupationIds = [customerId, ...coLessees.map(c => c.customer_id)].filter((x): x is number => x != null);
 
   const renderCoLesseeRow = (c: ContractCustomer) => {
     const d = detailById.get(c.customer_id);
@@ -1981,6 +1996,9 @@ function CustomersTab({ contractId, customerId, customerName, contractCode, t, o
             </div>
             <div className="text-xs text-subtler mt-1">
               <DateTime value={c.created_at} />
+            </div>
+            <div className="mt-2">
+              <OccupationRows people={[{ customerId: c.customer_id, name: c.customer_name }]} queryIds={occupationIds} />
             </div>
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
@@ -2070,6 +2088,9 @@ function CustomersTab({ contractId, customerId, customerName, contractCode, t, o
                 onAdd={setBlacklistAdd}
                 onLift={setBlacklistLift}
               />
+            </div>
+            <div className="mt-2">
+              <OccupationRows people={[{ customerId, name: customerName ?? primaryDetail?.full_name ?? null }]} queryIds={occupationIds} />
             </div>
           </div>
           {/* Draft only (backend decides). On an active contract the way out is:
