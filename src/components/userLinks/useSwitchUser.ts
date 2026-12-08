@@ -18,12 +18,12 @@ export function useSwitchUser() {
   const [pendingUserId, setPendingUserId] = useState<number | null>(null);
   const [error, setError] = useState('');
 
-  const switchTo = async (targetUserId: number) => {
+  const switchTo = async (targetUserId: number, landing?: string) => {
     if (pendingUserId !== null) return;
     setError('');
     setPendingUserId(targetUserId);
     try {
-      await switchUser(targetUserId);
+      await switchUser(targetUserId, landing);
       // The reload is under way — keep the pending state until the page goes.
     } catch (err) {
       setPendingUserId(null);

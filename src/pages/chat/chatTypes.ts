@@ -2,6 +2,18 @@
 // Status + pinned-note columns added 2026-06-09 (see UI_FEEDBACK/2026-06-09_DELIVERED_chat_thread_status.md)
 
 export type ChatMessageType = 'TEXT' | 'IMAGE';
+
+/** `fn_chat_room_access` (mig 1921): may this user open the room and send in it.
+ *  `reason` is OK or why not (OTHER_BRANCH · OTHER_COMPANY · OTHER_HOLDING ·
+ *  NOT_FOUND) — the same values as `CHAT.ACCESS_DENIED`'s `params.reason`.
+ *  Not OK → `code_display` is null (the backend tells nothing about the room). */
+export interface ChatRoomAccess {
+  contract_id: number;
+  can_read: boolean;
+  can_send: boolean;
+  reason: string;
+  code_display: string | null;
+}
 export type ChatSenderType = 'STAFF' | 'CUSTOMER';
 
 // Lessee role of a chat participant (mig 843). Pure codes — UI translates.

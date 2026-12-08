@@ -149,6 +149,8 @@ export function ChatPage() {
   // WS keeps the list fresh while the tab is active; this covers the gap where
   // the user was away and WS may have dropped events. With no poll behind it,
   // this is the sole recovery path after a dropped socket — keep it.
+  // A WS reconnect (`hello`) refreshes too: events sent while the socket was
+  // down are gone, and a socket can drop while the tab stays in view.
   useEffect(() => {
     const refresh = () => {
       queryClient.invalidateQueries({ queryKey: ['chat-inbox'] });
@@ -157,9 +159,11 @@ export function ChatPage() {
     const onVisibility = () => { if (document.visibilityState === 'visible') refresh(); };
     window.addEventListener('focus', refresh);
     document.addEventListener('visibilitychange', onVisibility);
+    const unsubHello = wsClient.onHello(refresh);
     return () => {
       window.removeEventListener('focus', refresh);
       document.removeEventListener('visibilitychange', onVisibility);
+      unsubHello();
     };
   }, [queryClient]);
 

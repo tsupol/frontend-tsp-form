@@ -3475,7 +3475,13 @@
       "openedHint": "The customer's app opened this chat — not proof they read the message"
     },
     "allBranches": "All branches",
-    "outOfScope": "You don't have access to this chat. It belongs to a contract of another company."
+    "outOfScope": "You don't have access to this chat.",
+    "outOfScopeReason": {
+      "OTHER_BRANCH": "This contract belongs to another branch and is not in your collection pool.",
+      "OTHER_COMPANY": "This contract belongs to another company.",
+      "OTHER_HOLDING": "This contract belongs to a different holding from your account.",
+      "NOT_FOUND": "This contract was not found."
+    }
   },
   "collectionMonthly": {
     "title": "Billed vs Collected",
@@ -10874,6 +10880,12 @@
       "cutConfirmGroup": "{{b}} leaves the group and is unlinked from every account in it ({{count}} user accounts), not only from {{a}}. The others stay linked.",
       "cutConfirmSelfLeaves": "The other user account is outside your scope, so {{a}} is the one that leaves the group and is unlinked from every account in it ({{count}} user accounts).",
       "leaveSelf": "Remove {{a}} from the group"
+    },
+    "pushOther": {
+      "title": "This notification is for another account",
+      "body": "The notification you opened was sent to {{username}}, not the account you are using now.",
+      "switchHint": "The page reloads and opens this chat as {{username}}. Switch back from the bar at the top of the page.",
+      "notLinked": "{{username}} isn't linked to this account, so you can't switch from here. To read this chat, log out and log in as {{username}}."
     },
     "confirmTitle": "Switch user account",
     "confirmNow": "Now",

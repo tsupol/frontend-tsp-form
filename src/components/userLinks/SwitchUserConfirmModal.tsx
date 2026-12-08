@@ -3,7 +3,7 @@
 // the dashboard with nothing saying why (Ton 11-27); this says who they are
 // now, who they will be, and where they will land, before anything happens.
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Modal } from 'tsp-form';
 import { ArrowRight, Loader2 } from 'lucide-react';
@@ -36,10 +36,17 @@ function Side({ caption, userId, avatarName, username, detail, accent }: {
   );
 }
 
-export function SwitchUserConfirmModal({ target: targetProp, onClose }: {
+export function SwitchUserConfirmModal({ target: targetProp, onClose, intro, landing, hint }: {
   /** The linked user account picked in the menu; null = closed. */
   target: MyUserLink | null;
   onClose: () => void;
+  /** Why this switch is offered, above the two accounts (a notification meant
+   *  for the other account). Omitted from the menu. */
+  intro?: ReactNode;
+  /** Where the reload lands instead of the dashboard. */
+  landing?: string;
+  /** Replaces the default "opens the dashboard" line when `landing` is set. */
+  hint?: string;
 }) {
   const { t } = useTranslation();
   const { user } = useAuth();
@@ -68,13 +75,14 @@ export function SwitchUserConfirmModal({ target: targetProp, onClose }: {
         <button type="button" className="modal-close-btn" onClick={handleClose}>&times;</button>
       </div>
       <div className="modal-content min-w-0">
+        {intro}
         {/* Side by side; stacked (arrow pointing down) on a narrow screen. */}
         <div className="flex flex-col sm:flex-row sm:items-center gap-2 min-w-0">
           <Side caption={t('userLinks.confirmNow')} userId={user?.user_id} avatarName={user?.nickname || user?.firstname || user?.username || null} username={user?.username ?? ''} detail={nowDetail} />
           <ArrowRight size={18} className="text-subtle shrink-0 self-center rotate-90 sm:rotate-0" />
           <Side caption={t('userLinks.confirmWillBe')} userId={target?.user_id} avatarName={target ? linkDisplayName(target) : null} username={target?.username ?? ''} detail={toDetail} accent />
         </div>
-        <p className="text-sm text-subtle mt-3">{t('userLinks.confirmHint', { username: target?.username ?? '' })}</p>
+        <p className="text-sm text-subtle mt-3">{hint ?? t('userLinks.confirmHint', { username: target?.username ?? '' })}</p>
       </div>
       <ModalErrorBand message={error || null} />
       <div className="modal-footer">
@@ -83,7 +91,7 @@ export function SwitchUserConfirmModal({ target: targetProp, onClose }: {
           color="primary"
           disabled={busy || !target}
           startIcon={busy ? <Loader2 className="animate-spin" /> : undefined}
-          onClick={() => { if (target) void switchTo(target.user_id); }}
+          onClick={() => { if (target) void switchTo(target.user_id, landing); }}
         >
           {t('userLinks.confirmSubmit')}
         </Button>

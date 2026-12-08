@@ -144,6 +144,7 @@ import { BranchSignersPage } from './pages/company/BranchSignersPage';
 import { BranchesPage } from './pages/BranchesPage';
 import { SettingsLayout } from './pages/settings/SettingsLayout';
 import { UserSwitchBanner } from './components/userLinks/UserSwitchBanner';
+import { PushForOtherAccount } from './components/userLinks/PushForOtherAccount';
 import { AccountChangedModal } from './components/userLinks/AccountChangedModal';
 import { LinkedAccountsPage } from './pages/settings/LinkedAccountsPage';
 import { MySignaturePage } from './pages/settings/MySignaturePage';
@@ -253,6 +254,8 @@ function AdminLayout({ children }: { children: ReactNode }) {
       <ApprovalNotices />
       {/* Another tab changed this browser's user account (other_tabs work order). */}
       <AccountChangedModal />
+      {/* A chat notification meant for another account was clicked here (mig 1921). */}
+      <PushForOtherAccount />
     </div>
   );
 }

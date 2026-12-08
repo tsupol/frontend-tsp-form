@@ -25,7 +25,7 @@ import { SubmissionReviewDrawer } from '../../components/SubmissionReviewDrawer'
 import { submissionStatusColor, type SubmissionRow } from '../../components/SubmissionReviewPanel';
 import { SlipPayoffBadge } from '../../components/SlipPayoff';
 import { buildChatTimeline, type ChatTimelineItem } from './chatTimeline';
-import type { ChatInboxRow, ChatMessage } from './chatTypes';
+import type { ChatInboxRow, ChatMessage, ChatRoomAccess } from './chatTypes';
 import {
   ChatStatusBadge, ChatStatusSetterLine, ChatThreadActionsMenu, ChatPinnedNoteRow,
 } from './ChatStatusHeader';
@@ -142,31 +142,27 @@ export function ChatThreadPanel({
     enabled,
   });
 
-  // Company guard (BE mig 1920, NOTICE 2026-12-08): staff may only chat on their
-  // own company's contracts. v_branch_chat_list can't tell us that on its own —
-  // it only has a row once a contract has been chatted, so an empty answer is
-  // also every in-scope contract waiting for its first message. When it is
-  // empty, compare the contract's company with the user's, the same rule the
-  // backend now applies to staff_chat_send. Holding-level users (no company)
-  // are not limited, as on the backend.
-  const myCompanyId = user?.company_id ?? null;
-  const { data: contractCompany } = useQuery({
-    queryKey: ['chat-contract-company', contractId],
-    queryFn: async () => {
-      const rows = await apiClient.get<{ company_id: number | null }[]>(
-        `/v_contracts?id=eq.${contractId}&select=company_id&limit=1`,
-      );
-      return rows[0] ?? null;
-    },
-    enabled: enabled && inboxRow === null && myCompanyId !== null,
+  // May this user open the room, and send in it (BE mig 1921, DELIVERY
+  // 2026-12-08)? v_branch_chat_messages answers [] both for an empty room and
+  // for a room out of scope (another branch outside the user's pool, another
+  // company), so the screen asks before drawing the composer and never guesses
+  // from an empty v_branch_chat_list. Same rule as staff_chat_send /
+  // chat_mark_read / chat_mark_unread. If the RPC itself fails the room stays
+  // open — only an explicit can_read: false closes it; the backend still
+  // guards every write.
+  const { data: access, isError: accessFailed } = useQuery({
+    queryKey: ['chat-room-access', contractId],
+    queryFn: () => apiClient.rpc<ChatRoomAccess>('fn_chat_room_access', { p_contract_id: contractId }),
+    enabled,
   });
-  /** staff_chat_send answered CHAT.ACCESS_DENIED for this thread. */
-  const [sendDenied, setSendDenied] = useState(false);
-  // Decided only once the answers are in: never hide the composer while loading.
-  const outOfScope = sendDenied || (
-    inboxRow === null && myCompanyId !== null && contractCompany !== undefined
-    && (contractCompany === null || contractCompany.company_id !== myCompanyId)
-  );
+  /** staff_chat_send answered CHAT.ACCESS_DENIED: its reason, for this thread. */
+  const [sendDenied, setSendDenied] = useState<string | null>(null);
+  const outOfScope = sendDenied !== null || access?.can_read === false;
+  const outOfScopeReason = sendDenied ?? access?.reason ?? null;
+  /** Mark-read waits for the answer: chat_mark_read is guarded by the same rule. */
+  const canRead = accessFailed || access?.can_read === true;
+  /** The composer is drawn only once sending is known to be allowed. */
+  const canSend = accessFailed || access?.can_send === true;
   useEffect(() => {
     if (outOfScope && contractId !== null) forgetChat(contractId);
   }, [outOfScope, contractId, forgetChat]);
@@ -297,7 +293,7 @@ export function ChatThreadPanel({
   useEffect(() => {
     setComposer('');
     setSendError('');
-    setSendDenied(false);
+    setSendDenied(null);
     setEmojiOpen(false);
     // A freshly opened thread starts pinned to its newest message.
     stickToBottom.current = true;
@@ -330,11 +326,11 @@ export function ChatThreadPanel({
 
   const markedRef = useRef<number | null>(null);
   useEffect(() => {
-    if (!enabled || contractId === null) return;
+    if (!enabled || contractId === null || !canRead) return;
     if (markedRef.current === contractId) return;
     markedRef.current = contractId;
     markRead();
-  }, [contractId, enabled, markRead]);
+  }, [contractId, enabled, canRead, markRead]);
 
   useEffect(() => {
     if (!enabled) return;
@@ -634,7 +630,8 @@ export function ChatThreadPanel({
     },
     onError: (err) => {
       if (err instanceof ApiError && err.code === 'CHAT.ACCESS_DENIED') {
-        setSendDenied(true);
+        const reason = err.messageParams?.reason;
+        setSendDenied(typeof reason === 'string' ? reason : 'UNKNOWN');
         return;
       }
       setSendError(translateApiError(err, t));
@@ -855,7 +852,14 @@ export function ChatThreadPanel({
       <div className="h-full p-4" data-testid="chat-out-of-scope">
         <div className="alert alert-warning">
           <Lock size={16} />
-          <div>{t('chat.outOfScope')}</div>
+          <div>
+            <div>{t('chat.outOfScope')}</div>
+            {outOfScopeReason && (
+              <div className="alert-description text-xs">
+                {t(`chat.outOfScopeReason.${outOfScopeReason}`, { defaultValue: '' })}
+              </div>
+            )}
+          </div>
         </div>
       </div>
     );
@@ -1095,7 +1099,11 @@ export function ChatThreadPanel({
 
       {/* Composer pinned at panel bottom — centred under the message column and a
           little wider than it (784px vs 720px), so it still reads as the base of the
-          thread rather than one more bubble. */}
+          thread rather than one more bubble. Disabled until fn_chat_room_access
+          says sending is allowed; gone when it says it is not (a room that may be
+          read but not written — today can_read and can_send are always equal,
+          and can_read false shows the out-of-scope notice instead). */}
+      {access?.can_send !== false && (
       <div className="flex-none bg-bg px-1 pb-1 md:px-3 md:pb-3 w-full max-w-[784px] mx-auto">
         {sendError && (
           <div className="alert alert-danger mb-2 animate-pop-in">
@@ -1137,7 +1145,7 @@ export function ChatThreadPanel({
             onKeyDown={handleKeyDown}
             onPaste={handlePaste}
             placeholder={pendingImage ? t('chat.captionPlaceholder') : t('chat.composerPlaceholder')}
-            disabled={sendMutation.isPending}
+            disabled={sendMutation.isPending || !canSend}
             className="w-full resize-none bg-transparent border-0 outline-0 px-3 pt-3 pb-1 text-xs md:text-sm leading-5 placeholder:text-subtle"
             style={{ minHeight: TEXTAREA_LINE_HEIGHT_PX }}
           />
@@ -1150,7 +1158,7 @@ export function ChatThreadPanel({
                 startIcon={<ImageIcon size={18} />}
                 onMouseDown={e => e.preventDefault()}
                 onClick={() => fileInputRef.current?.click()}
-                disabled={sendMutation.isPending}
+                disabled={sendMutation.isPending || !canSend}
                 aria-label={t('chat.attachImage')}
                 title={t('chat.attachImage')}
               />
@@ -1167,7 +1175,7 @@ export function ChatThreadPanel({
                     className="btn-icon-sm"
                     startIcon={<Smile size={18} />}
                     onClick={() => setEmojiOpen(o => !o)}
-                    disabled={sendMutation.isPending}
+                    disabled={sendMutation.isPending || !canSend}
                     aria-label={t('chat.emoji.button')}
                     title={t('chat.emoji.button')}
                   />
@@ -1189,6 +1197,7 @@ export function ChatThreadPanel({
                 // Still blocked until its upload resolves into a media_id.
                 disabled={
                   sendMutation.isPending
+                  || !canSend
                   || (pendingImage ? pendingImage.mediaId === null : !composer.trim())
                 }
                 // Keep the caret in the composer: without this the button takes
@@ -1210,6 +1219,7 @@ export function ChatThreadPanel({
           onChange={handleFileChange}
         />
       </div>
+      )}
 
       <SubmissionReviewDrawer
         row={selectedSlip}

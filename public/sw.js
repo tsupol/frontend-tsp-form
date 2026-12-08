@@ -32,13 +32,28 @@ self.addEventListener('push', (event) => {
   event.waitUntil(self.registration.showNotification(title, options));
 });
 
+// The account a chat push was sent to (mig 1921: data.for_user_id /
+// for_username). The page compares it with the account in use and, when they
+// differ, says whose notification it was instead of opening a room this account
+// cannot see (src/components/userLinks/PushForOtherAccount.tsx — same names).
+// A push from before 1921 has neither: the URL stays as it was.
+function forUserParams(data, path) {
+  const id = data && data.for_user_id;
+  if (id == null || id === '') return '';
+  const sep = path.includes('?') ? '&' : '?';
+  const name = (data && data.for_username) || '';
+  return `${sep}for_user=${encodeURIComponent(id)}`
+    + (name ? `&for_username=${encodeURIComponent(name)}` : '');
+}
+
 function routeFor(data) {
   const eventType = (data && data.event_type) || '';
   const contractIds = (data && data.contract_ids) || [];
   const firstContract = contractIds[0];
 
   if (eventType === 'chat_to_staff' || eventType === 'chat_to_customer') {
-    return firstContract ? `/admin/chat?contract=${firstContract}` : '/admin/chat';
+    const path = firstContract ? `/admin/chat?contract=${firstContract}` : '/admin/chat';
+    return path + forUserParams(data, path);
   }
   if (eventType.startsWith('slip_')) {
     return '/admin/payment-submissions';

@@ -77,7 +77,9 @@ interface AuthContextType {
    * after which the page is already being reloaded to the start page; throws
    * the ApiError on failure with the current account left untouched.
    */
-  switchUser: (targetUserId: number) => Promise<void>;
+  /** `landing`: an /admin path to open after the reload instead of the
+   *  dashboard (a notification meant for the other account opens its room). */
+  switchUser: (targetUserId: number, landing?: string) => Promise<void>;
   refreshUser: () => Promise<void>;
   /**
    * Another tab of this browser switched user account or logged in as someone
@@ -404,7 +406,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const fromUsernameRef = useRef<string | null>(null);
   fromUsernameRef.current = user?.username ?? null;
 
-  const switchUser = useCallback(async (targetUserId: number) => {
+  const switchUser = useCallback(async (targetUserId: number, landing?: string) => {
     isSwitchingUser.current = true;
     let result;
     try {
@@ -435,7 +437,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // index.html shows the boot splash through this one reload, not the white page.
       sessionStorage.setItem('userSwitch.splash', '1');
     } catch { /* ignore */ }
-    window.location.replace(result.must_change_password ? '/admin/settings/profile' : '/admin');
+    const safeLanding = landing && landing.startsWith('/admin') ? landing : '/admin';
+    window.location.replace(result.must_change_password ? '/admin/settings/profile' : safeLanding);
   }, []);
 
   // ── Another tab changed the browser's user account ─────────────────────────
