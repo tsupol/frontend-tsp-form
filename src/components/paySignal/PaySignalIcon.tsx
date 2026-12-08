@@ -5,10 +5,12 @@
 //   6  paid before the due date  → "6G" in a solid green tile (the one to spot)
 //   5  paid on the due date      → "5G" in green
 //   4…1 paid late                → that many of 4 rising bars, green → red
-//   0  overdue, not paid         → grey bars + red ✕ (no signal)
-//   null  first installment not due yet → dashed grey bars, "new" (≠ 0)
+//   0  overdue, not paid         → grey bars + a small red ✕ in the empty corner
+//                                   above the short bars (a phone's "no signal")
+//   null  first installment not due yet → faint empty outlines, "new" (≠ 0)
 //
-// Every value is the same width, so a column of icons lines up.
+// Every value is the same width and the bars sit centred like 6G/5G, so a column
+// of icons lines up with no empty strip on one side.
 
 export type PaySignalValue = 0 | 1 | 2 | 3 | 4 | 5 | 6 | null;
 
@@ -22,10 +24,10 @@ const LEVEL_COLOR: Record<number, string> = {
 };
 
 const BARS = [
-  { x: 19, h: 6 },
-  { x: 24, h: 10 },
-  { x: 29, h: 14 },
-  { x: 34, h: 18 },
+  { x: 10.5, h: 6 },
+  { x: 15.5, h: 10 },
+  { x: 20.5, h: 14 },
+  { x: 25.5, h: 18 },
 ];
 const BOTTOM = 21;
 
@@ -63,15 +65,16 @@ export function PaySignalIcon({ value, size = 20 }: {
   return (
     <svg {...svgProps}>
       {BARS.map((b, i) => isNew ? (
+        // "new": an empty outline per bar, fainter than the unlit bars of 0–4.
         <rect key={i} x={b.x + 0.5} y={BOTTOM - b.h + 0.5} width={3} height={b.h - 1} rx={1}
-              fill="none" stroke="var(--color-subtle)" strokeWidth={1} strokeDasharray="2 1.5" />
+              fill="none" stroke="var(--color-subtler)" strokeWidth={1} />
       ) : (
         // Unlit bars take their colour from .pay-signal-unlit (app.css), per theme.
         <rect key={i} x={b.x} y={BOTTOM - b.h} width={4} height={b.h} rx={1}
               {...(i < lit ? { fill: LEVEL_COLOR[lit] } : { className: 'pay-signal-unlit' })} />
       ))}
       {value === 0 && (
-        <path d="M5 8.5 L13 16.5 M13 8.5 L5 16.5" stroke="var(--color-danger)" strokeWidth={2.6} strokeLinecap="round" />
+        <path d="M11 3.5 L16 8.5 M16 3.5 L11 8.5" stroke="var(--color-danger)" strokeWidth={2.2} strokeLinecap="round" />
       )}
     </svg>
   );
