@@ -65,6 +65,8 @@ interface ChatDockValue {
   setExpanded: (next: boolean) => void;
   /** Hide the dock entirely. */
   closeDock: () => void;
+  /** Forget a thread the user may not open (no-op if another thread is shown). */
+  forgetChat: (contractId: number) => void;
   setPosition: (next: DockPosition) => void;
 }
 
@@ -76,6 +78,7 @@ export function ChatDockProvider({ children }: { children: ReactNode }) {
   const [expanded, setExpandedState] = useState(true);
   const [contractId, setContractId] = useState<number | null>(initial.contractId);
   const [position, setPositionState] = useState<DockPosition>(initial.position);
+  const [forgottenId, setForgottenId] = useState<number | null>(null);
   // Start on the list when there's no thread to resume; otherwise straight into
   // the last conversation, which is what "resume what I was doing" means.
   const [listView, setListView] = useState(initial.contractId === null);
@@ -84,9 +87,10 @@ export function ChatDockProvider({ children }: { children: ReactNode }) {
   // session. Restoring it open would put a panel over the page on every login.
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({ contractId, position }));
+      const persisted = contractId !== null && contractId === forgottenId ? null : contractId;
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ contractId: persisted, position }));
     } catch { /* private mode / quota — position just won't persist */ }
-  }, [contractId, position]);
+  }, [contractId, position, forgottenId]);
 
   // Re-clamp when the window shrinks so the dock can't strand itself.
   useEffect(() => {
@@ -128,6 +132,11 @@ export function ChatDockProvider({ children }: { children: ReactNode }) {
 
   const closeDock = useCallback(() => setVisible(false), []);
 
+  /** Stop persisting a thread the user may not open (mig 1920 company guard),
+   *  so a reload doesn't bring it back. The panel keeps showing its notice for
+   *  now; the next openChat replaces it. */
+  const forgetChat = useCallback((id: number) => setForgottenId(id), []);
+
   // Re-clamp on every expand/collapse: the two states have different footprints,
   // so a position valid for one can put the other partly off-screen.
   const setExpanded = useCallback((next: boolean) => {
@@ -147,10 +156,10 @@ export function ChatDockProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<ChatDockValue>(() => ({
     visible, expanded, contractId, position, listView,
-    openChat, showList, showDockList, toggleDock, setExpanded, closeDock, setPosition,
+    openChat, showList, showDockList, toggleDock, setExpanded, closeDock, forgetChat, setPosition,
   }), [
     visible, expanded, contractId, position, listView,
-    openChat, showList, showDockList, toggleDock, setExpanded, closeDock, setPosition,
+    openChat, showList, showDockList, toggleDock, setExpanded, closeDock, forgetChat, setPosition,
   ]);
 
   return <ChatDockContext.Provider value={value}>{children}</ChatDockContext.Provider>;

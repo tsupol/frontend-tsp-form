@@ -9,9 +9,9 @@ import {
 } from 'tsp-form';
 import {
   ChevronRight, ChevronDown, CheckCircle, ExternalLink, FileText, Image as ImageIcon, Send, Smile,
-  XCircle, AlertTriangle, Check, CheckCheck, Loader2, X,
+  XCircle, AlertTriangle, Check, CheckCheck, Loader2, Lock, X,
 } from 'lucide-react';
-import { apiClient } from '../../lib/api';
+import { apiClient, ApiError } from '../../lib/api';
 import { wsClient } from '../../lib/api/ws';
 import { useAuth } from '../../contexts/AuthContext';
 import { useChatDock } from '../../contexts/ChatDockContext';
@@ -86,7 +86,7 @@ export function ChatThreadPanel({
   const queryClient = useQueryClient();
   const { user } = useAuth();
   const { addSnackbar } = useSnackbarContext();
-  const { openChat } = useChatDock();
+  const { openChat, forgetChat } = useChatDock();
 
   // Leaving the chat page for the contract shouldn't drop the conversation:
   // carry it into the floating dock so it's still open when you land there.
@@ -141,6 +141,35 @@ export function ChatThreadPanel({
     },
     enabled,
   });
+
+  // Company guard (BE mig 1920, NOTICE 2026-12-08): staff may only chat on their
+  // own company's contracts. v_branch_chat_list can't tell us that on its own —
+  // it only has a row once a contract has been chatted, so an empty answer is
+  // also every in-scope contract waiting for its first message. When it is
+  // empty, compare the contract's company with the user's, the same rule the
+  // backend now applies to staff_chat_send. Holding-level users (no company)
+  // are not limited, as on the backend.
+  const myCompanyId = user?.company_id ?? null;
+  const { data: contractCompany } = useQuery({
+    queryKey: ['chat-contract-company', contractId],
+    queryFn: async () => {
+      const rows = await apiClient.get<{ company_id: number | null }[]>(
+        `/v_contracts?id=eq.${contractId}&select=company_id&limit=1`,
+      );
+      return rows[0] ?? null;
+    },
+    enabled: enabled && inboxRow === null && myCompanyId !== null,
+  });
+  /** staff_chat_send answered CHAT.ACCESS_DENIED for this thread. */
+  const [sendDenied, setSendDenied] = useState(false);
+  // Decided only once the answers are in: never hide the composer while loading.
+  const outOfScope = sendDenied || (
+    inboxRow === null && myCompanyId !== null && contractCompany !== undefined
+    && (contractCompany === null || contractCompany.company_id !== myCompanyId)
+  );
+  useEffect(() => {
+    if (outOfScope && contractId !== null) forgetChat(contractId);
+  }, [outOfScope, contractId, forgetChat]);
 
   // Messages are keyset-paged, newest page first (doc 66 §4 / IMPLEMENT §④).
   // Offset paging is wrong for chat: the set grows at the head, so OFFSET n
@@ -206,14 +235,14 @@ export function ChatThreadPanel({
   // cached one costs the same single request but also catches mutations to
   // rows already on screen — is_read flipping when the customer reads our
   // message. A newer-than cursor structurally cannot see those.
-  const refreshNewestMessages = useCallback(async () => {
-    if (contractId === null) return;
+  const refreshNewestMessages = useCallback(async (): Promise<ChatMessage[] | undefined> => {
+    if (contractId === null) return undefined;
     const key = ['chat-messages', contractId];
 
     // Nothing cached yet — let the normal query populate page 0.
     if (!queryClient.getQueryData<InfiniteData<ChatMessage[]>>(key)) {
       queryClient.invalidateQueries({ queryKey: key });
-      return;
+      return undefined;
     }
 
     const newestPage = await apiClient.get<ChatMessage[]>(
@@ -232,6 +261,7 @@ export function ChatThreadPanel({
       const head = newestPage.filter(m => !inOlderPages.has(m.id));
       return { ...prev, pages: [head, ...older] };
     });
+    return newestPage;
   }, [contractId, queryClient]);
 
   // A `chat_read` event means the customer opened the room and our messages up
@@ -267,6 +297,7 @@ export function ChatThreadPanel({
   useEffect(() => {
     setComposer('');
     setSendError('');
+    setSendDenied(false);
     setEmojiOpen(false);
     // A freshly opened thread starts pinned to its newest message.
     stickToBottom.current = true;
@@ -360,9 +391,39 @@ export function ChatThreadPanel({
       if (p?.type === 'chat_message' && p.sender_type === 'CUSTOMER') markRead();
     };
 
+    // Catch-up. WS events only reach a room while it is subscribed AND the
+    // socket is up; nothing replays the rest. So the room fetches its newest
+    // page itself whenever it may have missed some:
+    //  - on open, when the room is already cached — the cache is younger than
+    //    the 5-min staleTime, so the query would show it as-is, without the
+    //    messages that came in while another room was open;
+    //  - on every WS reconnect (`hello`) — events sent while it was down are gone;
+    //  - when the tab comes back into view.
+    // Reproduced on DEV 2026-12-08: in the first two cases a new message showed
+    // in the room list but not in the room until reload. A fetch younger than 3 s is
+    // skipped (the first `hello` lands right after the load-time fetch).
+    const catchUp = () => {
+      const state = queryClient.getQueryState(['chat-messages', contractId]);
+      if (!state?.data || state.fetchStatus === 'fetching') return;
+      if (Date.now() - state.dataUpdatedAt < 3_000) return;
+      refreshNewestMessages()
+        .then((page) => {
+          if (page?.some(m => m.sender_type === 'CUSTOMER' && !m.is_read)) markRead();
+        })
+        .catch(err => console.warn('[chat] catch-up failed', err));
+      reloadSidecars();
+    };
+    catchUp();
+    const onVisible = () => { if (document.visibilityState === 'visible') catchUp(); };
+    document.addEventListener('visibilitychange', onVisible);
+    const unsubHello = wsClient.onHello(catchUp);
+
     const unsubChat = wsClient.subscribe(`chat:contract:${contractId}`, onChatEvent);
     const unsubSlip = wsClient.subscribe(`slip:contract:${contractId}`, reloadSidecars);
-    return () => { unsubChat(); unsubSlip(); };
+    return () => {
+      unsubChat(); unsubSlip(); unsubHello();
+      document.removeEventListener('visibilitychange', onVisible);
+    };
   }, [contractId, enabled, queryClient, refreshNewestMessages, markRead, applyCustomerRead]);
 
   // Snapshot the first unread CUSTOMER message ID on initial load — this
@@ -572,6 +633,10 @@ export function ChatThreadPanel({
       queryClient.invalidateQueries({ queryKey: ['chat-inbox'] });
     },
     onError: (err) => {
+      if (err instanceof ApiError && err.code === 'CHAT.ACCESS_DENIED') {
+        setSendDenied(true);
+        return;
+      }
       setSendError(translateApiError(err, t));
     },
     // The textarea is disabled while the send is in flight, which drops focus to
@@ -781,6 +846,17 @@ export function ChatThreadPanel({
     return (
       <div className="h-full flex items-center justify-center text-subtler p-8">
         {t('chat.selectToView')}
+      </div>
+    );
+  }
+
+  if (outOfScope) {
+    return (
+      <div className="h-full p-4" data-testid="chat-out-of-scope">
+        <div className="alert alert-warning">
+          <Lock size={16} />
+          <div>{t('chat.outOfScope')}</div>
+        </div>
       </div>
     );
   }
