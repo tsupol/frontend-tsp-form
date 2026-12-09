@@ -1,14 +1,15 @@
 // A Select of bank accounts drawn the shared way (BankAccountLine): the list
 // shows each account on two lines with its bank logo; the picked value shows
-// the logo plus one line — account name · bank · number. Display only: what the
-// host offers and what it sends stay the host's.
+// the logo plus one short line — account name · number (the logo names the bank).
+// Typing still finds an account by its bank's name: the search runs here over the
+// full line. Display only: what the host offers and what it sends stay the host's.
 
-import { useMemo, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Select } from 'tsp-form';
 import { BankLogo } from './BankLogo';
 import { BankAccountLine } from './BankAccountLine';
-import { bankAccountLabel, type BankAccountLike } from '../lib/bankAccount';
+import { bankAccountLabel, bankAccountPickedLabel, type BankAccountLike } from '../lib/bankAccount';
 
 export function BankAccountSelect<A extends BankAccountLike>({
   accounts, valueOf, value, onChange, badges, labelSuffix, showWhere = true,
@@ -34,11 +35,15 @@ export function BankAccountSelect<A extends BankAccountLike>({
 }) {
   const { t, i18n } = useTranslation();
   const byValue = useMemo(() => new Map(accounts.map(a => [valueOf(a), a])), [accounts, valueOf]);
-  const options = accounts.map(a => ({
-    value: valueOf(a),
-    label: bankAccountLabel(a, t, i18n.language) + (labelSuffix?.(a) ?? ''),
-    icon: <BankLogo code={a.bank_code} size={20} />,
-  }));
+  const [search, setSearch] = useState('');
+  const term = search.trim().toLowerCase();
+  const options = accounts
+    .filter(a => !term || (bankAccountLabel(a, t, i18n.language) + (labelSuffix?.(a) ?? '')).toLowerCase().includes(term))
+    .map(a => ({
+      value: valueOf(a),
+      label: bankAccountPickedLabel(a, t, i18n.language) + (labelSuffix?.(a) ?? ''),
+      icon: <BankLogo code={a.bank_code} size={20} />,
+    }));
   return (
     <Select
       options={options}
@@ -57,6 +62,8 @@ export function BankAccountSelect<A extends BankAccountLike>({
       clearable={clearable}
       showChevron={showChevron}
       searchable={searchable}
+      filterOptions={false}
+      onSearchChange={setSearch}
       error={error}
     />
   );

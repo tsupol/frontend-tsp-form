@@ -26,7 +26,7 @@ import { Badge, Input, Select } from 'tsp-form';
 import { Plus } from 'lucide-react';
 import { apiClient, ApiError } from '../lib/api';
 import { translateApiError } from '../lib/apiErrors';
-import { bankAccountLabel, type BankAccountLike } from '../lib/bankAccount';
+import { bankAccountLabel, bankAccountPickedLabel, type BankAccountLike } from '../lib/bankAccount';
 import { formatDateTime } from '../lib/format';
 import { BankLogo } from './BankLogo';
 import { BankAccountLine } from './BankAccountLine';
@@ -218,14 +218,20 @@ export function ShopPayoutDestField({ choice, label, disabled }: ShopPayoutDestF
   const { data: banks = [] } = useRefBanks();
   const mainLabel = t('shopPayoutDest.main');
 
+  // Picked value: name · number (the logo names the bank); typing still finds the
+  // bank's name — the search runs here over the full line (see BankAccountSelect).
+  const [search, setSearch] = useState('');
+  const term = search.trim().toLowerCase();
   const options = useMemo(() => [
-    ...choice.accounts.map(a => ({
-      value: keyOf(a),
-      label: bankAccountLabel(destAsAccount(a), t, i18n.language) + (a.is_main ? ` · ${mainLabel}` : ''),
-      icon: <BankLogo code={a.bank_code} size={20} />,
-    })),
+    ...choice.accounts
+      .filter(a => !term || (bankAccountLabel(destAsAccount(a), t, i18n.language) + (a.is_main ? ` · ${mainLabel}` : '')).toLowerCase().includes(term))
+      .map(a => ({
+        value: keyOf(a),
+        label: bankAccountPickedLabel(destAsAccount(a), t, i18n.language) + (a.is_main ? ` · ${mainLabel}` : ''),
+        icon: <BankLogo code={a.bank_code} size={20} />,
+      })),
     { value: OTHER, label: t('shopPayoutDest.other'), icon: <Plus size={18} className="text-subtle" /> },
-  ], [choice.accounts, t, i18n.language, mainLabel]);
+  ], [choice.accounts, t, i18n.language, mainLabel, term]);
 
   const byKey = useMemo(() => new Map(choice.accounts.map(a => [keyOf(a), a])), [choice.accounts]);
 
@@ -247,7 +253,8 @@ export function ShopPayoutDestField({ choice, label, disabled }: ShopPayoutDestF
   };
 
   return (
-    <div className="flex flex-col">
+    // min-w-0: in a form-grid the picked account's one long line would otherwise widen the form
+    <div className="flex flex-col min-w-0">
       <label className="form-label">{label ?? t('shopPayoutDest.label')} *</label>
       <Select
         options={options}
@@ -272,6 +279,8 @@ export function ShopPayoutDestField({ choice, label, disabled }: ShopPayoutDestF
         placeholder={choice.loading ? t('common.loading') : t('shopPayoutDest.placeholder')}
         disabled={disabled}
         showChevron
+        filterOptions={false}
+        onSearchChange={setSearch}
       />
       {choice.accounts.length === 0 && !choice.loading && !choice.isOther && (
         <p className="text-xs text-warning-fg mt-1">{t('shopPayoutDest.noMain')}</p>

@@ -44,3 +44,12 @@ export function accountWhereText(a: BankAccountLike, t: TFunction): string {
 export function bankAccountLabel(a: BankAccountLike, t: TFunction, lang: string): string {
   return [a.account_name, bankNameText(a, lang), accountNumberText(a, t)].filter(Boolean).join(' · ');
 }
+
+/** The picked value of an account Select — account name · number. The bank's logo
+ *  sits right beside it, so the bank's name is left out (in a narrow window it pushed
+ *  the number and ประจำ out of the field); without a logo (no bank_code) it stays.
+ *  Search still goes by the full `bankAccountLabel`. */
+export function bankAccountPickedLabel(a: BankAccountLike, t: TFunction, lang: string): string {
+  return [a.account_name, a.bank_code ? '' : bankNameText(a, lang), accountNumberText(a, t)]
+    .filter(Boolean).join(' · ');
+}

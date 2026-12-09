@@ -135,7 +135,7 @@ export function FundPaymentSetAccountModal({ open, line: lineProp, companyId, on
                 </div>
               )}
               <div className="form-grid mt-4">
-                <div className="flex flex-col">
+                <div className="flex flex-col min-w-0">
                   <label className="form-label">{t('fundPassbook.setAccount.to')} *</label>
                   <BankAccountSelect
                     accounts={choices}

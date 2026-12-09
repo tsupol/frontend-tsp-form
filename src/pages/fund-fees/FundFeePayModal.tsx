@@ -186,7 +186,7 @@ export function FundFeePayModal({ open, rows: rowsProp, fundAccounts, today, onC
               </div>
 
               <div className="form-grid mt-4">
-                <div className="flex flex-col">
+                <div className="flex flex-col min-w-0">
                   <label className="form-label">{t('fundFees.sourceAccount')} *</label>
                   <BankAccountSelect
                     accounts={accounts}

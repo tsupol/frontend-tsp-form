@@ -35,7 +35,9 @@ export function FundAccountField({ choice, label, disabled }: FundAccountFieldPr
   const usual = t('fundAccount.usual');
 
   return (
-    <div className="flex flex-col">
+    // min-w-0: a grid item is as wide as its longest line by default, and the
+    // picked account is one unbroken line — without it the whole form scrolls sideways.
+    <div className="flex flex-col min-w-0">
       <label className="form-label">{label} *</label>
       {choice.empty ? (
         <div className="alert alert-warning">

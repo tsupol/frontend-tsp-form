@@ -2983,7 +2983,7 @@ function CancelSavingModal({ open, contract, onClose }: {
                   )}
 
                   {needsRefund && !feeTooHigh && refundChannel === 'TRANSFER' && (
-                    <div className="flex flex-col">
+                    <div className="flex flex-col min-w-0">
                       <label className="form-label">{t('wallet.bankAccount')} *</label>
                       <BankAccountSelect
                         accounts={bankAccounts ?? []}

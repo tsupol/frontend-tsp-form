@@ -1005,7 +1005,7 @@ function BillDetailPanel({ billId, onBillChanged }: { billId: number; onBillChan
                   )}
                 </div>
                 {payment.method === 'TRANSFER' && (
-                  <div className="flex flex-col">
+                  <div className="flex flex-col min-w-0">
                     <label className="form-label text-xs">{t('accounting.bills.bankAccount')}</label>
                     <BankAccountSelect
                       accounts={bankAccounts ?? []}
