@@ -48,6 +48,7 @@ import { EnrollReadinessSteps } from './shared/EnrollReadinessSteps';
 import { SerialZoomModal } from './shared/SerialDisplay';
 import { MdmReadinessBox } from './MdmReadinessBox';
 import { IcloudMenuStatusBox } from './IcloudMenuStatus';
+import { NnfAppProtectionBox } from './NnfAppProtection';
 import { fromAssetStatus } from './shared/enrollView';
 import { EnrollDelegationPanel } from './EnrollDelegationPanel';
 
@@ -148,6 +149,9 @@ export function SubTabEnroll({
       {/* Is the Apple ID menu actually greyed on the phone, what's in flight,
           what the company's rule says (134 §3b). Nothing for a device outside MDM. */}
       <IcloudMenuStatusBox status={status} />
+
+      {/* Can the customer delete the NNF app (mdm 555). Nothing for a device outside MDM. */}
+      <NnfAppProtectionBox status={status} />
 
       {/* All 7 steps from shared/ — the same components the token page renders. */}
       <EnrollChecklist

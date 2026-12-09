@@ -12,6 +12,7 @@ import { productName } from './contractUtils';
 import { AssignIcloudModal, ReleaseIcloudModal, IcloudPasswordRow } from './IcloudModals';
 import { AssetScreenTimeSection } from '../../components/AssetScreenTimeSection';
 import { DeviceSignalsPanel } from '../../components/DeviceSignalsPanel';
+import { NnfAppProtectionLines } from '../inventory/mdm/NnfAppProtection';
 import { ContractDeviceTimeline } from '../../components/AssetContractTimeline';
 import { ColorSwatch } from '../../components/ColorAutocomplete';
 import { ImeiInput } from '../../components/ImeiInput';
@@ -482,6 +483,15 @@ export function DeviceTab({ contract, onRequestAction }: DeviceTabProps) {
                   last opened the NNF app. Renders only for users the view
                   answers (collectors, the repo team while the job is theirs). */}
               <DeviceSignalsPanel contractId={contract.id} showDeviceCode={false} className="mt-2" />
+
+              {/* Can the customer delete the NNF app (mdm 555): the same line as MDM tab 1.
+                  Same gate as the iCloud box (Apple phones, not the shop's view): MDM
+                  manages nothing else, and it shares that box's v_asset_mdm_status read. */}
+              {showIcloudLock && <NnfAppProtectionLines
+                className="mt-2"
+                deviceId={contract.device_id ?? null}
+                loanerId={contract.loaner_device_id ?? null}
+              />}
 
               {(canViewLocation || canDo('DEVICE_REPAIR_REQUEST') || canDo('UNBIND_DEVICE') || unbindWaitsForDeadline || canDo('CUSTOMER_DEPOSIT_DEVICE') || canDo('RETURN_DEPOSIT') || swapRow || swapNeedsManager) && (
                 <>

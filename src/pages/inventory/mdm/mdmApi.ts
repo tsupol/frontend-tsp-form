@@ -235,6 +235,18 @@ export interface AssetMdmStatus {
   icloud_lock_source: 'OFF' | 'COMPANY' | 'CONTRACT' | 'DEVICE_ALLOWANCE' | null;
   icloud_paid_count: number | null;
 
+  // ── Can the customer delete the NNF app (nnf-mdm migs 555a–d, IMPLEMENT
+  // 2026-12-09 mdm 555). Printed as given by NnfAppProtection.tsx.
+  // ⛔ Never answer this from v_mdm_device_apps_current.is_protected — that one
+  //    only says staff can't remove the app (true for com.nnf.customer always).
+  /** PROTECTED / REMOVABLE / PROTECTING / UNPROTECTING / NEVER_SET / NOT_MANAGED /
+   *  NOT_INSTALLED / UNKNOWN; a later code may appear. null = not in MDM → no line. */
+  nnf_app_protection: string | null;
+  /** false = can't delete · true = can · null = can't tell yet. */
+  nnf_app_removable: boolean | null;
+  /** When the device acknowledged the last setting command. */
+  nnf_app_protection_at: string | null;
+
   // Baseline-lock decision columns (mig 935, UI_SUMMARY 134). The DB decides
   // "is it locked?" and "can this user lock it?" so the FE never re-derives them.
   // ⛔ Do NOT use enforcement_level to answer "is it locked" — wallpaper bumps
