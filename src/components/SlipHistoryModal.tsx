@@ -46,13 +46,13 @@ interface SlipLog {
 const KNOWN_ACTIONS = new Set([
   'SUBMIT', 'AMOUNT_ADJUST', 'APPROVE', 'REJECT', 'AUTO_REJECT_DUP_SHA256', 'TXREF_TYPED_REPLACED',
   'CANCEL', 'REOPEN', 'RECON_CHECK', 'RECON_UNCHECK', 'PAYOFF_START', 'PAYOFF_DONE', 'PAYOFF_WITHDRAW',
-  'PAYMENT_RELINK', 'BILL_CANCELLED_CLOSED_DAY', 'DATA_CORRECTION',
+  'PAYMENT_RELINK', 'BILL_CANCELLED_CLOSED_DAY', 'DATA_CORRECTION', 'APPROVE_NOT_PAYOFF',
 ]);
 
 const actionColor = (a: string): 'success' | 'danger' | 'warning' | 'info' | 'default' => {
   if (a === 'APPROVE' || a === 'PAYOFF_DONE') return 'success';
   if (a === 'REJECT' || a === 'AUTO_REJECT_DUP_SHA256' || a === 'CANCEL') return 'danger';
-  if (a === 'AMOUNT_ADJUST') return 'warning';
+  if (a === 'AMOUNT_ADJUST' || a === 'APPROVE_NOT_PAYOFF') return 'warning';
   if (a === 'SUBMIT') return 'info';
   return 'default';
 };
@@ -155,7 +155,12 @@ export function SlipHistoryModal({ open, row: rowProp, onClose }: {
                         <span className="text-xs text-subtle">{who(e)}</span>
                       </div>
                       {detail(e)}
-                      {e.note && (
+                      {/* APPROVE_NOT_PAYOFF (mig 1930): the note already reads "รับเป็นค่างวด (ไม่ปิดจบ) · …
+                          เหตุผล: …" — shown as sent, with no label in front. */}
+                      {e.note && e.action === 'APPROVE_NOT_PAYOFF' && (
+                        <div className="text-xs break-words">{e.note}</div>
+                      )}
+                      {e.note && e.action !== 'APPROVE_NOT_PAYOFF' && (
                         <div className="text-xs">
                           <span className="text-subtle">{e.action === 'REJECT' ? t('paymentSubmissions.rejectReason') : t('slipHistory.reason')}: </span>
                           <span className="break-words">{e.note}</span>

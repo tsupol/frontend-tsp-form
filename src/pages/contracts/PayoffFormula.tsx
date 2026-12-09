@@ -208,14 +208,19 @@ interface CalcPreview {
     net?: number;
     wallet_offset_max: number;
     cash_required_after_wallets: number;
+    /** mig 1929: the same two figures when the insurance is NOT deducted. */
+    wallet_offset_keep_insurance?: number;
+    cash_required_keep_insurance?: number;
   };
+  wallets?: { insurance?: { balance: number } };
   payoff_discount?: PayoffDiscountInfo | null;
   open_bill?: { bill_id: number; bill_code: string; total_amount: number } | null;
 }
 
-/** One figure. `net` = the payoff, the number to tell the customer: largest. */
-function Row({ label, value, kind }: { label: React.ReactNode; value: React.ReactNode; kind?: 'net' }) {
-  const valueClass = kind === 'net' ? 'text-lg font-bold text-fg' : 'font-medium text-fg';
+/** One figure. `net` = the number to tell the customer: largest. `sum` = a total
+ *  that is not the last word (the payoff when wallets still come off it). */
+function Row({ label, value, kind }: { label: React.ReactNode; value: React.ReactNode; kind?: 'net' | 'sum' }) {
+  const valueClass = kind === 'net' ? 'text-lg font-bold text-fg' : kind === 'sum' ? 'font-semibold text-fg' : 'font-medium text-fg';
   return (
     <div className="flex items-baseline justify-between gap-3 px-3 py-2">
       <span className="text-subtle">{label}</span>
@@ -232,6 +237,32 @@ function StepCard({ heading, step, now, testId }: { heading: React.ReactNode; st
       <div className={`px-3 pt-2 text-xs ${now ? 'text-primary-fg' : 'text-subtle'}`}>{heading}</div>
       <Row label={t('payoffFormula.discount')} value={discountText(step.amount)} />
       <Row label={t('payoffFormula.net')} value={fmtCurrency(step.net)} kind="net" />
+    </div>
+  );
+}
+
+/** One way to close: its name, what comes off the wallets, and the transfer. */
+interface CashWay { key: string; label: string; walletNote: React.ReactNode; cash: number }
+
+/**
+ * What the customer actually transfers once the wallets are used — the figure
+ * staff quote, so it is as large as the payoff it replaces. With insurance there
+ * are two ways and the staff member chooses: both are shown alike, neither picked.
+ */
+function CashRows({ ways, divider }: { ways: CashWay[]; divider?: boolean }) {
+  const { t } = useTranslation();
+  return (
+    <div className={divider ? 'border-t border-line' : undefined} data-testid="payoff-calc-cash">
+      <div className="px-3 pt-2 text-xs text-subtle">{t('payoffFormula.cashTitle')}</div>
+      {ways.map(w => (
+        <div key={w.key} className="flex items-center justify-between gap-3 px-3 py-2" data-testid={`payoff-calc-cash-${w.key}`}>
+          <span className="flex flex-col">
+            <span className="font-medium text-fg">{w.label}</span>
+            <span className="text-xs text-subtle tabular-nums">{w.walletNote}</span>
+          </span>
+          <span className="tabular-nums text-right text-lg font-bold text-fg">{fmtCurrency(w.cash)}</span>
+        </div>
+      ))}
     </div>
   );
 }
@@ -261,6 +292,20 @@ export function PayoffCalcModal({ open, contractId, contractCode, onClose, onSta
   const formula = formulaOf(preview?.payoff_discount);
   const summary = preview?.summary;
   const openBill = preview?.open_bill ?? null;
+
+  // What comes off the wallets, ready-made by the backend (mig 1929): with
+  // insurance two ways the staff member chooses between, else one.
+  const walletText = (n: number) => <FormulaText k={n > 0 ? 'walletKeep' : 'walletKeepNone'} values={{ wallet: discountText(n) }} />;
+  const ways: CashWay[] = !summary || openBill || summary.wallet_offset_max <= 0 ? []
+    : (preview?.wallets?.insurance?.balance ?? 0) > 0 && summary.cash_required_keep_insurance != null ? [
+      { key: 'use', label: t('payoffFormula.wayUse'), cash: summary.cash_required_after_wallets,
+        walletNote: <FormulaText k="walletUse" values={{ wallet: discountText(summary.wallet_offset_max) }} /> },
+      { key: 'keep', label: t('payoffFormula.wayKeep'), cash: summary.cash_required_keep_insurance,
+        walletNote: walletText(summary.wallet_offset_keep_insurance ?? 0) },
+    ] : [
+      { key: 'wallet', label: t('payoffFormula.wayWallet'), cash: summary.cash_required_after_wallets,
+        walletNote: <FormulaText k="walletAll" values={{ wallet: discountText(summary.wallet_offset_max) }} /> },
+    ];
 
   return (
     <Modal open={open} onClose={onClose} maxWidth="28rem" width="100%">
@@ -311,29 +356,25 @@ export function PayoffCalcModal({ open, contractId, contractCode, onClose, onSta
                       heading={<FormulaText k="stepBackIf" values={{ n: formula.step_back.installment, pct: pctText(formula.step_back.pct) }} />}
                     />
                   )}
+                  {/* The backend's transfer figures, after the tier cards they follow from. */}
+                  {ways.length > 0 && <div className="rounded-md border border-line text-sm"><CashRows ways={ways} /></div>}
                   <PayoffTiersLine formula={formula} />
                 </>
               ) : (
                 <div className="rounded-md border border-line text-sm">
                   <Row label={t('payoffFormula.gross')} value={fmtCurrency(summary.gross)} />
                   {(summary.discount ?? 0) > 0 && <Row label={t('payoffFormula.discount')} value={discountText(summary.discount ?? 0)} />}
-                  <Row label={t('payoffFormula.net')} value={fmtCurrency(summary.net ?? summary.gross)} kind="net" />
+                  {/* With wallets the payoff is a step, not the figure to quote: the transfer below is. */}
+                  <Row label={t('payoffFormula.net')} value={fmtCurrency(summary.net ?? summary.gross)} kind={ways.length > 0 ? 'sum' : 'net'} />
+                  {ways.length > 0 && <CashRows ways={ways} divider />}
                 </div>
               )}
 
-              {!openBill && (preview.late_fee_balance > 0 || summary.wallet_offset_max > 0) && (
-                <div className="text-xs text-subtle flex flex-col gap-0.5">
-                  {/* Easy to forget when quoting the payoff: the customer still owes it. */}
-                  {preview.late_fee_balance > 0 && (
-                    <span><FormulaText k="lateFeeSeparate" values={{ amount: fmtCurrency(preview.late_fee_balance) }}
-                      components={{ b: <strong className="font-semibold text-warning-fg tabular-nums" /> }} /></span>
-                  )}
-                  {summary.wallet_offset_max > 0 && (
-                    <span className="tabular-nums"><FormulaText k="walletOffset" values={{
-                      wallet: fmtCurrency(summary.wallet_offset_max),
-                      cash: fmtCurrency(summary.cash_required_after_wallets),
-                    }} /></span>
-                  )}
+              {/* Easy to forget when quoting the payoff: the customer still owes it. */}
+              {!openBill && preview.late_fee_balance > 0 && (
+                <div className="text-xs text-subtle">
+                  <FormulaText k="lateFeeSeparate" values={{ amount: fmtCurrency(preview.late_fee_balance) }}
+                    components={{ b: <strong className="font-semibold text-warning-fg tabular-nums" /> }} />
                 </div>
               )}
             </>

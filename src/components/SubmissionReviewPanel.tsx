@@ -27,6 +27,7 @@ import {
 } from './SlipPayoff';
 import { SlipReopenModal } from './SlipReopenModal';
 import { SlipRejectModal } from './SlipRejectModal';
+import { SlipApproveGateModal } from './SlipApproveGateModal';
 import { BankAccountSelect } from './BankAccountSelect';
 import { SlipSentDayBand } from './SlipSentDay';
 import { ErrorWayOutLink } from './ApiErrorAlert';
@@ -139,6 +140,9 @@ export interface SubmissionRow {
   payoff_discount_amount?: number | null;
   payoff_discount_status?: string | null;
   payoff_phase?: PayoffPhase | null;
+  /** mig 1929: the insurance way of this slip's payoff — true หัก · false ไม่หัก ·
+   *  null = no payoff pressed, no insurance, or a payoff from before 1929. */
+  payoff_use_insurance?: boolean | null;
   // mig 1867: the sender's name as read off the slip picture — a search aid,
   // shown apart from the name the customer typed and never compared with it.
   ocr_sender_name?: string | null;
@@ -394,9 +398,33 @@ export function useSubmissionReview({
   const [rejectOpen, setRejectOpen] = useState(false);
   const [adjustOpen, setAdjustOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
+  // mig 1930: อนุมัติ on a slip that could pay the contract off opens this box first.
+  const [gateOpen, setGateOpen] = useState(false);
   useEffect(() => {
-    if (!active) { setPayoffOpen(false); setWithdrawOpen(false); setReopenOpen(false); setRejectOpen(false); setAdjustOpen(false); setHistoryOpen(false); }
+    if (!active) { setPayoffOpen(false); setWithdrawOpen(false); setReopenOpen(false); setRejectOpen(false); setAdjustOpen(false); setHistoryOpen(false); setGateOpen(false); }
   }, [active]);
+
+  // The approve RPC itself. `notPayoffReason` only from the gate box's
+  // รับเป็นค่างวดปกติ (mig 1930 §6.2) — never sent otherwise.
+  const approveRpc = async (notPayoffReason?: string) => {
+    if (!row || !bankAccountId) throw new Error('no slip or account');
+    const res = await apiClient.rpc<{ bill_day?: BillDay | null; approve_gate_passed?: boolean } | null>('fn_payment_submission_review', {
+      p_submission_id: row.id,
+      p_action: 'APPROVE',
+      p_channel: 'TRANSFER',
+      p_branch_id: row.branch_id,
+      p_bank_account_id: Number(bankAccountId),
+      p_reject_reason: null,
+      p_reviewed_by: user?.user_id ?? null,
+      ...(notPayoffReason ? { p_not_payoff_reason: notPayoffReason } : {}),
+    });
+    return {
+      billDayNote: billDayShiftedText(res?.bill_day, t, i18n.language),
+      // true = approved past the gate with the reason; false = the slip was no
+      // longer gated when pressed — an ordinary approve (mig 1930 §4.3).
+      gatePassed: res?.approve_gate_passed === true,
+    };
+  };
 
   const overlays = (
     <>
@@ -412,6 +440,17 @@ export function useSubmissionReview({
         row={row}
         preview={payoffPreview}
         onClose={() => setWithdrawOpen(false)}
+        onFinished={onChanged}
+      />
+      <SlipApproveGateModal
+        open={gateOpen}
+        row={row}
+        preview={payoffPreview}
+        onClose={() => setGateOpen(false)}
+        onGoPayoff={() => { setGateOpen(false); setPayoffOpen(true); }}
+        approve={(reason) => approveRpc(reason)}
+        guardDay={billDayConfirm.guard}
+        onStale={onStale}
         onFinished={onChanged}
       />
       <SlipRejectModal
@@ -455,11 +494,18 @@ export function useSubmissionReview({
   // allowed_actions says what the slip allows; the person also needs the payment
   // permissions (DELIVERY §6) — a company admin reviews slips but cannot take money,
   // and withdraws without them (no PIN). UI visibility only; the backend decides.
-  const canPayoff = allowed.includes('PAYOFF')
-    && hasPermission('PAYMENT.RECORD') && hasPermission('BILL.PAYMENT_CONFIRM');
+  // mig 1930: while the approve gate is up the database says who may pay off
+  // (payoff_allowed_for_me), so the panel and the gate box agree.
+  const gateRequired = payoffPreview?.approve_gate?.required === true;
+  const canPayoff = allowed.includes('PAYOFF') && (gateRequired
+    ? payoffPreview?.payoff_allowed_for_me === true
+    : hasPermission('PAYMENT.RECORD') && hasPermission('BILL.PAYMENT_CONFIRM'));
   const canWithdrawPayoff = allowed.includes('PAYOFF_WITHDRAW')
     && (hasPermission('BILL.CANCEL') || user?.role_code === 'COMPANY_ADMIN');
-  const payoffBlocked = payoffPreview?.verdict === 'BLOCKED';
+  // mig 1929: "BLOCKED" while the insurance way is not chosen only means "choose in
+  // the window" — ปิดจบ stays pressable, and the hint replaces the raw reason.
+  const choosingInsurance = payoffPreview?.insurance_choice_required === true;
+  const payoffBlocked = payoffPreview?.verdict === 'BLOCKED' && !choosingInsurance;
   const payoffReason = payoffBlocked ? payoffBlockedText(payoffPreview, t) : '';
   const payoffExcludedByDup = (payoffPreview?.excluded ?? []).filter(e => e.reason === 'CURRENT_IS_DUPLICATE').length;
 
@@ -479,20 +525,28 @@ export function useSubmissionReview({
     setErrorCause(null);
     const start = Date.now();
     try {
-      const res = await apiClient.rpc<{ bill_day?: BillDay | null } | null>('fn_payment_submission_review', {
-        p_submission_id: row.id,
-        p_action: 'APPROVE',
-        p_channel: 'TRANSFER',
-        p_branch_id: row.branch_id,
-        p_bank_account_id: Number(bankAccountId),
-        p_reject_reason: null,
-        p_reviewed_by: user?.user_id ?? null,
-      });
-      onSuccess('approve', { billDayNote: billDayShiftedText(res?.bill_day, t, i18n.language) });
+      const { billDayNote } = await approveRpc();
+      onSuccess('approve', { billDayNote });
     } catch (err) {
       if (err instanceof ApiError) {
         const translated = translateApiError(err, t);
         if (err.code === 'CORE.CONFLICT.ALREADY_REVIEWED') onStale(translated || err.message);
+        else if (err.code === 'SALE.STATE.SLIP_COVERS_PAYOFF') {
+          // The preview had not loaded (or was out of date): read it fresh and open
+          // the gate box. Its error params lack payoff_allowed_for_me, so without a
+          // fresh preview only the translated message is shown (mig 1930 §4.1).
+          try {
+            const fresh = await queryClient.fetchQuery({
+              queryKey: ['slip-payoff-preview', row.id],
+              queryFn: () => apiClient.rpc<PayoffPreview>('fn_payment_submission_payoff_preview', { p_submission_id: row.id }),
+              staleTime: 0,
+            });
+            if (fresh?.approve_gate?.required) setGateOpen(true);
+            else { setErrorMessage(translated || err.message); setErrorCause(err); }
+          } catch {
+            setErrorMessage(translated || err.message); setErrorCause(err);
+          }
+        }
         else { setErrorMessage(translated || err.message); setErrorCause(err); }
       } else {
         setErrorMessage(t('common.error'));
@@ -884,7 +938,11 @@ export function useSubmissionReview({
                     <Button
                       color="success" size="sm"
                       disabled={!!busy || !bankAccountId || billDayBlocked}
-                      onClick={() => guardNote(() => billDayConfirm.guard(() => { void handleApprove(); }))}
+                      // Gate up: the box asks first and carries the bill-day question
+                      // on its installment way. Otherwise approve as before.
+                      onClick={() => guardNote(() => (gateRequired
+                        ? setGateOpen(true)
+                        : billDayConfirm.guard(() => { void handleApprove(); })))}
                     >
                       {busy === 'approve' ? t('common.loading') : t('paymentSubmissions.approve')}
                     </Button>
@@ -899,6 +957,9 @@ export function useSubmissionReview({
             </div>
             {isPending && canPayoff && payoffBlocked && payoffReason && (
               <div className="text-xs text-subtle">{payoffReason}</div>
+            )}
+            {isPending && canPayoff && choosingInsurance && (
+              <div className="text-xs text-subtle" data-testid="slip-payoff-choose-hint">{t('paymentSubmissions.payoffNext_CHOOSE_INSURANCE')}</div>
             )}
             {/* The window can't open while blocked, so say here why the contract's
                 other slips are not counted (mig 1736: this slip is flagged duplicate). */}
