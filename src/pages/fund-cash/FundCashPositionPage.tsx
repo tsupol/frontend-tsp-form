@@ -66,7 +66,9 @@ export function FundCashPositionPage() {
   const canTopUp = hasPermission('FUND.TOPUP');
   const canWithdraw = hasPermission('FUND.WITHDRAW');
   const canSpend = hasPermission('FUND.EXPENSE');
-  const canTransfer = hasPermission('PARTNER.PAYOUT_APPROVE');
+  // Moving money between accounts and recording a bank fee/interest move the fund's
+  // money: FUND.PAYOUT, given per person by the holding (mig 1927).
+  const canTransfer = hasPermission('FUND.PAYOUT');
 
   // The bank by its code, from the bank list. The key is the backend's own and
   // turns into "KBANK:…" once codes are filled in (BE response 10-30), so it is

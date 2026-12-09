@@ -13,7 +13,8 @@ const VIEW_PERMISSION = /(^|\.)(VIEW|READ|SEE|SHOW|LIST)(_|$)|_VIEW$|\.VIEW_|REV
 interface MyPermission {
   permission_code: string;
   scope: string;
-  source: 'ROLE' | 'GRANT';
+  /** POOL = given by a team the user is in (credit, collection, service pool). */
+  source: 'ROLE' | 'GRANT' | 'POOL';
 }
 
 // v_my_permissions = the caller's effective permissions, role + per-user grants

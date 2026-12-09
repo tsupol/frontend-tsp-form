@@ -10,7 +10,8 @@
 // shut with the reason. A row with no payee can't be paid and points to the
 // settings screen.
 //
-// Buttons follow the answer's flags (`can_pay`, `can_reverse`), never the role.
+// Buttons follow the answer's flags (`can_pay`, `can_reverse`), never the role — and moving
+// money (pay, undo a payment) also needs FUND.PAYOUT (mig 1927).
 
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -18,6 +19,7 @@ import { useTranslation } from 'react-i18next';
 import { PageNav, PageNavPanel, MobileHeader, Badge, Button, Checkbox, DataTable, Modal, Tooltip } from 'tsp-form';
 import { ArrowRightFromLine, ExternalLink, Info, Loader2, Settings, Undo2 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
+import { useMyPermissions } from '../../hooks/useMyPermissions';
 import { translateApiError } from '../../lib/apiErrors';
 import { DateTime } from '../../components/DateTime';
 import { fmtCurrency } from '../../lib/format';
@@ -37,6 +39,12 @@ export function FundFeesPage() {
   const { user } = useAuth();
   const companyId = user?.company_id ?? null;
   const { payables, isLoading, error } = useFundPayables(companyId);
+  // Paying a fee and undoing a payment move the fund's money: FUND.PAYOUT, given per
+  // person by the holding (mig 1927). The answer's can_pay / can_reverse still follow
+  // PARTNER.PAYOUT_APPROVE, so both must hold.
+  const { hasPermission } = useMyPermissions();
+  const canMoveMoney = hasPermission('FUND.PAYOUT');
+  const canPay = !!payables?.can_pay && canMoveMoney;
 
   const [ticked, setTicked] = useState<number[]>([]);
   const [payOpen, setPayOpen] = useState(false);
@@ -59,7 +67,7 @@ export function FundFeesPage() {
   /** Why a row can't be ticked right now, or null. */
   const blockReason = (row: FeeOpenRow): string | null => {
     if (row.payee_missing) return t('fundFees.payeeMissing');
-    if (!row.can_pay || row.pay_group == null) return t('fundFees.cannotPay');
+    if (!(row.can_pay && canMoveMoney) || row.pay_group == null) return t('fundFees.cannotPay');
     if (group != null && row.pay_group !== group) return t('fundFees.otherPayee');
     return null;
   };
@@ -77,7 +85,7 @@ export function FundFeesPage() {
     );
     return (
       <div className="px-3 py-2.5 flex items-start gap-3">
-        {payables?.can_pay && (
+        {canPay && (
           <div className="pt-0.5 shrink-0">
             {reason && !checked ? <Tooltip content={reason}><span>{box}</span></Tooltip> : box}
           </div>
@@ -159,7 +167,7 @@ export function FundFeesPage() {
               {t('fundFees.slipCount', { count: row.evidence_count })}
             </Button>
           )}
-          {row.can_reverse && (
+          {row.can_reverse && canMoveMoney && (
             <Button size="xs" variant="ghost" startIcon={<Undo2 />} onClick={() => setReverseRow(row)}>
               {t('fundFees.reverseAction')}
             </Button>
@@ -173,7 +181,7 @@ export function FundFeesPage() {
   const noSettings = payables != null && open.length === 0 && payables.accruing.length === 0
     && payables.paid_recent.length === 0 && payables.pending.length === 0;
 
-  const payButton = payables?.can_pay && (
+  const payButton = canPay && (
     <Button
       size="sm"
       color="primary"
@@ -253,7 +261,7 @@ export function FundFeesPage() {
                         <span className="flex-1" />
                         {payButton}
                       </div>
-                      {payables.can_pay && open.length > 1 && (
+                      {canPay && open.length > 1 && (
                         <div className="text-xs text-subtle flex items-center gap-1.5">
                           <Info size={12} className="shrink-0" />{t('fundFees.tickHint')}
                         </div>

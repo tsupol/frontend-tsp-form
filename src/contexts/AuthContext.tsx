@@ -132,14 +132,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // mnt_god had CONTRACT.CHAT granted and no chat menu (BUG 2026-11-09). Same query and key
   // as useMyPermissions, so it is one request. Not hasPermission: that hides non-read codes
   // from a read-only viewer, who sees the chat menu today through the role.
+  // A permission a team gives (source = 'POOL': credit team, collection team, service
+  // team) counts the same way — the credit team's CUSTOMER.UPDATE never showed the
+  // customer edit button until it did (mig 1928). The DB never gives POOL rows to a viewer.
   const { data: myPermissions } = useQuery({
     queryKey: ['my-permissions'],
-    queryFn: () => apiClient.get<{ permission_code: string; source: 'ROLE' | 'GRANT' }[]>('/v_my_permissions'),
+    queryFn: () => apiClient.get<{ permission_code: string; source: 'ROLE' | 'GRANT' | 'POOL' }[]>('/v_my_permissions'),
     staleTime: 5 * 60_000,
     enabled: !!user,
   });
   const granted = useMemo(
-    () => new Set((myPermissions ?? []).filter(p => p.source === 'GRANT').map(p => p.permission_code)),
+    () => new Set((myPermissions ?? [])
+      .filter(p => p.source === 'GRANT' || p.source === 'POOL')
+      .map(p => p.permission_code)),
     [myPermissions],
   );
   const can = useCallback((code: string) => capabilities.has(code) || granted.has(code), [capabilities, granted]);

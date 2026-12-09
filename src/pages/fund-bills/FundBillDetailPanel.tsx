@@ -83,6 +83,8 @@ const NO_EDIT_PURPOSE_ACTIONS = new Set(['ADD_LINE', 'ADD_SETTLEMENT', 'REMOVE_L
 
 /** Actions driven from a row rather than the footer. */
 const ROW_ACTIONS = new Set(['ADD_SETTLEMENT', 'REMOVE_SETTLEMENT', 'REMOVE_LINE']);
+/** Actions that move the fund's money: shown only to a holder of FUND.PAYOUT (mig 1927). */
+const MONEY_ACTIONS = new Set(['PAY', 'CLAWBACK_COLLECT', 'CREDIT_NOTE']);
 
 /** One contract's worth of lines, as the shop's block groups them. */
 interface ContractGroup {
@@ -137,6 +139,12 @@ export function FundBillDetailPanel({ billId, isMobile }: FundBillDetailPanelPro
   const [fixDest, setFixDest] = useState<FundPaymentDestTarget | null>(null);
   const { hasPermission } = useMyPermissions();
   const canFixDest = hasPermission('FUND.PAYMENT_ACCOUNT_FIX');
+  // Moving the fund's money (pay, clawback collect, credit note — and the transfer /
+  // bank-item undo that ride on CREDIT_NOTE) is FUND.PAYOUT, given per person by the
+  // holding (mig 1927). The action list still names PARTNER.PAYOUT_APPROVE for these,
+  // so without this a holder of only that would see buttons that are refused.
+  const canMoveMoney = hasPermission('FUND.PAYOUT');
+  const movesMoney = (code: string) => MONEY_ACTIONS.has(code) && !canMoveMoney;
   const destFixable = (p: FundBillPayment) =>
     canFixDest && p.party_type === 'BRANCH' && p.party_id != null && p.method === 'TRANSFER'
     && p.flow === 'OUT' && !p.is_reversal && !p.voided_at;
@@ -245,6 +253,7 @@ export function FundBillDetailPanel({ billId, isMobile }: FundBillDetailPanelPro
     // Same for a bank fee/interest document: only its own "ยกเลิกรายการ" (§3.4).
     .filter(a => !(isBankItem && a.action_code === 'CREDIT_NOTE' && a.blocking_reason !== 'bank_item_document'))
     .filter(a => purposeAllows(a.action_code))
+    .filter(a => !movesMoney(a.action_code))
     .filter(a => a.is_available || !HIDDEN_REASONS.has(a.blocking_reason ?? ''))
     .sort((a, b) => a.sort_order - b.sort_order);
 
@@ -938,7 +947,8 @@ export function FundBillDetailPanel({ billId, isMobile }: FundBillDetailPanelPro
         </div>
       )}
 
-      <FundBillIssueModal open={issueOpen} bill={bill} onClose={() => setIssueOpen(false)} onPay={() => setPayOpen(true)} />
+      <FundBillIssueModal open={issueOpen} bill={bill} onClose={() => setIssueOpen(false)}
+        onPay={canMoveMoney ? () => setPayOpen(true) : undefined} />
       <FundBillPayModal open={payOpen} bill={bill} onClose={() => setPayOpen(false)} />
       <FundBillVoidModal open={voidOpen} bill={bill} onClose={() => setVoidOpen(false)} />
       <FundBillCreditNoteModal open={creditNoteOpen} bill={bill} onClose={() => setCreditNoteOpen(false)} />
