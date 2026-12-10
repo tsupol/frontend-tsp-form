@@ -5,7 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Badge, Button, IconText,
 } from 'tsp-form';
-import { XCircle, AlertTriangle, ImageOff, ExternalLink, CheckCircle, Loader2, Copy, Columns2, PencilLine, History } from 'lucide-react';
+import { XCircle, AlertTriangle, ImageOff, ExternalLink, CheckCircle, Loader2, Copy, Columns2, PencilLine, History, Info, ChevronDown, ChevronUp } from 'lucide-react';
 import { SlipDupCompareModal } from './SlipDupCompareModal';
 import { apiClient, ApiError } from '../lib/api';
 import { wsClient } from '../lib/api/ws';
@@ -23,16 +23,17 @@ import { isQuietDuplicate, slipReviewerName } from './slipReviewHelpers';
 import { billDayShiftedText, type BillDay } from '../lib/billDay';
 import {
   SlipPayoffStatusBox, SlipPayoffConfirmModal, SlipPayoffWithdrawModal,
-  payoffBlockedText, type PayoffPhase, type PayoffPreview,
+  payoffBlockedText, FiguresLit, type PayoffPhase, type PayoffPreview,
 } from './SlipPayoff';
 import { SlipReopenModal } from './SlipReopenModal';
 import { SlipRejectModal } from './SlipRejectModal';
-import { SlipApproveGateModal } from './SlipApproveGateModal';
+import { PayoffChoiceLines, SlipApproveGateModal } from './SlipApproveGateModal';
 import { BankAccountSelect } from './BankAccountSelect';
 import { SlipSentDayBand } from './SlipSentDay';
 import { ErrorWayOutLink } from './ApiErrorAlert';
 import { useSlipStaffNote } from './SlipStaffNote';
 import { SlipAmountAdjustModal } from './SlipAmountAdjustModal';
+import { useSlipAmountConfirm } from './SlipApproveAmountConfirm';
 import { SlipHistoryModal } from './SlipHistoryModal';
 import { useJumpFlash, type JumpRequest } from '../hooks/useJumpFlash';
 
@@ -286,6 +287,8 @@ export function useSubmissionReview({
   const queryClient = useQueryClient();
   const { hasPermission } = useMyPermissions();
   const [bankAccountId, setBankAccountId] = useState<string>('');
+  // The "ปิดจบยังไม่ได้" line in the details opens to every reason; folds again on another slip.
+  const [payoffWhyOpen, setPayoffWhyOpen] = useState(false);
   const [busy, setBusy] = useState<ReviewAction | null>(null);
   const [errorMessage, setErrorMessage] = useState('');
   // The caught approve error — its way out (the open payoff bill) is a link.
@@ -392,6 +395,13 @@ export function useSubmissionReview({
     enabled: payoffCapable,
     staleTime: 0,
   });
+  // A slip that can pay its contract off and nothing started yet: the details
+  // show the payoff against the installment, with ปิดจบ…. Rare (mig 1930: 0 of
+  // 103 pending slips on 12-09) — a routine installment gets one quiet line.
+  const payoffOffered = row?.status === 'PENDING_REVIEW' && !row.payoff_phase && !!payoffPreview
+    && (payoffPreview.verdict !== 'BLOCKED' || payoffPreview.insurance_choice_required === true
+      || payoffPreview.approve_gate?.required === true);
+  useEffect(() => { setPayoffWhyOpen(false); }, [submissionId]);
   const [payoffOpen, setPayoffOpen] = useState(false);
   const [withdrawOpen, setWithdrawOpen] = useState(false);
   const [reopenOpen, setReopenOpen] = useState(false);
@@ -403,6 +413,20 @@ export function useSubmissionReview({
   useEffect(() => {
     if (!active) { setPayoffOpen(false); setWithdrawOpen(false); setReopenOpen(false); setRejectOpen(false); setAdjustOpen(false); setHistoryOpen(false); setGateOpen(false); }
   }, [active]);
+  // Typed amount confirm before every approve whose amount the picture does not
+  // back (UI 64 §5.1b) — both the plain อนุมัติ and the gate box's installment way.
+  // Its "the figure you typed is the picture's" offers แก้ยอด when that button
+  // would show in the panel (same rule as canAdjust below).
+  const adjustableNow = !!row && row.status === 'PENDING_REVIEW' && !liveCancelled && !isDealPartner
+    && (row.allowed_actions ?? []).includes('APPROVE') && row.can_adjust_amount === true;
+  const amountConfirm = useSlipAmountConfirm({
+    onAdjust: adjustableNow ? () => { setGateOpen(false); setAdjustOpen(true); } : null,
+  });
+  /** The checks every approve passes, in order: the typed amount, then the bill day. */
+  const guardApprove = (run: () => void) => {
+    if (!row) return;
+    amountConfirm.guard(row, () => billDayConfirm.guard(run));
+  };
 
   // The approve RPC itself. `notPayoffReason` only from the gate box's
   // รับเป็นค่างวดปกติ (mig 1930 §6.2) — never sent otherwise.
@@ -449,7 +473,7 @@ export function useSubmissionReview({
         onClose={() => setGateOpen(false)}
         onGoPayoff={() => { setGateOpen(false); setPayoffOpen(true); }}
         approve={(reason) => approveRpc(reason)}
-        guardDay={billDayConfirm.guard}
+        guardDay={guardApprove}
         onStale={onStale}
         onFinished={onChanged}
       />
@@ -468,6 +492,7 @@ export function useSubmissionReview({
       <SlipAmountAdjustModal open={adjustOpen} row={row} onClose={() => setAdjustOpen(false)} />
       <SlipHistoryModal open={historyOpen} row={row} onClose={() => setHistoryOpen(false)} />
       {billDayConfirm.dialog}
+      {amountConfirm.dialog}
       {staffNote.dialog}
       <MediaLightbox
         open={!!zoomedKey}
@@ -560,17 +585,187 @@ export function useSubmissionReview({
 
   const headerCode = row.code_display ?? row.contract_code_display;
 
+  const footerAlerts = (
+    <>
+      {errorMessage && (
+        <div className="alert alert-danger animate-pop-in">
+          <XCircle size={16} />
+          <div className="flex flex-col gap-1 min-w-0">
+            <div className="alert-description text-xs">{errorMessage}</div>
+            {/* mig 1736: an open payoff bill blocks a normal approve. This
+                slip can pay that bill itself — ปิดจบ is right here. */}
+            {errorCause instanceof ApiError && errorCause.code === 'SALE.STATE.PAYOFF_BILL_OPEN' && canPayoff && (
+              <div className="alert-description text-xs">{t('paymentSubmissions.payoffBillOpenSlipHint')}</div>
+            )}
+            <ErrorWayOutLink error={errorCause} onNavigate={() => onNavigate?.()} />
+          </div>
+        </div>
+      )}
+      {billDayBlocked && <BillDayBlockedNotice preview={billDayPreview.data} />}
+      {isPending && canApprove && receiverMismatch && (
+        <div className="alert alert-warning" data-testid="slip-receiver-mismatch">
+          <AlertTriangle size={14} />
+          <div className="alert-description text-xs">{t('paymentSubmissions.receiverMismatch')}</div>
+        </div>
+      )}
+      {/* The slip's merchant number is none of this branch's: a warning only —
+          approve stays pressable (owner: assist, not control). */}
+      {isPending && canApprove && receiverNoMatch && (
+        <div className="alert alert-warning" data-testid="slip-receiver-nomatch">
+          <AlertTriangle size={14} />
+          <div className="alert-description text-xs">{t('paymentSubmissions.receiverNoMatch')}</div>
+        </div>
+      )}
+    </>
+  );
+  // The account's label and what the slip says about it, over the Select.
+  const accountLabelRow = isPending && canApprove ? (
+    <div className="flex flex-wrap items-center gap-x-3 mb-1">
+      <div className="form-label mb-0">{t('paymentSubmissions.bankAccount')}</div>
+      {/* Why this account is picked: the slip itself points to it. */}
+      {slipPicked && row.ocr_receiver_match_via && (
+        <IconText className="text-xs text-success-fg" startIcon={<CheckCircle />} data-testid="slip-receiver-match">
+          {t(`paymentSubmissions.receiverMatch_${row.ocr_receiver_match_via}`)}
+        </IconText>
+      )}
+      {receiverAmbiguous && (
+        <span className="text-xs text-subtle" data-testid="slip-receiver-ambiguous">{t('paymentSubmissions.receiverAmbiguous')}</span>
+      )}
+    </div>
+  ) : null;
+  // The slip's own branch only — no "where".
+  const accountSelect = isPending && canApprove ? (
+    <BankAccountSelect
+      accounts={bankAccounts}
+      valueOf={b => String(b.id)}
+      value={bankAccountId || null}
+      onChange={v => setBankAccountId(v || '')}
+      // No label for is_default — it only orders (owner 11-27).
+      badges={b => (
+        <>
+          {slipAccount?.id === b.id && <Badge color="success" size="sm">{t('paymentSubmissions.slipMatchBadge')}</Badge>}
+          {b.is_installment_account && <Badge color="default" size="sm">{t('paymentSubmissions.installmentAccountBadge')}</Badge>}
+        </>
+      )}
+      labelSuffix={b => (b.is_installment_account ? ` · ${t('paymentSubmissions.installmentAccountBadge')}` : '')}
+      showWhere={false}
+      size="sm"
+      placeholder={t('paymentSubmissions.selectBankAccount')}
+      searchable={false}
+    />
+  ) : null;
+  const actionButtons = (
+    <div className="flex items-center gap-2 ml-auto shrink-0">
+      {isPending && canReject && (
+        <Button color="danger" size="sm" disabled={!!busy} onClick={() => guardNote(() => setRejectOpen(true))}>
+          {t('paymentSubmissions.reject')}
+        </Button>
+      )}
+      {isPending && canApprove && (
+        <Button
+          color="success" size="sm"
+          disabled={!!busy || !bankAccountId || billDayBlocked}
+          // Gate up: the box asks first and carries the bill-day question
+          // on its installment way. Otherwise approve as before.
+          onClick={() => guardNote(() => (gateRequired
+            ? setGateOpen(true)
+            : guardApprove(() => { void handleApprove(); })))}
+        >
+          {busy === 'approve' ? t('common.loading') : t('paymentSubmissions.approve')}
+        </Button>
+      )}
+      {isRejected && canReopen && (
+        <Button color="primary" size="sm" onClick={() => guardNote(() => setReopenOpen(true))}>
+          {t('paymentSubmissions.reopen')}
+        </Button>
+      )}
+    </div>
+  );
+  // ── ปิดจบ sits with the slip, not in the footer ─────────────────────────
+  // The footer keeps the review's own decision (account, ปฏิเสธ, อนุมัติ). Paying
+  // the contract off settles the slip another way, so it lives in the details,
+  // where the payoff status box already is: started → that box with its buttons;
+  // possible → a band with the figures and ปิดจบ…; not possible → one quiet line
+  // with the least the customer must transfer (design sheet 12-04: no button,
+  // say the minimum), opening to every reason.
+  const payoffButton = isPending && canPayoff && payoffPreview && !payoffBlocked ? (
+    <Button
+      color="primary" size="sm"
+      disabled={!!busy || payoffPreviewLoading}
+      onClick={() => guardNote(() => setPayoffOpen(true))}
+      data-testid="slip-payoff-button"
+    >
+      {payoffPreview.phase === 'READY_TO_FINISH'
+        ? t('paymentSubmissions.payoffFinishButton')
+        : t('paymentSubmissions.payoffButton')}
+    </Button>
+  ) : null;
+  const withdrawButton = isPending && canWithdrawPayoff ? (
+    <Button variant="outline" color="danger" size="sm" disabled={!!busy} onClick={() => guardNote(() => setWithdrawOpen(true))}>
+      {t('paymentSubmissions.payoffWithdraw')}
+    </Button>
+  ) : null;
+  // The least the customer must transfer, when the reason carries it — the
+  // figure staff tell the customer; else a short name for the reason.
+  const payoffNeed = (() => {
+    if (!payoffPreview?.reason_code) return '';
+    const rp = payoffPreview.reason_params ?? {};
+    const atLeast = [rp.min_slip, rp.min_slip_current].filter((v): v is number => typeof v === 'number');
+    if (atLeast.length) return t('paymentSubmissions.payoffNeedAtLeast', { amount: fmtCurrency(Math.min(...atLeast)) });
+    return t(`paymentSubmissions.payoffShort_${payoffPreview.reason_code.replace(/\./g, '_')}`, { defaultValue: '' });
+  })();
+  const payoffBlockedLine = [
+    t('paymentSubmissions.payoffBlockedLead'),
+    payoffNeed,
+    payoffExcludedByDup > 0 ? t('paymentSubmissions.payoffShortDuplicate') : '',
+  ].filter(Boolean).join(' · ');
+  const payoffSection = row.payoff_phase ? (
+    <SlipPayoffStatusBox
+      row={row} preview={payoffPreview} onNavigate={() => onNavigate?.()}
+      actions={payoffButton || withdrawButton ? <>{withdrawButton}{payoffButton}</> : undefined}
+    />
+  ) : payoffOffered && payoffPreview ? (
+    <div className="alert alert-success" data-testid="slip-payoff-offered">
+      <CheckCircle size={16} />
+      <div className="flex flex-col gap-2 min-w-0 flex-1">
+        <div className="alert-title text-sm">{t('paymentSubmissions.gateHeading')}</div>
+        <PayoffChoiceLines preview={payoffPreview} />
+        {payoffButton && <div className="flex justify-end">{payoffButton}</div>}
+      </div>
+    </div>
+  ) : isPending && canPayoff && payoffBlocked && payoffReason ? (
+    <div className="min-w-0" data-testid="slip-payoff-blocked">
+      <button
+        type="button"
+        className="max-w-full min-w-0 flex text-left text-xs text-subtle hover:text-fg bg-transparent border-none p-0 cursor-pointer"
+        aria-expanded={payoffWhyOpen}
+        onClick={() => setPayoffWhyOpen(o => !o)}
+      >
+        <IconText startIcon={<Info />} endIcon={payoffWhyOpen ? <ChevronUp /> : <ChevronDown />} truncate={!payoffWhyOpen}>
+          <FiguresLit text={payoffBlockedLine} />
+        </IconText>
+      </button>
+      {payoffWhyOpen && (
+        <ul className="mt-1 pl-5 list-disc text-xs text-subtle flex flex-col gap-0.5">
+          <li><FiguresLit text={payoffReason} /></li>
+          {payoffExcludedByDup > 0 && (
+            <li><FiguresLit text={t('paymentSubmissions.payoffCurrentIsDuplicateHint', { count: payoffExcludedByDup })} /></li>
+          )}
+        </ul>
+      )}
+    </div>
+  ) : null;
+
   const panel = (
     <div className="relative flex flex-col h-full min-h-0 min-w-0 overflow-hidden">
       <div className="flex-none flex items-center h-panel-header-h px-4 border-b border-line gap-2 min-w-0">
         {linkCode ? (
           <Link
             to={`/admin/payment-submissions/${row.id}${effectiveStatus === 'PENDING_REVIEW' ? '' : `?status=${effectiveStatus}`}`}
-            className="font-semibold tabular-nums text-primary-fg no-underline hover:underline inline-flex items-center gap-1 min-w-0"
+            className="font-semibold tabular-nums text-primary-fg no-underline hover:underline min-w-0"
             onClick={() => onNavigate?.()}
           >
-            <span className="truncate">{headerCode}</span>
-            <ExternalLink size={12} className="shrink-0" />
+            <IconText endIcon={<ExternalLink />} truncate>{headerCode}</IconText>
           </Link>
         ) : (
           <span className="font-semibold truncate tabular-nums">{headerCode}</span>
@@ -606,9 +801,10 @@ export function useSubmissionReview({
             <div {...noteJump} data-testid="slip-note-section">{staffNote.box}</div>
           )}
 
-          {/* Tied to a payoff bill: say where it stands up front, so nobody reads
-              the slip as an ordinary one whose อนุมัติ has gone missing. */}
-          <SlipPayoffStatusBox row={row} preview={payoffPreview} onNavigate={() => onNavigate?.()} />
+          {/* ปิดจบ, up front: tied to a payoff bill says where it stands (so nobody
+              reads the slip as an ordinary one whose อนุมัติ has gone missing);
+              otherwise whether this slip can pay the contract off. */}
+          {payoffSection}
 
           {liveCancelled && (
             <div className="alert alert-warning">
@@ -678,11 +874,10 @@ export function useSubmissionReview({
             <DetailRow label={t('paymentSubmissions.contract')}>
               <Link
                 to={`/admin/contracts/search/${row.contract_id}`}
-                className="text-primary-fg inline-flex items-center gap-1 no-underline hover:underline"
+                className="text-primary-fg no-underline hover:underline"
                 onClick={() => onNavigate?.()}
               >
-                {row.contract_code_display}
-                <ExternalLink size={12} />
+                <IconText endIcon={<ExternalLink />}>{row.contract_code_display}</IconText>
               </Link>
             </DetailRow>
             <DetailRow label={t('paymentSubmissions.customer')}>
@@ -748,11 +943,10 @@ export function useSubmissionReview({
                 <span className="text-right inline-flex items-center gap-1.5 flex-wrap justify-end">
                   <Link
                     to={`/admin/accounting/bills/${row.bill_id}`}
-                    className="text-primary-fg inline-flex items-center gap-1 no-underline hover:underline tabular-nums"
+                    className="text-primary-fg no-underline hover:underline tabular-nums"
                     onClick={() => onNavigate?.()}
                   >
-                    {row.bill_code_display}
-                    <ExternalLink size={12} />
+                    <IconText endIcon={<ExternalLink />}>{row.bill_code_display}</IconText>
                   </Link>
                   {row.bill_status && (
                     <Badge size="xs" color={row.is_voided ? 'danger' : 'default'}>
@@ -823,149 +1017,23 @@ export function useSubmissionReview({
         </div>
       </div>
 
-      {(isPending || (isRejected && canReopen)) && (
+      {/* Only with something to decide here: a slip tied to a payoff bill has no
+          อนุมัติ/ปฏิเสธ — its buttons are in the payoff box above. */}
+      {((isPending && (canApprove || canReject)) || (isRejected && canReopen) || !!errorMessage) && (
         <div className="flex-none border-t border-line px-4 py-3 bg-bg">
           <div className="space-y-2 w-full">
-            {errorMessage && (
-              <div className="alert alert-danger animate-pop-in">
-                <XCircle size={16} />
-                <div className="flex flex-col gap-1 min-w-0">
-                  <div className="alert-description text-xs">{errorMessage}</div>
-                  {/* mig 1736: an open payoff bill blocks a normal approve. This
-                      slip can pay that bill itself — ปิดจบ is right here. */}
-                  {errorCause instanceof ApiError && errorCause.code === 'SALE.STATE.PAYOFF_BILL_OPEN' && canPayoff && (
-                    <div className="alert-description text-xs">{t('paymentSubmissions.payoffBillOpenSlipHint')}</div>
-                  )}
-                  <ErrorWayOutLink error={errorCause} onNavigate={() => onNavigate?.()} />
-                </div>
-              </div>
-            )}
-
-            {billDayBlocked && <BillDayBlockedNotice preview={billDayPreview.data} />}
-
-            {isPending && canApprove && receiverMismatch && (
-              <div className="alert alert-warning" data-testid="slip-receiver-mismatch">
-                <AlertTriangle size={14} />
-                <div className="alert-description text-xs">
-                  {t('paymentSubmissions.receiverMismatch')}
-                </div>
-              </div>
-            )}
-            {/* The slip's merchant number is none of this branch's: a warning only —
-                approve stays pressable (owner: assist, not control). */}
-            {isPending && canApprove && receiverNoMatch && (
-              <div className="alert alert-warning" data-testid="slip-receiver-nomatch">
-                <AlertTriangle size={14} />
-                <div className="alert-description text-xs">
-                  {t('paymentSubmissions.receiverNoMatch')}
-                </div>
-              </div>
-            )}
+            {footerAlerts}
             {/* The account's label and what the slip says about it share one line, so
                 the Select and the buttons stand on one row under it, the buttons on
                 the panel's edge. A narrow panel wraps the buttons under the Select.
                 Warnings go above: one that comes or goes never moves the buttons. */}
             <div>
-              {isPending && canApprove && (
-                <div className="flex flex-wrap items-center gap-x-3 mb-1">
-                  <div className="form-label mb-0">{t('paymentSubmissions.bankAccount')}</div>
-                  {/* Why this account is picked: the slip itself points to it. */}
-                  {slipPicked && row.ocr_receiver_match_via && (
-                    <IconText className="text-xs text-success-fg" startIcon={<CheckCircle />} data-testid="slip-receiver-match">
-                      {t(`paymentSubmissions.receiverMatch_${row.ocr_receiver_match_via}`)}
-                    </IconText>
-                  )}
-                  {receiverAmbiguous && (
-                    <span className="text-xs text-subtle" data-testid="slip-receiver-ambiguous">{t('paymentSubmissions.receiverAmbiguous')}</span>
-                  )}
-                </div>
-              )}
+              {accountLabelRow}
               <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-                {isPending && canApprove ? (
-                  <div className="flex-1 min-w-[16rem]">
-                    {/* the slip's own branch only — no "where" */}
-                    <BankAccountSelect
-                      accounts={bankAccounts}
-                      valueOf={b => String(b.id)}
-                      value={bankAccountId || null}
-                      onChange={v => setBankAccountId(v || '')}
-                      // No label for is_default — it only orders (owner 11-27).
-                      badges={b => (
-                        <>
-                          {slipAccount?.id === b.id && <Badge color="success" size="sm">{t('paymentSubmissions.slipMatchBadge')}</Badge>}
-                          {b.is_installment_account && <Badge color="default" size="sm">{t('paymentSubmissions.installmentAccountBadge')}</Badge>}
-                        </>
-                      )}
-                      labelSuffix={b => (b.is_installment_account ? ` · ${t('paymentSubmissions.installmentAccountBadge')}` : '')}
-                      showWhere={false}
-                      size="sm"
-                      placeholder={t('paymentSubmissions.selectBankAccount')}
-                      searchable={false}
-                    />
-                  </div>
-                ) : <span className="flex-1" />}
-                <div className="flex items-center gap-2 ml-auto">
-                  {/* ปิดจบ — settles the slip very differently from อนุมัติ, so it opens
-                      its own confirm box. Greyed with the backend's reason in words. */}
-                  {isPending && canPayoff && (
-                    <Button
-                      variant="outline" size="sm"
-                      disabled={!!busy || payoffPreviewLoading || !payoffPreview || payoffBlocked}
-                      onClick={() => guardNote(() => setPayoffOpen(true))}
-                    >
-                      {payoffPreviewLoading && !payoffPreview
-                        ? t('common.loading')
-                        : payoffPreview?.phase === 'READY_TO_FINISH'
-                          ? t('paymentSubmissions.payoffFinishButton')
-                          : t('paymentSubmissions.payoffButton')}
-                    </Button>
-                  )}
-                  {isPending && canWithdrawPayoff && (
-                    <Button
-                      variant="outline" color="danger" size="sm"
-                      disabled={!!busy}
-                      onClick={() => guardNote(() => setWithdrawOpen(true))}
-                    >
-                      {t('paymentSubmissions.payoffWithdraw')}
-                    </Button>
-                  )}
-                  {isPending && canReject && (
-                    <Button color="danger" size="sm" disabled={!!busy} onClick={() => guardNote(() => setRejectOpen(true))}>
-                      {t('paymentSubmissions.reject')}
-                    </Button>
-                  )}
-                  {isPending && canApprove && (
-                    <Button
-                      color="success" size="sm"
-                      disabled={!!busy || !bankAccountId || billDayBlocked}
-                      // Gate up: the box asks first and carries the bill-day question
-                      // on its installment way. Otherwise approve as before.
-                      onClick={() => guardNote(() => (gateRequired
-                        ? setGateOpen(true)
-                        : billDayConfirm.guard(() => { void handleApprove(); })))}
-                    >
-                      {busy === 'approve' ? t('common.loading') : t('paymentSubmissions.approve')}
-                    </Button>
-                  )}
-                  {isRejected && canReopen && (
-                    <Button color="primary" size="sm" onClick={() => guardNote(() => setReopenOpen(true))}>
-                      {t('paymentSubmissions.reopen')}
-                    </Button>
-                  )}
-                </div>
+                {accountSelect ? <div className="flex-1 min-w-[16rem]">{accountSelect}</div> : <span className="flex-1" />}
+                {actionButtons}
               </div>
             </div>
-            {isPending && canPayoff && payoffBlocked && payoffReason && (
-              <div className="text-xs text-subtle">{payoffReason}</div>
-            )}
-            {isPending && canPayoff && choosingInsurance && (
-              <div className="text-xs text-subtle" data-testid="slip-payoff-choose-hint">{t('paymentSubmissions.payoffNext_CHOOSE_INSURANCE')}</div>
-            )}
-            {/* The window can't open while blocked, so say here why the contract's
-                other slips are not counted (mig 1736: this slip is flagged duplicate). */}
-            {isPending && canPayoff && payoffBlocked && payoffExcludedByDup > 0 && (
-              <div className="text-xs text-subtle">{t('paymentSubmissions.payoffCurrentIsDuplicateHint', { count: payoffExcludedByDup })}</div>
-            )}
           </div>
         </div>
       )}

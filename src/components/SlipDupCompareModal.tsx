@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 import { Badge, Button, Modal } from 'tsp-form';
@@ -51,6 +51,13 @@ interface DupSlip {
   ocr_transfer_at: string | null;
   ocr_sender_name: string | null;
   image: DupSlipImage | null;
+  // mig 1938: whether this slip's money was cancelled — the bill voided or the
+  // payment reversed by a credit note (the bill then stays PAID, so bill_status
+  // cannot tell). Decide on is_voided alone; the other two only say which way.
+  is_voided: boolean;
+  bill_is_voided: boolean;
+  payment_is_voided: boolean;
+  void_reason_code: string | null;
 }
 
 interface DupMatch extends DupSlip {
@@ -128,7 +135,13 @@ export function SlipDupCompareModal({ open, submissionId, onClose }: {
                     pictures take the room; the table keeps a fixed width.
                     Narrower: the two pictures side by side, the table below.
                     A line under the list, and one between pictures and table. */}
-                <div className="grid gap-4 border-t border-line pt-4 md:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_30rem] lg:items-start">
+                {/* A voided tag wraps a picker card onto a third line; with one
+                    row of cards that adds a line above the pictures, so they give
+                    it back (--slip-dup-extra) instead of scrolling the window. */}
+                <div
+                  className="grid gap-4 border-t border-line pt-4 md:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_30rem] lg:items-start"
+                  style={{ '--slip-dup-extra': data.matches.length <= 4 && data.matches.some(m => m.is_voided) ? '1.5rem' : '0rem' } as CSSProperties}
+                >
                   <div className="min-w-0">
                     <SlipColumn
                       heading={t('slipCompare.current')}
@@ -201,6 +214,7 @@ function MatchPicker({ data, pickedId, onPick }: {
               <Badge size="xs" color={submissionStatusColor(m.status)}>
                 {t(`paymentSubmissions.status_${m.status}`)}
               </Badge>
+              <VoidedTag slip={m} />
             </div>
             <div className="text-xs text-subtle">
               {t(`paymentSubmissions.dupVia_${m.match_via}`, { defaultValue: m.match_via })}
@@ -234,12 +248,31 @@ function SlipColumn({ heading, slip, onZoom, testId, marked = false }: {
     >
       {/* One line on both sides, so the two pictures start level; the status
           is a row of the table beside it. */}
-      <div className="flex items-baseline gap-2 min-w-0">
+      <div className="flex items-center gap-2 min-w-0" data-testid={`${testId}-head`}>
         <span className="text-xs text-subtle shrink-0">{heading}</span>
-        <span className="font-semibold tabular-nums truncate">{slip.code_display}</span>
+        <span className="font-semibold tabular-nums shrink-0">{slip.code_display}</span>
+        <VoidedTag slip={slip} withReason />
       </div>
       <SlipImage image={slip.image} alt={slip.code_display} onZoom={onZoom} />
     </div>
+  );
+}
+
+/** "ถูกยกเลิก" in red when this slip's money was cancelled (mig 1938 is_voided —
+ *  never bill_status: a credit note leaves the bill PAID). The same tag and word
+ *  as the slip list, with the void reason beside it where there is room. */
+function VoidedTag({ slip, withReason = false }: { slip: DupSlip; withReason?: boolean }) {
+  const { t } = useTranslation();
+  if (!slip.is_voided) return null;
+  return (
+    <span className="inline-flex items-center gap-1.5 min-w-0" data-testid="slip-dup-voided">
+      <Badge size="xs" color="danger" className="shrink-0">{t('paymentSubmissions.voidedShort')}</Badge>
+      {withReason && slip.void_reason_code && (
+        <span className="text-xs text-danger-fg truncate">
+          {t(`paymentSubmissions.voidReason_${slip.void_reason_code}`, { defaultValue: t('paymentSubmissions.voidReasonUnspecified') })}
+        </span>
+      )}
+    </span>
   );
 }
 
@@ -255,7 +288,7 @@ function SlipImage({ image, alt, onZoom }: {
   const [broken, setBroken] = useState(false);
   useEffect(() => setBroken(false), [key]);
 
-  const box = 'h-[calc(90vh-20.25rem)] min-h-64 w-full rounded-md border border-line bg-surface overflow-hidden';
+  const box = 'h-[calc(90vh-20.25rem-var(--slip-dup-extra,0rem))] min-h-64 w-full rounded-md border border-line bg-surface overflow-hidden';
   if (!image || error || broken) {
     return (
       <div className={`${box} flex flex-col items-center justify-center gap-2 text-sm text-subtle`} data-testid="slip-dup-noimage">
@@ -298,8 +331,9 @@ function FactsTable({ current, picked }: { current: DupSlip; picked: DupMatch | 
       <span className="inline-flex items-center gap-1.5 flex-wrap">
         <EntityCodeLink to={`/admin/accounting/bills/${s.bill_id}`} code={s.bill_code_display} className="tabular-nums" />
         {s.bill_status && (
-          // Same tag as the review panel's bill line: a voided bill is the loud one.
-          <Badge size="xs" color={s.bill_status === 'VOIDED' ? 'danger' : 'default'}>
+          // Same tag as the review panel's bill line: red when the money was
+          // cancelled (is_voided — a credit note leaves the bill PAID).
+          <Badge size="xs" color={s.is_voided ? 'danger' : 'default'}>
             {t(`paymentSubmissions.billStatus_${s.bill_status}`, { defaultValue: s.bill_status })}
           </Badge>
         )}
@@ -307,9 +341,12 @@ function FactsTable({ current, picked }: { current: DupSlip; picked: DupMatch | 
     )
     : null;
   const status = (s: DupSlip) => (
-    <Badge size="xs" color={submissionStatusColor(s.status)}>
-      {t(`paymentSubmissions.status_${s.status}`)}
-    </Badge>
+    <span className="inline-flex items-center gap-1.5 flex-wrap">
+      <Badge size="xs" color={submissionStatusColor(s.status)}>
+        {t(`paymentSubmissions.status_${s.status}`)}
+      </Badge>
+      <VoidedTag slip={s} withReason />
+    </span>
   );
   const p = picked;
 

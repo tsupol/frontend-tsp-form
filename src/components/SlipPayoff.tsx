@@ -3,11 +3,11 @@
 // settles every unpaid installment on a CONTRACT_PAYOFF bill instead of paying one
 // installment. Every figure here comes from fn_payment_submission_payoff_preview —
 // the screen never works out the payoff amount or the discount itself.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { Badge, Button, FormErrorMessage, Modal, TextArea } from 'tsp-form';
+import { Badge, Button, FormErrorMessage, IconText, Modal, TextArea } from 'tsp-form';
 import { AlertTriangle, ExternalLink } from 'lucide-react';
 import { apiClient, ApiError } from '../lib/api';
 import { fmtCurrency } from '../lib/format';
@@ -172,6 +172,22 @@ interface WithdrawResult {
 
 /** The words a person reads for a blocked payoff — the same sentence the review
  *  RPC would answer with, built from the preview's reason_code + reason_params. */
+/** A muted reason sentence with its figures lit, as FormulaText does with `<b>`
+ *  (amounts, percents, counts). The reasons come from the error catalogue,
+ *  shared with plain-text places, so the figures are found in the sentence
+ *  rather than tagged in the strings. Not a code like SS-2610-001017-7. */
+const FIGURE_RE = /(?<![\w-])(\d[\d,]*(?:\.\d+)?%?)(?![\w-])/g;
+export function FiguresLit({ text }: { text: string }) {
+  const parts = text.split(FIGURE_RE);
+  return (
+    <>
+      {parts.map((part, i) => (i % 2 === 1
+        ? <strong key={i} className="font-semibold text-fg tabular-nums">{part}</strong>
+        : part))}
+    </>
+  );
+}
+
 export function payoffBlockedText(preview: PayoffPreview | undefined, t: ReturnType<typeof useTranslation>['t']): string {
   if (!preview?.reason_code) return '';
   // The fund's formula (mig 1887): the slips fall short of every tier. Say the
@@ -257,10 +273,12 @@ function InsuranceChosenLine({ choice }: { choice: InsuranceChoice | null | unde
 }
 
 /** Drawer body block: where the payoff stands, the bill it is on, and the discount. */
-export function SlipPayoffStatusBox({ row, preview, onNavigate }: {
+export function SlipPayoffStatusBox({ row, preview, onNavigate, actions }: {
   row: SubmissionRow;
   preview: PayoffPreview | undefined;
   onNavigate: () => void;
+  /** The payoff's own buttons (ปิดจบ, ถอนปิดจบ), at the box's foot. */
+  actions?: ReactNode;
 }) {
   const { t } = useTranslation();
   const phase = row.payoff_phase;
@@ -299,11 +317,10 @@ export function SlipPayoffStatusBox({ row, preview, onNavigate }: {
             <span className="text-right inline-flex items-center gap-1.5 flex-wrap justify-end">
               <Link
                 to={`/admin/accounting/bills/${row.payoff_bill_id}`}
-                className="text-primary-fg inline-flex items-center gap-1 no-underline hover:underline tabular-nums"
+                className="text-primary-fg no-underline hover:underline tabular-nums"
                 onClick={onNavigate}
               >
-                {row.payoff_bill_code_display}
-                <ExternalLink size={12} />
+                <IconText endIcon={<ExternalLink />}>{row.payoff_bill_code_display}</IconText>
               </Link>
               {row.payoff_bill_status && (
                 <Badge size="xs" color={row.payoff_bill_status === 'VOIDED' ? 'danger' : 'default'}>
@@ -331,6 +348,7 @@ export function SlipPayoffStatusBox({ row, preview, onNavigate }: {
           </div>
         )}
       </div>
+      {actions && <div className="flex justify-end gap-2 mt-2.5">{actions}</div>}
     </div>
   );
 }
@@ -647,11 +665,10 @@ export function SlipPayoffConfirmModal({
                           <span>{t('paymentSubmissions.payoffAdoptTitle')}</span>
                           <Link
                             to={`/admin/accounting/bills/${adoptBill.bill_id}`}
-                            className="text-primary-fg inline-flex items-center gap-1 no-underline hover:underline tabular-nums"
+                            className="text-primary-fg no-underline hover:underline tabular-nums"
                             onClick={(e) => { if (e.button === 0 && !e.ctrlKey && !e.metaKey) forceClose(); }}
                           >
-                            {adoptBill.code_display}
-                            <ExternalLink size={12} />
+                            <IconText endIcon={<ExternalLink />}>{adoptBill.code_display}</IconText>
                           </Link>
                         </div>
                         <div className="text-xs text-subtle mt-1">

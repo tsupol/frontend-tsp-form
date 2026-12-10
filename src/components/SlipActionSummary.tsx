@@ -4,6 +4,7 @@
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { ExternalLink } from 'lucide-react';
+import { IconText } from 'tsp-form';
 import { DateTime } from './DateTime';
 import { fmtCurrency } from '../lib/format';
 import type { SubmissionRow } from './SubmissionReviewPanel';
@@ -29,10 +30,9 @@ export function SlipActionSummary({ row, showRejection = false }: {
         <Link
           to={`/admin/contracts/search/${row.contract_id}`}
           target="_blank"
-          className="text-primary-fg no-underline hover:underline inline-flex items-center gap-1 shrink-0"
+          className="text-primary-fg no-underline hover:underline shrink-0"
         >
-          {row.contract_code_display}
-          <ExternalLink size={12} />
+          <IconText endIcon={<ExternalLink />}>{row.contract_code_display}</IconText>
         </Link>
         {row.customer_name && <><span>·</span><span className="truncate">{row.customer_name}</span></>}
       </div>
@@ -59,11 +59,10 @@ export function ContractLink({ row, onNavigate }: { row: SubmissionRow; onNaviga
   return (
     <Link
       to={`/admin/contracts/search/${row.contract_id}`}
-      className="text-primary-fg no-underline hover:underline inline-flex items-center gap-1"
+      className="text-primary-fg no-underline hover:underline"
       onClick={(e) => { if (e.button === 0 && !e.ctrlKey && !e.metaKey && !e.shiftKey) onNavigate(); }}
     >
-      {row.contract_code_display}
-      <ExternalLink size={12} />
+      <IconText endIcon={<ExternalLink />}>{row.contract_code_display}</IconText>
     </Link>
   );
 }

@@ -16,6 +16,7 @@ import { ModalErrorBand } from './ModalErrorBand';
 import { CurrencyInput } from './CurrencyInput';
 import { DetailLine } from './DetailLine';
 import { SlipActionSummary } from './SlipActionSummary';
+import { SlipPictureBox } from './SlipPictureBox';
 import type { SubmissionRow } from './SubmissionReviewPanel';
 
 export interface SlipAdjustResult {
@@ -237,9 +238,15 @@ export function SlipAmountAdjustModal({ open, row: rowProp, onClose }: {
                     </div>
                     <div>
                       <div className="text-xs text-subtle">{t('slipAdjust.ocrAmount')}</div>
-                      <div className="tabular-nums">{row?.ocr_amount != null ? fmtCurrency(row.ocr_amount) : '—'}</div>
+                      {/* mig 1937: the system finished but read no amount — say so,
+                          never a 0 or a dash that looks like a figure. */}
+                      {row?.ocr_amount != null
+                        ? <div className="tabular-nums">{fmtCurrency(row.ocr_amount)}</div>
+                        : <div className="text-warning-fg" data-testid="slip-adjust-ocr-unreadable">{t('slipAdjust.ocrUnreadable')}</div>}
                     </div>
                   </div>
+                  {/* The picture is what the new amount is read from. */}
+                  <SlipPictureBox submissionId={row?.id ?? null} className="h-48" />
                   <div className="flex flex-col">
                     <label className="form-label">{t('slipAdjust.newAmount')} <span className="text-danger-fg">*</span></label>
                     {/* Left empty on purpose: never filled from what the system read (178 §7). */}
@@ -276,7 +283,9 @@ export function SlipAmountAdjustModal({ open, row: rowProp, onClose }: {
                     {fieldError?.field === 'reason' && <FormErrorMessage error={{ message: fieldError.message }} />}
                   </div>
                   <div className="flex flex-col gap-1.5">
-                    <IconText className="text-xs text-subtle" startIcon={<Info />}>{t('slipAdjust.mismatchMayBeIntended')}</IconText>
+                    {/* A long sentence: wraps (IconText is nowrap by default, which
+                        pushed the window into a sideways scroll). */}
+                    <IconText className="text-xs text-subtle whitespace-normal items-start" startIcon={<Info />}>{t('slipAdjust.mismatchMayBeIntended')}</IconText>
                     <IconText className="text-xs text-subtle" startIcon={<MessageSquare />}>{t('slipAdjust.customerWillBeTold')}</IconText>
                   </div>
                 </div>

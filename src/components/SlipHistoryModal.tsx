@@ -92,7 +92,9 @@ export function SlipHistoryModal({ open, row: rowProp, onClose }: {
               <ArrowRight size={12} className="text-subtle" />
               <span className="font-medium">{e.new_amount != null ? fmtCurrency(e.new_amount) : '—'}</span>
             </span>
-            <span className="text-xs text-subtle">{t('slipHistory.ocrRead')} {e.ocr_amount != null ? fmtCurrency(e.ocr_amount) : '—'}</span>
+            <span className="text-xs text-subtle">
+              {e.ocr_amount != null ? `${t('slipHistory.ocrRead')} ${fmtCurrency(e.ocr_amount)}` : t('slipHistory.ocrUnreadable')}
+            </span>
           </div>
         );
       case 'APPROVE':

@@ -31,6 +31,51 @@ function Line({ label, value, sub }: { label: React.ReactNode; value?: string; s
   );
 }
 
+/** "สลิปนี้ปิดจบได้" in figures: the payoff way(s) with their discount, and what
+ *  the customer still owes if the slips go in as installments. The approve box
+ *  asks with it; the slip panel's action sheet shows it opened. */
+export function PayoffChoiceLines({ preview }: { preview: PayoffPreview }) {
+  const { t } = useTranslation();
+  const gate = preview.approve_gate;
+  const options = preview.insurance_choice_required ? preview.insurance_options ?? null : null;
+  const payoffWays = options
+    ? (['use', 'keep'] as const).filter(k => options[k].verdict !== 'BLOCKED')
+    : null;
+  const multi = (gate?.slip_count ?? 1) > 1;
+  return (
+    <div className="rounded-md border border-line divide-y divide-line text-sm">
+      {payoffWays ? (
+        <>
+          {payoffWays.map(k => (
+            <Line
+              key={k}
+              label={t(`paymentSubmissions.gatePayoff_${k === 'use' ? 'USE' : 'KEEP'}`)}
+              value={t('paymentSubmissions.gateDiscount', { amount: fmtCurrency(options![k].implied_discount) })}
+            />
+          ))}
+          <div className="px-3 py-1.5 text-xs text-subtle">{t('paymentSubmissions.gatePayoffChooseLater')}</div>
+        </>
+      ) : (
+        <Line
+          label={t('paymentSubmissions.gatePayoff')}
+          value={t('paymentSubmissions.gateDiscount', { amount: fmtCurrency(preview.implied_discount) })}
+        />
+      )}
+      {/* Only when approving as an installment leaves the customer owing (mig 1930). */}
+      {gate?.required && (
+        <Line
+          label={t('paymentSubmissions.gateInstallment')}
+          value={t('paymentSubmissions.gateOwes', { amount: fmtCurrency(gate.residue_if_all_approved) })}
+          sub={multi ? t('paymentSubmissions.gateInstallmentMulti', {
+            count: gate.slip_count, total: fmtCurrency(gate.slips_total),
+            amount: fmtCurrency(gate.residue_if_all_approved),
+          }) : undefined}
+        />
+      )}
+    </div>
+  );
+}
+
 export function SlipApproveGateModal({
   open, row: rowProp, preview: previewProp, onClose, onGoPayoff, approve, guardDay, onStale, onFinished,
 }: {
@@ -43,7 +88,8 @@ export function SlipApproveGateModal({
   /** Approves as an installment with the reason (the panel's account and branch);
    *  throws the API error. */
   approve: (reason: string) => Promise<{ billDayNote: string | null; gatePassed: boolean }>;
-  /** The bill-day question the panel's อนุมัติ asks first. */
+  /** The checks the panel's อนุมัติ asks first: the typed amount (UI 64 §5.1b),
+   *  then the bill day. */
   guardDay: (run: () => void) => void;
   /** Someone else reviewed the slip meanwhile: the host says so and refreshes. */
   onStale: (message: string) => void;
@@ -90,7 +136,6 @@ export function SlipApproveGateModal({
     ?? (options?.use.adopt_bill_id != null ? options.use.payoff_bill : null)
     ?? (options?.keep.adopt_bill_id != null ? options.keep.payoff_bill : null);
   const allowsInstallment = !counterBill && !billOpenSeen;
-  const multi = (gate?.slip_count ?? 1) > 1;
 
   const dirty = view === 'form' && reason.trim() !== '';
   const forceClose = () => {
@@ -139,10 +184,6 @@ export function SlipApproveGateModal({
     guardDay(() => { void run(text); });
   };
 
-  const payoffWays = options
-    ? (['use', 'keep'] as const).filter(k => options[k].verdict !== 'BLOCKED')
-    : null;
-
   return (
     <>
       <Modal open={open} onClose={handleClose} maxWidth="30rem" width="100%" ariaLabel={t('paymentSubmissions.gateTitle')}>
@@ -181,33 +222,7 @@ export function SlipApproveGateModal({
                   {preview && gate && (
                     <div>
                       <div className="text-sm font-medium mb-1.5">{t('paymentSubmissions.gateHeading')}</div>
-                      <div className="rounded-md border border-line divide-y divide-line text-sm">
-                        {payoffWays ? (
-                          <>
-                            {payoffWays.map(k => (
-                              <Line
-                                key={k}
-                                label={t(`paymentSubmissions.gatePayoff_${k === 'use' ? 'USE' : 'KEEP'}`)}
-                                value={t('paymentSubmissions.gateDiscount', { amount: fmtCurrency(options![k].implied_discount) })}
-                              />
-                            ))}
-                            <div className="px-3 py-1.5 text-xs text-subtle">{t('paymentSubmissions.gatePayoffChooseLater')}</div>
-                          </>
-                        ) : (
-                          <Line
-                            label={t('paymentSubmissions.gatePayoff')}
-                            value={t('paymentSubmissions.gateDiscount', { amount: fmtCurrency(preview.implied_discount) })}
-                          />
-                        )}
-                        <Line
-                          label={t('paymentSubmissions.gateInstallment')}
-                          value={t('paymentSubmissions.gateOwes', { amount: fmtCurrency(gate.residue_if_all_approved) })}
-                          sub={multi ? t('paymentSubmissions.gateInstallmentMulti', {
-                            count: gate.slip_count, total: fmtCurrency(gate.slips_total),
-                            amount: fmtCurrency(gate.residue_if_all_approved),
-                          }) : undefined}
-                        />
-                      </div>
+                      <PayoffChoiceLines preview={preview} />
                     </div>
                   )}
 
