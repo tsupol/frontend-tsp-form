@@ -23,11 +23,11 @@ import { isQuietDuplicate, slipReviewerName } from './slipReviewHelpers';
 import { billDayShiftedText, type BillDay } from '../lib/billDay';
 import {
   SlipPayoffStatusBox, SlipPayoffConfirmModal, SlipPayoffWithdrawModal,
-  payoffBlockedText, FiguresLit, type PayoffPhase, type PayoffPreview,
+  payoffBlockedText, FiguresLit, PayoffOfferedLines, type PayoffPhase, type PayoffPreview,
 } from './SlipPayoff';
 import { SlipReopenModal } from './SlipReopenModal';
 import { SlipRejectModal } from './SlipRejectModal';
-import { PayoffChoiceLines, SlipApproveGateModal } from './SlipApproveGateModal';
+import { SlipApproveGateModal } from './SlipApproveGateModal';
 import { BankAccountSelect } from './BankAccountSelect';
 import { SlipSentDayBand } from './SlipSentDay';
 import { ErrorWayOutLink } from './ApiErrorAlert';
@@ -725,13 +725,15 @@ export function useSubmissionReview({
       actions={payoffButton || withdrawButton ? <>{withdrawButton}{payoffButton}</> : undefined}
     />
   ) : payoffOffered && payoffPreview ? (
-    <div className="alert alert-success" data-testid="slip-payoff-offered">
+    // Same shape as the duplicate notice under it: title, two short lines, the
+    // button on the right. The full rows are the approve box's.
+    <div className="alert alert-success items-center py-2" data-testid="slip-payoff-offered">
       <CheckCircle size={16} />
-      <div className="flex flex-col gap-2 min-w-0 flex-1">
+      <div className="min-w-0">
         <div className="alert-title text-sm">{t('paymentSubmissions.gateHeading')}</div>
-        <PayoffChoiceLines preview={payoffPreview} />
-        {payoffButton && <div className="flex justify-end">{payoffButton}</div>}
+        <div className="alert-description text-xs"><PayoffOfferedLines preview={payoffPreview} /></div>
       </div>
+      {payoffButton && <div className="ml-auto shrink-0">{payoffButton}</div>}
     </div>
   ) : isPending && canPayoff && payoffBlocked && payoffReason ? (
     <div className="min-w-0" data-testid="slip-payoff-blocked">

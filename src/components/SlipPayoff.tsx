@@ -4,7 +4,7 @@
 // installment. Every figure here comes from fn_payment_submission_payoff_preview —
 // the screen never works out the payoff amount or the discount itself.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { useTranslation } from 'react-i18next';
+import { Trans, useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { Badge, Button, FormErrorMessage, IconText, Modal, TextArea } from 'tsp-form';
@@ -172,6 +172,45 @@ interface WithdrawResult {
 
 /** The words a person reads for a blocked payoff — the same sentence the review
  *  RPC would answer with, built from the preview's reason_code + reason_params. */
+/** "สลิปนี้ปิดจบได้" in two short lines under the band's title: what ปิดจบ gives
+ *  (per insurance way while one is still to be chosen) and what the customer
+ *  still owes if the slips go in as installments (mig 1930). The figures in
+ *  `<b>`, as FormulaText. The approve box keeps the full rows (PayoffChoiceLines). */
+const LIT = { b: <strong className="font-semibold text-fg tabular-nums" /> };
+export function PayoffOfferedLines({ preview }: { preview: PayoffPreview }) {
+  const options = preview.insurance_choice_required ? preview.insurance_options ?? null : null;
+  const ways = options
+    ? (['use', 'keep'] as const).filter(k => options[k].verdict !== 'BLOCKED')
+      .map(k => ({ key: k === 'use' ? 'USE' : 'KEEP', amount: options[k].implied_discount }))
+    : [{ key: null, amount: preview.implied_discount }];
+  const gate = preview.approve_gate?.required ? preview.approve_gate : null;
+  return (
+    <>
+      <div data-testid="slip-payoff-offered-discount">
+        {ways.map((w, i) => (
+          <span key={w.key ?? 'one'}>
+            {i > 0 && ' · '}
+            <Trans
+              i18nKey={w.key ? `paymentSubmissions.payoffOfferedWay_${w.key}` : 'paymentSubmissions.payoffOfferedDiscount'}
+              values={{ amount: fmtCurrency(w.amount) }}
+              components={LIT}
+            />
+          </span>
+        ))}
+      </div>
+      {gate && (
+        <div data-testid="slip-payoff-offered-owes">
+          <Trans
+            i18nKey={gate.slip_count > 1 ? 'paymentSubmissions.payoffOfferedOwesMulti' : 'paymentSubmissions.payoffOfferedOwes'}
+            values={{ amount: fmtCurrency(gate.residue_if_all_approved), count: gate.slip_count, total: fmtCurrency(gate.slips_total) }}
+            components={LIT}
+          />
+        </div>
+      )}
+    </>
+  );
+}
+
 /** A muted reason sentence with its figures lit, as FormulaText does with `<b>`
  *  (amounts, percents, counts). The reasons come from the error catalogue,
  *  shared with plain-text places, so the figures are found in the sentence
