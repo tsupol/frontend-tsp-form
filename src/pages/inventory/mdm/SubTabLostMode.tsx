@@ -30,6 +30,7 @@ import {
   Repeat, Square, Loader2,
 } from 'lucide-react';
 import { DateTime } from '../../../components/DateTime';
+import { formatDateTime } from '../../../lib/format';
 import { RelativeDateTime } from './RelativeDateTime';
 import { useAuth } from '../../../contexts/AuthContext';
 import {
@@ -62,7 +63,7 @@ export function SubTabLostMode({
   onAck: (intentIds: number[]) => void;
   onNotEnrolled: () => void;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { user } = useAuth();
   const actorId = user?.user_id ?? null;
   const cmd = useMdmCommand({ onAck, onNotEnrolled });
@@ -93,6 +94,9 @@ export function SubTabLostMode({
   // We commanded one thing, the device hasn't confirmed the other yet.
   const lostSwitching =
     compliance?.expected_enabled != null && compliance.expected_enabled !== lostOn;
+  // The phone itself reported Lost Mode on its last observation while the record says
+  // off (the 2026-12-10 case): warn, the off switch is the way out.
+  const phoneSaysOn = compliance?.observed_enabled === true && !lostOn;
 
   // Active location loop (§8.1) — polled by next_poll_at (§8.2) + the same
   // 30s keep-fresh baseline (a loop another staffer starts/stops shows up too).
@@ -197,19 +201,32 @@ export function SubTabLostMode({
           {/* Turning Lost Mode on (and the stand-alone sound) is the field-find buttons'
               job now (518 §6) — this box only says where, and keeps the off switch for a
               phone left locked with no field-find job to stop. */}
-          {!lostOn ? (
-            <p className="text-xs text-subtle">{t('asset.mdm.lost.useFieldFind')}</p>
-          ) : fieldFindOpen ? (
+          {/* The off switch shows whenever this box does (IMPLEMENT 2026-12-10
+              lost_mode_release_button_always): a phone stuck locked while the record
+              said unlocked (JV65N91HFM) had no way out. Only an open field-find job
+              still unlocks through its own stop button. */}
+          {fieldFindOpen ? (
             <p className="text-xs text-subtle">{t('asset.mdm.lost.stopViaFieldFind')}</p>
           ) : (
             <div className="flex flex-col gap-2">
-              <p className="text-xs text-subtle">{t('asset.mdm.lost.disableHint')}</p>
+              {lostOn && <p className="text-xs text-subtle">{t('asset.mdm.lost.disableHint')}</p>}
+              {phoneSaysOn && (
+                <div className="alert alert-warning">
+                  <AlertTriangle size={16} className="shrink-0" />
+                  <div>{t('asset.mdm.lost.phoneSaysOn', { at: formatDateTime(compliance?.last_observation_at ?? null, i18n.language) })}</div>
+                </div>
+              )}
+              {!lostOn && !phoneSaysOn && <p className="text-xs text-subtle">{t('asset.mdm.lost.releaseAnyway')}</p>}
               <div>
-                <Button variant="outline" size="sm" startIcon={disableBtn.icon ?? <BellOff size={15} />} disabled={disableBtn.busy || actorId == null}
-                  onClick={() => actorId != null && run('LOST_OFF', () => disableLostMode(status.asset_id, actorId), () => lostBackoff.start())}>
+                <Button color={lostOn || phoneSaysOn ? 'primary' : undefined} variant={lostOn || phoneSaysOn ? 'solid' : 'outline'} size="sm"
+                  startIcon={disableBtn.icon ?? <BellOff />} disabled={disableBtn.busy || actorId == null}
+                  // The backoff waits for the record to flip to off, so it only runs when
+                  // the record says on; otherwise the command's ack note answers the press.
+                  onClick={() => actorId != null && run('LOST_OFF', () => disableLostMode(status.asset_id, actorId), () => { if (lostOn) lostBackoff.start(); })}>
                   {disableBtn.label ?? t('asset.mdm.lost.disable')}
                 </Button>
               </div>
+              {!lostOn && <p className="text-xs text-subtle">{t('asset.mdm.lost.useFieldFind')}</p>}
             </div>
           )}
         </div>

@@ -1671,7 +1671,9 @@
         "switching": "Switching…",
         "useFieldFind": "Lost Mode is turned on with the find buttons above (silent / with sound) — type the message and phone there",
         "stopViaFieldFind": "Locked by a find job — press stop in the find box to unlock",
-        "disableHint": "The phone is in Lost Mode with no find job open — turn it off here"
+        "disableHint": "The phone is in Lost Mode with no find job open — turn it off here",
+        "phoneSaysOn": "The phone reported it is still in Lost Mode ({{at}}) — turn it off here",
+        "releaseAnyway": "We don't see Lost Mode on this phone. If the customer says it is still locked, turn it off here"
       },
       "location": {
         "title": "Location",
