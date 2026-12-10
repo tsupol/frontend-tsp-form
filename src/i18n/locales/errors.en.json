@@ -1,4 +1,10 @@
 {
+  "CORE.VALIDATION.INVALID_COUNTRY": "This country isn't in the list",
+  "core.validation.invalid_country": "This country isn't in the list",
+  "CORE.VALIDATION.INVALID_POSTAL_CODE": "This Thai postal code doesn't exist — check the 5 digits",
+  "core.validation.invalid_postal_code": "This Thai postal code doesn't exist — check the 5 digits",
+  "SALE.VALIDATION.SHIPPING_ADDRESS_ABROAD": "Can't ship to an address abroad — the customer picks it up at the shop",
+  "sale.validation.shipping_address_abroad": "Can't ship to an address abroad — the customer picks it up at the shop",
   "MDM.AUTH.UNAUTHENTICATED": "Please sign in again",
   "mdm.auth.unauthenticated": "Please sign in again",
   "MDM.AUTH.CROSS_HOLDING_DENIED": "This doesn't belong to the holding you're using",

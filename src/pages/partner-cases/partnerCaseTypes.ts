@@ -228,7 +228,8 @@ export interface PartnerCaseSnapshot {
       sub_district: string;
       district: string;
       province: string;
-      postal_code: string;
+      postal_code: string | null;
+      country_code?: string;
     } | null;
     /** The reference people submitted with the contract. */
     references?: Array<{

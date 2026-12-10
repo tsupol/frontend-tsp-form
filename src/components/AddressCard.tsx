@@ -3,15 +3,9 @@ import { Button, Modal } from 'tsp-form';
 import { Info, MapPin, Pencil, Plus } from 'lucide-react';
 import { AddressFormPostal } from '../pages/contracts/workspace/AddressFormPostal';
 import type { CustomerAddress } from '../pages/contracts/workspace/WorkspaceTypes';
+import { formatAddress } from '../lib/address';
+import { useCountryName } from '../hooks/useCountries';
 
-function formatAddress(a: CustomerAddress): string {
-  const parts = [a.address_line1];
-  if (a.address_line2) parts.push(a.address_line2);
-  if (a.soi) parts.push(`ซ.${a.soi}`);
-  if (a.road) parts.push(`ถ.${a.road}`);
-  parts.push(`${a.sub_district}, ${a.district}, ${a.province} ${a.postal_code}`);
-  return parts.join(', ');
-}
 
 interface AddressCardProps {
   label: string;
@@ -26,6 +20,7 @@ interface AddressCardProps {
 
 export function AddressCard({ label, address, onEdit, disabled, emptyHint, optional }: AddressCardProps) {
   const { t } = useTranslation();
+  const countryName = useCountryName();
   return (
     <div className={`mb-3 px-3 py-2.5 rounded-md border transition-colors ${address ? 'border-success-border bg-success-soft' : 'bg-surface border-line'} ${disabled ? 'opacity-50 pointer-events-none' : ''}`}>
       <div className="flex items-center justify-between mb-1">
@@ -46,7 +41,7 @@ export function AddressCard({ label, address, onEdit, disabled, emptyHint, optio
         />
       </div>
       {address ? (
-        <div className="text-sm text-subtle">{formatAddress(address)}</div>
+        <div className="text-sm text-subtle">{formatAddress(address, countryName)}</div>
       ) : emptyHint ? (
         <div className="alert alert-info text-xs mt-1">
           <Info size={14} />

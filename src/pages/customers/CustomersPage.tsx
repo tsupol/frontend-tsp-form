@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
@@ -34,6 +34,10 @@ import { OccupationRows } from '../../components/occupation/OccupationRows';
 import { CustomerIdCardButton } from '../../components/CustomerIdCard';
 import { useCustomerIdCard } from '../../hooks/useCustomerIdCard';
 import { ModalErrorBand } from '../../components/ModalErrorBand';
+import { ActionDoneView } from '../contracts/ActionDoneView';
+import { AddressLocationFields, addressFormValues, addressLocationParams, type AddressFormValues } from '../../components/AddressLocationFields';
+import { formatAddress } from '../../lib/address';
+import { useCountryName } from '../../hooks/useCountries';
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -116,7 +120,9 @@ interface CustomerAddress {
   sub_district: string;
   district: string;
   province: string;
-  postal_code: string;
+  /** Null only outside Thailand (mig 1933). */
+  postal_code: string | null;
+  country_code?: string;
   is_default: boolean;
   created_at: string;
   updated_at: string;
@@ -163,13 +169,6 @@ interface BlacklistEntry {
   created_at: string;
 }
 
-interface PostalLookup {
-  postal_code: string;
-  sub_district: string;
-  district: string;
-  province: string;
-}
-
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
 const CONTACT_TYPES = ['MOBILE', 'HOME', 'WORK', 'LINE', 'FACEBOOK', 'OTHER'];
@@ -186,14 +185,6 @@ const PREFIX_OPTIONS = [
   { value: 'Ms.', label: 'Ms.' },
 ];
 
-const formatAddress = (a: CustomerAddress): string => {
-  const parts = [a.address_line1];
-  if (a.address_line2) parts.push(a.address_line2);
-  if (a.soi) parts.push(`ซ.${a.soi}`);
-  if (a.road) parts.push(`ถ.${a.road}`);
-  parts.push(`${a.sub_district}, ${a.district}, ${a.province} ${a.postal_code}`);
-  return parts.join(', ');
-};
 
 // ── Main Page ────────────────────────────────────────────────────────────────
 
@@ -850,6 +841,7 @@ function CustomerDetail({ customerId, customer }: { customerId: number; customer
         open={!!editAddressType}
         onClose={() => setEditAddressType(null)}
         customerId={customerId}
+        customerName={customer.full_name}
         addressType={editAddressType ?? 'HOME'}
         existing={
           editAddressType === 'HOME' ? homeAddress
@@ -857,7 +849,7 @@ function CustomerDetail({ customerId, customer }: { customerId: number; customer
             : editAddressType === 'SHIPPING' ? shippingAddress
             : undefined
         }
-        onSuccess={() => { setEditAddressType(null); refreshAll(); showSuccess(t('customer.addressSaved')); }}
+        onSaved={refreshAll}
       />
 
       <AddContactModal
@@ -902,6 +894,7 @@ function AddressLine({ label, address, onEdit }: {
   onEdit?: () => void;
 }) {
   const { t } = useTranslation();
+  const countryName = useCountryName();
   const recipient = [address?.recipient_name, address?.recipient_tel ? formatTel(address.recipient_tel) : null].filter(Boolean).join(' · ');
   return (
     <div className="flex items-start gap-2">
@@ -909,7 +902,7 @@ function AddressLine({ label, address, onEdit }: {
         <div className="text-xs text-subtle">{label}</div>
         {address ? (
           <>
-            <div className="text-sm mt-0.5 leading-relaxed">{formatAddress(address)}</div>
+            <div className="text-sm mt-0.5 leading-relaxed">{formatAddress(address, countryName)}</div>
             {recipient && <div className="text-xs text-subtle mt-0.5">{t('customer.recipientName')}: {recipient}</div>}
           </>
         ) : (
@@ -1138,74 +1131,47 @@ function EditInfoModal({ open, onClose, customer, onSuccess }: {
 
 // ── Edit Address Modal ──────────────────────────────────────────────────────
 
-function EditAddressModal({ open, onClose, customerId, addressType, existing, onSuccess }: {
-  open: boolean; onClose: () => void; customerId: number; addressType: string;
-  existing?: CustomerAddress; onSuccess: () => void;
+function EditAddressModal({ open, onClose, customerId, customerName, addressType, existing, onSaved }: {
+  open: boolean; onClose: () => void; customerId: number; customerName: string; addressType: string;
+  existing?: CustomerAddress;
+  /** The address is saved: refresh what shows it. The window stays open on its done step. */
+  onSaved: () => void;
 }) {
   const { t } = useTranslation();
+  const countryName = useCountryName();
 
-  const { register, handleSubmit, formState: { errors }, watch, setValue, reset } = useForm({
-    defaultValues: {
-      address_line1: '', address_line2: '', soi: '', road: '',
-      postal_code: '', sub_district: '', district: '', province: '',
-    },
-  });
+  const form = useForm<AddressFormValues>({ defaultValues: addressFormValues() });
+  const { register, handleSubmit, formState: { errors, isDirty }, reset } = form;
 
-  // Re-sync form when modal opens
-  useEffect(() => {
-    if (open) {
-      reset({
-        address_line1: existing?.address_line1 ?? '',
-        address_line2: existing?.address_line2 ?? '',
-        soi: existing?.soi ?? '',
-        road: existing?.road ?? '',
-        postal_code: existing?.postal_code ?? '',
-        sub_district: existing?.sub_district ?? '',
-        district: existing?.district ?? '',
-        province: existing?.province ?? '',
-      });
-      setApiError('');
-    }
-  }, [open, existing, reset]);
-
-  register('sub_district', { required: t('common.required') });
-  register('district', { required: t('common.required') });
-  register('province', { required: t('common.required') });
-
-  const postalCode = watch('postal_code');
-  const [postalResults, setPostalResults] = useState<PostalLookup[]>([]);
+  const [view, setView] = useState<'form' | 'done'>('form');
+  const [savedLine, setSavedLine] = useState('');
   const [apiError, setApiError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
 
+  // Fill the form each time the window opens — only then: saving refetches the
+  // addresses, and a new `existing` must not throw the done step back to the form.
+  const wasOpen = useRef(false);
   useEffect(() => {
-    if (postalCode.length === 5) {
-      apiClient.get<PostalLookup[]>(`/v_postal_lookup?postal_code=eq.${postalCode}`)
-        .then(setPostalResults)
-        .catch(() => setPostalResults([]));
-    } else {
-      setPostalResults([]);
+    if (open && !wasOpen.current) {
+      reset(addressFormValues(existing));
+      setApiError('');
+      setView('form');
     }
-  }, [postalCode]);
+    wasOpen.current = open;
+  }, [open, existing, reset]);
 
-  const subDistrictOptions = useMemo(
-    () => postalResults.map(p => ({ value: p.sub_district, label: p.sub_district })),
-    [postalResults],
-  );
-
-  const handleSubDistrictSelect = (val: string | string[] | null) => {
-    const sub = val as string;
-    const match = postalResults.find(p => p.sub_district === sub);
-    if (match) {
-      setValue('sub_district', match.sub_district, { shouldDirty: true });
-      setValue('district', match.district, { shouldDirty: true });
-      setValue('province', match.province, { shouldDirty: true });
-    }
+  const handleClose = () => {
+    if (view === 'form' && isDirty && !saving) { setConfirmDiscard(true); return; }
+    onClose();
   };
+  const forceClose = () => { setConfirmDiscard(false); onClose(); };
 
-  const onSubmit = async (data: Record<string, string>) => {
+  const onSubmit = async (data: AddressFormValues) => {
     setSaving(true);
     setApiError('');
     try {
+      const loc = addressLocationParams(data);
       await apiClient.rpc('fn_customer_address_upsert', {
         p_customer_id: customerId,
         p_address_type: addressType,
@@ -1213,12 +1179,19 @@ function EditAddressModal({ open, onClose, customerId, addressType, existing, on
         p_address_line2: data.address_line2.trim() || null,
         p_soi: data.soi.trim() || null,
         p_road: data.road.trim() || null,
-        p_sub_district: data.sub_district.trim(),
-        p_district: data.district.trim(),
-        p_province: data.province.trim(),
-        p_postal_code: data.postal_code.trim(),
+        ...loc,
+        // Without the row id the RPC adds a second address of the same type
+        // instead of changing this one (it did, every edit, until 2026-12-10).
+        p_id: existing?.id ?? null,
       });
-      onSuccess();
+      setSavedLine(formatAddress({
+        address_line1: data.address_line1.trim(), address_line2: data.address_line2.trim() || null,
+        soi: data.soi.trim() || null, road: data.road.trim() || null,
+        sub_district: loc.p_sub_district, district: loc.p_district, province: loc.p_province,
+        postal_code: loc.p_postal_code, country_code: loc.p_country_code,
+      }, countryName));
+      setView('done');
+      onSaved();
     } catch (err) {
       if (err instanceof ApiError) {
         const translated = translateApiError(err, t);
@@ -1227,81 +1200,69 @@ function EditAddressModal({ open, onClose, customerId, addressType, existing, on
     } finally { setSaving(false); }
   };
 
-  const addressLabel = addressType === 'HOME' ? t('customer.addressHome') : t('customer.addressWork');
+  const addressLabel = addressType === 'HOME' ? t('customer.addressHome')
+    : addressType === 'WORK' ? t('customer.addressWork') : t('customer.addressShipping');
 
   return (
-    <Modal open={open} onClose={onClose} maxWidth="32rem" width="100%">
-      <form onSubmit={handleSubmit(onSubmit)}>
+    <>
+      <Modal open={open} onClose={handleClose} maxWidth="32rem" width="100%">
         <div className="modal-header">
           <h2 className="modal-title">{addressLabel}</h2>
-          <button type="button" className="modal-close-btn" onClick={onClose}>&times;</button>
+          <button type="button" className="modal-close-btn" onClick={handleClose}>&times;</button>
         </div>
-        <div className="modal-content">
-          {apiError && <div className="alert alert-danger mb-3"><XCircle size={14} /><span>{apiError}</span></div>}
-          <div className="form-grid">
-            <div className="flex flex-col">
-              <label className="form-label">{t('customer.addressLine1')} *</label>
-              <Input className="w-full" {...register('address_line1', { required: t('common.required') })} />
-              <FormErrorMessage error={errors.address_line1} />
-            </div>
-            <div className="flex flex-col">
-              <label className="form-label">{t('customer.addressLine2')}</label>
-              <Input className="w-full" {...register('address_line2')} />
-            </div>
-            <div className="flex gap-3">
-              <div className="flex flex-col flex-1">
-                <label className="form-label">{t('customer.soi')}</label>
-                <Input className="w-full" {...register('soi')} />
-              </div>
-              <div className="flex flex-col flex-1">
-                <label className="form-label">{t('customer.road')}</label>
-                <Input className="w-full" {...register('road')} />
-              </div>
-            </div>
-            <div className="flex gap-3">
-              <div className="flex flex-col flex-1">
-                <label className="form-label">{t('customer.postalCode')} *</label>
-                <Input className="w-full" maxLength={5} placeholder={t('customer.postalCodeHint')} {...register('postal_code', { required: t('common.required') })} />
-                <FormErrorMessage error={errors.postal_code} />
-              </div>
-              <div className="flex flex-col flex-1">
-                <label className="form-label">{t('customer.subDistrict')} *</label>
-                {postalResults.length > 0 ? (
-                  <Select
-                    options={subDistrictOptions}
-                    value={watch('sub_district')}
-                    onChange={handleSubDistrictSelect}
-                    placeholder={t('customer.selectSubDistrict')}
-                    showChevron
-                  />
-                ) : (
-                  <Input className="w-full" value={watch('sub_district')} onChange={e => setValue('sub_district', e.target.value, { shouldValidate: true })} />
-                )}
-                <FormErrorMessage error={errors.sub_district} />
+        {view === 'done' ? (
+          <ActionDoneView
+            headline={t('customer.addressSaved')}
+            contractCode={customerName}
+            detailRows={[{ label: addressLabel, value: savedLine }]}
+            onClose={onClose}
+          />
+        ) : (
+          <form onSubmit={handleSubmit(onSubmit)}>
+            <div className="modal-content">
+              <div className="form-grid">
+                <div className="flex flex-col">
+                  <label className="form-label">{t('customer.addressLine1')} *</label>
+                  <Input className="w-full" error={!!errors.address_line1} {...register('address_line1', { required: t('common.required') })} />
+                  <FormErrorMessage error={errors.address_line1} />
+                </div>
+                <div className="flex flex-col">
+                  <label className="form-label">{t('customer.addressLine2')}</label>
+                  <Input className="w-full" {...register('address_line2')} />
+                </div>
+                <div className="flex gap-3">
+                  <div className="flex flex-col flex-1">
+                    <label className="form-label">{t('customer.soi')}</label>
+                    <Input className="w-full" {...register('soi')} />
+                  </div>
+                  <div className="flex flex-col flex-1">
+                    <label className="form-label">{t('customer.road')}</label>
+                    <Input className="w-full" {...register('road')} />
+                  </div>
+                </div>
+                <AddressLocationFields form={form} showCountry={addressType !== 'SHIPPING'} />
               </div>
             </div>
-            <div className="flex gap-3">
-              <div className="flex flex-col flex-1">
-                <label className="form-label">{t('customer.district')} *</label>
-                <Input className="w-full" disabled={postalResults.length > 0} value={watch('district')} onChange={e => setValue('district', e.target.value, { shouldValidate: true })} />
-                <FormErrorMessage error={errors.district} />
-              </div>
-              <div className="flex flex-col flex-1">
-                <label className="form-label">{t('customer.province')} *</label>
-                <Input className="w-full" disabled={postalResults.length > 0} value={watch('province')} onChange={e => setValue('province', e.target.value, { shouldValidate: true })} />
-                <FormErrorMessage error={errors.province} />
-              </div>
+            <ModalErrorBand message={apiError} onDismiss={() => setApiError('')} />
+            <div className="modal-footer">
+              <Button variant="ghost" onClick={handleClose} disabled={saving}>{t('common.cancel')}</Button>
+              <Button color="primary" type="submit" disabled={saving}>
+                {saving ? t('common.loading') : t('common.save')}
+              </Button>
             </div>
-          </div>
-        </div>
+          </form>
+        )}
+      </Modal>
+
+      <Modal open={confirmDiscard} onClose={() => setConfirmDiscard(false)} maxWidth="24rem" width="100%">
+        <div className="modal-header"><h2 className="modal-title">{t('common.unsavedChanges')}</h2></div>
+        <div className="modal-content"><p>{t('common.unsavedChangesMessage')}</p></div>
         <div className="modal-footer">
-          <Button variant="ghost" onClick={onClose}>{t('common.cancel')}</Button>
-          <Button color="primary" type="submit" disabled={saving}>
-            {saving ? t('common.loading') : t('common.save')}
-          </Button>
+          <Button variant="ghost" onClick={() => setConfirmDiscard(false)}>{t('common.cancel')}</Button>
+          <Button color="danger" onClick={forceClose}>{t('common.discard')}</Button>
         </div>
-      </form>
-    </Modal>
+      </Modal>
+    </>
   );
 }
 

@@ -109,7 +109,10 @@ export interface CustomerAddress {
   sub_district: string;
   district: string;
   province: string;
-  postal_code: string;
+  /** Null only outside Thailand (mig 1933: optional abroad). */
+  postal_code: string | null;
+  /** v_ref_countries code; 'TH' unless the address is abroad (mig 1933). */
+  country_code?: string;
   recipient_name: string | null;
   recipient_tel: string | null;
   note: string | null;

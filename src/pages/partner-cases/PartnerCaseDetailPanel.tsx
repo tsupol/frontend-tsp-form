@@ -50,6 +50,8 @@ import { PartnerCaseCommissionSection } from './PartnerCaseCommissionSection';
 import { DownPctBadge, formatDownPct } from '../../components/DownPctBadge';
 import { DScoreStars } from '../../components/DScore';
 import { OccupationRows } from '../../components/occupation/OccupationRows';
+import { formatAddress } from '../../lib/address';
+import { useCountryName } from '../../hooks/useCountries';
 
 interface PartnerCaseDetailPanelProps {
   detail: PartnerCaseDetail | null;
@@ -94,7 +96,8 @@ interface CustomerAddress {
   sub_district: string;
   district: string;
   province: string;
-  postal_code: string;
+  postal_code: string | null;
+  country_code?: string;
   is_default: boolean;
 }
 
@@ -123,19 +126,12 @@ interface PhotoSlotRef {
   sort_order: number;
 }
 
-function formatAddress(a: Pick<CustomerAddress, 'address_line1' | 'address_line2' | 'soi' | 'road' | 'sub_district' | 'district' | 'province' | 'postal_code'>): string {
-  const parts = [a.address_line1];
-  if (a.address_line2) parts.push(a.address_line2);
-  if (a.soi) parts.push(`ซ.${a.soi}`);
-  if (a.road) parts.push(`ถ.${a.road}`);
-  parts.push(`${a.sub_district}, ${a.district}, ${a.province} ${a.postal_code}`);
-  return parts.join(', ');
-}
 
 export function PartnerCaseDetailPanel({
   detail, loading, isMobile, onBack, onDecided,
 }: PartnerCaseDetailPanelProps) {
   const { t, i18n } = useTranslation();
+  const countryName = useCountryName();
 
   const [approveOpen, setApproveOpen] = useState(false);
   const [returnOpen, setReturnOpen] = useState(false);
@@ -743,11 +739,11 @@ export function PartnerCaseDetailPanel({
           <div className="flex flex-col gap-4">
             <AddressBlock
               label={t('partnerCase.contractAddress')}
-              value={contractAddress ? formatAddress(contractAddress) : null}
+              value={contractAddress ? formatAddress(contractAddress, countryName) : null}
             />
             <AddressBlock
               label={t('partnerCase.workAddress')}
-              value={workAddress ? formatAddress(workAddress) : null}
+              value={workAddress ? formatAddress(workAddress, countryName) : null}
             />
 
             <div>

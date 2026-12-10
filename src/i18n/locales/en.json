@@ -1,4 +1,17 @@
 {
+  "country": {
+    "TH": "Thailand",
+    "KH": "Cambodia",
+    "LA": "Laos",
+    "MM": "Myanmar",
+    "MY": "Malaysia",
+    "VN": "Vietnam",
+    "SG": "Singapore",
+    "ID": "Indonesia",
+    "PH": "Philippines",
+    "BN": "Brunei",
+    "TL": "Timor-Leste"
+  },
   "partnerSlip": {
     "explain": "The fund checks the slip; the shop does not take the money — enter the amount shown on the slip",
     "amount": "Amount on the slip",
@@ -4716,6 +4729,8 @@
     "district": "District",
     "province": "Province",
     "selectSubDistrict": "Select sub-district",
+    "country": "Country",
+    "provinceAbroad": "Province / State",
     "contactType": "Type",
     "contactValue": "Value",
     "contactLabel": "Label",

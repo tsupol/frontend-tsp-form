@@ -1,4 +1,10 @@
 {
+  "CORE.VALIDATION.INVALID_COUNTRY": "ประเทศนี้ไม่อยู่ในรายการ",
+  "core.validation.invalid_country": "ประเทศนี้ไม่อยู่ในรายการ",
+  "CORE.VALIDATION.INVALID_POSTAL_CODE": "ไม่พบรหัสไปรษณีย์ไทยนี้ ตรวจเลข 5 หลักอีกครั้ง",
+  "core.validation.invalid_postal_code": "ไม่พบรหัสไปรษณีย์ไทยนี้ ตรวจเลข 5 หลักอีกครั้ง",
+  "SALE.VALIDATION.SHIPPING_ADDRESS_ABROAD": "ส่งของไปที่อยู่ต่างประเทศไม่ได้ ให้ลูกค้ารับที่ร้าน",
+  "sale.validation.shipping_address_abroad": "ส่งของไปที่อยู่ต่างประเทศไม่ได้ ให้ลูกค้ารับที่ร้าน",
   "MDM.AUTH.UNAUTHENTICATED": "กรุณาเข้าสู่ระบบใหม่",
   "mdm.auth.unauthenticated": "กรุณาเข้าสู่ระบบใหม่",
   "MDM.AUTH.CROSS_HOLDING_DENIED": "ข้อมูลนี้ไม่ตรงกับ holding ที่ใช้อยู่",
