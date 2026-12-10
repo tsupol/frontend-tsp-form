@@ -8,6 +8,7 @@ import { Badge, Button, DataTable, MobileHeader } from 'tsp-form';
 import { DateTime } from '../components/DateTime';
 import { formatRelativeAgo } from '../lib/format';
 import { useVoiceCall } from './CallProvider';
+import { CallHowModal, type CallHowTarget } from './CallHowModal';
 import type { Person, RecentCall } from './types';
 import { callErrorText, CALL_SETTINGS_PATH, clock, endText, forAccountText, useCallDirectory, useRecentCalls } from './voiceCall';
 
@@ -54,7 +55,9 @@ export default function CallTeamPage() {
     const id = setInterval(() => tick(n => n + 1), 60_000);
     return () => clearInterval(id);
   }, []);
-  const { me, available, online, inCall, startCall } = useVoiceCall();
+  const { me, available, online, inCall } = useVoiceCall();
+  // Call now, or from a phone through a QR (work order 2026-12-10 voice_call_qr_phone).
+  const [how, setHow] = useState<CallHowTarget | null>(null);
   const userId = available ? me?.user_id : undefined;
   const dir = useCallDirectory(userId);
   const recent = useRecentCalls(userId);
@@ -92,7 +95,7 @@ export default function CallTeamPage() {
           </div>
         </div>
         <Button size="sm" color="success" variant={on ? 'solid' : 'outline'} startIcon={<Phone />} disabled={!!reason || inCall || own}
-          onClick={() => { void startCall({ user_id: p.user_id, calling_name: p.calling_name, branch_name: p.branch_name }); }}>
+          onClick={() => setHow({ kind: 'staff', person: { user_id: p.user_id, calling_name: p.calling_name, branch_name: p.branch_name } })}>
           {t('voiceCall.action.call')}
         </Button>
       </div>
@@ -218,6 +221,7 @@ export default function CallTeamPage() {
           </div>
         </div>
       </div>
+      <CallHowModal target={how} onClose={() => setHow(null)} />
     </>
   );
 }

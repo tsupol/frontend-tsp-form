@@ -34,6 +34,9 @@ export interface CallJson {
   contract_id?: number | null;
   customer_id?: number | null;
   customer_role?: LesseeRole | null;
+  /** The leg a phone holds through a QR (mig 1934); null = no leg is on a phone.
+   *  Equal to this person's own leg: the computer must never join the sound. */
+  phone_leg_uid?: string | null;
 }
 
 /** The way into the sound room: good for the first connect only (2 minutes). */
@@ -204,4 +207,36 @@ export interface QualitySummary {
   worst_me: 'excellent' | 'good' | 'poor' | 'lost' | null;
   worst_peer: 'excellent' | 'good' | 'poor' | 'lost' | null;
   browser: string;
+}
+
+// ── Talking on a phone through a QR (work order 2026-12-10 voice_call_qr_phone, mig 1934) ──
+export type HandoffKind = 'START_CUSTOMER' | 'START_STAFF' | 'ANSWER';
+export type HandoffState = 'WAITING' | 'CLAIMED' | 'DONE' | 'EXPIRED' | 'CANCELLED';
+
+/** What fn_voice_call_handoff_create is asked for. */
+export type HandoffTarget =
+  | { kind: 'START_CUSTOMER'; contract_id: number; customer_id: number }
+  | { kind: 'START_STAFF'; callee_user_id: number }
+  | { kind: 'ANSWER'; call_uid: string; leg_uid: string };
+
+/** fn_voice_call_handoff_create · _status · _cancel. Only create sends `url`. */
+export interface Handoff {
+  handoff_uid: string;
+  kind: HandoffKind;
+  state: HandoffState;
+  expires_at: string;
+  staff_name: string | null;
+  target_name: string | null;
+  contract_code: string | null;
+  /** Set once the phone has the call (CLAIMED). */
+  call_uid: string | null;
+  call_state: CallState | null;
+  /** The leg the phone holds. */
+  leg_uid: string | null;
+  claimed_at: string | null;
+  closed_at: string | null;
+  /** How it closed: NOT_SCANNED · REPLACED · STAFF_CLOSED · CALL_ENDED · PHONE_HUNG_UP ·
+   *  ANSWERED_ON_PC · START_FAILED, or the error code the call could not start with. */
+  close_reason: string | null;
+  url?: string;
 }

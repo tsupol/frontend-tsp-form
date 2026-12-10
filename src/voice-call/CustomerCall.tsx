@@ -13,7 +13,8 @@ import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { Badge, Button, Modal, Tooltip } from 'tsp-form';
 import { Loader2, Phone } from 'lucide-react';
-import { useVoiceCall } from './CallProvider';
+import { useVoiceCall, type CustomerCallee } from './CallProvider';
+import { CallHowModal } from './CallHowModal';
 import { personName, useCallOptions } from './voiceCall';
 import type { CallOptions, CallOptionsPerson, PersonCallBlock } from './types';
 
@@ -34,9 +35,11 @@ export function CallCustomerButton({ contractId, iconOnly = false }: {
   const q = useCallOptions(contractId);
   const { inCall } = useVoiceCall();
   const [open, setOpen] = useState(false);
+  // The lessee picked: call now, or from a phone through a QR (work order 2026-12-10 voice_call_qr_phone).
+  const [how, setHow] = useState<CustomerCallee | null>(null);
 
   // Another contract opened under the window: never call onto it.
-  useEffect(() => { setOpen(false); }, [contractId]);
+  useEffect(() => { setOpen(false); setHow(null); }, [contractId]);
 
   const o = q.data;
   // Not asked yet, refused (not this person's contract), or a shop account: no button.
@@ -61,7 +64,8 @@ export function CallCustomerButton({ contractId, iconOnly = false }: {
           <span className="inline-flex">{button}</span>
         </Tooltip>
       )}
-      <CallCustomerPicker open={open && !!o} options={o ?? null} fetching={q.isFetching} onClose={() => setOpen(false)} />
+      <CallCustomerPicker open={open && !!o} options={o ?? null} fetching={q.isFetching} onClose={() => setOpen(false)} onPick={setHow} />
+      <CallHowModal target={how ? { kind: 'customer', person: how } : null} onClose={() => setHow(null)} />
     </>
   );
 }
@@ -76,20 +80,21 @@ function TipLines({ lines }: { lines: string[] }) {
 
 // Who to call. Rows wait for the fresh answer the button asked for, so a call
 // is never started on a stale list.
-function CallCustomerPicker({ open, options, fetching, onClose }: {
+function CallCustomerPicker({ open, options, fetching, onClose, onPick }: {
   open: boolean;
   options: CallOptions | null;
   fetching: boolean;
   onClose: () => void;
+  /** Who to call; how (this computer or a phone) is asked next. */
+  onPick: (person: CustomerCallee) => void;
 }) {
   const { t } = useTranslation();
-  const { startCustomerCall } = useVoiceCall();
   const o = options;
 
   const call = (p: CallOptionsPerson) => {
     if (!o) return;
     onClose();
-    void startCustomerCall({
+    onPick({
       contract_id: o.contract_id,
       customer_id: p.customer_id,
       name: personName(p),

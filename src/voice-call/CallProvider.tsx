@@ -25,9 +25,10 @@ import { wsClient } from '../lib/api/ws';
 import { joinCall, JoinAborted, LoadError, MicError, tones, type CallMedia } from './media';
 import { levelFromLoss, liveStats, NetMeter, PEER_GONE_AFTER_MS, type NetLevels } from './quality';
 import type {
-  AnswerResult, CallJson, CallOptions, CallSignal, CallState, Current, EndReason, Incoming, Me, MediaGrant, PresenceSignal, QualitySummary, Recent, Side, StandIn, StartResult,
+  AnswerResult, CallJson, CallOptions, CallSignal, CallState, Current, EndReason, Handoff, Incoming, Me, MediaGrant, PresenceSignal, QualitySummary, Recent, Side, StandIn, StartResult,
 } from './types';
 import { callErrorText, DIRECTORY_KEY, mediaErrorText, OPTIONS_KEY, personName, RECENT_KEY, useCallMe } from './voiceCall';
+import { onPhone, rememberCallerOnPhone } from './phone';
 
 const TAB_KEY = 'voiceCall.tab';
 const JOINED_KEY = 'voiceCall.joined';
@@ -59,8 +60,9 @@ const markJoined = (uid: string | null) => {
   } catch { /* private window */ }
 };
 
-/** elsewhere = the sound of this call is in another tab of mine. */
-export type Phase = 'outgoing' | 'incoming' | 'connecting' | 'active' | 'elsewhere' | 'ended';
+/** elsewhere = the sound of this call is in another tab of mine.
+ *  phone = this person's leg is on a phone through a QR: the computer never joins the sound (phone.ts). */
+export type Phase = 'outgoing' | 'incoming' | 'connecting' | 'active' | 'elsewhere' | 'phone' | 'ended';
 
 export interface UiCall {
   call_uid: string;
@@ -109,6 +111,8 @@ interface VoiceCall {
   toggleMute: () => Promise<void>;
   dismiss: () => void;
   refreshMe: () => Promise<unknown>;
+  /** A phone took the call through a QR (handoff CLAIMED): the screen shows it as on the phone. */
+  phoneClaimed: (h: Handoff, shown: Pick<UiCall, 'peer' | 'kind' | 'contract_id'>) => void;
 }
 
 const nothing = async () => {};
@@ -116,7 +120,7 @@ const NONE: ReadonlySet<number> = new Set();
 /** Outside the provider there is simply no calling: never a crash. */
 const CallCtx = createContext<VoiceCall>({
   me: undefined, available: false, online: NONE, call: null, inCall: false, startCall: nothing, startCustomerCall: nothing, answer: nothing,
-  hangUp: nothing, moveHere: nothing, toggleMute: nothing, dismiss: () => {}, refreshMe: nothing,
+  hangUp: nothing, moveHere: nothing, toggleMute: nothing, dismiss: () => {}, refreshMe: nothing, phoneClaimed: () => {},
 });
 export const useVoiceCall = () => useContext(CallCtx);
 
@@ -287,6 +291,17 @@ export function CallProvider({ children }: { children: ReactNode }) {
     if (!known) void why.then(late => { if (late) finish(uid, late.end_reason, late.ended_by); });
   }, [finish, hush, patch, releaseMedia]);
 
+  /** This person's leg is on a phone (QR): nothing of the call stays in this tab but the strip. */
+  const toPhone = useCallback((uid: string, connectedAt?: string | null) => {
+    const c = callRef.current;
+    if (!isLive(c) || c.call_uid !== uid) return;
+    hush();
+    releaseMedia(c, false);
+    if (joinedHere(uid)) markJoined(null);
+    const at = c.connected_at ?? (connectedAt ? Date.parse(connectedAt) : null);
+    if (c.phase !== 'phone' || at !== c.connected_at) setCall({ ...c, phase: 'phone', error: null, reconnecting: false, connected_at: at });
+  }, [hush, releaseMedia, setCall]);
+
   /** The backend says it is over: the socket carries no reason, the history does. */
   const endedByDb = useCallback(async (uid: string) => {
     const c = callRef.current;
@@ -408,6 +423,12 @@ export function CallProvider({ children }: { children: ReactNode }) {
       if (g.leg_uid) patch(c.call_uid, { leg_uid: g.leg_uid });
       await startMedia(c.call_uid, g);
     } catch (e) {
+      // This leg is on a phone (QR): the call goes on there, and is shown as such.
+      if (codeOf(e) === 'SALE.CONFLICT.VOICE_CALL_ON_PHONE') {
+        if (c.role === 'caller') rememberCallerOnPhone(c.call_uid); // a reload then knows it without asking again
+        toPhone(c.call_uid);
+        return;
+      }
       // The backend refused: over. The sound failed: the call goes on, and can be tried again.
       if (e instanceof ApiError) {
         finish(c.call_uid, null, null, callErrorText(e, tRef.current));
@@ -416,7 +437,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
         patch(c.call_uid, { phase: 'elsewhere', error: mediaErrorText(e, tRef.current) });
       }
     }
-  }, [finish, hush, isOn, patch, startMedia]);
+  }, [finish, hush, isOn, patch, startMedia, toPhone]);
   rejoinRef.current = rejoin;
 
   // ── A call coming in ──────────────────────────────────────────────────────
@@ -433,7 +454,9 @@ export function CallProvider({ children }: { children: ReactNode }) {
         for_account: standInFor(r.callee_user_id),
       });
       if (r.action === 'IN_CALL') { // this very tab answered, then reloaded
-        const back: UiCall = { ...c, phase: 'connecting', connected_at: r.connected_at ? Date.parse(r.connected_at) : null };
+        const connected_at = r.connected_at ? Date.parse(r.connected_at) : null;
+        if (onPhone(r, 'callee', r.leg_uid)) { setCall({ ...c, phase: 'phone', connected_at }); return; } // answered on a phone: never joined here
+        const back: UiCall = { ...c, phase: 'connecting', connected_at };
         setCall(back);
         await rejoin(back);
         return;
@@ -452,6 +475,15 @@ export function CallProvider({ children }: { children: ReactNode }) {
     }
   }, [rejoin, setCall, standInFor]);
 
+  /** A call ringing here was answered, not here: on a phone through this tab's QR it stays as on the phone, else it goes. */
+  const answeredAway = useCallback(async (c: UiCall) => {
+    const cur = await ask<Current>('fn_voice_call_current', {}, 1).catch(() => null);
+    const x = callRef.current;
+    if (!x || x.call_uid !== c.call_uid || x.phase !== 'incoming') return;
+    if (cur?.call?.call_uid === c.call_uid && onPhone(cur.call, 'callee', x.leg_uid)) toPhone(c.call_uid, cur.call.connected_at);
+    else setCall(null);
+  }, [setCall, toPhone]);
+
   const onSignal = useCallback((data: unknown) => {
     const s = data as CallSignal | null;
     if (!s?.call_uid || !s.state) return;
@@ -464,19 +496,21 @@ export function CallProvider({ children }: { children: ReactNode }) {
       if (s.rev <= c.rev || c.phase === 'ended') return;
       if (s.state === 'ENDED') { void endedByDb(s.call_uid); return; }
       if (c.phase === 'incoming' && !isWaiting(s.state)) {
-        hush(); // answered in another tab of mine
-        setCall(null);
+        hush(); // answered in another tab of mine, or on a phone through this tab's QR
+        void answeredAway(c);
         return;
       }
       if (s.state === 'CONNECTING') hush(); // they answered: no more ringing to wait for
       patch(s.call_uid, {
         state: s.state, rev: s.rev,
         ...(s.state === 'CONNECTING' && c.phase === 'outgoing' ? { phase: 'connecting' as Phase } : {}),
+        // On a phone no one joins the room here: the talk starts when the backend says so.
+        ...(s.state === 'IN_CALL' && c.phase === 'phone' && c.connected_at == null ? { connected_at: Date.now() } : {}),
       });
       return;
     }
     if (isWaiting(s.state) && !isLive(c)) void ringHere(s.call_uid);
-  }, [endedByDb, hush, patch, refresh, ringHere, setCall]);
+  }, [answeredAway, endedByDb, hush, patch, refresh, ringHere]);
 
   const onPresence = useCallback((data: unknown) => {
     const p = data as PresenceSignal | null;
@@ -505,12 +539,19 @@ export function CallProvider({ children }: { children: ReactNode }) {
       return;
     }
     if (isLive(c) && c.call_uid === live.call_uid) {
+      const phone = onPhone(live, c.role, c.role === 'callee' ? c.leg_uid : null);
       if (c.phase === 'incoming' && live.my_answered_leg_uid) {
-        hush();
-        setCall(null);
-      } else if (live.rev > c.rev) {
-        patch(c.call_uid, { state: live.state, rev: live.rev });
+        if (phone) toPhone(c.call_uid, live.connected_at); // answered on a phone through this tab's QR
+        else {
+          hush();
+          setCall(null);
+        }
+        return;
       }
+      if (phone && c.phase !== 'phone') toPhone(c.call_uid, live.connected_at);
+      if (live.rev > c.rev) patch(c.call_uid, { state: live.state, rev: live.rev });
+      const x = callRef.current;
+      if (x?.phase === 'phone' && x.connected_at == null && live.connected_at) patch(x.call_uid, { connected_at: Date.parse(live.connected_at) });
       return;
     }
     if (isLive(c)) finish(c.call_uid, null, null);
@@ -533,10 +574,12 @@ export function CallProvider({ children }: { children: ReactNode }) {
       name = r?.calls.find(x => x.call_uid === uid)?.other_name ?? tRef.current('voiceCall.peer.colleague');
       if (isLive(callRef.current) || heard.current.get(uid)?.state === 'ENDED') return; // a call started meanwhile, or this one ended
     }
-    const mine = joinedHere(live.call_uid);
+    // On a phone through a QR: shown as such, and the sound is never joined here (no rejoin).
+    const phone = onPhone(live, callee ? 'callee' : 'caller', callee ? live.my_answered_leg_uid : null);
+    const mine = !phone && joinedHere(live.call_uid);
     const back = blank({
       call_uid: live.call_uid, role: callee ? 'callee' : 'caller', state: live.state, rev: live.rev,
-      phase: !mine ? 'elsewhere' : isWaiting(live.state) ? 'outgoing' : 'connecting',
+      phase: phone ? 'phone' : !mine ? 'elsewhere' : isWaiting(live.state) ? 'outgoing' : 'connecting',
       leg_uid: callee ? live.my_answered_leg_uid : null, ring_until: live.deadline_at,
       connected_at: live.connected_at ? Date.parse(live.connected_at) : null,
       kind: customer ? 'CUSTOMER' : 'INTERNAL', contract_id: live.contract_id ?? null,
@@ -547,7 +590,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
     if (!mine) return; // the sound is in another tab: never taken without being asked to
     if (!callee && isWaiting(live.state)) tones.ringBack();
     await rejoin(back);
-  }, [endedByDb, finish, hush, patch, rejoin, ringHere, setCall, standInFor]);
+  }, [endedByDb, finish, hush, patch, rejoin, ringHere, setCall, standInFor, toPhone]);
 
   // Still ringing after its time: the word that it ended was lost. Asked, not decided.
   const ringUid = call?.phase === 'incoming' ? call.call_uid : null;
@@ -674,6 +717,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
     } catch (e) {
       if (!isOn(c.call_uid)) return;
       if (codeOf(e) === 'SALE.CONFLICT.VOICE_CALL_ANSWERED_ELSEWHERE') { setCall(null); return; }
+      if (codeOf(e) === 'SALE.CONFLICT.VOICE_CALL_ON_PHONE') { toPhone(c.call_uid); return; } // the phone took it first
       if (!(e instanceof ApiError)) void sayEnd(c); // it may have arrived: the caller must not be left waiting
       finish(c.call_uid, null, null, callErrorText(e, tRef.current));
       return;
@@ -689,7 +733,28 @@ export function CallProvider({ children }: { children: ReactNode }) {
       void sayEnd(c);
       finish(c.call_uid, 'CANCELLED', 'COLLEAGUE', mediaErrorText(e, tRef.current));
     }
-  }, [finish, hush, isOn, patch, sayEnd, setCall, startMedia]);
+  }, [finish, hush, isOn, patch, sayEnd, setCall, startMedia, toPhone]);
+
+  /** The phone took the call through a QR (handoff CLAIMED, read by the QR window every 2 s). */
+  const phoneClaimed = useCallback((h: Handoff, shown: Pick<UiCall, 'peer' | 'kind' | 'contract_id'>) => {
+    const uid = h.call_uid;
+    if (!uid || !h.leg_uid) return;
+    if (h.kind === 'ANSWER') { toPhone(uid); void resync(); return; }
+    rememberCallerOnPhone(uid);
+    if (over.current.has(uid)) return;
+    const c = callRef.current;
+    if (isLive(c)) {
+      if (c.call_uid === uid) toPhone(uid);
+      return; // another call is on the screen: the backend allows one, so this one is already over
+    }
+    const later = heard.current.get(uid);
+    setCall(blank({
+      call_uid: uid, role: 'caller', phase: 'phone', ...shown, leg_uid: h.leg_uid,
+      state: later?.state ?? h.call_state ?? 'DIALING', rev: later?.rev ?? 0,
+    }));
+    if (later?.state === 'ENDED') { void endedByDb(uid); return; }
+    void resync(); // the newest state, and when the talk began
+  }, [endedByDb, resync, setCall, toPhone]);
 
   /** Declines a ringing call, cancels one being made, hangs up one going on. */
   const hangUp = useCallback(async () => {
@@ -721,8 +786,8 @@ export function CallProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<VoiceCall>(() => ({
     me, available: !!me?.feature_on, online, call, inCall: isLive(call),
-    startCall, startCustomerCall, answer, hangUp, moveHere, toggleMute, dismiss, refreshMe: refetchMe,
-  }), [me, online, call, startCall, startCustomerCall, answer, hangUp, moveHere, toggleMute, dismiss, refetchMe]);
+    startCall, startCustomerCall, answer, hangUp, moveHere, toggleMute, dismiss, refreshMe: refetchMe, phoneClaimed,
+  }), [me, online, call, startCall, startCustomerCall, answer, hangUp, moveHere, toggleMute, dismiss, refetchMe, phoneClaimed]);
 
   return <CallCtx.Provider value={value}>{children}</CallCtx.Provider>;
 }

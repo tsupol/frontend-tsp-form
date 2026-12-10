@@ -14066,7 +14066,10 @@
       "mute": "Mute",
       "unmute": "Unmute",
       "close": "Close",
-      "moveHere": "Move here"
+      "moveHere": "Move here",
+      "answerOnPhone": "Answer on phone",
+      "answerHere": "Answer on this computer",
+      "back": "Back"
     },
     "status": {
       "calling": "Calling…",
@@ -14074,7 +14077,33 @@
       "connecting": "Connecting…",
       "talking": "In call",
       "reconnecting": "Signal lost, reconnecting…",
-      "elsewhere": "This call is in another tab"
+      "elsewhere": "This call is in another tab",
+      "phone": {
+        "DIALING": "Calling from your phone…",
+        "RINGING": "Ringing · on your phone",
+        "CONNECTING": "Connecting on your phone…",
+        "IN_CALL": "Talking on your phone"
+      }
+    },
+    "how": {
+      "title": "Call",
+      "pc": "This computer",
+      "pcHint": "Uses this computer's microphone and speaker",
+      "phone": "From your phone (scan a QR)",
+      "phoneHint": "For a computer without a microphone or speaker: the call is on your phone, no app or login needed",
+      "callNow": "Call now"
+    },
+    "phone": {
+      "making": "Making the QR…",
+      "scanToCall": "Scan with your phone's camera, then press call on the phone to call {{name}}",
+      "scanToAnswer": "Scan with your phone's camera to answer on the phone. This computer keeps ringing until the phone answers",
+      "left": "QR works for {{time}}",
+      "expired": "This QR has expired",
+      "replaced": "A newer QR replaced this one",
+      "answeredOnPc": "The call was answered on this computer",
+      "failed": "The phone could not start the call",
+      "claimed": "The phone has the call",
+      "renew": "New QR"
     },
     "net": {
       "title": "Connection quality",
