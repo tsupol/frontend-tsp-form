@@ -11,6 +11,7 @@ import {
   Phone, Pencil, CheckCircle, XCircle,
   Users, Save, Clock, Flag, CalendarClock,
   MessageSquare, Cloud, Truck, Undo2, Info, Receipt, Briefcase,
+  Repeat,
 } from 'lucide-react';
 import { apiClient, ApiError } from '../../lib/api';
 import { useChatDock } from '../../contexts/ChatDockContext';
@@ -27,6 +28,8 @@ import {
   DeviceContextBadges, AppointmentBadge, DeviceLink,
 } from './ccBadges';
 import { FlagChangeModal, PromiseModal, IcloudRevealButton } from './DunningActions';
+import { AppointmentSetKindModal } from '../contracts/AppointmentModals';
+import { AppointmentKindBadge, useAppointmentKinds } from '../contracts/appointmentKinds';
 import { OverflowTabs } from '../../components/OverflowTabs';
 import { SendToRepoModal, type SendToRepoDirection } from './SendToRepoModal';
 import { DeviceSignalsPanel, deviceSignalsKey, useDeviceSignals } from '../../components/DeviceSignalsPanel';
@@ -250,6 +253,8 @@ function OverviewTab({ row, hideLog }: { row: BookRow; hideLog?: boolean }) {
   const queryClient = useQueryClient();
   const [flagOpen, setFlagOpen] = useState(false);
   const [promiseOpen, setPromiseOpen] = useState(false);
+  const [kindOpen, setKindOpen] = useState(false);
+  const { data: kinds } = useAppointmentKinds();
   const [repoDirection, setRepoDirection] = useState<SendToRepoDirection | null>(null);
   const lastRepoDirection = useRef<SendToRepoDirection>('send');
   if (repoDirection) lastRepoDirection.current = repoDirection;
@@ -313,12 +318,18 @@ function OverviewTab({ row, hideLog }: { row: BookRow; hideLog?: boolean }) {
         {promiseDate ? (
           <>
             <AppointmentBadge date={promiseDate} />
+            <AppointmentKindBadge code={appointment?.appointment_kind} kinds={kinds} />
             {appointment?.appointment_note && (
               <span className="text-xs text-subtle truncate">{appointment.appointment_note}</span>
             )}
             <Button variant="ghost" size="sm" startIcon={<CalendarClock size={14} />} onClick={() => setPromiseOpen(true)}>
               {t('callCenter.reschedulePromise')}
             </Button>
+            {appointment && (
+              <Button variant="ghost" size="sm" startIcon={<Repeat size={14} />} onClick={() => setKindOpen(true)}>
+                {t('contract.appointmentKind.switchButton')}
+              </Button>
+            )}
           </>
         ) : (
           <Button variant="outline" size="sm" startIcon={<CalendarClock size={14} />} onClick={() => setPromiseOpen(true)}>
@@ -455,8 +466,17 @@ function OverviewTab({ row, hideLog }: { row: BookRow; hideLog?: boolean }) {
       <PromiseModal
         open={promiseOpen}
         contractId={row.contract_id}
+        contractCode={row.contract_code_display}
         onClose={() => setPromiseOpen(false)}
         onSaved={refreshRow}
+      />
+      <AppointmentSetKindModal
+        open={kindOpen}
+        onClose={() => setKindOpen(false)}
+        onSuccess={refreshRow}
+        contractId={row.contract_id}
+        contractCode={row.contract_code_display}
+        appointment={appointment ? { id: appointment.appointment_id, date: appointment.appointment_date, kind: appointment.appointment_kind } : null}
       />
     </div>
   );

@@ -12,10 +12,11 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Badge, Button } from 'tsp-form';
-import { CalendarCheck, CalendarPlus, CalendarX } from 'lucide-react';
+import { CalendarCheck, CalendarPlus, CalendarX, Repeat } from 'lucide-react';
 import { apiClient } from '../../lib/api';
 import { DateTime } from '../../components/DateTime';
-import { AppointmentCreateModal, AppointmentCancelModal } from './AppointmentModals';
+import { AppointmentCreateModal, AppointmentCancelModal, AppointmentSetKindModal } from './AppointmentModals';
+import { AppointmentKindBadge, defaultKindCode, useAppointmentKinds, useKindLabel } from './appointmentKinds';
 import { ForbearanceHistoryButton, forbearanceHistoryKey } from '../../components/ForbearanceHistory';
 
 type AppointmentStatus = 'ACTIVE' | 'CANCELLED' | 'EXPIRED' | 'FULFILLED';
@@ -29,6 +30,8 @@ interface AppointmentRow {
   note: string | null;
   created_at: string;
   created_by: number | null;
+  /** mig 1941: STANDARD / NO_WALLPAPER (v_ref_appointment_kinds). */
+  kind_code?: string | null;
 }
 
 function statusColor(s: AppointmentStatus): 'success' | 'default' | 'warning' | 'info' {
@@ -46,6 +49,9 @@ export function AppointmentsSection({ contractId }: { contractId: number }) {
   const queryClient = useQueryClient();
   const [createOpen, setCreateOpen] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
+  const [kindOpen, setKindOpen] = useState(false);
+  const { data: kinds } = useAppointmentKinds();
+  const kindLabel = useKindLabel();
 
   const refresh = () => {
     queryClient.invalidateQueries({ queryKey: ['contract-appointments', contractId] });
@@ -102,7 +108,7 @@ export function AppointmentsSection({ contractId }: { contractId: number }) {
       ) : active ? (
         <div className="rounded-md border border-success-border bg-success-soft px-3 py-2.5 mb-2">
           <div className="flex items-center justify-between gap-2 flex-wrap">
-            <div className="flex items-center gap-2 text-sm font-medium">
+            <div className="flex items-center gap-2 text-sm font-medium flex-wrap">
               <Badge size="xs" color="success">{t('contract.appointment_status_ACTIVE')}</Badge>
               <span>
                 {t('contract.appointment_promiseDate')}: <DateTime value={active.promise_date} showTime={false} />
@@ -111,6 +117,15 @@ export function AppointmentsSection({ contractId }: { contractId: number }) {
             <span className="text-[11px] text-subtle">
               {t('signing.createdAt')} <DateTime value={active.created_at} />
             </span>
+          </div>
+          <div className="flex items-center justify-between gap-2 mt-1.5">
+            <span className="text-xs text-subtle">
+              {t('contract.appointmentKind.label')}: {(() => { const c = active.kind_code ?? defaultKindCode(kinds); return c ? kindLabel(c) : '—'; })()}
+            </span>
+            <Button size="sm" variant="ghost" startIcon={<Repeat size={14} />} onClick={() => setKindOpen(true)}
+              data-testid="appointment-switch-kind">
+              {t('contract.appointmentKind.switchButton')}
+            </Button>
           </div>
           {active.note && (
             <div className="text-xs text-subtle mt-1 break-words">{active.note}</div>
@@ -138,6 +153,7 @@ export function AppointmentsSection({ contractId }: { contractId: number }) {
                   <span className="tabular-nums shrink-0">
                     <DateTime value={r.promise_date} showTime={false} />
                   </span>
+                  <AppointmentKindBadge code={r.kind_code} kinds={kinds} />
                   {r.note && (
                     <span className="text-subtle truncate">— {r.note}</span>
                   )}
@@ -156,6 +172,13 @@ export function AppointmentsSection({ contractId }: { contractId: number }) {
         onClose={() => setCreateOpen(false)}
         onSuccess={refresh}
         contractId={contractId}
+      />
+      <AppointmentSetKindModal
+        open={kindOpen}
+        onClose={() => setKindOpen(false)}
+        onSuccess={refresh}
+        contractId={contractId}
+        appointment={active ? { id: active.id, date: active.promise_date, kind: active.kind_code } : null}
       />
       <AppointmentCancelModal
         open={cancelOpen}

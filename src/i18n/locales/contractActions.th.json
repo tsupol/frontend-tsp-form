@@ -30,6 +30,7 @@
   "ADJUST_DOWN_PAYMENT": "เพิ่มเงินดาวน์",
   "UPDATE_DELIVERY": "อัปเดตการจัดส่ง",
   "APPOINTMENT_CREATE": "สร้างนัดหมาย",
+  "APPOINTMENT_SET_KIND": "เปลี่ยนแบบนัด",
   "APPOINTMENT_CANCEL": "ยกเลิกนัดหมาย",
   "HOLDING_REFUND": "คืนเงินเจรจา",
   "PAY_OPEN_BILL": "จ่ายบิลค้าง",

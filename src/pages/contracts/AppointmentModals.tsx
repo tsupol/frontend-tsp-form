@@ -11,6 +11,9 @@ import { ModalErrorBand } from '../../components/ModalErrorBand';
 import { ActionDoneView } from './ActionDoneView';
 import { useContractInvalidate } from './useContractInvalidate';
 import { translateApiError } from '../../lib/apiErrors';
+import {
+  AppointmentKindPicker, defaultKindCode, useAppointmentKinds, useAppointmentRefresh, useKindLabel,
+} from './appointmentKinds';
 
 // Backend RPCs (spec UI 50; mig 1844 — PIN only when the evaluator says so):
 //   fn_contract_appointment_create(p_contract_id, p_promise_date, p_note?, p_pin?)
@@ -18,6 +21,10 @@ import { translateApiError } from '../../lib/apiErrors';
 //   fn_contract_appointment_cancel(p_appointment_id, p_note?, p_pin?)
 // Shared by the contract page and the chat appointment button (IMPLEMENT
 // 2026-12-01 chat_appointment_button).
+// Kinds (IMPLEMENT 2026-12-11 appointment_kind_no_wallpaper, mig 1941/1942):
+//   fn_contract_appointment_create(..., p_kind?) — none sent = the DB's default.
+//   fn_contract_appointment_set_kind(p_appointment_id, p_kind, p_pin?) — switch the
+//     kind of the ACTIVE appointment (AppointmentSetKindModal).
 
 interface ContractAppointment {
   id: number;
@@ -27,6 +34,7 @@ interface ContractAppointment {
   status: string;
   note: string | null;
   created_at: string;
+  kind_code?: string | null;
 }
 
 /** The open appointment as the chat passes it in (v_contract_active_appointment). */
@@ -34,6 +42,22 @@ export interface OpenAppointment {
   appointment_id: number;
   appointment_date: string;
   appointment_note: string | null;
+  appointment_kind?: string | null;
+}
+
+/** The contract's open appointment, read when the caller did not pass one. */
+function useLookedUpOpenAppointment(contractId: number, enabled: boolean) {
+  return useQuery({
+    queryKey: ['contract-appointment-open', contractId],
+    queryFn: async () => {
+      const rows = await apiClient.get<OpenAppointment[]>(
+        `/v_contract_active_appointment?contract_id=eq.${contractId}`,
+      );
+      return rows[0] ?? null;
+    },
+    enabled,
+    staleTime: 0,
+  });
 }
 
 function toLocalDateStr(d: Date | null): string {
@@ -62,7 +86,7 @@ type PinMode = 'loading' | 'none' | 'required' | 'optional';
  * shown but not required and the RPC decides; PIN_REQUIRED from the RPC turns it
  * required. Never decided from role or company type here.
  */
-function useAppointmentPin(contractId: number, actionCode: 'APPOINTMENT_CREATE' | 'APPOINTMENT_CANCEL', open: boolean) {
+function useAppointmentPin(contractId: number, actionCode: 'APPOINTMENT_CREATE' | 'APPOINTMENT_CANCEL' | 'APPOINTMENT_SET_KIND', open: boolean) {
   const q = useQuery({
     queryKey: ['contract-actions', contractId],
     queryFn: () => apiClient.rpc<{ actions?: { action_code: string; pin_required: boolean }[] }>(
@@ -102,10 +126,21 @@ export function AppointmentCreateModal({
   contractId: number;
   /** Shown in the record box and under the done headline. */
   contractCode?: string | null;
-  /** Set = reschedule: same RPC, the DB replaces this open appointment. */
+  /** Set = reschedule: same RPC, the DB replaces this open appointment.
+   *  null = the caller knows there is none; left out = this window looks it up
+   *  (the contract page's action footer). */
   current?: OpenAppointment | null;
 }) {
   const { t, i18n } = useTranslation();
+  const kindLabel = useKindLabel();
+  const refreshAll = useAppointmentRefresh(contractId);
+  const kindsQ = useAppointmentKinds(open);
+  const lookup = useLookedUpOpenAppointment(contractId, open && current === undefined);
+  const openAppt = current !== undefined ? current : (lookup.data ?? null);
+  // Known only once a fresh read is in: a cached row may carry the kind from
+  // before a switch made elsewhere.
+  const openKnown = current !== undefined || (lookup.isFetched && !lookup.isFetching);
+  const [kind, setKind] = useState<string | null>(null);
   const [view, setView] = useState<'form' | 'done'>('form');
   const [promiseDate, setPromiseDate] = useState<Date | null>(null);
   const [note, setNote] = useState('');
@@ -113,7 +148,7 @@ export function AppointmentCreateModal({
   const [isTyping, setIsTyping] = useState(false);
   const [error, setError] = useState('');
   const [confirmDiscard, setConfirmDiscard] = useState(false);
-  const [saved, setSaved] = useState<{ date: string; note: string } | null>(null);
+  const [saved, setSaved] = useState<{ date: string; note: string; kind: string | null } | null>(null);
   const { mode: pinMode, forcePin } = useAppointmentPin(contractId, 'APPOINTMENT_CREATE', open);
   // Fixed when the window opens: after a save the caller re-reads the appointment,
   // and a fresh booking must not turn into "rescheduled" on its done step.
@@ -139,9 +174,29 @@ export function AppointmentCreateModal({
       setConfirmDiscard(false);
       setSaved(null);
       setReschedule(!!current);
+      setKind(null);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
+
+  // The open appointment looked up here decides reschedule too — while the form
+  // is up only, so a fresh booking stays "booked" on its done step.
+  useEffect(() => {
+    if (open && view === 'form' && current === undefined && openKnown) setReschedule(!!openAppt);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, openKnown, openAppt?.appointment_id]);
+
+  // Starting kind: a reschedule keeps the kind of the appointment it replaces (else
+  // the wallpaper would come back on a customer told it wouldn't); a new one starts
+  // on the default row, never on what was picked last time (owner).
+  useEffect(() => {
+    if (!open || kind !== null || !openKnown || !kindsQ.data) return;
+    setKind(openAppt?.appointment_kind ?? defaultKindCode(kindsQ.data));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, kind, openKnown, kindsQ.data, openAppt?.appointment_kind]);
+  // The kind actually sent: the pick, or — if the list could not load — the
+  // replaced appointment's own kind; a new one then goes without (DB default).
+  const kindToSend = kind ?? openAppt?.appointment_kind ?? null;
 
   const dirty = view === 'form' && (!!promiseDate || note.trim() !== '');
   const handleClose = () => { if (dirty) setConfirmDiscard(true); else onClose(); };
@@ -154,11 +209,13 @@ export function AppointmentCreateModal({
       };
       if (pinMode !== 'none' && pin) params.p_pin = pin;
       if (note.trim()) params.p_note = note.trim();
-      return apiClient.rpc('fn_contract_appointment_create', params);
+      if (kindToSend) params.p_kind = kindToSend;
+      return apiClient.rpc<{ kind_code?: string | null }>('fn_contract_appointment_create', params);
     },
-    onSuccess: () => {
-      setSaved({ date: toLocalDateStr(promiseDate), note: note.trim() });
+    onSuccess: (res) => {
+      setSaved({ date: toLocalDateStr(promiseDate), note: note.trim(), kind: res?.kind_code ?? kindToSend });
       setView('done');
+      refreshAll();
       onSuccess();
     },
     onError: (err) => {
@@ -168,7 +225,8 @@ export function AppointmentCreateModal({
     },
   });
 
-  const canSubmit = !!promiseDate && promiseDate >= today && pinOk(pinMode, pin) && !mutation.isPending;
+  const kindReady = kind !== null || kindsQ.isError || (current === undefined && lookup.isError);
+  const canSubmit = !!promiseDate && promiseDate >= today && pinOk(pinMode, pin) && kindReady && !mutation.isPending;
   const title = reschedule ? t('contract.appointment_reschedule') : t('contract.action_appointment_create');
 
   return (
@@ -186,13 +244,14 @@ export function AppointmentCreateModal({
         {view === 'form' && (
           <>
             <div className="modal-content">
-              {(contractCode || current) && (
+              {(contractCode || openAppt) && (
                 <div className="mb-4 px-3 py-2.5 rounded-md bg-surface border border-line text-sm">
                   {contractCode && <div className="font-semibold tabular-nums">{contractCode}</div>}
-                  {current && (
+                  {openAppt && (
                     <div className={contractCode ? 'text-xs text-subtle mt-1' : ''}>
-                      {t('contract.appointment_current')}: <DateTime value={current.appointment_date} showTime={false} />
-                      {current.appointment_note && <> · {current.appointment_note}</>}
+                      {t('contract.appointment_current')}: <DateTime value={openAppt.appointment_date} showTime={false} />
+                      {openAppt.appointment_kind && <> · {kindLabel(openAppt.appointment_kind)}</>}
+                      {openAppt.appointment_note && <> · {openAppt.appointment_note}</>}
                     </div>
                   )}
                 </div>
@@ -232,6 +291,13 @@ export function AppointmentCreateModal({
                   />
                 </div>
 
+                {kindsQ.data && kindsQ.data.length > 0 && (
+                  <div className="flex flex-col">
+                    <label className="form-label">{t('contract.appointmentKind.label')} *</label>
+                    <AppointmentKindPicker kinds={kindsQ.data} value={kind} onChange={setKind} />
+                  </div>
+                )}
+
                 <div className="flex flex-col">
                   <label className="form-label">{t('contract.note')}</label>
                   <TextArea
@@ -267,6 +333,7 @@ export function AppointmentCreateModal({
             contractCode={contractCode ?? ''}
             detailRows={[
               { label: t('contract.appointment_promiseDate'), value: <DateTime value={saved.date} showTime={false} /> },
+              ...(saved.kind ? [{ label: t('contract.appointmentKind.label'), value: kindLabel(saved.kind) }] : []),
               ...(saved.note ? [{ label: t('contract.note'), value: saved.note }] : []),
             ]}
             onClose={onClose}
@@ -440,6 +507,156 @@ export function AppointmentCancelModal({
           />
         )}
       </div>
+    </Modal>
+  );
+}
+
+interface SetKindResult {
+  id: number;
+  kind_code: string;
+  no_wallpaper: boolean;
+  previous_kind_code: string;
+  changed: boolean;
+}
+
+/**
+ * Switch the kind of the ACTIVE appointment (fn_contract_appointment_set_kind).
+ * Same people as booking, nothing hidden by role (owner: "ทุกคนที่ลงนัดได้"); PIN from
+ * the APPOINTMENT_SET_KIND row of fn_contract_available_actions. It changes the
+ * customer's phone, so it is a window with its own Save, not a one-click toggle.
+ * The done step says the command was sent — whether the wallpaper went is read
+ * from the MDM status box, never claimed here.
+ */
+export function AppointmentSetKindModal({
+  open, onClose, contractId, contractCode, appointment, onSuccess,
+}: {
+  open: boolean;
+  onClose: () => void;
+  contractId: number;
+  contractCode?: string | null;
+  /** Left out = this window reads the open appointment (the action footer). */
+  appointment?: { id: number; date: string; kind: string | null | undefined } | null;
+  onSuccess?: () => void;
+}) {
+  const { t } = useTranslation();
+  const kindLabel = useKindLabel();
+  const refreshAll = useAppointmentRefresh(contractId);
+  const kindsQ = useAppointmentKinds(open);
+  const { mode: pinMode, forcePin } = useAppointmentPin(contractId, 'APPOINTMENT_SET_KIND', open);
+  const [view, setView] = useState<'form' | 'done'>('form');
+  const [kind, setKind] = useState<string | null>(null);
+  const [pin, setPin] = useState('');
+  const [error, setError] = useState('');
+  const [result, setResult] = useState<SetKindResult | null>(null);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const lookup = useLookedUpOpenAppointment(contractId, open && appointment === undefined);
+  const appt = appointment !== undefined ? appointment
+    : lookup.data ? { id: lookup.data.appointment_id, date: lookup.data.appointment_date, kind: lookup.data.appointment_kind } : null;
+
+  const apptKnown = appointment !== undefined || (lookup.isFetched && !lookup.isFetching);
+  const currentKind = apptKnown ? (appt?.kind ?? defaultKindCode(kindsQ.data)) : null;
+  useEffect(() => {
+    if (open) { setView('form'); setKind(null); setPin(''); setError(''); setResult(null); setConfirmDiscard(false); }
+  }, [open]);
+  useEffect(() => {
+    if (open && kind === null && currentKind) setKind(currentKind);
+  }, [open, kind, currentKind]);
+
+  const mutation = useMutation({
+    mutationFn: () => {
+      const params: Record<string, unknown> = { p_appointment_id: appt!.id, p_kind: kind };
+      if (pinMode !== 'none' && pin) params.p_pin = pin;
+      return apiClient.rpc<SetKindResult>('fn_contract_appointment_set_kind', params);
+    },
+    onSuccess: (res) => {
+      setResult(res);
+      setView('done');
+      refreshAll();
+      onSuccess?.();
+    },
+    onError: (err) => {
+      if (err instanceof ApiError && err.code === 'CORE.AUTH.PIN_REQUIRED') forcePin();
+      if (err instanceof ApiError && err.code === 'CORE.AUTH.INVALID_PIN') setPin('');
+      if (err instanceof ApiError
+        && (err.code === 'SALE.STATE.APPOINTMENT_NOT_ACTIVE' || err.code === 'SALE.VALIDATION.APPOINTMENT_NOT_FOUND')) {
+        refreshAll();
+        setError(t('contract.appointmentKind.stale'));
+        return;
+      }
+      setError(appointmentErrorText(err, t));
+    },
+  });
+
+  const dirty = view === 'form' && ((kind !== null && kind !== currentKind) || pin !== '');
+  const handleClose = () => { if (dirty && !mutation.isPending) setConfirmDiscard(true); else onClose(); };
+  const canSubmit = !!appt && !!kind && kind !== currentKind && pinOk(pinMode, pin) && !mutation.isPending;
+
+  return (
+    <Modal open={open} onClose={handleClose} maxWidth="28rem" width="100%">
+      <div className="flex flex-col overflow-hidden">
+        <div className="modal-header">
+          <h2 className="modal-title">
+            {view === 'done' ? t('contract.appointmentKind.doneTitle') : t('contract.appointmentKind.switchTitle')}
+          </h2>
+          <button type="button" className="modal-close-btn" onClick={handleClose} aria-label={t('common.close')}>&times;</button>
+        </div>
+
+        {view === 'form' && (
+          <>
+            <div className="modal-content">
+              {appt && (
+                <div className="mb-4 px-3 py-2.5 rounded-md bg-surface border border-line text-sm">
+                  {contractCode && <div className="font-semibold tabular-nums">{contractCode}</div>}
+                  <div className={contractCode ? 'text-xs text-subtle mt-1' : ''}>
+                    {t('contract.appointment_current')}: <DateTime value={appt.date} showTime={false} />
+                    {currentKind && <> · {kindLabel(currentKind)}</>}
+                  </div>
+                </div>
+              )}
+              <div className="form-grid">
+                {kindsQ.data ? (
+                  <AppointmentKindPicker kinds={kindsQ.data} value={kind} onChange={setKind} />
+                ) : kindsQ.isError ? (
+                  <div className="alert alert-danger"><span>{t('contract.appointmentKind.loadFailed')}</span></div>
+                ) : (
+                  <div className="text-sm text-subtle">{t('common.loading')}</div>
+                )}
+                {(pinMode === 'required' || pinMode === 'optional') && (
+                  <BranchPinInput value={pin} onChange={setPin} required={pinMode === 'required'} />
+                )}
+              </div>
+              <div className="text-xs text-subtle">{t('contract.appointmentKind.switchHint')}</div>
+            </div>
+            <ModalErrorBand message={error} onDismiss={() => setError('')} />
+            <div className="modal-footer">
+              <Button onClick={handleClose}>{t('common.cancel')}</Button>
+              <Button color="primary" onClick={() => mutation.mutate()} disabled={!canSubmit}>
+                {mutation.isPending ? t('common.loading') : t('contract.appointmentKind.switchButton')}
+              </Button>
+            </div>
+          </>
+        )}
+
+        {view === 'done' && result && (
+          <ActionDoneView
+            headline={t('contract.appointmentKind.doneTitle')}
+            contractCode={contractCode ?? ''}
+            stateTransition={result.changed ? { from: kindLabel(result.previous_kind_code), to: kindLabel(result.kind_code) } : undefined}
+            detailRows={result.changed ? undefined : [{ label: t('contract.appointmentKind.label'), value: kindLabel(result.kind_code) }]}
+            extras={<div className="text-sm text-subtle">{result.changed ? t('contract.appointmentKind.sentToPhone') : t('contract.appointmentKind.unchanged')}</div>}
+            onClose={onClose}
+          />
+        )}
+      </div>
+
+      <Modal open={confirmDiscard} onClose={() => setConfirmDiscard(false)} maxWidth="24rem" width="100%">
+        <div className="modal-header"><h2 className="modal-title">{t('common.unsavedChanges')}</h2></div>
+        <div className="modal-content"><p>{t('common.unsavedChangesMessage')}</p></div>
+        <div className="modal-footer">
+          <Button variant="ghost" onClick={() => setConfirmDiscard(false)}>{t('common.cancel')}</Button>
+          <Button color="danger" onClick={() => { setConfirmDiscard(false); onClose(); }}>{t('common.discard')}</Button>
+        </div>
+      </Modal>
     </Modal>
   );
 }

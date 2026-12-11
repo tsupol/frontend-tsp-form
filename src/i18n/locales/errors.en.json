@@ -1,4 +1,6 @@
 {
+  "SALE.VALIDATION.APPOINTMENT_KIND_INVALID": "Appointment kind is not valid.",
+  "sale.validation.appointment_kind_invalid": "Appointment kind is not valid.",
   "CORE.VALIDATION.INVALID_COUNTRY": "This country isn't in the list",
   "core.validation.invalid_country": "This country isn't in the list",
   "CORE.VALIDATION.INVALID_POSTAL_CODE": "This Thai postal code doesn't exist — check the 5 digits",

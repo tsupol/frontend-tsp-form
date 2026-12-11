@@ -412,7 +412,7 @@ export function QueuePanel({
         </div>
       </Modal>
       <FlagChangeModal open={flagOpen} contractId={p.id} currentManual={p.flag_manual} onClose={() => setFlagOpen(false)} onChanged={refresh} />
-      <PromiseModal open={promiseOpen} contractId={p.id} onClose={() => setPromiseOpen(false)} onSaved={refresh} />
+      <PromiseModal open={promiseOpen} contractId={p.id} contractCode={p.code} onClose={() => setPromiseOpen(false)} onSaved={refresh} />
       <RowTransferModal
         open={transferOpen}
         contractId={p.id}

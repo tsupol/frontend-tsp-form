@@ -11,8 +11,14 @@ import { Flag, XCircle, CheckCircle, Eye, EyeOff, ShieldAlert, Calendar, Keyboar
 import { ApiError } from '../../lib/api';
 import { makeDatePickerFormat } from '../../lib/format';
 import { ModalErrorBand } from '../../components/ModalErrorBand';
+import { DateTime } from '../../components/DateTime';
+import { translateApiError } from '../../lib/apiErrors';
+import { ActionDoneView } from '../contracts/ActionDoneView';
 import {
-  ccKeys, useFlagLevels, setManualFlag, logPromiseToPay, revealIcloudPassword,
+  AppointmentKindPicker, defaultKindCode, useAppointmentKinds, useAppointmentRefresh, useKindLabel,
+} from '../contracts/appointmentKinds';
+import {
+  ccKeys, useFlagLevels, setManualFlag, logPromiseToPay, revealIcloudPassword, useActiveAppointment,
   tradeTargets, tradeOffer, flagTone,
   type FlagLevelRef, type IcloudRevealResult,
 } from './callCenterApi';
@@ -147,46 +153,70 @@ export function FlagChangeModal({
 
 // ── Promise to pay ─────────────────────────────────────────────────────────────
 
-/** Modal to log a promise-to-pay: pick a date (no past dates), optional note. */
+/** Modal to log a promise-to-pay: pick a date (no past dates), the appointment
+ *  kind (mig 1941), optional note. Ends on its own done step. A reschedule (an
+ *  appointment is already open) starts on that appointment's kind; a new one on the
+ *  default kind. */
 export function PromiseModal({
-  open, contractId, onClose, onSaved,
+  open, contractId, contractCode, onClose, onSaved,
 }: {
   open: boolean;
   contractId: number;
+  contractCode?: string | null;
   onClose: () => void;
   onSaved: () => void;
 }) {
   const { t, i18n } = useTranslation();
-  const { addSnackbar } = useSnackbarContext();
+  const kindLabel = useKindLabel();
+  const refreshAppointment = useAppointmentRefresh(contractId);
+  const kindsQ = useAppointmentKinds(open);
+  const activeQ = useActiveAppointment(contractId, open);
+  const [view, setView] = useState<'form' | 'done'>('form');
   const [dateStr, setDateStr] = useState('');
   const [typingMode, setTypingMode] = useState(false);
   const [note, setNote] = useState('');
+  const [kind, setKind] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const [saved, setSaved] = useState<{ date: string; kind: string | null; note: string } | null>(null);
 
   useEffect(() => {
-    if (open) { setDateStr(''); setNote(''); setError(''); setTypingMode(false); }
+    if (open) {
+      setView('form'); setDateStr(''); setNote(''); setError(''); setTypingMode(false);
+      setKind(null); setSaved(null); setConfirmDiscard(false);
+    }
   }, [open]);
 
+  // Re-read on open; the starting kind waits for that fresh row.
+  const { refetch: refetchActive } = activeQ;
+  useEffect(() => { if (open) refetchActive(); }, [open, refetchActive]);
+  const current = activeQ.data ?? null;
+  const currentKnown = activeQ.isFetched && !activeQ.isFetching;
+  useEffect(() => {
+    if (!open || kind !== null || !currentKnown || !kindsQ.data) return;
+    setKind(current?.appointment_kind ?? defaultKindCode(kindsQ.data));
+  }, [open, kind, currentKnown, kindsQ.data, current?.appointment_kind]);
+  const kindToSend = kind ?? current?.appointment_kind ?? null;
+  const kindReady = kind !== null || kindsQ.isError || activeQ.isError;
+
   const todayStr = toLocalDateStr(new Date());
-  const canSave = !!dateStr && dateStr >= todayStr && !saving;
+  const canSave = !!dateStr && dateStr >= todayStr && kindReady && !saving;
+  const dirty = view === 'form' && (!!dateStr || note.trim() !== '');
+  const handleClose = () => { if (dirty && !saving) setConfirmDiscard(true); else onClose(); };
 
   const save = async () => {
     setSaving(true);
     setError('');
     try {
-      await logPromiseToPay({ contractId, promiseDate: dateStr, note: note.trim() || null });
-      addSnackbar({
-        message: <div className="alert alert-success"><CheckCircle size={18} /><span>{t('callCenter.promiseSaved')}</span></div>,
-        type: 'success', duration: 2500,
-      });
+      const res = await logPromiseToPay({ contractId, promiseDate: dateStr, note: note.trim() || null, kind: kindToSend });
+      setSaved({ date: dateStr, kind: res?.appointment?.kind_code ?? kindToSend, note: note.trim() });
+      setView('done');
+      refreshAppointment();
       onSaved();
-      onClose();
     } catch (err) {
       if (err instanceof ApiError) {
-        const key = err.messageKey || err.code || '';
-        const translated = key ? t(key, { ns: 'apiErrors', defaultValue: '' }) : '';
-        setError(translated || err.message || t('common.error'));
+        setError(translateApiError(err, t) || err.message || t('common.error'));
       } else {
         setError(t('common.error'));
       }
@@ -196,59 +226,95 @@ export function PromiseModal({
   };
 
   return (
-    <Modal open={open} onClose={onClose} maxWidth="26rem" width="100%">
+    <Modal open={open} onClose={handleClose} maxWidth="28rem" width="100%">
       <div className="modal-header">
         <h2 className="modal-title inline-flex items-center gap-2"><Calendar size={16} />{t('callCenter.logPromise')}</h2>
-        <button type="button" className="modal-close-btn" onClick={onClose}>×</button>
+        <button type="button" className="modal-close-btn" onClick={handleClose}>×</button>
       </div>
-      <div className="modal-content">
-        <div className="form-grid gap-4">
-          <div className="flex flex-col gap-1.5">
-            <label className="form-label">{t('callCenter.promiseDate')}</label>
-            <InputDatePicker
-              value={dateStr ? new Date(dateStr + 'T00:00:00') : null}
-              onChange={(v) => setDateStr(toLocalDateStr(v))}
-              datePickerProps={{ minDate: new Date(todayStr + 'T00:00:00') }}
-              endIcon={<Keyboard size={16} />}
-              onEndIconClick={() => setTypingMode(m => !m)}
-              typingMode={typingMode}
-              onTypingModeChange={setTypingMode}
-              typingMask="##/##/####"
-              typingPlaceholder="DD/MM/YYYY"
-              parseTypedDate={(raw) => {
-                if (raw.length !== 8) return null;
-                const day = parseInt(raw.slice(0, 2), 10);
-                const month = parseInt(raw.slice(2, 4), 10);
-                let year = parseInt(raw.slice(4, 8), 10);
-                if (year > 2400) year -= 543;
-                if (month < 1 || month > 12 || day < 1 || day > 31) return null;
-                const d = new Date(year, month - 1, day);
-                if (d.getFullYear() !== year || d.getMonth() !== month - 1 || d.getDate() !== day) return null;
-                return d;
-              }}
-              dateFormat={makeDatePickerFormat(i18n.language)}
-              locale={i18n.language}
-              calendar="gregorian"
-            />
+      {view === 'form' ? (
+        <>
+          <div className="modal-content">
+            {current && (
+              <div className="mb-4 px-3 py-2.5 rounded-md bg-surface border border-line text-xs text-subtle">
+                {t('contract.appointment_current')}: <DateTime value={current.appointment_date} showTime={false} />
+                {current.appointment_kind && <> · {kindLabel(current.appointment_kind)}</>}
+              </div>
+            )}
+            <div className="form-grid gap-4">
+              <div className="flex flex-col gap-1.5">
+                <label className="form-label">{t('callCenter.promiseDate')}</label>
+                <InputDatePicker
+                  value={dateStr ? new Date(dateStr + 'T00:00:00') : null}
+                  onChange={(v) => setDateStr(toLocalDateStr(v))}
+                  datePickerProps={{ minDate: new Date(todayStr + 'T00:00:00') }}
+                  endIcon={<Keyboard size={16} />}
+                  onEndIconClick={() => setTypingMode(m => !m)}
+                  typingMode={typingMode}
+                  onTypingModeChange={setTypingMode}
+                  typingMask="##/##/####"
+                  typingPlaceholder="DD/MM/YYYY"
+                  parseTypedDate={(raw) => {
+                    if (raw.length !== 8) return null;
+                    const day = parseInt(raw.slice(0, 2), 10);
+                    const month = parseInt(raw.slice(2, 4), 10);
+                    let year = parseInt(raw.slice(4, 8), 10);
+                    if (year > 2400) year -= 543;
+                    if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+                    const d = new Date(year, month - 1, day);
+                    if (d.getFullYear() !== year || d.getMonth() !== month - 1 || d.getDate() !== day) return null;
+                    return d;
+                  }}
+                  dateFormat={makeDatePickerFormat(i18n.language)}
+                  locale={i18n.language}
+                  calendar="gregorian"
+                />
+              </div>
+              {kindsQ.data && kindsQ.data.length > 0 && (
+                <div className="flex flex-col gap-1.5">
+                  <label className="form-label">{t('contract.appointmentKind.label')}</label>
+                  <AppointmentKindPicker kinds={kindsQ.data} value={kind} onChange={setKind} />
+                </div>
+              )}
+              <div className="flex flex-col gap-1.5">
+                <label className="form-label">{t('callCenter.promiseNote')}</label>
+                <TextArea
+                  className="w-full"
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                  placeholder={t('callCenter.promiseNotePlaceholder')}
+                  rows={2}
+                />
+              </div>
+              <div className="text-xs text-subtle">{t('callCenter.promiseSuppressesHint')}</div>
+            </div>
           </div>
-          <div className="flex flex-col gap-1.5">
-            <label className="form-label">{t('callCenter.promiseNote')}</label>
-            <TextArea
-              className="w-full"
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              placeholder={t('callCenter.promiseNotePlaceholder')}
-              rows={2}
-            />
+          <ModalErrorBand message={error} onDismiss={() => setError('')} />
+          <div className="modal-footer">
+            <Button variant="ghost" onClick={handleClose} disabled={saving}>{t('common.cancel')}</Button>
+            <Button color="primary" onClick={save} disabled={!canSave}>{t('callCenter.logPromise')}</Button>
           </div>
-          <div className="text-xs text-subtle">{t('callCenter.promiseSuppressesHint')}</div>
+        </>
+      ) : saved && (
+        <ActionDoneView
+          headline={t('callCenter.promiseSaved')}
+          contractCode={contractCode ?? ''}
+          detailRows={[
+            { label: t('callCenter.promiseDate'), value: <DateTime value={saved.date} showTime={false} /> },
+            ...(saved.kind ? [{ label: t('contract.appointmentKind.label'), value: kindLabel(saved.kind) }] : []),
+            ...(saved.note ? [{ label: t('callCenter.promiseNote'), value: saved.note }] : []),
+          ]}
+          onClose={onClose}
+        />
+      )}
+
+      <Modal open={confirmDiscard} onClose={() => setConfirmDiscard(false)} maxWidth="24rem" width="100%">
+        <div className="modal-header"><h2 className="modal-title">{t('common.unsavedChanges')}</h2></div>
+        <div className="modal-content"><p>{t('common.unsavedChangesMessage')}</p></div>
+        <div className="modal-footer">
+          <Button variant="ghost" onClick={() => setConfirmDiscard(false)}>{t('common.cancel')}</Button>
+          <Button color="danger" onClick={() => { setConfirmDiscard(false); onClose(); }}>{t('common.discard')}</Button>
         </div>
-      </div>
-      <ModalErrorBand message={error} onDismiss={() => setError('')} />
-      <div className="modal-footer">
-        <Button variant="ghost" onClick={onClose} disabled={saving}>{t('common.cancel')}</Button>
-        <Button color="primary" onClick={save} disabled={!canSave}>{t('callCenter.logPromise')}</Button>
-      </div>
+      </Modal>
     </Modal>
   );
 }

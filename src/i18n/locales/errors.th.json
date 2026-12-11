@@ -1,4 +1,6 @@
 {
+  "SALE.VALIDATION.APPOINTMENT_KIND_INVALID": "แบบของนัดไม่ถูกต้อง",
+  "sale.validation.appointment_kind_invalid": "แบบของนัดไม่ถูกต้อง",
   "CORE.VALIDATION.INVALID_COUNTRY": "ประเทศนี้ไม่อยู่ในรายการ",
   "core.validation.invalid_country": "ประเทศนี้ไม่อยู่ในรายการ",
   "CORE.VALIDATION.INVALID_POSTAL_CODE": "ไม่พบรหัสไปรษณีย์ไทยนี้ ตรวจเลข 5 หลักอีกครั้ง",

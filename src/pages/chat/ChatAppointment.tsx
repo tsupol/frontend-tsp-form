@@ -13,13 +13,14 @@ import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Badge, Button, Modal, Tooltip } from 'tsp-form';
-import { CalendarClock, Loader2 } from 'lucide-react';
+import { CalendarClock, Loader2, Repeat } from 'lucide-react';
 import { apiClient } from '../../lib/api';
 import { promiseColor } from '../../lib/situation';
 import { useAuth } from '../../contexts/AuthContext';
 import { DateTime } from '../../components/DateTime';
 import { ForbearanceHistoryButton, forbearanceHistoryKey } from '../../components/ForbearanceHistory';
-import { AppointmentCancelModal, AppointmentCreateModal, type OpenAppointment } from '../contracts/AppointmentModals';
+import { AppointmentCancelModal, AppointmentCreateModal, AppointmentSetKindModal, type OpenAppointment } from '../contracts/AppointmentModals';
+import { defaultKindCode, useAppointmentKinds, useKindLabel } from '../contracts/appointmentKinds';
 import type { ChatInboxRow } from './chatTypes';
 
 // ── Promise line ─────────────────────────────────────────────────────────────
@@ -93,6 +94,9 @@ export function ChatAppointmentButton({ contractId, row, iconOnly = false }: {
   const [open, setOpen] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
+  const [kindOpen, setKindOpen] = useState(false);
+  const kindsQ = useAppointmentKinds(open);
+  const kindLabel = useKindLabel();
 
   // Another room opened while the window is up → close everything, so nothing
   // can be saved onto the new room's contract.
@@ -100,6 +104,7 @@ export function ChatAppointmentButton({ contractId, row, iconOnly = false }: {
     setOpen(false);
     setCreateOpen(false);
     setCancelOpen(false);
+    setKindOpen(false);
   }, [contractId]);
 
   const apptKey = ['chat-active-appointment', contractId];
@@ -196,6 +201,15 @@ export function ChatAppointmentButton({ contractId, row, iconOnly = false }: {
               <div className="mt-1 min-w-0">
                 <div>{t('contract.appointment_promiseDate')}: <span className="font-medium"><DateTime value={appt.appointment_date} showTime={false} /></span></div>
                 {appt.appointment_note && <div className="text-xs text-subtle mt-0.5 break-words">{appt.appointment_note}</div>}
+                <div className="flex items-center justify-between gap-2 mt-1.5">
+                  <span className="text-xs text-subtle">
+                    {t('contract.appointmentKind.label')}: {(() => { const c = appt.appointment_kind ?? defaultKindCode(kindsQ.data); return c ? kindLabel(c) : '—'; })()}
+                  </span>
+                  <Button size="sm" variant="ghost" startIcon={<Repeat size={14} />} onClick={() => setKindOpen(true)}
+                    data-testid="chat-appointment-switch-kind">
+                    {t('contract.appointmentKind.switchButton')}
+                  </Button>
+                </div>
               </div>
             ) : (
               <div className="text-subtle mt-1">{t('chat.appointment.none')}</div>
@@ -234,6 +248,14 @@ export function ChatAppointmentButton({ contractId, row, iconOnly = false }: {
         contractId={contractId}
         contractCode={row?.contract_code_display}
         current={appt ?? null}
+      />
+      <AppointmentSetKindModal
+        open={kindOpen}
+        onClose={() => setKindOpen(false)}
+        onSuccess={refreshAll}
+        contractId={contractId}
+        contractCode={row?.contract_code_display}
+        appointment={appt ? { id: appt.appointment_id, date: appt.appointment_date, kind: appt.appointment_kind } : null}
       />
       <AppointmentCancelModal
         open={cancelOpen}

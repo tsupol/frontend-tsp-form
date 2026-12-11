@@ -30,6 +30,7 @@
   "ADJUST_DOWN_PAYMENT": "Add to down payment",
   "UPDATE_DELIVERY": "Update delivery",
   "APPOINTMENT_CREATE": "Create appointment",
+  "APPOINTMENT_SET_KIND": "Change appointment kind",
   "APPOINTMENT_CANCEL": "Cancel appointment",
   "HOLDING_REFUND": "Holding refund",
   "PAY_OPEN_BILL": "Pay open bill",

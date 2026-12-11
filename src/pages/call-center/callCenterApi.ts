@@ -322,7 +322,7 @@ export interface PromiseToPayResult {
   promise_date: string;
   log_id: number;
   current_stage: string;
-  appointment: { id: number; contract_id: number; promise_date: string };
+  appointment: { id: number; contract_id: number; promise_date: string; kind_code?: string | null; no_wallpaper?: boolean };
   suppresses_dunning: boolean;
 }
 
@@ -332,6 +332,8 @@ export interface ActiveAppointment {
   appointment_id: number;
   appointment_date: string;
   appointment_note: string | null;
+  /** mig 1941: STANDARD / NO_WALLPAPER. */
+  appointment_kind?: string | null;
 }
 
 // ── iCloud (mig 884) ───────────────────────────────────────────────────────────
@@ -419,12 +421,15 @@ export const logPromiseToPay = (params: {
   promiseDate: string;
   note: string | null;
   pin?: string | null;
+  /** Appointment kind (mig 1941); left out = the DB's default. */
+  kind?: string | null;
 }) =>
   apiClient.rpc<PromiseToPayResult>('ops_log_promise_to_pay', {
     p_contract_id: params.contractId,
     p_promise_date: params.promiseDate,
     p_note: params.note,
     p_pin: params.pin ?? null,
+    ...(params.kind ? { p_kind: params.kind } : {}),
   });
 
 /** Reveal an iCloud pool-account password. Audited every call — display
@@ -469,9 +474,10 @@ export function useActionResults(actionCode: string | null) {
 }
 
 /** Open appointment (promise) for a contract, or null. */
-export function useActiveAppointment(contractId: number) {
+export function useActiveAppointment(contractId: number, enabled = true) {
   return useQuery({
     queryKey: ccKeys.appointment(contractId),
+    enabled,
     queryFn: async () => {
       const rows = await apiClient.get<ActiveAppointment[]>(
         `/v_contract_active_appointment?contract_id=eq.${contractId}`,

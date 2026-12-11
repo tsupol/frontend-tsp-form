@@ -41,7 +41,7 @@ import { CompleteContractModal } from './CompleteContractModal';
 import { LoanAssignModal, LoanReturnModal } from './LoanerModals';
 import { DepositDeviceModal, ReturnDepositModal } from './DepositModals';
 import { RepairRequestModal } from './RepairRequestModal';
-import { AppointmentCreateModal, AppointmentCancelModal } from './AppointmentModals';
+import { AppointmentCreateModal, AppointmentCancelModal, AppointmentSetKindModal } from './AppointmentModals';
 import { TransferBranchModal } from './TransferBranchModal';
 import { ActionDoneView, type ActionDoneDetailRow } from './ActionDoneView';
 import { VoidStepsList } from './VoidSteps';
@@ -137,6 +137,7 @@ type ContractAction =
   | 'settlement_refund'
   | 'appointment_create'
   | 'appointment_cancel'
+  | 'appointment_set_kind'
   | 'change_draft_owner'
   | 'saving_deposit'
   | 'void_bill'
@@ -526,6 +527,19 @@ const ACTION_CONFIGS: Partial<Record<ContractAction, ActionConfig>> = {
     needsNewOwner: false,
     successKey: 'contract.action_appointment_cancel_success',
   },
+  appointment_set_kind: {
+    rpc: '', // handled by AppointmentSetKindModal
+    color: 'primary',
+    needsPin: false,
+    needsNote: false,
+    needsReason: false,
+    needsBranch: false,
+    needsDevice: false,
+    needsAmount: false,
+    needsCloseReason: false,
+    needsNewOwner: false,
+    successKey: 'contract.appointmentKind.doneTitle',
+  },
 };
 
 const CLOSE_REASON_VALUES: Record<string, string[]> = {
@@ -594,6 +608,7 @@ const FE_TO_BACKEND_ACTION: Record<ContractAction, string> = {
   resume: 'RESUME_CONTRACT',
   appointment_create: 'APPOINTMENT_CREATE',
   appointment_cancel: 'APPOINTMENT_CANCEL',
+  appointment_set_kind: 'APPOINTMENT_SET_KIND',
   deposit_device: 'CUSTOMER_DEPOSIT_DEVICE',
   return_deposit: 'RETURN_DEPOSIT',
   unbind_device: 'UNBIND_DEVICE',
@@ -644,7 +659,7 @@ const FOOTER_ACTION_ALLOWLIST: ReadonlySet<string> = new Set([
   'EXPIRE_DRAFT',
   'TRANSFER_BRANCH', 'TRANSFER_ACCEPT', 'TRANSFER_CANCEL',
   'RESCHEDULE_DUE_DAY', 'AMEND_SIGNED_TERMS', 'ADJUST_DOWN_PAYMENT',
-  'APPOINTMENT_CREATE', 'APPOINTMENT_CANCEL',
+  'APPOINTMENT_CREATE', 'APPOINTMENT_CANCEL', 'APPOINTMENT_SET_KIND',
   'HOLDING_REFUND',
   'UPDATE_DELIVERY', 'ADD_NOTE',
   // PAYMENT
@@ -982,6 +997,7 @@ export function ContractActionButtons({ contract, onRefresh, requestedAction, on
   const isRepairRequest = activeAction === 'device_repair_request';
   const isAppointmentCreate = activeAction === 'appointment_create';
   const isAppointmentCancel = activeAction === 'appointment_cancel';
+  const isAppointmentSetKind = activeAction === 'appointment_set_kind';
   const isTransferBranch = activeAction === 'transfer_branch';
   const isServiceCharge = activeAction === 'service_charge';
   const isLateFeeCollect = activeAction === 'late_fee_collect';
@@ -1501,6 +1517,13 @@ export function ContractActionButtons({ contract, onRefresh, requestedAction, on
           queryClient.invalidateQueries({ queryKey: ['contract-actions', contract.id] });
         }}
       />
+      <AppointmentSetKindModal
+        open={isAppointmentSetKind}
+        contractId={contract.id}
+        contractCode={contract.code_display ?? contract.code}
+        onClose={() => setActiveAction(null)}
+        onSuccess={onRefresh}
+      />
       <AppointmentCancelModal
         open={isAppointmentCancel}
         contractId={contract.id}
@@ -1593,7 +1616,7 @@ export function ContractActionButtons({ contract, onRefresh, requestedAction, on
         onNavigateMoney={() => onNavigateTab?.('money')}
       />
       <ContractActionModal
-        open={!!activeAction && !isSavingDeposit && !isCancelSaving && !isEarlyPayoff && !isContinuePay && !isVoidBill && !isPayInstallment && !isComplete && !isTerminate && !isLoanAssign && !isLoanReturn && !isRepairRequest && !isAppointmentCreate && !isAppointmentCancel && !isTransferBranch && !isServiceCharge && !isLateFeeCollect && !isReschedule && !isAmendTerms && !isDepositDevice && !isReturnDeposit && !isPause && !isResume && !isPartnerSlip}
+        open={!!activeAction && !isSavingDeposit && !isCancelSaving && !isEarlyPayoff && !isContinuePay && !isVoidBill && !isPayInstallment && !isComplete && !isTerminate && !isLoanAssign && !isLoanReturn && !isRepairRequest && !isAppointmentCreate && !isAppointmentCancel && !isAppointmentSetKind && !isTransferBranch && !isServiceCharge && !isLateFeeCollect && !isReschedule && !isAmendTerms && !isDepositDevice && !isReturnDeposit && !isPause && !isResume && !isPartnerSlip}
         action={activeAction}
         contract={contract}
         onClose={() => setActiveAction(null)}
