@@ -35,7 +35,7 @@ import { CustomerIdCardButton } from '../../components/CustomerIdCard';
 import { useCustomerIdCard } from '../../hooks/useCustomerIdCard';
 import { ModalErrorBand } from '../../components/ModalErrorBand';
 import { ActionDoneView } from '../contracts/ActionDoneView';
-import { AddressLocationFields, addressFormValues, addressLocationParams, type AddressFormValues } from '../../components/AddressLocationFields';
+import { AddressLocationFields, addressFormValues, addressLocationParams, markAddressFieldError, type AddressFormValues } from '../../components/AddressLocationFields';
 import { formatAddress } from '../../lib/address';
 import { useCountryName } from '../../hooks/useCountries';
 
@@ -1193,6 +1193,7 @@ function EditAddressModal({ open, onClose, customerId, customerName, addressType
       setView('done');
       onSaved();
     } catch (err) {
+      markAddressFieldError(err, form, t('common.required'));
       if (err instanceof ApiError) {
         const translated = translateApiError(err, t);
         setApiError(translated || err.message);

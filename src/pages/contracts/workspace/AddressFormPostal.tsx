@@ -5,7 +5,7 @@ import { Input, Button, FormErrorMessage, useSnackbarContext } from 'tsp-form';
 import { XCircle, CheckCircle } from 'lucide-react';
 import { apiClient, ApiError } from '../../../lib/api';
 import type { CustomerAddress } from './WorkspaceTypes';
-import { AddressLocationFields, addressFormValues, addressLocationParams, type AddressFormValues } from '../../../components/AddressLocationFields';
+import { AddressLocationFields, addressFormValues, addressLocationParams, markAddressFieldError, type AddressFormValues } from '../../../components/AddressLocationFields';
 import { translateApiError } from '../../../lib/apiErrors';
 
 interface Props {
@@ -70,6 +70,7 @@ export function AddressFormPostal({ customerId, addressType, existing, onSuccess
       });
       onSuccess();
     } catch (err) {
+      markAddressFieldError(err, form, t('common.required'));
       if (err instanceof ApiError) {
         const translated = translateApiError(err, t);
         setApiError(translated || err.message);
