@@ -212,6 +212,9 @@ interface Props {
   /** The closing action's `pin_required` from fn_contract_available_actions
    *  (per caller: a fund's collection team closes without the shop's PIN, mig 1885). */
   pinRequired?: boolean;
+  /** Early payoff only: the discount the window starts on, when the pay
+   *  window's payoff gate sent the staff here (mig 1950). Editable as usual. */
+  initialDiscount?: number | null;
 }
 
 const WALLET_ORDER: WalletType[] = ['SAVING', 'CREDIT', 'INSURANCE'];
@@ -249,7 +252,7 @@ function ModalFooterButtons({ children, className = 'justify-end' }: { children:
   return el ? createPortal(<div className={`flex gap-2 w-full ${className}`}>{children}</div>, el) : null;
 }
 
-export function CompleteContractModal({ open, contract, action, onClose, onSuccess: _onSuccess, onNavigateTab, blocker, pinRequired: pinRequiredProp = true }: Props) {
+export function CompleteContractModal({ open, contract, action, onClose, onSuccess: _onSuccess, onNavigateTab, blocker, pinRequired: pinRequiredProp = true, initialDiscount }: Props) {
   const { t } = useTranslation();
   const { addSnackbar } = useSnackbarContext();
   const queryClient = useQueryClient();
@@ -338,7 +341,7 @@ export function CompleteContractModal({ open, contract, action, onClose, onSucce
       setConflictPin('');
       setConflictPinForced(false);
       setStep('');
-      setPayoffDiscount(0);
+      setPayoffDiscount(isEarlyPayoff && initialDiscount ? initialDiscount : 0);
       setPayoffDiscountReason('');
       setFormulaStepBack(null);
       setFormulaReason('');

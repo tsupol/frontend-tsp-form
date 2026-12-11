@@ -1640,6 +1640,7 @@
   "SALE.STATE.PAYOFF_BILL_OPEN": "This contract has payoff bill {{payoff_bill_code_display}} open — pay that bill or cancel it before taking a normal installment payment.",
   "SALE.STATE.PAYOFF_BILL_OPEN_basic": "This contract has a payoff bill open — pay that bill or cancel it before taking a normal installment payment.",
   "sale.state.payoff_bill_open": "This contract has payoff bill {{payoff_bill_code_display}} open — pay that bill or cancel it before taking a normal installment payment.",
+  "sale.state.payment_covers_payoff": "This amount can pay the contract off — pay it off, or give a reason to take it as a normal installment.",
   "SALE.VALIDATION.INVALID_EVIDENCE_KIND": "Invalid document kind",
   "SALE.VALIDATION.EVIDENCE_MEDIA_REQUIRED": "Select at least 1 photo",
   "SALE.VALIDATION.EVIDENCE_MEDIA_TOO_MANY": "At most {{max}} photos per document",

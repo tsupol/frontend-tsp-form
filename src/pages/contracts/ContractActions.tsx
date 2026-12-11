@@ -72,6 +72,7 @@ import { useContractPartnerCases } from '../partner-cases/usePartnerCases';
 import { ShopCollectDownModal } from './ShopCollectDownModal';
 import { useMyPermissions } from '../../hooks/useMyPermissions';
 import { ContractOccupationRows } from '../../components/occupation/OccupationRows';
+import { CounterPayoffGateModal, type CounterPayoffGate } from './CounterPayoffGateModal';
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -986,6 +987,9 @@ export function ContractActionButtons({ contract, onRefresh, requestedAction, on
   const [cancelSavingOpen, setCancelSavingOpen] = useState(false);
   const isCancelSaving = cancelSavingOpen;
   const isEarlyPayoff = activeAction === 'early_payoff';
+  // The discount the payoff window starts on when the pay window's payoff gate
+  // sent the staff there (mig 1950); null = the window's own figure.
+  const [payoffPrefill, setPayoffPrefill] = useState<number | null>(null);
   const isSavingDeposit = activeAction === 'saving_deposit';
   const isContinuePay = activeAction === 'continue_pay';
   const isVoidBill = activeAction === 'void_bill';
@@ -1441,7 +1445,8 @@ export function ContractActionButtons({ contract, onRefresh, requestedAction, on
         contract={contract}
         action={{ kind: 'complete', closeReason: 'EARLY_PAYOFF' }}
         pinRequired={completePinRequired}
-        onClose={() => setActiveAction(null)}
+        initialDiscount={payoffPrefill}
+        onClose={() => { setActiveAction(null); setPayoffPrefill(null); }}
         onSuccess={handleSuccess}
         onNavigateTab={onNavigateTab}
       />
@@ -1461,6 +1466,7 @@ export function ContractActionButtons({ contract, onRefresh, requestedAction, on
         open={isPayInstallment}
         contract={contract}
         onClose={() => setActiveAction(null)}
+        onGoPayoff={(discount) => { setPayoffPrefill(discount); setActiveAction('early_payoff'); }}
         onSuccess={handleSuccess}
       />
       <CompleteContractModal
@@ -3507,6 +3513,9 @@ interface PayInstallmentResult {
   /** mig 1407: the day the bill actually landed on, and why (fund day close §D2). */
   bill_date?: string;
   bill_day?: BillDay | null;
+  /** mig 1950: the figures of the payoff gate this payment went through with a
+   *  reason; null when the payment was not gated. */
+  payoff_gate_passed?: CounterPayoffGate | null;
 }
 
 // fn_payment_slip_precheck response (staff view). Null fields are dropped by the
@@ -3556,10 +3565,13 @@ interface SubmissionCreated {
   duplicate_of_code?: string | null;
 }
 
-function PayInstallmentModal({ open, contract, onClose }: {
+function PayInstallmentModal({ open, contract, onClose, onGoPayoff }: {
   open: boolean;
   contract: ContractForActions;
   onClose: () => void;
+  /** ไปปิดจบ from the payoff gate (mig 1950): close this window and open the
+   *  payoff window, with the discount to start it on (null = its own figure). */
+  onGoPayoff: (discount: number | null) => void;
   /** Unused by this modal — success is shown in-modal. Kept for prop-shape parity with other action modals. */
   onSuccess?: (msgKey: string, override?: ReactNode) => void;
 }) {
@@ -3629,6 +3641,10 @@ function PayInstallmentModal({ open, contract, onClose }: {
   // result here and show an advisory dialog. Advisory only — the user can always
   // proceed. null = no pending warning.
   const [dupPrecheck, setDupPrecheck] = useState<{ mediaId: number; info: SlipPrecheck } | null>(null);
+  // The payoff gate (mig 1950): the params of SALE.STATE.PAYMENT_COVERS_PAYOFF
+  // while its box is open, and the reason the payment then went through with.
+  const [payoffGate, setPayoffGate] = useState<CounterPayoffGate | null>(null);
+  const [notPayoffReason, setNotPayoffReason] = useState<string | null>(null);
 
   // Reset ONLY on the closed→open transition. Keying this on nextDue/outstanding
   // too made it re-run after a successful payment: onSuccess invalidates the
@@ -3655,6 +3671,8 @@ function PayInstallmentModal({ open, contract, onClose }: {
       setSlipPreviewUrl(null);
       setSlipUploading(false);
       setDupPrecheck(null);
+      setPayoffGate(null);
+      setNotPayoffReason(null);
     }
     wasOpen.current = open;
   }, [open, nextDue, outstanding]);
@@ -3824,8 +3842,10 @@ function PayInstallmentModal({ open, contract, onClose }: {
     : 0;
   const cashRequired = Math.max(0, parsedAmount - autoCredit);
 
+  // The first press sends no p_not_payoff_reason; only รับเป็นค่างวดปกติ in the
+  // payoff gate re-sends the same body with the reason the staff typed (mig 1950).
   const mutation = useMutation({
-    mutationFn: () => apiClient.rpc<PayInstallmentResult>('fn_contract_installment_pay', {
+    mutationFn: (reason: string | null) => apiClient.rpc<PayInstallmentResult>('fn_contract_installment_pay', {
       p_contract_id: contract.id,
       p_amount: parsedAmount,
       p_channel: channel,
@@ -3833,8 +3853,13 @@ function PayInstallmentModal({ open, contract, onClose }: {
       p_bank_account_id: channel === 'TRANSFER' && bankAccountId ? Number(bankAccountId) : null,
       p_reference: reference.trim() || null,
       p_note: note.trim() || null,
+      ...(reason ? { p_not_payoff_reason: reason } : {}),
     }),
-    onSuccess: (res) => {
+    onSuccess: (res, reason) => {
+      setPayoffGate(null);
+      setNotPayoffReason(res.payoff_gate_passed ? reason : null);
+      // The gated payment writes a contract note itself ([PAYMENT_NOT_PAYOFF]).
+      if (res.payoff_gate_passed) queryClient.invalidateQueries({ queryKey: ['contract-notes', contract.id] });
       setBeforeSnapshot({
         outstanding,
         creditBalance,
@@ -3845,7 +3870,18 @@ function PayInstallmentModal({ open, contract, onClose }: {
       setView('done');
       invalidate();
     },
-    onError: setApiError,
+    onError: (err) => {
+      // The amount could pay the contract off: ask in the gate, with the
+      // figures the error carries. Nothing was recorded.
+      if (err instanceof ApiError && err.code === 'SALE.STATE.PAYMENT_COVERS_PAYOFF' && err.messageParams) {
+        setError('');
+        setPayoffGate(err.messageParams as unknown as CounterPayoffGate);
+        return;
+      }
+      // Any other answer, also to the gate's own press: back to this window.
+      setPayoffGate(null);
+      setApiError(err);
+    },
   });
 
   // slipReview path: register the slip media, then create a PENDING_REVIEW
@@ -3987,7 +4023,7 @@ function PayInstallmentModal({ open, contract, onClose }: {
   const billDayBlocked = mode === 'payNow' && billDayPreview.data?.state === 'BLOCKED';
 
   const submitMode = () => (mode === 'payNow'
-    ? billDayConfirm.guard(() => mutation.mutate())
+    ? billDayConfirm.guard(() => mutation.mutate(null))
     : slipMutation.mutate());
 
   const canSubmit = (() => {
@@ -4276,11 +4312,18 @@ function PayInstallmentModal({ open, contract, onClose }: {
 
           {view === 'done' && result && (
             <ActionDoneView
-              headline={t('contract.payInstallment_doneHeadline', { defaultValue: 'Payment recorded' })}
+              // Through the payoff gate with a reason: said so, like the slip gate's done step.
+              headline={result.payoff_gate_passed
+                ? t('paymentSubmissions.gateDoneHeadline')
+                : t('contract.payInstallment_doneHeadline', { defaultValue: 'Payment recorded' })}
               contractCode={contract.code_display ?? contract.code}
               billId={result.bill_id}
               detailRows={[
                 ...buildPayInstallmentDetailRows(result, channel, t),
+                ...(result.payoff_gate_passed ? [
+                  { label: t('paymentSubmissions.gateOwesLabel'), value: fmtCurrency(result.payoff_gate_passed.residue_if_paid), emphasis: true },
+                  ...(notPayoffReason ? [{ label: t('paymentSubmissions.gateReasonLabel'), value: notPayoffReason }] : []),
+                ] : []),
                 ...[billDayDoneRow(result.bill_day, t, i18n.language)].filter(r => r != null),
               ]}
               extras={
@@ -4393,6 +4436,23 @@ function PayInstallmentModal({ open, contract, onClose }: {
       </Modal>
 
       {billDayConfirm.dialog}
+
+      <CounterPayoffGateModal
+        open={open && payoffGate != null}
+        gate={payoffGate}
+        contractCode={contract.code_display ?? contract.code}
+        busy={mutation.isPending}
+        onClose={() => setPayoffGate(null)}
+        onGoPayoff={() => {
+          const g = payoffGate;
+          setPayoffGate(null);
+          // A company-ceiling discount is what the staff agreed with the
+          // customer: start the payoff window on it. A formula discount the
+          // payoff window works out itself.
+          onGoPayoff(g?.payoff_discount_needs_approval ? g.payoff_discount : null);
+        }}
+        onAcceptInstallment={(reason) => mutation.mutate(reason)}
+      />
 
       {/* Duplicate-slip advisory — shown after precheck flags a match, before the
           submission is created. Advisory only: "Send anyway" always available.

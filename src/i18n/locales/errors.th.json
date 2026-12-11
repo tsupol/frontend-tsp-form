@@ -1641,6 +1641,7 @@
   "SALE.STATE.PAYOFF_BILL_OPEN": "สัญญานี้มีบิลปิดยอด {{payoff_bill_code_display}} ค้างอยู่ — จ่ายบิลปิดยอดนั้น หรือยกเลิกบิลก่อน จึงจะรับค่างวดปกติได้",
   "SALE.STATE.PAYOFF_BILL_OPEN_basic": "สัญญานี้มีบิลปิดยอดค้างอยู่ — จ่ายบิลปิดยอดนั้น หรือยกเลิกบิลก่อน จึงจะรับค่างวดปกติได้",
   "sale.state.payoff_bill_open": "สัญญานี้มีบิลปิดยอด {{payoff_bill_code_display}} ค้างอยู่ — จ่ายบิลปิดยอดนั้น หรือยกเลิกบิลก่อน จึงจะรับค่างวดปกติได้",
+  "sale.state.payment_covers_payoff": "ยอดนี้ปิดจบได้ — กดปิดจบ หรือถ้าจะรับเป็นค่างวดปกติให้ใส่เหตุผล",
   "SALE.VALIDATION.INVALID_EVIDENCE_KIND": "ชนิดเอกสารไม่ถูกต้อง",
   "SALE.VALIDATION.EVIDENCE_MEDIA_REQUIRED": "เลือกรูปอย่างน้อย 1 รูป",
   "SALE.VALIDATION.EVIDENCE_MEDIA_TOO_MANY": "เลือกได้ไม่เกิน {{max}} รูปต่อชุด",
