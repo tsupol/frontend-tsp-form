@@ -42,6 +42,9 @@ export interface AssetStatement {
   sealed_at: string | null;
   complaint_deadline: string | null;
   voided_at: string | null;
+  /** mig 1951: why it was voided — REISSUED · STAFF · EXPIRED · OTHER; null when not voided. */
+  void_code: string | null;
+  /** Only the text the issuer typed when voiding; null otherwise. */
   void_reason: string | null;
   can_void: boolean;
 }
@@ -221,6 +224,7 @@ function StatementRow({ s, canShowQr, onPdf, onQr, onVoid }: {
       {voided && (
         <div className="text-xs text-subtle">
           {t('assetStatement.voidedAt')} <DateTime value={s.voided_at} />
+          {s.void_code ? ` · ${t(`assetStatement.voidCode.${s.void_code}`, { defaultValue: t('assetStatement.voidCode.OTHER') })}` : ''}
           {s.void_reason ? ` · ${s.void_reason}` : ''}
         </div>
       )}
