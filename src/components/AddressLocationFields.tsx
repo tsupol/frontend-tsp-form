@@ -10,26 +10,26 @@
 //   - Switching country keeps what is already filled; back to Thailand looks the
 //     postal code up again once it has 5 digits.
 //
-// IMPLEMENT 2026-12-11 address_postcode_free_tambon_search (mig 1945):
+// IMPLEMENT 2026-12-11 address_postcode_free_tambon_search (mig 1945), option A (Ton):
 //   - A Thai sub-district / district / province is never typed: it comes from a
-//     row, either of the postal code's list or of the name search
-//     (TambonNameSearch). The database accepts any 5-digit postal code now.
-//   - "Not in the list — search by name" sits under the list; a code with no row
-//     opens the name search at once (unless a sub-district is already filled, as
-//     on an older saved address, which is shown as saved and never cleared).
-//   - A row picked from the name search fills the three names only; the postal
-//     code stays what the staff typed.
+//     row of one search box (ThaiAddressSearch) that takes a sub-district,
+//     district, province or postal code. With nothing typed it lists the
+//     postal code's sub-districts, as before.
+//   - Picking a row fills the three names. It fills the postal code too, unless
+//     the staff typed the code in this window: a typed code is kept (the
+//     database accepts any 5 digits), and a line warns when the list does not
+//     know that code for the picked sub-district.
 
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { UseFormReturn } from 'react-hook-form';
 import { Input, Select, FormErrorMessage } from 'tsp-form';
-import { ArrowLeft } from 'lucide-react';
-import { apiClient } from '../lib/api';
+import { AlertCircle } from 'lucide-react';
 import { useCountries, useCountryName } from '../hooks/useCountries';
-import type { PostalLookup } from '../pages/contracts/workspace/WorkspaceTypes';
 import { ApiError } from '../lib/api';
-import { TambonNameSearch, type TambonRow } from './TambonNameSearch';
+import { ThaiAddressSearch } from './ThaiAddressSearch';
+import { useThaiAddressRows } from '../hooks/useThaiAddressRows';
+import { knownPostalCodes, type ThaiAddressRow } from '../lib/thaiAddressSearch';
 
 export interface AddressFormValues {
   address_line1: string;
@@ -102,7 +102,7 @@ export function AddressLocationFields({ form, size, showCountry = true }: {
   showCountry?: boolean;
 }) {
   const { t } = useTranslation();
-  const { register, watch, setValue, formState: { errors } } = form;
+  const { register, watch, setValue, formState: { errors, isDirty } } = form;
   const { data: countries = [] } = useCountries();
   const countryName = useCountryName();
 
@@ -114,55 +114,39 @@ export function AddressLocationFields({ form, size, showCountry = true }: {
   register('district', { required: t('common.required') });
   register('province', { required: t('common.required') });
 
-  // The list of one postal code, kept with the code it answers so a list still
-  // loading is not mistaken for a code with no sub-district.
-  const [lookup, setLookup] = useState<{ code: string; rows: PostalLookup[] } | null>(null);
-  useEffect(() => {
-    if (!isTH || postalCode.length !== 5) return;
-    let live = true;
-    apiClient.get<PostalLookup[]>(`/v_postal_lookup?postal_code=eq.${postalCode}`)
-      .then(r => { if (live) setLookup({ code: postalCode, rows: r }); })
-      .catch(() => { if (live) setLookup({ code: postalCode, rows: [] }); });
-    return () => { live = false; };
-  }, [postalCode, isTH]);
-  const codeReady = isTH && postalCode.length === 5;
-  const postalResults = codeReady && lookup?.code === postalCode ? lookup.rows : [];
-  const codeHasNone = codeReady && lookup?.code === postalCode && lookup.rows.length === 0;
-
+  const { data: thaiRows = [], isLoading: rowsLoading, isError: rowsFailed } = useThaiAddressRows();
   const subDistrict = watch('sub_district');
-  const [searching, setSearching] = useState(false);
-  // A new postal code goes back to its own list…
-  useEffect(() => { setSearching(false); }, [postalCode, isTH]);
-  // …or straight to the name search when the code has none and nothing is filled.
-  useEffect(() => {
-    if (codeHasNone && !form.getValues('sub_district')) setSearching(true);
-  }, [codeHasNone, form]);
+  const district = watch('district');
+  const province = watch('province');
+  // Typed into the postal code field since the window opened → a pick keeps it.
+  const [postalTyped, setPostalTyped] = useState(false);
+  // The window stays mounted between opens; a fresh (reset) form starts untyped.
+  useEffect(() => { if (!isDirty) setPostalTyped(false); }, [isDirty]);
 
-  const subDistrictOptions = useMemo(() => {
-    const opts = postalResults.map(p => ({ value: p.sub_district, label: p.sub_district }));
-    // A sub-district picked by name, or saved before, that this code's list lacks.
-    if (subDistrict && !postalResults.some(p => p.sub_district === subDistrict)) {
-      opts.push({ value: subDistrict, label: subDistrict });
-    }
-    return opts;
-  }, [postalResults, subDistrict]);
+  const codeReady = isTH && /^\d{5}$/.test(postalCode);
+  const knownCodes = useMemo(
+    () => (isTH && subDistrict ? knownPostalCodes(thaiRows, { sub_district: subDistrict, district, province }) : []),
+    [isTH, thaiRows, subDistrict, district, province],
+  );
+  // Only for a sub-district the list has: an older saved one it lacks gets no warning.
+  const postalMismatch = codeReady && knownCodes.length > 0 && !knownCodes.includes(postalCode);
+
   const countryOptions = useMemo(
     () => countries.map(c => ({ value: c.code, label: countryName(c.code) })),
     [countries, countryName],
   );
 
-  const fill = (r: { sub_district: string; district: string; province: string }) => {
+  const pick = (r: ThaiAddressRow) => {
     setValue('sub_district', r.sub_district, { shouldDirty: true, shouldValidate: true });
     setValue('district', r.district, { shouldDirty: true, shouldValidate: true });
     setValue('province', r.province, { shouldDirty: true, shouldValidate: true });
+    if (!postalTyped || postalCode.trim() === '') {
+      setValue('postal_code', r.postal_code, { shouldDirty: true, shouldValidate: true });
+    }
   };
-  const handleSubDistrictSelect = (val: string | string[] | null) => {
-    const match = postalResults.find(p => p.sub_district === val);
-    if (match) fill(match);
-  };
-  const pickByName = (r: TambonRow) => { fill(r); setSearching(false); };
   const typed = (field: 'sub_district' | 'district' | 'province') =>
     (e: React.ChangeEvent<HTMLInputElement>) => setValue(field, e.target.value, { shouldDirty: true, shouldValidate: true });
+  const postalField = register('postal_code', { validate: v => !isTH || v.trim() !== '' || t('common.required') });
 
   return (
     <>
@@ -186,62 +170,49 @@ export function AddressLocationFields({ form, size, showCountry = true }: {
           <Input size={size} className="w-full" maxLength={isTH ? 5 : undefined}
             placeholder={isTH ? t('customer.postalCodeHint') : undefined}
             error={!!errors.postal_code}
-            {...register('postal_code', { validate: v => !isTH || v.trim() !== '' || t('common.required') })} />
+            {...postalField}
+            onChange={(e) => { setPostalTyped(true); return postalField.onChange(e); }} />
           <FormErrorMessage error={errors.postal_code} />
         </div>
       </div>
+      {postalMismatch && (
+        <div className="alert alert-warning">
+          <AlertCircle size={16} />
+          <div className="alert-description">
+            {t('customer.postalNotForSubDistrict', { code: postalCode, subDistrict, known: knownCodes.join(', ') })}
+          </div>
+        </div>
+      )}
       <div className="flex flex-col">
-        <label className="form-label">{t('customer.subDistrict')} *</label>
-        {!isTH ? (
-          <Input size={size} className="w-full" error={!!errors.sub_district} value={subDistrict} onChange={typed('sub_district')} />
-        ) : searching ? (
-          <TambonNameSearch size={size} onPick={pickByName} />
-        ) : postalResults.length > 0 ? (
-          <Select
+        <label className="form-label">
+          {t('customer.subDistrict')} *
+          {isTH && <span className="text-xs font-normal text-subtle"> · {t('customer.addressSearchLabelHint')}</span>}
+        </label>
+        {isTH ? (
+          <ThaiAddressSearch
             size={size}
-            options={subDistrictOptions}
-            value={subDistrict || null}
-            onChange={handleSubDistrictSelect}
-            placeholder={t('customer.selectSubDistrict')}
+            rows={thaiRows}
+            loading={rowsLoading}
+            failed={rowsFailed}
+            postalCode={postalCode}
+            value={{ sub_district: subDistrict, district, province }}
+            onPick={pick}
             error={!!errors.sub_district}
-            showChevron
-            popoverProps={{ maxWidth: '40rem' }}
           />
         ) : (
-          <Input size={size} className="w-full" error={!!errors.sub_district} value={subDistrict} disabled
-            placeholder={codeReady ? undefined : t('customer.subDistrictFromPostal')} />
+          <Input size={size} className="w-full" error={!!errors.sub_district} value={subDistrict} onChange={typed('sub_district')} />
         )}
         <FormErrorMessage error={errors.sub_district} />
-        {isTH && codeReady && (
-          <div className="text-xs mt-1 flex flex-col gap-1">
-            {searching && codeHasNone && <span className="text-subtle">{t('customer.tambonNotFoundForCode')}</span>}
-            {searching && <span className="text-subtle">{t('customer.tambonKeepsPostal', { code: postalCode })}</span>}
-            {searching ? (
-              (postalResults.length > 0 || subDistrict) && (
-                <button type="button" onClick={() => setSearching(false)}
-                  className="self-start text-primary-fg hover:underline inline-flex items-center gap-1 bg-transparent border-none p-0 cursor-pointer">
-                  <ArrowLeft size={12} />
-                  {postalResults.length > 0 ? t('customer.tambonBackToCode', { code: postalCode }) : t('customer.tambonSearchCancel')}
-                </button>
-              )
-            ) : (lookup?.code === postalCode) && (
-              <button type="button" onClick={() => setSearching(true)}
-                className="self-start text-primary-fg hover:underline bg-transparent border-none p-0 cursor-pointer">
-                {codeHasNone ? t('customer.tambonNotFoundForCode') : t('customer.tambonSearchLink')}
-              </button>
-            )}
-          </div>
-        )}
       </div>
       <div className="flex gap-3">
         <div className="flex flex-col flex-1 min-w-0">
           <label className="form-label">{t('customer.district')} *</label>
-          <Input size={size} className="w-full" error={!!errors.district} disabled={isTH} value={watch('district')} onChange={typed('district')} />
+          <Input size={size} className="w-full" error={!!errors.district} disabled={isTH} value={district} onChange={typed('district')} />
           <FormErrorMessage error={errors.district} />
         </div>
         <div className="flex flex-col flex-1 min-w-0">
           <label className="form-label">{isTH ? t('customer.province') : t('customer.provinceAbroad')} *</label>
-          <Input size={size} className="w-full" error={!!errors.province} disabled={isTH} value={watch('province')} onChange={typed('province')} />
+          <Input size={size} className="w-full" error={!!errors.province} disabled={isTH} value={province} onChange={typed('province')} />
           <FormErrorMessage error={errors.province} />
         </div>
       </div>

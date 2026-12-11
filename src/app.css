@@ -1250,3 +1250,28 @@ div:has(> .checkbox-hidden) {
 /* Trial copy until tsp-form takes it: ghost-primary text uses the -fg colour,
    not the fill colour (#2333d6 read as almost nothing on the dark surface). */
 .btn-ghost-primary { --color-text: var(--color-primary-fg); }
+
+/* TRIAL (Ton 2026-12-11, the Thai address search): a section header in a Select list
+   sits on its own band, darker than the list, with its text coloured by why its rows
+   are there (ThaiAddressSearch HEAD_TONE). Move into tsp-form's .select-group-label
+   with a ReactNode label, then drop this. */
+.thai-address-popover .select-group-label {
+  background: var(--color-surface-shallow);
+  border-top: 1px solid var(--color-line);
+  border-bottom: 1px solid var(--color-line);
+}
+.thai-address-popover .select-group-label:first-child {
+  border-top: 0;
+}
+
+/* TRIAL (Ton 2026-12-11, option D): the part of a Thai address option that matches what
+   was typed or the postal code entered: a muted green, normal weight, so it does not
+   glare against the white row text. The rest keeps the row's own colour. */
+.thai-address-hit {
+  color: color-mix(in srgb, var(--color-success) 78%, var(--color-fg));
+}
+/* Light: more of the text colour, so the green holds up on white
+   (70% gives 4.3:1 and still reads as green next to the black text; 60% gave 5.2:1 but looked black, 78% gave 3.7:1). */
+[data-theme="light"] .thai-address-hit {
+  color: color-mix(in srgb, var(--color-success) 70%, var(--color-fg));
+}
