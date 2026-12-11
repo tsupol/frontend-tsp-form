@@ -1,4 +1,5 @@
-// Every Thai sub-district row of v_postal_lookup (≈7.4k rows, ~200 KB gzipped),
+// Every Thai (sub-district, postal code) pair of v_postal_lookup (≈7.6k rows since
+// mig 1952a, ~200 KB gzipped),
 // searched in the browser (src/lib/thaiAddressSearch.ts). Partner sessions read
 // the same rows through v_partner_postal_lookup (ApiClient rewrites the view name).
 //
@@ -11,7 +12,7 @@ import { apiClient } from '../lib/api';
 import { idbGet, idbSet } from '../lib/idbCache';
 import type { ThaiAddressRow } from '../lib/thaiAddressSearch';
 
-const PATH = '/v_postal_lookup?select=postal_code,sub_district,district,province,subdistrict_code&province_code=gte.10&province_code=lte.96';
+const PATH = '/v_postal_lookup?select=postal_code,sub_district,district,province,subdistrict_code,is_primary,postal_detail&province_code=gte.10&province_code=lte.96';
 const KEY = `thai-address-rows:${PATH}`;
 const MAX_AGE = 24 * 60 * 60 * 1000;
 

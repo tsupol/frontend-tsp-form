@@ -18,6 +18,12 @@ export interface ThaiAddressRow {
   district: string;
   province: string;
   subdistrict_code: number;
+  /** mig 1952a: one row per (sub-district, postal code) pair; true = the
+   *  sub-district's main code (one per sub-district). */
+  is_primary?: boolean;
+  /** The part of the sub-district this code serves, as the post office puts it
+   *  ("ม.1 - 3, 5 - 6", "ทั้งตำบล"); null = no word on it. Up to ~230 letters. */
+  postal_detail?: string | null;
 }
 
 export interface ThaiAddressHits {
@@ -39,6 +45,12 @@ export function normalizeThai(s: string): string {
 export function searchTokens(q: string): string[] {
   return normalizeThai(q).split(' ').map(w => w.replace(PREFIX, '')).filter(Boolean);
 }
+
+/** postal_detail worth showing: "ทั้งตำบล" says nothing a staff member needs. */
+export const shownPostalDetail = (d: string | null | undefined) => (d && d !== 'ทั้งตำบล' ? d : null);
+
+/** A sub-district's main postal code before its other ones (the BE's order). */
+const primaryFirst = (a: ThaiAddressRow, b: ThaiAddressRow) => Number(b.is_primary ?? false) - Number(a.is_primary ?? false);
 
 const isDigits = (s: string) => /^\d+$/.test(s);
 const hay = (r: ThaiAddressRow) => `${r.sub_district} ${r.district} ${r.province}`;
@@ -84,7 +96,7 @@ export function searchThaiAddress(rows: ThaiAddressRow[], q: string): ThaiAddres
 
   const exact = rows
     .filter(r => toks.every(t => tokenHits(r, t)))
-    .sort((a, b) => rank(a, word) - rank(b, word) || a.subdistrict_code - b.subdistrict_code || a.postal_code.localeCompare(b.postal_code));
+    .sort((a, b) => rank(a, word) - rank(b, word) || a.subdistrict_code - b.subdistrict_code || primaryFirst(a, b) || a.postal_code.localeCompare(b.postal_code));
   if (exact.length > 0 || !word || word.length < 3) return { rows: exact, near: false };
 
   const max = word.length >= 5 ? 2 : 1;
@@ -92,7 +104,7 @@ export function searchThaiAddress(rows: ThaiAddressRow[], q: string): ThaiAddres
   const near = rows
     .map(r => ({ r, d: Math.min(editDistance(word, r.sub_district), editDistance(word, r.district), editDistance(word, r.province)) }))
     .filter(x => x.d <= max && others.every(t => tokenHits(x.r, t)))
-    .sort((a, b) => a.d - b.d || a.r.subdistrict_code - b.r.subdistrict_code)
+    .sort((a, b) => a.d - b.d || a.r.subdistrict_code - b.r.subdistrict_code || primaryFirst(a.r, b.r))
     .map(x => x.r);
   return { rows: near, near: near.length > 0 };
 }
@@ -164,6 +176,74 @@ export function matchRanges(text: string, q: string): [number, number][] {
     else merged.push([r[0], r[1]]);
   }
   return merged;
+}
+
+export type PlaceField = 'sub_district' | 'district' | 'province' | 'postal_code';
+export type PlaceValues = Record<PlaceField, string>;
+/** ok: the field agrees with the closest real address. suggest: that address's value
+ *  for the field, when it can be told (one address, or one name a letter or two off). */
+export interface PlaceFit { ok: boolean; suggest: string | null }
+/** null = an empty field, not checked (the form's required rule covers it). */
+export type AddressFit = Record<PlaceField, PlaceFit | null>;
+
+const PLACE_FIELDS: PlaceField[] = ['sub_district', 'district', 'province', 'postal_code'];
+
+/**
+ * The list's name closest to what was typed: the same name once a prefix (จ. อำเภอ …)
+ * and typing slips (เ+เ, split sara am) are taken out, a district without its
+ * "เมือง", or a name one letter off (two for 5+ letters). null = nothing near.
+ */
+function nearestName(names: Iterable<string>, typed: string, district = false): string | null {
+  const t = searchTokens(typed).join(' ');
+  if (!t) return null;
+  const max = t.length >= 5 ? 2 : t.length >= 3 ? 1 : 0;
+  let best: string | null = null;
+  let bestD = max + 1;
+  for (const n of names) {
+    if (n === t || (district && bareDistrict(n) === t)) return n;
+    if (max === 0) continue;
+    const d = editDistance(t, n);
+    if (d < bestD) { best = n; bestD = d; }
+  }
+  return best;
+}
+
+/**
+ * The four address fields checked together against the list (Ton 12-12). The closest
+ * real address is the row that agrees with the most filled fields; a field is ok when
+ * every such row has its exact value. So the field that is off is the one marked:
+ * changing only the province leaves the other three ok and points the province back,
+ * and changing district + province to another real place (ไทรน้อย / นนทบุรี) marks
+ * the postal code that no longer fits. When several rows tie and disagree on a field,
+ * no value is guessed for it, except a name a letter or two off one of theirs.
+ * A typed name counts as agreeing for the search when it differs only by a prefix,
+ * a typing slip or a missing "เมือง", but is ok only when exact (so it gets a fix).
+ */
+export function checkAddressFit(rows: ThaiAddressRow[], typed: PlaceValues): AddressFit {
+  const v = Object.fromEntries(PLACE_FIELDS.map(k => [k, (typed[k] ?? '').trim()])) as PlaceValues;
+  const filled = PLACE_FIELDS.filter(k => v[k] !== '');
+  const out = { sub_district: null, district: null, province: null, postal_code: null } as AddressFit;
+  if (filled.length === 0 || rows.length === 0) return out;
+  const norm = Object.fromEntries(filled.map(k => [k, k === 'postal_code' ? v[k] : searchTokens(v[k]).join(' ')])) as PlaceValues;
+  const agrees = (r: ThaiAddressRow, k: PlaceField) =>
+    r[k] === v[k] || r[k] === norm[k] || (k === 'district' && bareDistrict(r.district) === norm[k]);
+
+  let bestScore = -1;
+  let best: ThaiAddressRow[] = [];
+  for (const r of rows) {
+    let score = 0;
+    for (const k of filled) if (agrees(r, k)) score++;
+    if (score > bestScore) { bestScore = score; best = [r]; } else if (score === bestScore) best.push(r);
+  }
+  for (const k of filled) {
+    const values = new Set(best.map(r => r[k]));
+    if (values.size === 1 && values.has(v[k])) { out[k] = { ok: true, suggest: null }; continue; }
+    const suggest = values.size === 1
+      ? [...values][0]
+      : k === 'postal_code' ? null : nearestName([...values].filter(x => x !== v[k]), v[k], k === 'district');
+    out[k] = { ok: false, suggest };
+  }
+  return out;
 }
 
 /** Every postal code the list knows for this sub-district (one row per code). */

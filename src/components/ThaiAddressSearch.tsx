@@ -9,12 +9,16 @@
 //   answers on every keystroke; a name a letter or two off is offered as "near".
 // - A sub-district saved before that is not in the list (an older address) is
 //   shown as saved and never cleared.
+// - REPLY 2026-12-11 (§3, §5; mig 1952a): one row per (sub-district, postal code)
+//   pair, its postal_detail (which villages the code serves) under the names. The
+//   way to type the names by hand sits outside this box (AddressLocationFields),
+//   so a long result list never hides it.
 
 import { useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Select, type SelectItem } from 'tsp-form';
 import { Search } from 'lucide-react';
-import { searchThaiAddress, isWholeMatch, matchRanges, type ThaiAddressRow } from '../lib/thaiAddressSearch';
+import { searchThaiAddress, isWholeMatch, matchRanges, shownPostalDetail, type ThaiAddressRow } from '../lib/thaiAddressSearch';
 
 const SHOW = 50;
 const MORE = '__more';
@@ -165,7 +169,10 @@ export function ThaiAddressSearch({ rows, loading, failed, postalCode, value, on
       size={size}
       options={options}
       value={selected}
-      onChange={(v) => { const r = byKey.get(v as string); if (r) onPick(r); }}
+      onChange={(v) => {
+        const r = byKey.get(v as string);
+        if (r) onPick(r);
+      }}
       onSearchChange={setTerm}
       filterOptions={false}
       loading={!picks}
@@ -179,12 +186,17 @@ export function ThaiAddressSearch({ rows, loading, failed, postalCode, value, on
         if (o.value === MORE) return <span className="text-xs text-subtle">{o.label}</span>;
         const r = byKey.get(o.value);
         if (!r) return <span>{value.sub_district} · {value.district} · {value.province}</span>;
+        const detail = shownPostalDetail(r.postal_detail);
         return (
-          <span className="flex w-full items-baseline gap-2">
-            <span className="flex-1 min-w-0">
-              <Marked text={r.sub_district} term={term} /> · <Marked text={r.district} term={term} /> · <Marked text={r.province} term={term} />
+          <span className="flex flex-col w-full min-w-0">
+            <span className="flex w-full items-baseline gap-2">
+              <span className="flex-1 min-w-0">
+                <Marked text={r.sub_district} term={term} /> · <Marked text={r.district} term={term} /> · <Marked text={r.province} term={term} />
+              </span>
+              <CodeDiff code={r.postal_code} against={postalCode} term={term} />
             </span>
-            <CodeDiff code={r.postal_code} against={postalCode} term={term} />
+            {/* One line here; the whole text shows under the field once picked. */}
+            {detail && <span className="block text-xs text-subtle truncate">{detail}</span>}
           </span>
         );
       }}
