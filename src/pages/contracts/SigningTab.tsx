@@ -28,6 +28,7 @@ import {
 } from 'lucide-react';
 import { EvidenceDocsModal } from './EvidenceDocsModal';
 import { TerminationNotices } from './TerminationNotices';
+import { AssetStatements } from './AssetStatements';
 import { ContractSignQrModal } from './workspace/ContractSignQrModal';
 import { useAuth } from '../../contexts/AuthContext';
 import { WitnessSlotPicker } from './WitnessSlotPicker';
@@ -384,6 +385,8 @@ export function SigningTab({
       />
       {/* หนังสือบอกเลิกสัญญา (doc 170) — used together with the box above. */}
       <TerminationNotices contractId={contractId} contractCode={contractCode} />
+      {/* บันทึกยืนยันข้อเท็จจริง (doc 182) — the renter cannot present the device. */}
+      <AssetStatements contractId={contractId} contractCode={contractCode} />
       {/* Contract photo album (delivery/handover evidence) — contract-scoped,
           works before and after signing. */}
       <ContractAttachments
