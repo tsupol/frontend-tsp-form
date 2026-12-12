@@ -14875,6 +14875,7 @@
     "resultLabel": "ผลการติดต่อ"
   },
   "appointmentReminder": {
+    "appointmentLabel": "นัด",
     "promiseTime": "เวลานัด",
     "promiseTimeNone": "ไม่ระบุเวลา",
     "promiseTimePassed": "เวลานี้ผ่านไปแล้ว เลือกเวลาใหม่",

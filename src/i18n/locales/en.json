@@ -14952,6 +14952,7 @@
     "resultLabel": "Result"
   },
   "appointmentReminder": {
+    "appointmentLabel": "Appointment",
     "promiseTime": "Time",
     "promiseTimeNone": "No time",
     "promiseTimePassed": "This time has passed — pick another",

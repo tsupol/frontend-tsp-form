@@ -832,7 +832,7 @@ export function AppointmentSetReminderModal({
                 <div className="mb-4 px-3 py-2.5 rounded-md bg-surface border border-line text-sm">
                   {contractCode && <div className="font-semibold tabular-nums">{contractCode}</div>}
                   <div className={contractCode ? 'text-xs text-subtle mt-1' : ''}>
-                    {t('contract.appointment_current')}: <AppointmentWhen date={row.promise_date} time={row.promise_time} />
+                    {t('appointmentReminder.appointmentLabel')}: <AppointmentWhen date={row.promise_date} time={row.promise_time} />
                   </div>
                   <div className="mt-1">
                     <ReminderMark scope={row.remind_scope} remindTime={row.remind_time} reminded={!!row.reminded_at} long />
