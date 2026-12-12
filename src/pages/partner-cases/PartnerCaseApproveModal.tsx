@@ -30,6 +30,7 @@ import type { Fin1PlanResponse } from '../contracts/workspace/Fin1PlanEditor';
 import { usePartnerCaseInvalidate, useAssetEvidence } from './usePartnerCases';
 import { adjustLabel, adjustValue, adjustmentRows } from './adjustFormat';
 import { PlanCompareTable } from './PlanCompareTable';
+import { CreditScoreApproveLine } from '../contracts/creditScore/CreditScoreSummary';
 import type {
   PartnerCaseAdjustKey,
   PartnerCaseApproveResult,
@@ -254,6 +255,10 @@ export function PartnerCaseApproveModal({ open, detail, onClose, onApproved }: P
                 <div className="text-xs text-subtle mt-0.5">
                   {detail?.customer_name}
                   {detail?.financed_amount != null && <> · {fmtCurrency(detail.financed_amount)}</>}
+                </div>
+                {/* The credit team's score (#7): seen at the moment of deciding, never blocks. */}
+                <div className="mt-1.5">
+                  <CreditScoreApproveLine contractId={detail?.contract_id ?? null} refreshWhen={open} />
                 </div>
               </div>
 

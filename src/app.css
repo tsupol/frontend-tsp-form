@@ -1138,6 +1138,63 @@ div:has(> .checkbox-hidden) {
 .d-score-star-on { fill: var(--d-score-on); color: var(--d-score-on-line); }
 .d-score-star-off { fill: var(--d-score-off); color: var(--d-score-off-line); }
 
+/* Credit score 0–5 (#7, ScoreScaleInput / ScoreChip): red at 0 → amber at 2 → green at 5.
+   Each step has a fill, a text (-fg), a tint (-soft) and a text-on-fill (-contrast) colour;
+   the in-between steps are mixed from the danger / warning / success tokens. */
+[data-score="0"] { --sc: var(--color-danger); --sc-fg: var(--color-danger-fg); --sc-soft: var(--color-danger-soft); --sc-on: var(--color-danger-contrast); }
+[data-score="1"] {
+  --sc: color-mix(in oklch, var(--color-danger) 55%, var(--color-warning));
+  --sc-fg: color-mix(in oklch, var(--color-danger-fg) 55%, var(--color-warning-fg));
+  --sc-soft: color-mix(in oklch, var(--color-danger-soft) 55%, var(--color-warning-soft));
+  --sc-on: var(--color-danger-contrast);
+}
+[data-score="2"] { --sc: var(--color-warning); --sc-fg: var(--color-warning-fg); --sc-soft: var(--color-warning-soft); --sc-on: var(--color-warning-contrast); }
+[data-score="3"] {
+  --sc: color-mix(in oklch, var(--color-warning) 55%, var(--color-success));
+  --sc-fg: color-mix(in oklch, var(--color-warning-fg) 55%, var(--color-success-fg));
+  --sc-soft: color-mix(in oklch, var(--color-warning-soft) 55%, var(--color-success-soft));
+  --sc-on: var(--color-warning-contrast);
+}
+[data-score="4"] {
+  --sc: color-mix(in oklch, var(--color-warning) 20%, var(--color-success));
+  --sc-fg: color-mix(in oklch, var(--color-warning-fg) 20%, var(--color-success-fg));
+  --sc-soft: var(--color-success-soft);
+  --sc-on: var(--color-success-contrast);
+}
+[data-score="5"] { --sc: var(--color-success); --sc-fg: var(--color-success-fg); --sc-soft: var(--color-success-soft); --sc-on: var(--color-success-contrast); }
+
+/* tsp-form's .btn-group joins the row; here only the colours: tinted numbers, the chosen one
+   solid. Sets the Button's own colour variables. */
+.score-scale > .score-scale-btn {
+  --color-text: var(--sc-fg);
+  --color-bg: var(--sc-soft);
+  --color-border: var(--color-line);
+  --color-bg-hover: var(--sc);
+  --color-text-hover: var(--sc-on);
+  --color-border-hover: var(--sc);
+  position: relative;
+  min-width: 2rem;
+  padding-left: 0;
+  padding-right: 0;
+}
+.score-scale > .score-scale-btn[aria-checked="true"] {
+  --color-text: var(--sc-on);
+  --color-bg: var(--sc);
+  --color-border: var(--sc);
+  font-weight: 700;
+  z-index: 2;
+}
+.score-text { color: var(--sc-fg); }
+/* Credit score categories: one hue each, all kept out of the red → amber → green the
+   0–5 scores use, so a category's colour never reads as a score. */
+.dim-icon { color: var(--color-subtle); }
+.dim-icon[data-dim="OCCUPATION"] { color: var(--color-primary-fg); }
+.dim-icon[data-dim="REFERENCE"] { color: var(--color-secondary-fg); }
+.dim-icon[data-dim="ADDRESS"] { color: var(--color-info-fg); }
+.dim-icon[data-dim="SOCIAL"] { color: color-mix(in oklch, var(--color-secondary-fg) 50%, var(--color-danger-fg)); }
+.dim-icon[data-dim="PHOTO"] { color: color-mix(in oklch, var(--color-info-fg) 50%, var(--color-primary-fg)); }
+.score-chip.badge { background: var(--sc-soft); color: var(--sc-fg); border-color: transparent; }
+
 /* On a fractional display scale the map's tiles land a hair apart. Behind them, the tiles' own land colour
    hides the gap (Leaflet's default grey shows it as a grid of lines). */
 .leaflet-container {

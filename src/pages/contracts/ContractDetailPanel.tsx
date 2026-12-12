@@ -67,6 +67,8 @@ import { DownPaymentHistoryButton } from './DownPaymentHistory';
 import { InstallmentPaySignal, PaySignal, type PaySignalFields } from '../../components/paySignal/PaySignal';
 import { useMyPermissions } from '../../hooks/useMyPermissions';
 import { OccupationRows } from '../../components/occupation/OccupationRows';
+import { CreditScoreModal } from './creditScore/CreditScoreModal';
+import { CreditScoreStrip } from './creditScore/CreditScoreSummary';
 
 /** One blacklisted party on the contract, from v_contract_detail.blacklist_hits.
  *  A blacklisted party blocks opening NEW contracts (the checklist surfaces
@@ -326,6 +328,7 @@ export function ContractDetailPanel({ contractId, isMobile }: { contractId: numb
     }
   }, [tabParam]);
   const [copied, setCopied] = useState(false);
+  const [creditScoreOpen, setCreditScoreOpen] = useState(false);
   const [requestedAction, setRequestedAction] = useState<
     | 'bind_device'
     | 'unbind_device'
@@ -545,8 +548,20 @@ export function ContractDetailPanel({ contractId, isMobile }: { contractId: numb
         </div>
       )}
 
+      <CreditScoreModal
+        contractId={contract.id}
+        contractCode={contract.code_display ?? contract.code}
+        customerName={contract.customer_name}
+        open={creditScoreOpen}
+        onClose={() => setCreditScoreOpen(false)}
+      />
+
       {/* Tab content */}
       <div className="flex-1 overflow-auto better-scroll">
+        {/* The credit team's score (#7): on top of every tab, in every state;
+            press = the full panel in a window. Inside the scrolling pane so its
+            edges match the cards under it. Renders nothing for a shop. */}
+        <CreditScoreStrip contractId={contract.id} onOpen={() => setCreditScoreOpen(true)} />
         {activeTab === 'overview' && (
           <OverviewTab
             contract={contract}

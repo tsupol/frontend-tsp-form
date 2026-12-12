@@ -52,6 +52,8 @@ import { DScoreStars } from '../../components/DScore';
 import { OccupationRows } from '../../components/occupation/OccupationRows';
 import { formatAddress } from '../../lib/address';
 import { useCountryName } from '../../hooks/useCountries';
+import { CreditScorePanel } from '../contracts/creditScore/CreditScorePanel';
+import { CreditScoreApproveLine } from '../contracts/creditScore/CreditScoreSummary';
 
 interface PartnerCaseDetailPanelProps {
   detail: PartnerCaseDetail | null;
@@ -502,6 +504,9 @@ export function PartnerCaseDetailPanel({
             />
           )}
         </div>
+
+        {/* 1b. The credit team's 0–5 score per category (#7, mig 1975a). */}
+        <CreditScorePanel contractId={contractId} />
 
         {/* 2. Who asked, when, and what they said */}
         <section className="border border-line rounded-md px-4 py-3">
@@ -956,7 +961,9 @@ export function PartnerCaseDetailPanel({
             <Clock size={12} />
             <DateTime value={detail.submitted_at} showTime />
           </span>
-          <div className="flex-1" />
+          <div className="flex-1 min-w-0 flex justify-end">
+            {approveAction && <CreditScoreApproveLine contractId={contractId} compact />}
+          </div>
           {renderActionButton(
             returnAction,
             detail.status === 'APPROVED' ? t('partnerCase.unapprove') : t('partnerCase.return'),
