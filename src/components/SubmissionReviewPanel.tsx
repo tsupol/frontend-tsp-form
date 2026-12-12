@@ -36,6 +36,8 @@ import { SlipAmountAdjustModal } from './SlipAmountAdjustModal';
 import { useSlipAmountConfirm } from './SlipApproveAmountConfirm';
 import { SlipHistoryModal } from './SlipHistoryModal';
 import { useJumpFlash, type JumpRequest } from '../hooks/useJumpFlash';
+import { InstallmentTargetBox } from './InstallmentTargetBox';
+import { shortLabel, type InstallmentTarget } from '../lib/installmentTarget';
 
 export type SubmissionStatus = 'PENDING_REVIEW' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
 
@@ -165,15 +167,30 @@ export interface SubmissionRow {
   customer_amount?: number | null;
   amount_adjusted?: boolean | null;
   can_adjust_amount?: boolean | null;
+  /** mig 1957–1959: which installment(s) this slip pays (PREVIEW while pending,
+   *  ACTUAL once approved), PAYOFF for a payoff slip, null otherwise. Read every
+   *  number off it — src/lib/installmentTarget.ts. */
+  installment_target?: InstallmentTarget | null;
 }
 
 /**
- * Funder ref · activation date · installment n/total — the three contract facts
- * a reviewer needs while looking at a slip. Each piece is dropped when its value
- * is null (a pre-activation down-payment slip has no date and no installment),
- * and the whole line disappears when nothing is left.
+ * Funder ref · activation date · installment — the contract facts a reviewer
+ * needs while looking at a slip. Each piece is dropped when its value is null
+ * (a pre-activation down-payment slip has no date and no installment), and the
+ * whole line disappears when nothing is left.
+ *
+ * The third piece differs by place (work order 2026-12-12 §8.1):
+ *   - `queue` (a list row): the slip's own installment, "No. 1–2/12 · 119 days
+ *     late" (red when late); "Contract at x/y" only when the slip has none.
+ *   - `card` (the detail card, chat drawer included): always "Contract at x/y" —
+ *     the installment box under the amount says what the slip pays.
+ * `current_installment_no` is where the contract stands now, never the slip's.
  */
-export function SubmissionContractInfoLine({ row, className }: { row: SubmissionRow; className?: string }) {
+export function SubmissionContractInfoLine({ row, variant, className }: {
+  row: SubmissionRow;
+  variant: 'queue' | 'card';
+  className?: string;
+}) {
   const { t, i18n } = useTranslation();
   const parts: React.ReactNode[] = [];
   if (row.device_external_ref) {
@@ -184,14 +201,29 @@ export function SubmissionContractInfoLine({ row, className }: { row: Submission
       date: formatDateTime(row.contract_activated_at, i18n.language, false),
     }));
   }
-  if (row.current_installment_no != null && row.total_installments != null) {
+  const label = variant === 'queue' ? shortLabel(t, row.installment_target, row.total_installments, row.is_voided) : null;
+  if (!label && row.current_installment_no != null && row.total_installments != null) {
     parts.push(t('paymentSubmissions.installmentNoShort', {
       current: row.current_installment_no,
       total: row.total_installments,
     }));
   }
-  if (parts.length === 0) return null;
-  return <div className={className}>{parts.join(' · ')}</div>;
+  if (parts.length === 0 && !label) return null;
+  if (!label) return <div className={className}>{parts.join(' · ')}</div>;
+  // The slip's installment is the piece the reviewer scans for, so on a narrow
+  // list the funder ref / opened date give way (…) and the label keeps its width.
+  return (
+    <div className={`${className ?? ''} flex min-w-0`}>
+      {parts.length > 0 && <span className="truncate min-w-0">{parts.join(' · ')}</span>}
+      <span className="shrink-0 whitespace-nowrap">
+        {/* nbsp: a flex item drops a leading plain space. */}
+        {parts.length > 0 && ' · '}
+        <span className={label.tone === 'bad' ? 'text-danger-fg' : undefined} data-testid="slip-target-short">
+          {label.text}
+        </span>
+      </span>
+    </div>
+  );
 }
 
 interface EntityMedia {
@@ -892,7 +924,7 @@ export function useSubmissionReview({
                 )}
               </span>
             </DetailRow>
-            <SubmissionContractInfoLine row={row} className="text-xs text-subtle text-right" />
+            <SubmissionContractInfoLine row={row} variant="card" className="text-xs text-subtle text-right" />
             <DetailRow label={t('paymentSubmissions.customerTel')} value={row.customer_tel ?? '—'} />
             <DetailRow label={t('paymentSubmissions.branch')} value={row.branch_name ?? '—'} />
             <hr className="border-line my-2" />
@@ -926,6 +958,9 @@ export function useSubmissionReview({
                 </Button>
               </div>
             )}
+            {/* Right under the amount: where that money goes, read before
+                pressing อนุมัติ (work order 2026-12-12 §5). */}
+            <InstallmentTargetBox key={row.id} target={row.installment_target} isVoided={row.is_voided} />
             <DetailRow label={t('paymentSubmissions.transferAt')}>
               <span className="text-right inline-flex items-center gap-2 flex-wrap justify-end">
                 {row.ocr_date_match === true && <OcrMatchMark row={row} />}

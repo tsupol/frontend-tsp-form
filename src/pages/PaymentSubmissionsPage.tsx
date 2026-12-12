@@ -335,7 +335,7 @@ export function PaymentSubmissionsPage() {
           </span>
         </div>
         {/* Renders nothing when the contract isn't active yet (mig 1186). */}
-        <SubmissionContractInfoLine row={row} className="mt-1 text-xs text-subtle truncate" />
+        <SubmissionContractInfoLine row={row} variant="queue" className="mt-1 text-xs text-subtle truncate" />
         {/* Why a search found this row (mig 1867) — the database's answer, with
             the text it matched; an unknown code shows nothing. */}
         {row.matched_via && MATCHED_VIA.has(row.matched_via) && (

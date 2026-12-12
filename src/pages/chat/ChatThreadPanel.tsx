@@ -37,6 +37,7 @@ import { contractStateBadgeColor, contractStateLabel, lesseeRoleLabel } from './
 import { EmojiPicker } from './EmojiPicker';
 import { pushRecentEmoji } from './emojiData';
 import { translateApiError } from '../../lib/apiErrors';
+import { shortLabel } from '../../lib/installmentTarget';
 
 const MAX_TEXTAREA_LINES = 6;
 const TEXTAREA_LINE_HEIGHT_PX = 20;
@@ -1438,6 +1439,7 @@ function SlipEventCard({ submission, lang, onOpen }: {
   onOpen: () => void;
 }) {
   const { t } = useTranslation();
+  const target = shortLabel(t, submission.installment_target, submission.total_installments, submission.is_voided);
   return (
     <div className="flex justify-center">
       <button
@@ -1477,6 +1479,16 @@ function SlipEventCard({ submission, lang, onOpen }: {
             <span>{submission.customer_name ?? t('chat.slipSubmitted')}</span>
             <span>·</span>
             <span>{formatSmart(submission.submitted_at, lang)}</span>
+            {/* Which installment(s), from the row this chat already loads (work
+                order 2026-12-12 §8.2). No label → nothing; never "Contract at x/y" here. */}
+            {target && (
+              <>
+                <span>·</span>
+                <span className={target.tone === 'bad' ? 'text-danger-fg' : undefined} data-testid="chat-slip-target">
+                  {target.text}
+                </span>
+              </>
+            )}
           </div>
           {submission.status === 'REJECTED' && submission.reject_reason && (
             <div className="text-xs text-danger mt-1 break-words">
