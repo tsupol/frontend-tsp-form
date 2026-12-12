@@ -188,58 +188,9 @@ input[type="number"
     align-items: center;
 }
 
-/* Badge words: no --text-shift-y. The browser rounds that move to a whole screen
-   pixel by itself, apart from the badge's own place, so the same badge sat right
-   on one row and a pixel low on the next. The words get a place in the layout
-   instead (--badge-text-top), which rounds together with the badge.
-   The numbers are for Noto Sans Thai, measured per screen scale (100-200%) and per
-   kind of words (Badge's data-text). Latin at 10px cannot sit in the middle of the
-   smallest badge on a coarse screen, so it is 11px there. A badge whose words Badge
-   cannot read keeps the first rule. */
-.badge {
-    --text-shift-y: 0px;
-}
-.badge > .badge-content,
-.badge > .badge-label {
-    position: relative;
-    top: var(--badge-text-top, 0px);
-}
-@layer components {
-    .badge-xs { --badge-text-top: 0.04em; }
-    .badge-xs[data-text='latin'] { font-size: 11px; --badge-text-top: 0.5px; }
-    .badge-xs[data-text='thai'] { --badge-text-top: 0px; }
-    .badge-xs[data-text='thai-tall'] { --badge-text-top: 1px; }
-    .badge-sm[data-text='latin'],
-    .badge-sm[data-text='thai-tall'] { --badge-text-top: 0.5px; }
-    .badge-sm[data-text='thai'] { --badge-text-top: -0.5px; }
-    @media (max-resolution: 1.05dppx) {
-        .badge[data-text='thai']:not(.badge-xs, .badge-sm, .badge-lg) { --badge-text-top: -1px; }
-    }
-    @media (min-resolution: 1.2dppx) {
-        .badge-xs[data-text='latin'],
-        .badge-xs[data-text='thai'] { --badge-text-top: 0.4px; }
-        .badge-xs[data-text='thai-tall'] { --badge-text-top: 0.6px; }
-        .badge-sm[data-text='latin'],
-        .badge-sm[data-text='thai-tall'] { --badge-text-top: 0.25px; }
-    }
-    @media (min-resolution: 1.4dppx) {
-        .badge[data-text='latin']:not(.badge-xs, .badge-sm, .badge-lg) { --badge-text-top: 0.4px; }
-    }
-    /* Here 10px Latin already sits in the middle; 11px rose above the Thai beside it. */
-    @media (min-resolution: 1.7dppx) and (max-resolution: 1.85dppx) {
-        .badge-xs[data-text='latin'] { font-size: 10px; }
-        .badge-xs[data-text='thai'] { --badge-text-top: -0.3px; }
-    }
-    @media (min-resolution: 1.9dppx) {
-        .badge[data-text='latin']:not(.badge-lg) { --badge-text-top: 0.75px; }
-        .badge-xs[data-text='thai'] { --badge-text-top: 0px; }
-        .badge-sm[data-text='thai'] { --badge-text-top: -0.25px; }
-    }
-}
-
 /* The count dot on a collapsed side-menu icon (AppSideNav): 14px tall, 9px digits.
    Noto Sans Thai keeps more room above the digits than below, so centred digits sit
-   high. Same fix as the Badge above: a place in the layout (top), measured per screen
+   high. Same fix as tsp-form's Badge: a place in the layout (top), measured per screen
    scale so top and bottom gaps match to the device pixel. */
 .nav-count-dot > span {
     position: relative;
