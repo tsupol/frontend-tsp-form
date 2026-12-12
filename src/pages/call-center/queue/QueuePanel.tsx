@@ -7,10 +7,10 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Badge, Button, Modal, TextArea, Tooltip, useSnackbarContext } from 'tsp-form';
+import { Badge, Button, Modal, Tooltip, useSnackbarContext } from 'tsp-form';
 import {
   ArrowRight, CheckCircle, Flag, MessageSquare, Megaphone, PartyPopper,
-  Phone, Star, StarOff, ArrowRightLeft, X, XCircle,
+  Phone, Star, StarOff, ArrowRightLeft, X,
 } from 'lucide-react';
 import { apiClient } from '../../../lib/api';
 import { translateApiError } from '../../../lib/apiErrors';
@@ -19,21 +19,21 @@ import { DateTime } from '../../../components/DateTime';
 import { situationColor, situationText } from '../../../lib/situation';
 import { useChatDock } from '../../../contexts/ChatDockContext';
 import {
-  ccKeys, focusAdd, focusRemove, logDunningAction, useActionResults, useActorEventTypes,
+  ccKeys, focusAdd, focusRemove,
   type ContactBook,
 } from '../callCenterApi';
 import { FlagChangeModal, PromiseModal, RowTransferModal } from '../DunningActions';
 import { ReliefBadge } from '../ccBadges';
 import { ContractDunningDetail } from '../ContractDunningDetail';
 import { DunningTimeline, SummaryBox, TimelinePeek } from '../DunningTimeline';
+import { AppointmentWhen, ReminderMark } from '../../../components/appointmentReminder';
+import { ContactLogForm, type ContactEvent } from '../ContactLogForm';
 import { fetchMdmStory } from '../../inventory/mdm/mdmApi';
 import { MdmStoryBox } from '../../inventory/mdm/MdmStoryBox';
 import { MdmReliefPanel } from '../../inventory/mdm/MdmReliefPanel';
 import { LANES, baht, contactLong, type QueueBranch, type QueuePerson } from './queueApi';
 import { PaySignal } from '../../../components/paySignal/PaySignal';
 import { REPO_LOOK } from './repoLook';
-
-const EVENTS = ['CALL', 'TOLD_REFERENCE', 'FIELD_VISIT', 'NOTE'] as const;
 
 /** Where the customer stands with the repo team (mig 1681). A return shows who sent it back,
  *  when, and the repo team's reason in full — the collector has to read all of it. */
@@ -70,114 +70,7 @@ function RepoBox({ p }: { p: QueuePerson }) {
     </div>
   );
 }
-type EventCode = typeof EVENTS[number];
-
-// ── Quick log: event chip → result chip → note → save ───────────────────────
-function QuickLog({ contractId, event, setEvent, onSaved, onWillPay }: {
-  contractId: number;
-  event: EventCode;
-  setEvent: (e: EventCode) => void;
-  onSaved: () => void;
-  onWillPay: () => void;
-}) {
-  const { t } = useTranslation();
-  const { addSnackbar } = useSnackbarContext();
-  const queryClient = useQueryClient();
-  const { data: eventTypes } = useActorEventTypes();
-  const { data: results } = useActionResults(event);
-  const [result, setResult] = useState('');
-  const [note, setNote] = useState('');
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => { setResult(''); setError(null); }, [event]);
-  useEffect(() => { setResult(''); setNote(''); setError(null); }, [contractId]);
-
-  // Only events the backend lists as active for staff are offered.
-  const allowed = new Set((eventTypes ?? []).map(e => e.code));
-  const events = EVENTS.filter(e => !eventTypes || allowed.has(e));
-  const needsResult = (results ?? []).length > 0;
-  const canSave = !saving && (!needsResult || !!result) && (needsResult || !!note.trim());
-
-  const save = async () => {
-    setSaving(true);
-    setError(null);
-    try {
-      await logDunningAction({ contractId, event, resultCode: needsResult ? result : null, note: note.trim() || null });
-      queryClient.invalidateQueries({ queryKey: ccKeys.timeline(contractId) });
-      queryClient.invalidateQueries({ queryKey: ccKeys.bookRow(contractId) });
-      queryClient.invalidateQueries({ queryKey: ['cc', 'book'] });
-      addSnackbar({
-        message: <div className="alert alert-success"><CheckCircle size={16} /><span>{t('callCenter.logSaved')}</span></div>,
-        type: 'success', duration: 2000,
-      });
-      const willPay = result === 'REACHED_WILL_PAY';
-      setResult('');
-      setNote('');
-      onSaved();
-      if (willPay) onWillPay();
-    } catch (err) {
-      setError(translateApiError(err, t));
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  return (
-    <section className="dq-log" data-quicklog>
-      <div className="flex items-center gap-1.5 flex-wrap">
-        {events.map(e => (
-          <Button
-            key={e}
-            size="sm"
-            variant={event === e ? 'solid' : 'outline'}
-            color={event === e ? 'primary' : 'default'}
-            aria-pressed={event === e}
-            onClick={() => setEvent(e)}
-          >
-            {t(`callCenter.event.${e}`, { defaultValue: e })}
-          </Button>
-        ))}
-      </div>
-      {needsResult && (
-        <div className="flex items-center gap-1.5 flex-wrap">
-          {(results ?? []).map(r => {
-            const good = r.result_code.startsWith('REACHED') || r.result_code === 'MET';
-            return (
-              <Button
-                key={r.result_code}
-                size="sm"
-                variant={result === r.result_code ? 'solid' : 'outline'}
-                color={result === r.result_code ? (good ? 'success' : 'primary') : 'default'}
-                aria-pressed={result === r.result_code}
-                onClick={() => setResult(cur => (cur === r.result_code ? '' : r.result_code))}
-              >
-                {t(`callCenter.result_code.${r.result_code}`, { defaultValue: r.result_code })}
-              </Button>
-            );
-          })}
-        </div>
-      )}
-      <TextArea
-        className="w-full"
-        rows={2}
-        value={note}
-        onChange={(e) => setNote(e.target.value)}
-        placeholder={t('callCenter.notePlaceholder')}
-      />
-      {/* Right above the save button, so it is never out of view. */}
-      {error && <div className="alert alert-danger"><XCircle size={16} /><span>{error}</span></div>}
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-xs text-subtler">
-          {result === 'REACHED_WILL_PAY' ? t('dunningQueue.willPayHint') : ''}
-        </span>
-        <Button size="sm" color="primary" disabled={!canSave} onClick={save}>
-          {saving ? t('callCenter.logging') : t('dunningQueue.saveLog')}
-        </Button>
-      </div>
-    </section>
-  );
-}
+type EventCode = ContactEvent;
 
 // ── Panel ───────────────────────────────────────────────────────────────────
 export function QueuePanel({
@@ -309,9 +202,12 @@ export function QueuePanel({
         {p.promise_date && (
           <div className="text-subtle">
             {p.lane === 'BROKEN' ? t('dunningQueue.brokenPromise') : t('dunningQueue.promise')}{' '}
-            <DateTime value={p.promise_date} showTime={false} />
+            <AppointmentWhen date={p.promise_date} time={p.promise_time} />
             {p.lane === 'BROKEN' ? ` · ${t('dunningQueue.brokenDaysN', { n: p.broken_days })}` : ''}
             {p.promise_note ? ` · ${p.promise_note}` : ''}
+            {p.lane !== 'BROKEN' && p.promise_remind_scope && (
+              <ReminderMark scope={p.promise_remind_scope} remindTime={p.promise_remind_time} reminded={p.promise_reminded} className="ml-2" />
+            )}
           </div>
         )}
       </div>
@@ -366,7 +262,7 @@ export function QueuePanel({
         </div>
       )}
 
-      <QuickLog
+      <ContactLogForm
         contractId={p.id}
         event={event}
         setEvent={setEvent}

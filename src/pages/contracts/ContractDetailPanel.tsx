@@ -37,6 +37,7 @@ import { useBranchIsPartner } from '../../hooks/useAllowedPaymentMethods';
 import { WalletsTab } from './wallet/WalletsTab';
 import { DeviceTab } from './DeviceTab';
 import { SigningTab } from './SigningTab';
+import { ContactLogPanel } from '../call-center/ContactLogPanel';
 import { ContractNotifyTab } from './ContractNotifyTab';
 import { AppointmentsSection } from './AppointmentsSection';
 import { CommissionOwnerModal } from './CommissionOwnerModal';
@@ -289,9 +290,10 @@ interface EntityMedia {
 
 // ── Tabs ─────────────────────────────────────────────────────────────────────
 
-type DetailTab = 'overview' | 'money' | 'device' | 'customers' | 'signing' | 'notify' | 'notes';
+type DetailTab = 'overview' | 'money' | 'device' | 'customers' | 'signing' | 'contact' | 'notify' | 'notes';
 
-const TABS: DetailTab[] = ['overview', 'money', 'device', 'customers', 'signing', 'notify', 'notes'];
+// 'contact' sits right after 'signing' (owner, WO 1967 §2).
+const TABS: DetailTab[] = ['overview', 'money', 'device', 'customers', 'signing', 'contact', 'notify', 'notes'];
 
 type MoneySection = 'installments' | 'txns' | 'wallets' | 'bills' | 'shopMoney';
 
@@ -578,6 +580,11 @@ export function ContractDetailPanel({ contractId, isMobile }: { contractId: numb
             onRequestDetachCustomer={() => setRequestedAction('detach_customer')}
             onGoToSigning={() => handleTabChange('signing')}
           />
+        )}
+        {activeTab === 'contact' && (
+          <div className="p-4">
+            <ContactLogPanel contractId={contractId} contractState={contract.state} />
+          </div>
         )}
         {activeTab === 'notify' && <ContractNotifyTab contractId={contractId} />}
         {activeTab === 'notes' && <NotesTab contractId={contractId} t={t} dirtyRef={notesDirtyRef} />}
@@ -3088,6 +3095,17 @@ const SITUATION_PILL_COLOR: Record<string, 'success' | 'warning' | 'danger' | 'i
 
 function PaymentProgressBlock({ contract, t }: { contract: ContractDetail; t: (k: string, o?: Record<string, unknown>) => string }) {
   const { i18n } = useTranslation();
+  // The appointment's time (mig 1981a) — read only when there is one; same key as
+  // the booking window's lookup, so a booking refreshes it.
+  const { data: openAppt } = useQuery({
+    queryKey: ['contract-appointment-open', contract.id],
+    queryFn: async () => (await apiClient.get<{ appointment_time?: string | null }[]>(
+      `/v_contract_active_appointment?contract_id=eq.${contract.id}`,
+    ))[0] ?? null,
+    enabled: !!contract.has_appointment,
+    staleTime: 30_000,
+  });
+  const stripTime = openAppt?.appointment_time ?? null;
   if (contract.paid_installment_count == null || contract.total_installments == null) return null;
 
   const paid = contract.paid_installment_count;
@@ -3208,7 +3226,9 @@ function PaymentProgressBlock({ contract, t }: { contract: ContractDetail; t: (k
           <CalendarClock size={15} className="text-warning-fg shrink-0 mt-0.5" />
           <div className="text-xs">
             <div className="font-medium">
-              {t('contract.appointmentStrip', { date: formatDateTime(contract.appointment_date, i18n.language, false) })}
+              {t('contract.appointmentStrip', {
+                date: formatDateTime(contract.appointment_date, i18n.language, false) + (stripTime ? ` ${stripTime}` : ''),
+              })}
               {contract.appointment_note ? ` — "${contract.appointment_note}"` : ''}
             </div>
             <div className="text-subtle mt-0.5">{t('contract.appointmentNote')}</div>

@@ -50,6 +50,12 @@ export interface QueuePerson extends PaySignalFields {
   broken_days: number;
   promise_date: string | null;
   promise_note: string;
+  /** mig 1982a: the promise's time ("HH:MM", null = untimed) and reminder
+   *  (scope null = no promise). */
+  promise_time?: string | null;
+  promise_remind_scope?: 'NONE' | 'SELF' | 'TEAM' | null;
+  promise_remind_time?: string | null;
+  promise_reminded?: boolean | null;
   gender: 'M' | 'F' | '';
   age: number | null;
   name: string;

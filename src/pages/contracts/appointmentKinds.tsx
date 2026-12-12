@@ -83,6 +83,8 @@ function refreshAppointmentQueries(qc: QueryClient, contractId: number) {
     ['cc', 'appointment', contractId],
     forbearanceHistoryKey(contractId),
   ]) qc.invalidateQueries({ queryKey: key });
+  qc.invalidateQueries({ queryKey: ['appointment-reminder-row'] });
+  qc.invalidateQueries({ queryKey: ['cc', 'book'] });
   qc.invalidateQueries({ queryKey: ['chat-inbox'] });
   qc.invalidateQueries({ queryKey: ['chat-dock-inbox'] });
   qc.invalidateQueries({ queryKey: ['chat-thread-meta', contractId] });

@@ -13,13 +13,15 @@ import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Badge, Button, Modal, Tooltip } from 'tsp-form';
-import { CalendarClock, Loader2, Repeat } from 'lucide-react';
+import { BellRing, CalendarClock, Loader2, Repeat } from 'lucide-react';
 import { apiClient } from '../../lib/api';
 import { promiseColor } from '../../lib/situation';
 import { useAuth } from '../../contexts/AuthContext';
-import { DateTime } from '../../components/DateTime';
 import { ForbearanceHistoryButton, forbearanceHistoryKey } from '../../components/ForbearanceHistory';
-import { AppointmentCancelModal, AppointmentCreateModal, AppointmentSetKindModal, type OpenAppointment } from '../contracts/AppointmentModals';
+import {
+  AppointmentCancelModal, AppointmentCreateModal, AppointmentSetKindModal, AppointmentSetReminderModal, type OpenAppointment,
+} from '../contracts/AppointmentModals';
+import { AppointmentWhen, ReminderMark, useAppointmentReminderRow } from '../../components/appointmentReminder';
 import { defaultKindCode, useAppointmentKinds, useKindLabel } from '../contracts/appointmentKinds';
 import type { ChatInboxRow } from './chatTypes';
 
@@ -49,10 +51,12 @@ export function ChatPromiseLine({ row, t, withNote = false, className = '' }: {
 }) {
   const text = promiseText(row, t);
   if (!text) return null;
+  // The time rides on the words of an appointment still to come (mig 1982a).
+  const time = row.promise_state !== 'PAST' ? row.appointment_time : null;
   const words = (
     <span className="font-medium whitespace-nowrap" style={{ color: promiseColor(row.promise_state, row.promise_slip_waiting) }}
       data-testid="chat-promise" data-promise={row.promise_state}>
-      {text}
+      {text}{time ? ` · ${time}` : ''}
     </span>
   );
   return (
@@ -60,6 +64,11 @@ export function ChatPromiseLine({ row, t, withNote = false, className = '' }: {
       {withNote && row.promise_note ? <Tooltip content={row.promise_note} placement="bottom">{words}</Tooltip> : words}
       {row.promise_slip_waiting && (
         <Badge size="xs" color="info">{t('chat.promise.slipWaiting')}</Badge>
+      )}
+      {/* Quiet on the row: only an appointment that has a reminder gets its mark. */}
+      {row.promise_state !== 'PAST' && row.appointment_remind_scope && row.appointment_remind_scope !== 'NONE' && (
+        <ReminderMark scope={row.appointment_remind_scope} remindTime={row.appointment_remind_time}
+          reminded={row.appointment_reminded} className="shrink-0" />
       )}
     </span>
   );
@@ -95,6 +104,7 @@ export function ChatAppointmentButton({ contractId, row, iconOnly = false }: {
   const [createOpen, setCreateOpen] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
   const [kindOpen, setKindOpen] = useState(false);
+  const [remindOpen, setRemindOpen] = useState(false);
   const kindsQ = useAppointmentKinds(open);
   const kindLabel = useKindLabel();
 
@@ -105,6 +115,7 @@ export function ChatAppointmentButton({ contractId, row, iconOnly = false }: {
     setCreateOpen(false);
     setCancelOpen(false);
     setKindOpen(false);
+    setRemindOpen(false);
   }, [contractId]);
 
   const apptKey = ['chat-active-appointment', contractId];
@@ -123,6 +134,8 @@ export function ChatAppointmentButton({ contractId, row, iconOnly = false }: {
   });
   // undefined = not read yet; null = read, no open appointment.
   const appt = q.data === undefined ? undefined : q.data;
+  const remindRowQ = useAppointmentReminderRow(appt?.appointment_id, open);
+  const remindRow = remindRowQ.data?.id === appt?.appointment_id ? remindRowQ.data : null;
 
   const refreshLists = () => {
     queryClient.invalidateQueries({ queryKey: ['chat-inbox'] });
@@ -150,7 +163,9 @@ export function ChatAppointmentButton({ contractId, row, iconOnly = false }: {
   if (isDealPartner) return null;
 
   const label = labelDate
-    ? t('chat.appointment.buttonWithDate', { date: shortDay(labelDate, i18n.language) })
+    ? t('chat.appointment.buttonWithDate', {
+      date: shortDay(labelDate, i18n.language) + (row?.appointment_time ? ` ${row.appointment_time}` : ''),
+    })
     : t('chat.appointment.button');
 
   const trigger = iconOnly ? (
@@ -199,7 +214,7 @@ export function ChatAppointmentButton({ contractId, row, iconOnly = false }: {
               </div>
             ) : appt ? (
               <div className="mt-1 min-w-0">
-                <div>{t('contract.appointment_promiseDate')}: <span className="font-medium"><DateTime value={appt.appointment_date} showTime={false} /></span></div>
+                <div>{t('contract.appointment_promiseDate')}: <span className="font-medium"><AppointmentWhen date={appt.appointment_date} time={appt.appointment_time} /></span></div>
                 {appt.appointment_note && <div className="text-xs text-subtle mt-0.5 break-words">{appt.appointment_note}</div>}
                 <div className="flex items-center justify-between gap-2 mt-1.5">
                   <span className="text-xs text-subtle">
@@ -208,6 +223,15 @@ export function ChatAppointmentButton({ contractId, row, iconOnly = false }: {
                   <Button size="sm" variant="ghost" startIcon={<Repeat size={14} />} onClick={() => setKindOpen(true)}
                     data-testid="chat-appointment-switch-kind">
                     {t('contract.appointmentKind.switchButton')}
+                  </Button>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  {remindRow
+                    ? <ReminderMark scope={remindRow.remind_scope} remindTime={remindRow.remind_time} reminded={!!remindRow.reminded_at} long />
+                    : <span className="text-xs text-subtle">{remindRowQ.isError ? '—' : t('common.loading')}</span>}
+                  <Button size="sm" variant="ghost" startIcon={<BellRing size={14} />} onClick={() => setRemindOpen(true)}
+                    data-testid="chat-appointment-set-reminder">
+                    {t('appointmentReminder.changeButton')}
                   </Button>
                 </div>
               </div>
@@ -256,6 +280,14 @@ export function ChatAppointmentButton({ contractId, row, iconOnly = false }: {
         contractId={contractId}
         contractCode={row?.contract_code_display}
         appointment={appt ? { id: appt.appointment_id, date: appt.appointment_date, kind: appt.appointment_kind } : null}
+      />
+      <AppointmentSetReminderModal
+        open={remindOpen}
+        onClose={() => setRemindOpen(false)}
+        onSuccess={refreshAll}
+        contractId={contractId}
+        contractCode={row?.contract_code_display}
+        appointment={appt ? { id: appt.appointment_id, date: appt.appointment_date } : null}
       />
       <AppointmentCancelModal
         open={cancelOpen}

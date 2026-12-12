@@ -24,7 +24,10 @@ self.addEventListener('push', (event) => {
     badge: '/nnf-favicon.svg',
     tag: 'nnf-' + (queueId != null ? queueId : Date.now()),
     data: data.data || {},
-    requireInteraction: false,
+    // A notice the backend marks must-stay (payment appointment reminders,
+    // approval work) stays until the user presses it — staff who don't have
+    // the NNF tab open still see it (WO 1969 §6).
+    requireInteraction: !!(data.data && data.data.payload && data.data.payload.dismissible === false),
     renotify: true,
     vibrate: [200, 100, 200],
   };
@@ -63,6 +66,11 @@ function routeFor(data) {
     return '/admin/company/sms-relay?tab=inbox' + (sid ? '&source=' + sid : '');
   }
   if (eventType === 'voice_call_missed_staff') return '/admin/call-team';
+  // Payment appointment reminder (WO 1969 §6): the contract's contact tab,
+  // where the call is made and logged — same place as the on-screen card.
+  if (eventType.startsWith('contract_promise_') && firstContract) {
+    return `/admin/contracts/search/${firstContract}?tab=contact`;
+  }
   return '/admin';
 }
 

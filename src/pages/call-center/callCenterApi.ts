@@ -152,7 +152,10 @@ export interface TimelineRow {
   result_code: string | null;   // code — translate
   stage: string | null;
   actor_user_id: number | null;
-  actor_username: string | null;   // display this; null when is_system
+  actor_username: string | null;   // may be blank for a branch collector viewer — use actor_display_name
+  /** mig 1982a: the person's full name (username when none), always set for a
+   *  person's entry whoever is looking; null on a system entry. */
+  actor_display_name?: string | null;
   is_system: boolean;
   payload: Record<string, unknown>;
   created_at: string;
@@ -284,6 +287,9 @@ export interface LogActionResult {
   event: string;
   result_code: string | null;
   reached_debtor: boolean;
+  /** mig 1967: HOLDER = the work-order holder (dunning stage moves) · TEAM = a
+   *  team mate adding to the history only (stage / last_contact_at stay null). */
+  logged_as?: 'HOLDER' | 'TEAM';
   counts_as_work: boolean;
   current_stage: string | null;
   last_contact_at: string | null;
@@ -322,7 +328,11 @@ export interface PromiseToPayResult {
   promise_date: string;
   log_id: number;
   current_stage: string;
-  appointment: { id: number; contract_id: number; promise_date: string; kind_code?: string | null; no_wallpaper?: boolean };
+  appointment: {
+    id: number; contract_id: number; promise_date: string; kind_code?: string | null; no_wallpaper?: boolean;
+    /** mig 1969/1970: read the time + reminder here, not from the top-level promise_date. */
+    promise_time?: string | null; remind_scope?: string | null; remind_time?: string | null;
+  };
   suppresses_dunning: boolean;
 }
 
@@ -334,6 +344,8 @@ export interface ActiveAppointment {
   appointment_note: string | null;
   /** mig 1941: STANDARD / NO_WALLPAPER. */
   appointment_kind?: string | null;
+  /** mig 1981a: HH:MM, null = untimed. */
+  appointment_time?: string | null;
 }
 
 // ── iCloud (mig 884) ───────────────────────────────────────────────────────────
@@ -423,6 +435,9 @@ export const logPromiseToPay = (params: {
   pin?: string | null;
   /** Appointment kind (mig 1941); left out = the DB's default. */
   kind?: string | null;
+  /** p_promise_time / p_remind_scope / p_remind_time (mig 1969/1970), from
+   *  reminderParams() — keys left out, never "". */
+  reminder?: Record<string, string>;
 }) =>
   apiClient.rpc<PromiseToPayResult>('ops_log_promise_to_pay', {
     p_contract_id: params.contractId,
@@ -430,6 +445,7 @@ export const logPromiseToPay = (params: {
     p_note: params.note,
     p_pin: params.pin ?? null,
     ...(params.kind ? { p_kind: params.kind } : {}),
+    ...(params.reminder ?? {}),
   });
 
 /** Reveal an iCloud pool-account password. Audited every call — display

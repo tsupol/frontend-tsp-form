@@ -13,6 +13,7 @@ import { ChatThreadPanel } from '../pages/chat/ChatThreadPanel';
 import { ChatDockList } from './ChatDockList';
 import { MediaLightbox } from './MediaLightbox';
 import { ChatAppointmentButton } from '../pages/chat/ChatAppointment';
+import { ChatContactLogButton } from '../pages/chat/ChatContactLog';
 import { CallCustomerButton } from '../voice-call/CustomerCall';
 import type { ChatInboxRow } from '../pages/chat/chatTypes';
 
@@ -213,6 +214,12 @@ export function ChatDock() {
                 // start a drag.
                 <span className="shrink-0 inline-flex" onPointerDown={(e) => e.stopPropagation()}>
                   <ChatAppointmentButton contractId={contractId} row={inboxRow} iconOnly />
+                </span>
+              )}
+              {!listView && contractId !== null && (
+                // Contact history + log a contact (WO 1967); same drag-handle guard.
+                <span className="shrink-0 inline-flex" onPointerDown={(e) => e.stopPropagation()}>
+                  <ChatContactLogButton contractId={contractId} row={inboxRow} iconOnly />
                 </span>
               )}
               {!listView && contractId !== null && (

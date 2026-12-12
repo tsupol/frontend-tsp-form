@@ -232,12 +232,28 @@ function makeV2ApiError(err: V2Error['error'], httpStatus?: number): ApiError {
   });
 }
 
+// ── Server clock ─────────────────────────────────────────────────────────────
+// Every RPC answer carries meta.server_time. A screen that must decide "has this
+// time passed already?" the way the DB will (the appointment time lists, WO
+// 1969 §3) reads serverNow(), not the user's own clock, which may be off.
+let serverOffsetMs = 0;
+function noteServerTime(iso: string | undefined) {
+  if (!iso) return;
+  const ms = Date.parse(iso);
+  if (!Number.isNaN(ms)) serverOffsetMs = ms - Date.now();
+}
+/** Now, by the server's clock as of the last RPC answer (the device's clock until one arrives). */
+export function serverNow(): Date {
+  return new Date(Date.now() + serverOffsetMs);
+}
+
 function parseResponseData<T>(data: unknown, endpoint: string): T {
   if (isV2Error(data)) {
     throw makeV2ApiError(data.error);
   }
 
   if (isV2Success<T>(data)) {
+    noteServerTime(data.meta?.server_time);
     return data.data;
   }
 

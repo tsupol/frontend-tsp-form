@@ -6,21 +6,22 @@ import { useState, useRef, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Badge, Button, Select, TextArea, useSnackbarContext } from 'tsp-form';
+import { Badge, Button, TextArea, useSnackbarContext } from 'tsp-form';
 import {
   Phone, Pencil, CheckCircle, XCircle,
   Users, Save, Clock, Flag, CalendarClock,
   MessageSquare, Cloud, Truck, Undo2, Info, Receipt, Briefcase,
   Repeat,
+  BellRing,
 } from 'lucide-react';
 import { apiClient, ApiError } from '../../lib/api';
 import { useChatDock } from '../../contexts/ChatDockContext';
 import { DateTime } from '../../components/DateTime';
 import { formatTel, fmtCurrency } from '../../lib/format';
 import {
-  ccKeys, useFlagLevels, useActorEventTypes, useActionResults,
+  ccKeys, useFlagLevels,
   useActiveAppointment, useContractIcloud,
-  focusAdd, focusRemove, logDunningAction, setDunningSummary, overdueColor,
+  focusAdd, focusRemove, setDunningSummary, overdueColor,
   type BookRow, type InstallmentRow, type ContactBook,
 } from './callCenterApi';
 import {
@@ -28,7 +29,8 @@ import {
   DeviceContextBadges, AppointmentBadge, DeviceLink,
 } from './ccBadges';
 import { FlagChangeModal, PromiseModal, IcloudRevealButton } from './DunningActions';
-import { AppointmentSetKindModal } from '../contracts/AppointmentModals';
+import { AppointmentSetKindModal, AppointmentSetReminderModal } from '../contracts/AppointmentModals';
+import { ReminderMark, useAppointmentReminderRow } from '../../components/appointmentReminder';
 import { AppointmentKindBadge, useAppointmentKinds } from '../contracts/appointmentKinds';
 import { OverflowTabs } from '../../components/OverflowTabs';
 import { SendToRepoModal, type SendToRepoDirection } from './SendToRepoModal';
@@ -40,6 +42,7 @@ import { MdmReliefPanel } from '../inventory/mdm/MdmReliefPanel';
 import { InstallmentPaymentsModal } from '../../components/installmentPayments/InstallmentPaymentsModal';
 import { PaySignal } from '../../components/paySignal/PaySignal';
 import { DunningTimeline, useSummaryTail } from './DunningTimeline';
+import { ContactLogForm } from './ContactLogForm';
 import { ContractOccupationRows } from '../../components/occupation/OccupationRows';
 
 type DetailTab = 'overview' | 'installments' | 'contacts' | 'history';
@@ -147,102 +150,14 @@ function SummaryBlock({ row }: { row: BookRow }) {
   );
 }
 
+// The same form as the contact panel and the queue (ContactLogForm): 7 kinds,
+// note required for "other channel" and "note" (WO 1967 §3.3).
 function LogActivity({ row }: { row: BookRow }) {
   const { t } = useTranslation();
-  const queryClient = useQueryClient();
-  const { addSnackbar } = useSnackbarContext();
-  const { data: eventTypes } = useActorEventTypes();
-  const [action, setAction] = useState<string>('CALL');
-  const [result, setResult] = useState<string>('');
-  const [note, setNote] = useState('');
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState('');
-  const { data: results } = useActionResults(action || null);
-
-  // Reset the picked result whenever the action changes.
-  useEffect(() => { setResult(''); }, [action]);
-  useEffect(() => { setAction('CALL'); setResult(''); setNote(''); setError(''); }, [row.contract_id]);
-
-  const actionOptions = (eventTypes ?? []).map(e => ({
-    value: e.code, label: t(`callCenter.event.${e.code}`, { defaultValue: e.code }),
-  }));
-  const resultOptions = (results ?? []).map(r => ({
-    value: r.result_code, label: t(`callCenter.result_code.${r.result_code}`, { defaultValue: r.result_code }),
-  }));
-  const needsResult = resultOptions.length > 0;
-
-  const save = async () => {
-    setSaving(true);
-    setError('');
-    try {
-      await logDunningAction({
-        contractId: row.contract_id,
-        event: action,
-        resultCode: needsResult ? (result || null) : null,
-        note: note.trim() || null,
-      });
-      queryClient.invalidateQueries({ queryKey: ccKeys.timeline(row.contract_id) });
-      queryClient.invalidateQueries({ queryKey: ccKeys.bookRow(row.contract_id) });
-      queryClient.invalidateQueries({ queryKey: ['cc', 'book'] });
-      setResult(''); setNote('');
-      addSnackbar({
-        message: <div className="alert alert-success"><CheckCircle size={18} /><span>{t('callCenter.logSaved')}</span></div>,
-        type: 'success', duration: 2500,
-      });
-    } catch (err) {
-      setError(err instanceof ApiError ? (err.message || t('common.error')) : t('common.error'));
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const canSave = !!action && (!needsResult || !!result) && !saving;
-
   return (
     <section className="border-t border-line pt-4 flex flex-col gap-3">
       <h3 className="text-sm font-medium">{t('callCenter.logAction')}</h3>
-      <div className="flex flex-col gap-3">
-        <div className="grid grid-cols-2 gap-3">
-          <div className="flex flex-col gap-1">
-            <label className="form-label">{t('callCenter.actionLabel')}</label>
-            <Select
-              options={actionOptions}
-              value={action || null}
-              onChange={(v) => setAction((v as string) ?? 'CALL')}
-              placeholder={t('callCenter.selectAction')}
-              size="sm"
-            />
-          </div>
-          {needsResult && (
-            <div className="flex flex-col gap-1">
-              <label className="form-label">{t('callCenter.resultLabel')}</label>
-              <Select
-                options={resultOptions}
-                value={result || null}
-                onChange={(v) => setResult((v as string) ?? '')}
-                placeholder={t('callCenter.selectResult')}
-                size="sm"
-              />
-            </div>
-          )}
-        </div>
-        <div className="flex flex-col gap-1">
-          <label className="form-label">{t('callCenter.noteLabel')}</label>
-          <TextArea
-            className="w-full"
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-            placeholder={t('callCenter.notePlaceholder')}
-            rows={2}
-          />
-        </div>
-        {error && <div className="alert alert-danger"><XCircle size={16} /><span>{error}</span></div>}
-        <div className="flex justify-end">
-          <Button color="primary" size="sm" disabled={!canSave} onClick={save} startIcon={<Phone size={14} />}>
-            {saving ? t('callCenter.logging') : t('callCenter.logButton')}
-          </Button>
-        </div>
-      </div>
+      <ContactLogForm contractId={row.contract_id} />
     </section>
   );
 }
@@ -254,12 +169,14 @@ function OverviewTab({ row, hideLog }: { row: BookRow; hideLog?: boolean }) {
   const [flagOpen, setFlagOpen] = useState(false);
   const [promiseOpen, setPromiseOpen] = useState(false);
   const [kindOpen, setKindOpen] = useState(false);
+  const [remindOpen, setRemindOpen] = useState(false);
   const { data: kinds } = useAppointmentKinds();
   const [repoDirection, setRepoDirection] = useState<SendToRepoDirection | null>(null);
   const lastRepoDirection = useRef<SendToRepoDirection>('send');
   if (repoDirection) lastRepoDirection.current = repoDirection;
 
   const { data: appointment } = useActiveAppointment(row.contract_id);
+  const { data: remindRow } = useAppointmentReminderRow(appointment?.appointment_id, !!appointment);
   const { data: icloud } = useContractIcloud(row.contract_id);
   // MDM + NNF app facts for the device the customer holds (DELIVERY 2026-10-01
   // §1) — shown inside the device box, under whichever device they describe.
@@ -317,8 +234,11 @@ function OverviewTab({ row, hideLog }: { row: BookRow; hideLog?: boolean }) {
       <div className="flex items-center gap-2 flex-wrap">
         {promiseDate ? (
           <>
-            <AppointmentBadge date={promiseDate} />
+            <AppointmentBadge date={promiseDate} time={appointment?.appointment_time} />
             <AppointmentKindBadge code={appointment?.appointment_kind} kinds={kinds} />
+            {remindRow && remindRow.id === appointment?.appointment_id && (
+              <ReminderMark scope={remindRow.remind_scope} remindTime={remindRow.remind_time} reminded={!!remindRow.reminded_at} />
+            )}
             {appointment?.appointment_note && (
               <span className="text-xs text-subtle truncate">{appointment.appointment_note}</span>
             )}
@@ -328,6 +248,11 @@ function OverviewTab({ row, hideLog }: { row: BookRow; hideLog?: boolean }) {
             {appointment && (
               <Button variant="ghost" size="sm" startIcon={<Repeat size={14} />} onClick={() => setKindOpen(true)}>
                 {t('contract.appointmentKind.switchButton')}
+              </Button>
+            )}
+            {appointment && (
+              <Button variant="ghost" size="sm" startIcon={<BellRing size={14} />} onClick={() => setRemindOpen(true)}>
+                {t('appointmentReminder.changeButton')}
               </Button>
             )}
           </>
@@ -477,6 +402,14 @@ function OverviewTab({ row, hideLog }: { row: BookRow; hideLog?: boolean }) {
         contractId={row.contract_id}
         contractCode={row.contract_code_display}
         appointment={appointment ? { id: appointment.appointment_id, date: appointment.appointment_date, kind: appointment.appointment_kind } : null}
+      />
+      <AppointmentSetReminderModal
+        open={remindOpen}
+        onClose={() => setRemindOpen(false)}
+        onSuccess={refreshRow}
+        contractId={row.contract_id}
+        contractCode={row.contract_code_display}
+        appointment={appointment ? { id: appointment.appointment_id, date: appointment.appointment_date } : null}
       />
     </div>
   );

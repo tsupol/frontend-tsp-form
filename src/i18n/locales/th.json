@@ -3215,7 +3215,10 @@
       "DELIVERED": "ผู้ใช้ได้รับแจ้งเตือน",
       "LETTER_ISSUED": "ออกหนังสือทวงถาม",
       "PAYMENT": "มีการชำระเงิน",
-      "CONTRACT_TERMINATED": "สัญญาสิ้นสุด"
+      "CONTRACT_TERMINATED": "สัญญาสิ้นสุด",
+      "FACEBOOK": "ติดต่อทาง Facebook",
+      "LINE": "ติดต่อทาง LINE",
+      "OTHER_CHANNEL": "ติดต่อทางช่องทางอื่น"
     },
     "result_code": {
       "NO_ANSWER": "ไม่รับสาย",
@@ -3234,7 +3237,9 @@
       "FAILED": "ล้มเหลว",
       "ADDR_UNREACHABLE": "ไปไม่ถึงที่อยู่",
       "ADDR_NO_TARGET": "ถึงที่อยู่ แต่ไม่พบตัว",
-      "SUCCESS": "พบตัว ยึดเครื่องสำเร็จ"
+      "SUCCESS": "พบตัว ยึดเครื่องสำเร็จ",
+      "REPLIED": "ลูกค้าตอบ",
+      "NO_REPLY": "ยังไม่ตอบ"
     },
     "contactType": {
       "FACEBOOK": "Facebook",
@@ -3285,7 +3290,8 @@
     "timelineCollapse": "ย่อ",
     "timelineBefore": "ก่อนแก้",
     "timelineShowAll": "ดูทั้งหมด",
-    "summaryNone": "ยังไม่มีสรุป"
+    "summaryNone": "ยังไม่มีสรุป",
+    "timelineEnd": "ไม่มีบันทึกก่อนหน้านี้"
   },
   "channel": {
     "PURCHASE": "ซื้อจาก supplier",
@@ -4516,7 +4522,8 @@
     "earlyPayoff_stepCollect": "กำลังสร้างบิล...",
     "earlyPayoff_stepConfirm": "กำลังยืนยัน...",
     "earlyPayoff_stepVoid": "กำลังยกเลิกบิลเดิม...",
-    "earlyPayoff_voidAndRetry": "ยกเลิกบิลเดิมแล้วทำต่อ"
+    "earlyPayoff_voidAndRetry": "ยกเลิกบิลเดิมแล้วทำต่อ",
+    "tab_contact": "การติดต่อ"
   },
   "contractAddon": {
     "title": "เพิ่ม Add-on",
@@ -7291,7 +7298,9 @@
       "voice_call_missed_staff": "สายที่ไม่ได้รับ",
       "negotiation_submitted_staff": "ขออนุมัติส่วนลด",
       "negotiation_approved_staff": "อนุมัติส่วนลดแล้ว",
-      "negotiation_rejected_staff": "ส่วนลดไม่ได้รับอนุมัติ"
+      "negotiation_rejected_staff": "ส่วนลดไม่ได้รับอนุมัติ",
+      "contract_promise_due_staff": "ใกล้ถึงเวลานัดชำระ {{time}} น.",
+      "contract_promise_today_staff": "นัดชำระวันนี้"
     },
     "signingType": {
       "ADDENDUM": "เพิ่มเติม",
@@ -12851,7 +12860,8 @@
       "CHAT_WAITING": "ลูกค้าทักแชท รอตอบ",
       "SLIP_PENDING": "สลิปรอตรวจค้างนาน",
       "PAYOUT_SUMMARY": "โอนให้ร้านแล้ว — ส่งสรุปของวัน",
-      "PANDA_SHEET_WATCH": "ชีตราคากลาง (Panda) — แจ้งเมื่อเปลี่ยน / อ่านไม่ได้"
+      "PANDA_SHEET_WATCH": "ชีตราคากลาง (Panda) — แจ้งเมื่อเปลี่ยน / อ่านไม่ได้",
+      "PROMISE_DUE": "เตือนนัดชำระ (นัดที่ตั้งเตือนทั้งทีมทวง)"
     },
     "customized": "ปรับแล้ว",
     "window": "ช่วงเวลา",
@@ -13511,7 +13521,12 @@
     "signedWhere": "พิกัดที่เซ็น",
     "waitingUntil": "ลูกค้าเซ็นได้ถึง",
     "voidedAt": "ยกเลิกเมื่อ",
-    "voidCode": { "REISSUED": "ออกใบใหม่แทน", "STAFF": "ยกเลิกโดยผู้ออกใบ", "EXPIRED": "หมดเวลา", "OTHER": "ยกเลิก" },
+    "voidCode": {
+      "REISSUED": "ออกใบใหม่แทน",
+      "STAFF": "ยกเลิกโดยผู้ออกใบ",
+      "EXPIRED": "หมดเวลา",
+      "OTHER": "ยกเลิก"
+    },
     "print": "พิมพ์",
     "view": "ดูใบ",
     "showQr": "แสดง QR",
@@ -14842,5 +14857,59 @@
     "noPhoto": "ไม่มีรูปเข้ามา (0/{{max}})",
     "lastAt": "ล่าสุด",
     "expiresAt": "หมดอายุ"
+  },
+  "contactLog": {
+    "button": "การติดต่อ",
+    "title": "การติดต่อ",
+    "historyTitle": "ประวัติการติดต่อ",
+    "add": "เพิ่มบันทึก",
+    "empty": "ยังไม่มีบันทึกการติดต่อ",
+    "showSystem": "แสดงเหตุการณ์ของระบบ (มอบหมายใบงาน · ย้ายมือ · ส่งแจ้งเตือน)",
+    "noEditHint": "บันทึกแล้วแก้หรือลบไม่ได้ ถ้าบันทึกผิดให้เพิ่มรายการ \"บันทึกเพิ่มเติม\"",
+    "noteRequired": "ชนิดนี้ต้องเขียนข้อความ",
+    "notePlaceholder_OTHER_CHANNEL": "ติดต่อผ่านช่องทางไหน คุยกันไว้ว่าอย่างไร",
+    "notePlaceholder_NOTE": "เรื่องที่ต้องการบันทึก",
+    "errNotOwner": "คุณไม่มีสิทธิ์บันทึกการติดต่อของสัญญานี้",
+    "errNotActive": "บันทึกได้เฉพาะสัญญาที่ยังผ่อนอยู่",
+    "kindLabel": "ชนิดการติดต่อ",
+    "resultLabel": "ผลการติดต่อ"
+  },
+  "appointmentReminder": {
+    "promiseTime": "เวลานัด",
+    "promiseTimeNone": "ไม่ระบุเวลา",
+    "promiseTimePassed": "เวลานี้ผ่านไปแล้ว เลือกเวลาใหม่",
+    "label": "การเตือน",
+    "scope": {
+      "NONE": "ไม่เตือน",
+      "SELF": "เตือนเฉพาะฉัน",
+      "TEAM": "เตือนทั้งทีมทวง"
+    },
+    "teamCount": "({{count}} คน)",
+    "leadHint": "เตือนก่อนเวลานัด {{count}} นาที",
+    "unavailable": {
+      "TEAM_EMPTY": "สาขานี้ยังไม่มีคนในทีมทวง",
+      "OTHER": "เลือกไม่ได้"
+    },
+    "noHoursLeft": "วันนี้เลยเวลาเตือนแล้ว",
+    "remindTime": "เวลาเตือน",
+    "remindTimePick": "เลือกเวลาที่จะให้เตือน",
+    "optionsFailed": "โหลดตัวเลือกการเตือนไม่ได้",
+    "markNone": "ไม่เตือน",
+    "markDone": "เตือนแล้ว",
+    "markAt": "เตือน {{time}}",
+    "changeButton": "ปรับการเตือน",
+    "windowTitle": "การเตือนของนัดนี้",
+    "doneTitle": "บันทึกการเตือนแล้ว",
+    "selfIsYouHint": "\"เตือนเฉพาะฉัน\" = เตือนคุณ ซึ่งเป็นคนที่กดบันทึกนี้ ไม่ใช่คนที่ลงนัด",
+    "alreadyReminded": "นัดนี้เตือนไปแล้ว",
+    "rearmed": "จะเตือนอีกครั้ง {{time}}",
+    "unchanged": "การเตือนเหมือนเดิม",
+    "stale": "นัดนี้ไม่มีผลแล้ว (ถูกยกเลิก ถูกแทน หรือเลยวันนัด) ลองเปิดใหม่",
+    "result": {
+      "SKIPPED_PAID": "ไม่ได้เตือน — ลูกค้าชำระแล้ว",
+      "SKIPPED_SLIP": "ไม่ได้เตือน — มีสลิปรอตรวจ",
+      "SKIPPED_CONTRACT": "ไม่ได้เตือน — สัญญาไม่ได้ผ่อนอยู่",
+      "SKIPPED_LATE": "ไม่ได้เตือน — ระบบเตือนช้าเกิน 30 นาที"
+    }
   }
 }

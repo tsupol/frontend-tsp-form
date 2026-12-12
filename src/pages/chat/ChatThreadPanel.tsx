@@ -31,6 +31,7 @@ import {
 } from './ChatStatusHeader';
 import { ChatMdmStatusButton } from '../inventory/mdm/ContractMdmStory';
 import { ChatAppointmentButton, ChatPromiseLine, promiseText } from './ChatAppointment';
+import { ChatContactLogButton } from './ChatContactLog';
 import { CallCustomerButton } from '../../voice-call/CustomerCall';
 import { ChatCollectorName, ChatOverdueLine, ChatSituationFlag } from './ChatSituationFlag';
 import { contractStateBadgeColor, contractStateLabel, lesseeRoleLabel } from './chatStatus';
@@ -933,6 +934,8 @@ export function ChatThreadPanel({
                   pressed — the label comes from this row. A room with no chat row
                   yet still gets it, labelled "นัดชำระ" until pressed. */}
               <ChatAppointmentButton contractId={contractId} row={inboxRow} />
+              {/* Contact history + log a contact (WO 1967) — read when pressed. */}
+              <ChatContactLogButton contractId={contractId} row={inboxRow} />
               {contractId !== null && <CallCustomerButton contractId={contractId} />}
               {inboxRow && (
                 <ChatThreadActionsMenu contractId={contractId} inboxRow={inboxRow} />
@@ -965,6 +968,7 @@ export function ChatThreadPanel({
               <div className="flex items-center gap-2 flex-wrap">
                 <ChatMdmStatusButton contractId={contractId} />
                 <ChatAppointmentButton contractId={contractId} row={inboxRow} />
+                <ChatContactLogButton contractId={contractId} row={inboxRow} />
                 {contractId !== null && <CallCustomerButton contractId={contractId} />}
               </div>
               <ChatCustomerRoster row={inboxRow} />

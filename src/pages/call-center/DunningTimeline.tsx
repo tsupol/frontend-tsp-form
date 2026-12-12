@@ -11,7 +11,7 @@ import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { Badge, Button, LabeledCheckbox } from 'tsp-form';
 import {
   ArrowRightLeft, Banknote, Car, Clock, Flag, Lock, LockOpen, MapPin,
-  NotebookPen, Phone, RotateCw, Send, Users, XCircle,
+  MessageCircle, NotebookPen, Phone, RotateCw, Send, Users, XCircle,
 } from 'lucide-react';
 import { apiClient } from '../../lib/api';
 import { DateTime } from '../../components/DateTime';
@@ -23,13 +23,15 @@ import './dunningTimeline.css';
 const PAGE = 30;
 const NOISE = ['FLAG_CHANGED', 'STAGE_CHANGED', 'SENT', 'DELIVERED'];
 
-const base = (contractId: number, withSystem: boolean) =>
+/** withSystem off: `contactOnly` keeps only what a person did (event_class ACTOR —
+ *  the contact panel, WO 1967 §3.1); otherwise the dunning view's cut of the noise. */
+const base = (contractId: number, withSystem: boolean, contactOnly = false) =>
   `/v_contract_dunning_timeline?contract_id=eq.${contractId}`
-  + (withSystem ? '' : `&event_type=not.in.(${NOISE.join(',')})`)
+  + (withSystem ? '' : contactOnly ? '&event_class=eq.ACTOR' : `&event_type=not.in.(${NOISE.join(',')})`)
   + '&order=created_at.desc,id.desc';
 
 // ── result colour (RECOMMEND §5) ────────────────────────────────────────────
-const GOOD = new Set(['REACHED_WILL_PAY', 'REACHED', 'MET', 'SUCCESS', 'DONE']);
+const GOOD = new Set(['REACHED_WILL_PAY', 'REACHED', 'MET', 'REPLIED', 'SUCCESS', 'DONE']);
 const BAD = new Set(['WRONG_NUMBER', 'REACHED_REFUSED', 'REFUSED', 'MOVED', 'ADDR_UNREACHABLE', 'FAILED']);
 const resultColor = (r: string) => (GOOD.has(r) ? 'success' : BAD.has(r) ? 'danger' : 'warning');
 
@@ -41,6 +43,7 @@ function EventIcon({ type }: { type: string }) {
   switch (type) {
     case 'CALL': return <Phone size={s} />;
     case 'TOLD_REFERENCE': return <Users size={s} />;
+    case 'FACEBOOK': case 'LINE': case 'OTHER_CHANNEL': return <MessageCircle size={s} />;
     case 'FIELD_VISIT': case 'REPO_ATTEMPT': return <Car size={s} />;
     case 'REPO_NOTE': return <MapPin size={s} />;
     case 'PROMISE_TO_PAY': return <LaneIcon mark="promise" size={s} />;
@@ -69,9 +72,9 @@ function EventLine({ e, compact }: { e: TimelineRow; compact?: boolean }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const p = (e.payload ?? {}) as Record<string, unknown>;
-  // "ระบบ" only when the DB says so. A blank name on a person's entry means this
-  // viewer may not read that user (RLS on auth.users) — still a person (§6.3).
-  const actor = e.is_system ? t('callCenter.systemActor') : (e.actor_username || t('callCenter.staffActor'));
+  // "ระบบ" only when the DB says so. actor_display_name (mig 1982a) is set for every
+  // person's entry whoever looks; the username fallback is for a cached older row.
+  const actor = e.is_system ? t('callCenter.systemActor') : (e.actor_display_name || e.actor_username || t('callCenter.staffActor'));
   const minor = isMinor(e);
 
   let detail: ReactNode = null;
@@ -119,20 +122,44 @@ function EventLine({ e, compact }: { e: TimelineRow; compact?: boolean }) {
     detail = str(p.note);
   }
 
+  const title = t(`callCenter.event.${e.event_type}`, { defaultValue: e.event_type });
+  const result = e.result_code && (
+    <Badge size="sm" color={resultColor(e.result_code)}>
+      {t(`callCenter.result_code.${e.result_code}`, { defaultValue: e.result_code })}
+    </Badge>
+  );
+
+  // What a person did, in the full list: a card — what and its result on the left,
+  // who and when on the right, the note under it. System events stay one grey line,
+  // so the cards are what the eye lands on.
+  if (!compact && !minor) {
+    return (
+      <li className="cc-tl-item cc-tl-item--card" data-event={e.event_type}>
+        <span className="cc-tl-dot"><EventIcon type={e.event_type} /></span>
+        <div className="cc-tl-card">
+          <div className="flex items-start justify-between gap-x-3 gap-y-0.5 flex-wrap">
+            <div className="flex items-center gap-2 flex-wrap min-w-0">
+              <span className="text-sm font-medium">{title}</span>
+              {result}
+            </div>
+            <span className="text-xs text-subtler whitespace-nowrap leading-5">
+              {actor} · <span className="tabular-nums">{bangkokTime(e.created_at)}</span>
+            </span>
+          </div>
+          {detail && <div className="text-sm text-subtle mt-1 break-words">{detail}</div>}
+        </div>
+      </li>
+    );
+  }
+
   return (
     <li className={`cc-tl-item${minor ? ' cc-tl-item--minor' : ''}`} data-event={e.event_type}>
       <span className="cc-tl-dot"><EventIcon type={e.event_type} /></span>
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-x-2 gap-y-0.5 flex-wrap">
           <span className="text-xs text-subtle tabular-nums">{bangkokTime(e.created_at)}</span>
-          <span className={minor ? 'text-xs text-subtle' : 'text-sm font-medium'}>
-            {t(`callCenter.event.${e.event_type}`, { defaultValue: e.event_type })}
-          </span>
-          {e.result_code && (
-            <Badge size="sm" color={resultColor(e.result_code)}>
-              {t(`callCenter.result_code.${e.result_code}`, { defaultValue: e.result_code })}
-            </Badge>
-          )}
+          <span className={minor ? 'text-xs text-subtle' : 'text-sm font-medium'}>{title}</span>
+          {result}
           <span className="text-xs text-subtler">{actor}</span>
         </div>
         {detail && <div className={`${minor || compact ? 'text-xs' : 'text-sm'} text-subtle mt-0.5 break-words${compact ? ' line-clamp-2' : ''}`}>{detail}</div>}
@@ -233,7 +260,7 @@ function LoadFailed({ onRetry }: { onRetry: () => void }) {
   );
 }
 
-function Rows({ rows, compact }: { rows: TimelineRow[]; compact?: boolean }) {
+function Rows({ rows, compact, tail }: { rows: TimelineRow[]; compact?: boolean; tail?: ReactNode }) {
   return (
     <ol className="cc-tl">
       {rows.map((e, i) => {
@@ -241,22 +268,26 @@ function Rows({ rows, compact }: { rows: TimelineRow[]; compact?: boolean }) {
         const newDay = !prev || bangkokDaysAgo(prev.created_at) !== bangkokDaysAgo(e.created_at);
         return [newDay && <DayHeader key={`d${e.id}`} at={e.created_at} />, <EventLine key={e.id} e={e} compact={compact} />];
       })}
+      {tail}
     </ol>
   );
 }
 
 /** The full timeline: switch for system events, 30 at a time, "ดูเพิ่ม". */
-export function DunningTimeline({ contractId, summary }: {
+export function DunningTimeline({ contractId, summary, contactOnly = false, emptyText }: {
   contractId: number;
   summary?: { text: string | null; by?: string | null; at: string | null };
+  /** Only what people did unless the switch is on (the contact panel). */
+  contactOnly?: boolean;
+  emptyText?: string;
 }) {
   const { t } = useTranslation();
   const [withSystem, setWithSystem] = useState(false);
   const q = useInfiniteQuery({
-    queryKey: [...ccKeys.timeline(contractId), 'pages', withSystem],
+    queryKey: [...ccKeys.timeline(contractId), 'pages', withSystem, contactOnly],
     initialPageParam: null as string | null,
     queryFn: ({ pageParam }) => apiClient.get<TimelineRow[]>(
-      base(contractId, withSystem) + `&limit=${PAGE}` + (pageParam ? `&created_at=lt.${encodeURIComponent(pageParam)}` : ''),
+      base(contractId, withSystem, contactOnly) + `&limit=${PAGE}` + (pageParam ? `&created_at=lt.${encodeURIComponent(pageParam)}` : ''),
     ),
     getNextPageParam: (last) => (last.length === PAGE ? last[last.length - 1].created_at : null),
   });
@@ -266,20 +297,25 @@ export function DunningTimeline({ contractId, summary }: {
     <div className="flex flex-col gap-3" data-timeline>
       {summary && <PinnedSummary {...summary} />}
       <LabeledCheckbox
-        label={t('callCenter.timelineShowSystem')}
+        label={contactOnly ? t('contactLog.showSystem') : t('callCenter.timelineShowSystem')}
         checked={withSystem}
         onChange={(ev) => setWithSystem(ev.target.checked)}
       />
       {q.isLoading ? <div className="text-sm text-subtle">{t('common.loading')}</div>
         : q.isError && rows.length === 0 ? <LoadFailed onRetry={() => q.refetch()} />
-          : rows.length === 0 ? <div className="text-sm text-subtler">{t('callCenter.noHistory')}</div>
-            : <Rows rows={rows} />}
+          : rows.length === 0 ? <div className="text-sm text-subtler">{emptyText ?? t('callCenter.noHistory')}</div>
+            : <Rows rows={rows} tail={q.isError ? null : q.hasNextPage ? (
+              // Older rows still on the server: the line runs on, dashed, into the button.
+              <li className="cc-tl-end cc-tl-end--more">
+                <Button size="xs" variant="outline" disabled={q.isFetchingNextPage} onClick={() => q.fetchNextPage()}>
+                  {q.isFetchingNextPage ? t('common.loading') : t('callCenter.timelineMore')}
+                </Button>
+              </li>
+            ) : (
+              // Nothing older: the line ends on a marker that says so.
+              <li className="cc-tl-end" data-timeline-end>{t('callCenter.timelineEnd')}</li>
+            )} />}
       {q.isError && rows.length > 0 && <LoadFailed onRetry={() => q.fetchNextPage()} />}
-      {q.hasNextPage && !q.isError && (
-        <Button size="sm" variant="outline" className="self-center" disabled={q.isFetchingNextPage} onClick={() => q.fetchNextPage()}>
-          {q.isFetchingNextPage ? t('common.loading') : t('callCenter.timelineMore')}
-        </Button>
-      )}
     </div>
   );
 }

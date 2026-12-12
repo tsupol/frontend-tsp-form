@@ -12,10 +12,11 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Badge, Button } from 'tsp-form';
-import { CalendarCheck, CalendarPlus, CalendarX, Repeat } from 'lucide-react';
+import { BellRing, CalendarCheck, CalendarPlus, CalendarX, Repeat } from 'lucide-react';
 import { apiClient } from '../../lib/api';
 import { DateTime } from '../../components/DateTime';
-import { AppointmentCreateModal, AppointmentCancelModal, AppointmentSetKindModal } from './AppointmentModals';
+import { AppointmentCreateModal, AppointmentCancelModal, AppointmentSetKindModal, AppointmentSetReminderModal } from './AppointmentModals';
+import { AppointmentWhen, ReminderMark, type RemindScope } from '../../components/appointmentReminder';
 import { AppointmentKindBadge, defaultKindCode, useAppointmentKinds, useKindLabel } from './appointmentKinds';
 import { ForbearanceHistoryButton, forbearanceHistoryKey } from '../../components/ForbearanceHistory';
 
@@ -32,6 +33,11 @@ interface AppointmentRow {
   created_by: number | null;
   /** mig 1941: STANDARD / NO_WALLPAPER (v_ref_appointment_kinds). */
   kind_code?: string | null;
+  /** mig 1981a: time + reminder. */
+  promise_time?: string | null;
+  remind_scope?: RemindScope | null;
+  remind_time?: string | null;
+  reminded_at?: string | null;
 }
 
 function statusColor(s: AppointmentStatus): 'success' | 'default' | 'warning' | 'info' {
@@ -50,6 +56,7 @@ export function AppointmentsSection({ contractId }: { contractId: number }) {
   const [createOpen, setCreateOpen] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
   const [kindOpen, setKindOpen] = useState(false);
+  const [remindOpen, setRemindOpen] = useState(false);
   const { data: kinds } = useAppointmentKinds();
   const kindLabel = useKindLabel();
 
@@ -111,7 +118,7 @@ export function AppointmentsSection({ contractId }: { contractId: number }) {
             <div className="flex items-center gap-2 text-sm font-medium flex-wrap">
               <Badge size="xs" color="success">{t('contract.appointment_status_ACTIVE')}</Badge>
               <span>
-                {t('contract.appointment_promiseDate')}: <DateTime value={active.promise_date} showTime={false} />
+                {t('contract.appointment_promiseDate')}: <AppointmentWhen date={active.promise_date} time={active.promise_time} />
               </span>
             </div>
             <span className="text-[11px] text-subtle">
@@ -125,6 +132,13 @@ export function AppointmentsSection({ contractId }: { contractId: number }) {
             <Button size="sm" variant="ghost" startIcon={<Repeat size={14} />} onClick={() => setKindOpen(true)}
               data-testid="appointment-switch-kind">
               {t('contract.appointmentKind.switchButton')}
+            </Button>
+          </div>
+          <div className="flex items-center justify-between gap-2">
+            <ReminderMark scope={active.remind_scope} remindTime={active.remind_time} reminded={!!active.reminded_at} long />
+            <Button size="sm" variant="ghost" startIcon={<BellRing size={14} />} onClick={() => setRemindOpen(true)}
+              data-testid="appointment-set-reminder">
+              {t('appointmentReminder.changeButton')}
             </Button>
           </div>
           {active.note && (
@@ -150,10 +164,14 @@ export function AppointmentsSection({ contractId }: { contractId: number }) {
                   <Badge size="xs" color={statusColor(r.status)}>
                     {t(`contract.appointment_status_${r.status}`, { defaultValue: r.status })}
                   </Badge>
-                  <span className="tabular-nums shrink-0">
-                    <DateTime value={r.promise_date} showTime={false} />
+                  <span className="shrink-0">
+                    <AppointmentWhen date={r.promise_date} time={r.promise_time} />
                   </span>
                   <AppointmentKindBadge code={r.kind_code} kinds={kinds} />
+                  {/* Quiet like the kind badge: only an appointment that had a reminder. */}
+                  {r.remind_scope && r.remind_scope !== 'NONE' && (
+                    <ReminderMark scope={r.remind_scope} remindTime={r.remind_time} reminded={!!r.reminded_at} className="shrink-0" />
+                  )}
                   {r.note && (
                     <span className="text-subtle truncate">— {r.note}</span>
                   )}
@@ -179,6 +197,13 @@ export function AppointmentsSection({ contractId }: { contractId: number }) {
         onSuccess={refresh}
         contractId={contractId}
         appointment={active ? { id: active.id, date: active.promise_date, kind: active.kind_code } : null}
+      />
+      <AppointmentSetReminderModal
+        open={remindOpen}
+        onClose={() => setRemindOpen(false)}
+        onSuccess={refresh}
+        contractId={contractId}
+        appointment={active ? { id: active.id, date: active.promise_date } : null}
       />
       <AppointmentCancelModal
         open={cancelOpen}

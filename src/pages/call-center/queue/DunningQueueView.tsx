@@ -233,7 +233,7 @@ export function DunningQueueView({ isMobile }: { isMobile: boolean }) {
     const state = p.lane === 'BROKEN'
       ? t('dunningQueue.brokenDaysN', { n: p.broken_days })
       : isPromiseLane(p.lane)
-        ? `${t('dunningQueue.promise')} ${formatDateTime(p.promise_date, i18n.language, false)}`
+        ? `${t('dunningQueue.promise')} ${formatDateTime(p.promise_date, i18n.language, false)}${p.promise_time ? ` ${p.promise_time}` : ''}`
         : situationText(t, p.situation_code, p.overdue_days);
     return [p.code, p.name, state, baht(p.overdue_amount), contactLong(t, p.contact_hours)];
   };

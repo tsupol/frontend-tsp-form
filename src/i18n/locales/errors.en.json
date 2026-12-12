@@ -1806,5 +1806,20 @@
   "CUSTOMER.NOT_FOUND": "Customer not found",
   "media.state.media_locked": "This photo is locked and can't be changed",
   "media.state.media_locked_group_append_only": "Photos the customer took can't be removed or moved. If one is unclear, send the customer a link to take more.",
-  "media.state.media_locked_group_link_only": "This group only takes photos the customer takes through the link"
+  "media.state.media_locked_group_link_only": "This group only takes photos the customer takes through the link",
+  "sale.state.contract_not_active": "The contract is not in its paying state",
+  "SALE.VALIDATION.PROMISE_TIME_INVALID": "Pick the appointment time in 15-minute steps",
+  "sale.validation.promise_time_invalid": "Pick the appointment time in 15-minute steps",
+  "SALE.VALIDATION.PROMISE_TIME_PASSED": "That appointment time has passed — pick another",
+  "sale.validation.promise_time_passed": "That appointment time has passed — pick another",
+  "SALE.VALIDATION.REMIND_SCOPE_INVALID": "Invalid reminder choice",
+  "sale.validation.remind_scope_invalid": "Invalid reminder choice",
+  "SALE.VALIDATION.REMIND_TEAM_EMPTY": "This branch has no one in its collection team — choose \"Remind only me\"",
+  "sale.validation.remind_team_empty": "This branch has no one in its collection team — choose \"Remind only me\"",
+  "SALE.VALIDATION.REMIND_TIME_REQUIRED": "Pick when to be reminded",
+  "sale.validation.remind_time_required": "Pick when to be reminded",
+  "SALE.VALIDATION.REMIND_TIME_INVALID": "Pick the reminder time in 15-minute steps",
+  "sale.validation.remind_time_invalid": "Pick the reminder time in 15-minute steps",
+  "SALE.VALIDATION.REMIND_TIME_PASSED": "That reminder time has passed — pick another",
+  "sale.validation.remind_time_passed": "That reminder time has passed — pick another"
 }

@@ -3219,7 +3219,10 @@
       "DELIVERED": "Notification received",
       "LETTER_ISSUED": "Demand letter issued",
       "PAYMENT": "Payment received",
-      "CONTRACT_TERMINATED": "Contract ended"
+      "CONTRACT_TERMINATED": "Contract ended",
+      "FACEBOOK": "Facebook",
+      "LINE": "LINE",
+      "OTHER_CHANNEL": "Other channel"
     },
     "result_code": {
       "NO_ANSWER": "No answer",
@@ -3238,7 +3241,9 @@
       "FAILED": "Failed",
       "ADDR_UNREACHABLE": "Could not reach the address",
       "ADDR_NO_TARGET": "At the address, customer not found",
-      "SUCCESS": "Found, device repossessed"
+      "SUCCESS": "Found, device repossessed",
+      "REPLIED": "Customer replied",
+      "NO_REPLY": "No reply yet"
     },
     "contactType": {
       "FACEBOOK": "Facebook",
@@ -3289,7 +3294,8 @@
     "timelineCollapse": "Collapse",
     "timelineBefore": "Before edit",
     "timelineShowAll": "Show all",
-    "summaryNone": "No summary yet"
+    "summaryNone": "No summary yet",
+    "timelineEnd": "Nothing earlier"
   },
   "channel": {
     "PURCHASE": "Purchase",
@@ -4524,7 +4530,8 @@
     "earlyPayoff_stepCollect": "Creating bill...",
     "earlyPayoff_stepConfirm": "Confirming...",
     "earlyPayoff_stepVoid": "Voiding old bill...",
-    "earlyPayoff_voidAndRetry": "Void existing and continue"
+    "earlyPayoff_voidAndRetry": "Void existing and continue",
+    "tab_contact": "Contact"
   },
   "contractAddon": {
     "title": "Add add-on",
@@ -7302,7 +7309,9 @@
       "voice_call_missed_staff": "Missed call",
       "negotiation_submitted_staff": "Discount approval requested",
       "negotiation_approved_staff": "Discount approved",
-      "negotiation_rejected_staff": "Discount not approved"
+      "negotiation_rejected_staff": "Discount not approved",
+      "contract_promise_due_staff": "Payment promised at {{time}}",
+      "contract_promise_today_staff": "Payment promised today"
     },
     "signingType": {
       "ADDENDUM": "addendum",
@@ -12918,7 +12927,8 @@
       "CHAT_WAITING": "Customer chat waiting",
       "SLIP_PENDING": "Slip waiting too long",
       "PAYOUT_SUMMARY": "Paid to shops — daily summary",
-      "PANDA_SHEET_WATCH": "Panda price sheet — changed / unreadable"
+      "PANDA_SHEET_WATCH": "Panda price sheet — changed / unreadable",
+      "PROMISE_DUE": "Payment appointment reminder (team)"
     },
     "customized": "Changed",
     "window": "Hours",
@@ -13578,7 +13588,12 @@
     "signedWhere": "Where signed",
     "waitingUntil": "Customer can sign until",
     "voidedAt": "Voided",
-    "voidCode": { "REISSUED": "Replaced by a new one", "STAFF": "Voided by the issuer", "EXPIRED": "Timed out", "OTHER": "Voided" },
+    "voidCode": {
+      "REISSUED": "Replaced by a new one",
+      "STAFF": "Voided by the issuer",
+      "EXPIRED": "Timed out",
+      "OTHER": "Voided"
+    },
     "print": "Print",
     "view": "View statement",
     "showQr": "Show QR",
@@ -14919,5 +14934,61 @@
     "noPhoto": "No photo came in (0/{{max}})",
     "lastAt": "last",
     "expiresAt": "Expires"
+  },
+  "contactLog": {
+    "button": "Contact",
+    "title": "Contact",
+    "historyTitle": "Contact history",
+    "add": "Add entry",
+    "empty": "No contact logged yet",
+    "showSystem": "Show system events (assigned · handed over · notifications)",
+    "noEditHint": "Entries can’t be edited or deleted. To correct one, add a \"Note\" entry",
+    "noteRequired": "This kind needs a note",
+    "notePlaceholder_OTHER_CHANNEL": "Which channel, and what was agreed",
+    "notePlaceholder_NOTE": "What to record",
+    "errNotOwner": "You may not log contacts on this contract",
+    "errNotActive": "Contacts can only be logged on a contract that is still being paid",
+    "kindLabel": "Contact kind",
+    "resultLabel": "Result"
+  },
+  "appointmentReminder": {
+    "promiseTime": "Time",
+    "promiseTimeNone": "No time",
+    "promiseTimePassed": "This time has passed — pick another",
+    "label": "Reminder",
+    "scope": {
+      "NONE": "No reminder",
+      "SELF": "Remind only me",
+      "TEAM": "Remind the collection team"
+    },
+    "unavailable": {
+      "TEAM_EMPTY": "This branch has no one in its collection team yet",
+      "OTHER": "Not available"
+    },
+    "noHoursLeft": "Too late today for a reminder",
+    "remindTime": "Remind at",
+    "remindTimePick": "Pick when to be reminded",
+    "optionsFailed": "Couldn't load the reminder choices",
+    "markNone": "No reminder",
+    "markDone": "Reminded",
+    "markAt": "Remind {{time}}",
+    "changeButton": "Change reminder",
+    "windowTitle": "Reminder for this appointment",
+    "doneTitle": "Reminder saved",
+    "selfIsYouHint": "\"Remind only me\" reminds you — the person saving this — not whoever booked it",
+    "alreadyReminded": "This appointment has already been reminded",
+    "rearmed": "Will remind again at {{time}}",
+    "unchanged": "The reminder is unchanged",
+    "stale": "This appointment no longer stands (cancelled, replaced or past) — open it again",
+    "result": {
+      "SKIPPED_PAID": "Not reminded — the customer paid",
+      "SKIPPED_SLIP": "Not reminded — a slip is waiting for review",
+      "SKIPPED_CONTRACT": "Not reminded — the contract is no longer active",
+      "SKIPPED_LATE": "Not reminded — the system was over 30 minutes late"
+    },
+    "teamCount_one": "({{count}} person)",
+    "teamCount_other": "({{count}} people)",
+    "leadHint_one": "{{count}} minute before the appointment",
+    "leadHint_other": "{{count}} minutes before the appointment"
   }
 }

@@ -31,6 +31,7 @@
   "UPDATE_DELIVERY": "อัปเดตการจัดส่ง",
   "APPOINTMENT_CREATE": "สร้างนัดหมาย",
   "APPOINTMENT_SET_KIND": "เปลี่ยนแบบนัด",
+  "APPOINTMENT_SET_REMINDER": "ปรับการเตือนของนัด",
   "APPOINTMENT_CANCEL": "ยกเลิกนัดหมาย",
   "HOLDING_REFUND": "คืนเงินเจรจา",
   "PAY_OPEN_BILL": "จ่ายบิลค้าง",

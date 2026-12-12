@@ -1807,5 +1807,20 @@
   "CUSTOMER.NOT_FOUND": "ไม่พบลูกค้า",
   "media.state.media_locked": "รูปนี้ถูกล็อก แก้ไขไม่ได้",
   "media.state.media_locked_group_append_only": "รูปที่ลูกค้าถ่ายเองลบหรือย้ายไม่ได้ ถ้ารูปไม่ชัด ให้ส่งลิงก์ให้ลูกค้าถ่ายเพิ่ม",
-  "media.state.media_locked_group_link_only": "กลุ่มนี้รับเฉพาะรูปที่ลูกค้าถ่ายผ่านลิงก์"
+  "media.state.media_locked_group_link_only": "กลุ่มนี้รับเฉพาะรูปที่ลูกค้าถ่ายผ่านลิงก์",
+  "sale.state.contract_not_active": "สัญญาไม่ได้อยู่ในสถานะผ่อนชำระ",
+  "SALE.VALIDATION.PROMISE_TIME_INVALID": "เลือกเวลานัดทีละ 15 นาที",
+  "sale.validation.promise_time_invalid": "เลือกเวลานัดทีละ 15 นาที",
+  "SALE.VALIDATION.PROMISE_TIME_PASSED": "เวลานัดผ่านไปแล้ว เลือกเวลาใหม่",
+  "sale.validation.promise_time_passed": "เวลานัดผ่านไปแล้ว เลือกเวลาใหม่",
+  "SALE.VALIDATION.REMIND_SCOPE_INVALID": "ตัวเลือกการเตือนไม่ถูกต้อง",
+  "sale.validation.remind_scope_invalid": "ตัวเลือกการเตือนไม่ถูกต้อง",
+  "SALE.VALIDATION.REMIND_TEAM_EMPTY": "สาขานี้ยังไม่มีคนในทีมทวง เลือกเตือนเฉพาะฉันแทน",
+  "sale.validation.remind_team_empty": "สาขานี้ยังไม่มีคนในทีมทวง เลือกเตือนเฉพาะฉันแทน",
+  "SALE.VALIDATION.REMIND_TIME_REQUIRED": "เลือกเวลาที่จะให้เตือน",
+  "sale.validation.remind_time_required": "เลือกเวลาที่จะให้เตือน",
+  "SALE.VALIDATION.REMIND_TIME_INVALID": "เลือกเวลาเตือนทีละ 15 นาที",
+  "sale.validation.remind_time_invalid": "เลือกเวลาเตือนทีละ 15 นาที",
+  "SALE.VALIDATION.REMIND_TIME_PASSED": "เวลาเตือนผ่านไปแล้ว เลือกเวลาใหม่",
+  "sale.validation.remind_time_passed": "เวลาเตือนผ่านไปแล้ว เลือกเวลาใหม่"
 }

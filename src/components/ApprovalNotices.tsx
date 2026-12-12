@@ -2,12 +2,13 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
-import { ChevronRight, ClipboardCheck, X } from 'lucide-react';
+import { AlarmClock, Banknote, ChevronRight, ClipboardCheck, X } from 'lucide-react';
 import { apiClient } from '../lib/api';
 import { wsClient } from '../lib/api/ws';
 import { ownCountersChannel } from '../lib/scope';
 import { sellRequestPriceLogKey, sellRequestActionsKey } from '../pages/inventory/SellOutActionModals';
 import { useAuth } from '../contexts/AuthContext';
+import { bangkokNow } from './appointmentReminder';
 import {
   approvalLineOf, contractCodeOf, customerNameOf, deeplinkFor, detailFor, resolveCategory, titleFor, useReasonName,
   type ListResponse, type NotificationRow,
@@ -36,6 +37,29 @@ const MAX_VISIBLE = 3;
 function mustStay(row: NotificationRow): boolean {
   if (row.dismissible != null) return row.dismissible === false;
   return resolveCategory(row.event_type, row.category) === 'approval';
+}
+
+/** Which kind of card, read from the row — never from the event name one by one
+ *  (WO 1969 §5.3): a payment appointment coming up (payload.kind PROMISE_DUE — not
+ *  category "reminder" alone, which also holds the customer's overdue events), a
+ *  money result, or the approval work that was the only kind before. */
+type CardKind = 'promise' | 'money' | 'approval';
+function cardKindOf(row: NotificationRow): CardKind {
+  if (row.payload?.kind === 'PROMISE_DUE') return 'promise';
+  if (row.sound_hint === 'money') return 'money';
+  return 'approval';
+}
+const CARD_LOOK: Record<CardKind, { icon: typeof ClipboardCheck; dot: string; stripe: string }> = {
+  promise: { icon: AlarmClock, dot: 'bg-warning-soft text-warning-fg', stripe: 'bg-warning' },
+  money: { icon: Banknote, dot: 'bg-success-soft text-success-fg', stripe: 'bg-success' },
+  approval: { icon: ClipboardCheck, dot: 'bg-primary-soft text-primary-fg', stripe: 'bg-primary' },
+};
+
+/** A reminder for an appointment of an earlier day (Bangkok) has nothing left to
+ *  do on screen; the bell list still has it (WO 1969 §5.3 item 4). */
+function stalePromise(row: NotificationRow): boolean {
+  const d = row.payload?.kind === 'PROMISE_DUE' ? row.payload.promise_date : undefined;
+  return !!d && d < bangkokNow().date;
 }
 
 function contractIdOf(row: NotificationRow): number | null {
@@ -72,7 +96,7 @@ export function ApprovalNotices() {
     } catch {
       return;
     }
-    const rows = (res.items ?? []).filter(r => !r.is_read && mustStay(r));
+    const rows = (res.items ?? []).filter(r => !r.is_read && mustStay(r) && !stalePromise(r));
     if (rows.length !== countRef.current) {
       countRef.current = rows.length;
       queryClient.invalidateQueries({ queryKey: ['notif', 'panel-list'] });
@@ -192,10 +216,13 @@ export function ApprovalNotices() {
         const code = contractCodeOf(row);
         const customer = customerNameOf(row);
         const detail = detailFor(row, t, reasonName);
+        const kind = cardKindOf(row);
+        const look = CARD_LOOK[kind];
+        const Icon = look.icon;
         const body = (
           <>
-            <span className="flex-none mt-0.5 w-7 h-7 rounded-full bg-primary-soft text-primary-fg flex items-center justify-center">
-              <ClipboardCheck size={14} />
+            <span className={`flex-none mt-0.5 w-7 h-7 rounded-full ${look.dot} flex items-center justify-center`}>
+              <Icon size={14} />
             </span>
             <span className="min-w-0 flex-1 flex flex-col gap-0.5 pr-6">
               <span className="font-medium text-sm">{titleFor(row, t)}</span>
@@ -220,8 +247,11 @@ export function ApprovalNotices() {
         return (
           <div
             key={row.notification_id}
-            className="relative rounded-lg border border-line bg-surface-elevated shadow-lg"
+            className="relative rounded-lg border border-line bg-surface-elevated shadow-lg overflow-hidden"
+            data-notice-kind={kind}
           >
+            {/* The stripe tells the kinds apart at a glance (owner, WO 1969 §5.3). */}
+            <span aria-hidden="true" className={`absolute left-0 top-0 bottom-0 w-1 ${look.stripe}`} />
             {to ? (
               <Link
                 to={to}

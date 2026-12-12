@@ -21,6 +21,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { translateApiError } from '../lib/apiErrors';
 import { fmtCurrency } from '../lib/format';
 import { DateTime } from './DateTime';
+import { AppointmentWhen, ReminderMark } from './appointmentReminder';
 
 type Outcome = 'KEPT' | 'PARTIAL' | 'MISSED' | 'WAITING' | 'RESCHEDULED' | 'CANCELLED' | 'NOTHING_OWED';
 type BadgeColor = 'default' | 'primary' | 'secondary' | 'success' | 'danger' | 'warning' | 'info';
@@ -47,6 +48,12 @@ interface Appointment {
   replaced_by_appointment_id: number | null;
   cancelled_at: string | null;
   cancelled_by: UserRef | null;
+  /** mig 1982a: time + reminder of the appointment. */
+  promise_time?: string | null;
+  remind_scope?: string | null;
+  remind_time?: string | null;
+  reminded_at?: string | null;
+  remind_result?: string | null;
 }
 
 interface Pause {
@@ -370,8 +377,14 @@ function AppointmentRow({ a }: { a: Appointment }) {
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <Badge size="xs" color={OUTCOME_COLOR[a.outcome]}>{t(`forbearance.outcome.${a.outcome}`)}</Badge>
         <span className="font-medium">
-          {t('forbearance.promise')} <DateTime value={a.promise_date} showTime={false} />
+          {t('forbearance.promise')} <AppointmentWhen date={a.promise_date} time={a.promise_time} />
         </span>
+        {/* Quiet: only an appointment that had a reminder; a skipped one says why (NOTICE 1981 §2). */}
+        {a.remind_scope && a.remind_scope !== 'NONE' && (
+          a.remind_result && a.remind_result !== 'SENT'
+            ? <span className="text-xs text-subtle">{t(`appointmentReminder.result.${a.remind_result}`, { defaultValue: a.remind_result })}</span>
+            : <ReminderMark scope={a.remind_scope} remindTime={a.remind_time} reminded={!!a.reminded_at} />
+        )}
         <span className="text-subtle">
           {t('forbearance.daysGiven', { count: a.days_given })}
           {a.days_overdue_when_made != null && a.days_overdue_when_made > 0 && (

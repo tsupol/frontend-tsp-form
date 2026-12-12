@@ -1,25 +1,58 @@
 /* Dunning history timeline (DunningTimeline.tsx): a line down the left, a round
    icon per event on it, a day header where the Bangkok day changes. */
 .cc-tl { list-style: none; margin: 0; padding: 0; position: relative; }
-/* The line runs through the centre of the 26px icons. */
-.cc-tl::before { content: ''; position: absolute; left: 12px; top: 6px; bottom: 6px; width: 2px; background: var(--color-line); border-radius: 1px; }
+/* The line through the centre of the 26px icons, drawn per row so it can START at
+   the first day node and END at the last node (event dot or the end marker), never
+   dangling past either. Rows use padding, not margin, so the segments meet. */
+.cc-tl > li::after { content: ''; position: absolute; left: 12px; top: 0; bottom: 0; width: 2px; background: var(--color-line); z-index: 0; }
+.cc-tl > li:first-child::after { top: var(--cc-tl-node-y, 13px); }
+.cc-tl > li:last-child::after { bottom: auto; height: var(--cc-tl-node-y, 13px); }
+.cc-tl > li:only-child::after { display: none; }
 
+/* Day header: a ring node on the line, level with the date. */
 .cc-tl-day {
-  position: relative; margin: 10px 0 6px; padding-left: 36px;
-  font-size: 12px; font-weight: 600; color: var(--color-subtle);
+  position: relative; padding: 10px 0 6px 36px;
+  font-size: 12px; line-height: 16px; font-weight: 600; color: var(--color-subtle);
+  --cc-tl-node-y: 18px; /* 10px padding + half the 16px line */
 }
-.cc-tl-day:first-child { margin-top: 0; }
-/* A short tick on the line marks where the day starts. */
-.cc-tl-day::before { content: ''; position: absolute; left: 7px; top: 50%; width: 12px; height: 2px; background: var(--color-subtle); border-radius: 1px; }
+.cc-tl-day:first-child { padding-top: 0; --cc-tl-node-y: 8px; }
+.cc-tl-day::before {
+  content: ''; position: absolute; z-index: 1; left: 8px; top: calc(var(--cc-tl-node-y) - 5px);
+  width: 10px; height: 10px; border-radius: 50%;
+  background: var(--color-surface); border: 2px solid var(--color-subtle);
+}
+
+/* End of the list: where history starts ("ไม่มีบันทึกก่อนหน้านี้"), or the
+   "ดูเพิ่ม" button when older rows are still on the server. */
+.cc-tl-end {
+  position: relative; display: flex; align-items: center; min-height: 26px;
+  padding: 6px 0 0 36px; font-size: 12px; color: var(--color-subtler);
+  --cc-tl-node-y: 19px; /* 6px padding + half of 26px */
+}
+.cc-tl-end::before {
+  content: ''; position: absolute; z-index: 1; left: 9px; top: calc(var(--cc-tl-node-y) - 4px);
+  width: 8px; height: 8px; border-radius: 50%; background: var(--color-line);
+}
+.cc-tl-end--more::after { background: repeating-linear-gradient(to bottom, var(--color-line) 0 4px, transparent 4px 8px) !important; }
 
 .cc-tl-item { position: relative; display: flex; gap: 10px; padding: 0 0 12px; }
 .cc-tl-item:last-child { padding-bottom: 0; }
 .cc-tl-dot {
-  position: relative; flex: none; display: inline-flex; align-items: center; justify-content: center;
+  position: relative; z-index: 1; flex: none; display: inline-flex; align-items: center; justify-content: center;
   width: 26px; height: 26px; border-radius: 50%;
   background: var(--color-surface); border: 1.5px solid var(--color-primary); color: var(--color-primary);
 }
 .cc-tl-item > div { padding-top: 3px; }
+/* A person's entry in the full list: a card beside its dot. The dot sits level
+   with the card's first line (8px padding + half a 20px line = 18px). */
+.cc-tl-item--card { --cc-tl-node-y: 18px; padding-bottom: 8px; }
+.cc-tl-item--card .cc-tl-dot { margin-top: 5px; }
+.cc-tl-item > .cc-tl-card { padding: 8px 12px; }
+.cc-tl-card {
+  flex: 1; min-width: 0;
+  border: 1px solid var(--color-line); border-radius: 8px;
+  background: var(--color-surface-shallow);
+}
 /* Hand-over / money / end-of-case: smaller and grey. */
 .cc-tl-item--minor .cc-tl-dot { width: 20px; height: 20px; margin: 3px; border-color: var(--color-line); color: var(--color-subtle); }
 .cc-tl-item--minor .cc-tl-dot svg { width: 12px; height: 12px; }

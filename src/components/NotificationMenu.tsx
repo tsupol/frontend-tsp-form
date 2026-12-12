@@ -102,6 +102,13 @@ export type NotificationRow = {
     discount_percent?: number;
     max_discount_percent?: number;
     requested_reason?: string;
+    // Payment appointment reminder (mig 1970/1972a): kind PROMISE_DUE groups both
+    // events; promise_time is missing on the untimed one.
+    kind?: string;
+    appointment_id?: number;
+    promise_date?: string;
+    promise_time?: string;
+    remind_time?: string;
   } | null;
   contract_ids: number[] | null;
   created_at: string;
@@ -109,6 +116,10 @@ export type NotificationRow = {
   /** false = must stay on screen until the user presses it (mig 1502,
    *  UI_SUMMARY/153). Read it directly — never derive it from severity. */
   dismissible?: boolean;
+  /** What the card is about, for its icon and stripe (WO 1969 §5.3). */
+  severity?: string | null;
+  icon_hint?: string | null;
+  sound_hint?: string | null;
 };
 
 export type ListResponse = {
@@ -239,6 +250,9 @@ export function deeplinkFor(row: NotificationRow): string | null {
   if (!cid) return null;
   if (evt.startsWith('chat_')) return `/admin/chat?contract=${cid}`;
   if (evt.startsWith('signing_')) return `/admin/contracts/search/${cid}?tab=signing`;
+  // A payment appointment coming up (WO 1969 §5.3): the contact tab, where the call
+  // is made and logged.
+  if (evt.startsWith('contract_promise_')) return `/admin/contracts/search/${cid}?tab=contact`;
   if (evt.startsWith('bill_') || evt === 'slip_uploaded') return `/admin/contracts/search/${cid}?tab=money`;
   return `/admin/contracts/search/${cid}`;
 }
@@ -289,6 +303,14 @@ export function titleFor(row: NotificationRow, t: ReturnType<typeof useTranslati
   if (evt === 'lost_mode_stuck_staff') {
     const elapsed = (i18n.language === 'th' ? row.payload?.elapsed : row.payload?.elapsed_en) ?? row.payload?.elapsed ?? '';
     return t('notifCenter.event.lost_mode_stuck_staff', { elapsed, code: row.payload?.contract_code ?? '' });
+  }
+  // Payment appointment reminder (WO 1969 §5.3): the screen's own words, in the
+  // screen's language; no time in the payload → the untimed wording, never "{{time}}".
+  if (evt === 'contract_promise_due_staff' || evt === 'contract_promise_today_staff') {
+    const time = row.payload?.promise_time;
+    return time
+      ? t('notifCenter.event.contract_promise_due_staff', { time })
+      : t('notifCenter.event.contract_promise_today_staff');
   }
   // Bank SMS: the admin's own words for that phone, as it was when sent.
   if (evt === 'sms_received') {

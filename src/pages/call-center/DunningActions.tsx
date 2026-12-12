@@ -11,7 +11,11 @@ import { Flag, XCircle, CheckCircle, Eye, EyeOff, ShieldAlert, Calendar, Keyboar
 import { ApiError } from '../../lib/api';
 import { makeDatePickerFormat } from '../../lib/format';
 import { ModalErrorBand } from '../../components/ModalErrorBand';
-import { DateTime } from '../../components/DateTime';
+import {
+  AppointmentWhen, EMPTY_REMINDER, PromiseTimeField, ReminderFields, ReminderMark,
+  reminderFromRow, reminderParams, resolveReminder, useAppointmentReminderRow, useRemindOptions,
+  type ReminderValue,
+} from '../../components/appointmentReminder';
 import { translateApiError } from '../../lib/apiErrors';
 import { ActionDoneView } from '../contracts/ActionDoneView';
 import {
@@ -179,12 +183,18 @@ export function PromiseModal({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [confirmDiscard, setConfirmDiscard] = useState(false);
-  const [saved, setSaved] = useState<{ date: string; kind: string | null; note: string } | null>(null);
+  const [saved, setSaved] = useState<{
+    date: string; time: string | null; kind: string | null; note: string; remindScope: string | null; remindTime: string | null;
+  } | null>(null);
+  const remindQ = useRemindOptions(contractId, open);
+  const [reminder, setReminder] = useState<ReminderValue>(EMPTY_REMINDER);
+  const [reminderStart, setReminderStart] = useState<ReminderValue | null>(null);
 
   useEffect(() => {
     if (open) {
       setView('form'); setDateStr(''); setNote(''); setError(''); setTypingMode(false);
       setKind(null); setSaved(null); setConfirmDiscard(false);
+      setReminder(EMPTY_REMINDER); setReminderStart(null);
     }
   }, [open]);
 
@@ -200,17 +210,44 @@ export function PromiseModal({
   const kindToSend = kind ?? current?.appointment_kind ?? null;
   const kindReady = kind !== null || kindsQ.isError || activeQ.isError;
 
+  // A new promise replaces the open appointment: start on its own time + reminder
+  // (NOTICE 1981 §3) and always send what is shown, or the DB drops the old reminder.
+  const priorQ = useAppointmentReminderRow(current?.appointment_id, open && view === 'form');
+  const priorKnown = (currentKnown && !current) || (priorQ.isFetched && !priorQ.isFetching) || priorQ.isError || activeQ.isError;
+  useEffect(() => {
+    // Waits for the fresh active-appointment read too: a cached row could start
+    // the window on the previous appointment's reminder (or none).
+    if (!open || reminderStart !== null || (!currentKnown && !activeQ.isError) || !priorKnown
+      || (!remindQ.data && !remindQ.isError)) return;
+    const start = current && priorQ.data?.status === 'ACTIVE' ? reminderFromRow(priorQ.data, remindQ.data) : EMPTY_REMINDER;
+    setReminder(start);
+    setReminderStart(start);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, reminderStart, priorKnown, remindQ.data, remindQ.isError, priorQ.data]);
+  const resolved = resolveReminder(reminder, remindQ.data, dateStr);
+  const reminderReady = reminderStart !== null;
+
   const todayStr = toLocalDateStr(new Date());
-  const canSave = !!dateStr && dateStr >= todayStr && kindReady && !saving;
-  const dirty = view === 'form' && (!!dateStr || note.trim() !== '');
+  const canSave = !!dateStr && dateStr >= todayStr && kindReady && reminderReady
+    && (resolved.valid || !remindQ.data) && !saving;
+  const dirty = view === 'form' && (!!dateStr || note.trim() !== ''
+    || (reminderStart !== null && JSON.stringify(reminder) !== JSON.stringify(reminderStart)));
   const handleClose = () => { if (dirty && !saving) setConfirmDiscard(true); else onClose(); };
 
   const save = async () => {
     setSaving(true);
     setError('');
     try {
-      const res = await logPromiseToPay({ contractId, promiseDate: dateStr, note: note.trim() || null, kind: kindToSend });
-      setSaved({ date: dateStr, kind: res?.appointment?.kind_code ?? kindToSend, note: note.trim() });
+      const res = await logPromiseToPay({
+        contractId, promiseDate: dateStr, note: note.trim() || null, kind: kindToSend,
+        reminder: remindQ.data ? reminderParams(reminder, resolved)
+          : reminder.promiseTime ? { p_promise_time: reminder.promiseTime } : undefined,
+      });
+      const a = res?.appointment;
+      setSaved({
+        date: dateStr, time: a?.promise_time ?? null, kind: a?.kind_code ?? kindToSend, note: note.trim(),
+        remindScope: a?.remind_scope ?? null, remindTime: a?.remind_time ?? null,
+      });
       setView('done');
       refreshAppointment();
       onSaved();
@@ -236,7 +273,7 @@ export function PromiseModal({
           <div className="modal-content">
             {current && (
               <div className="mb-4 px-3 py-2.5 rounded-md bg-surface border border-line text-xs text-subtle">
-                {t('contract.appointment_current')}: <DateTime value={current.appointment_date} showTime={false} />
+                {t('contract.appointment_current')}: <AppointmentWhen date={current.appointment_date} time={current.appointment_time} />
                 {current.appointment_kind && <> · {kindLabel(current.appointment_kind)}</>}
               </div>
             )}
@@ -269,12 +306,26 @@ export function PromiseModal({
                   calendar="gregorian"
                 />
               </div>
+              <PromiseTimeField
+                value={reminder.promiseTime}
+                onChange={(v) => setReminder(r => ({ ...r, promiseTime: v }))}
+                times={resolved.promiseTimes}
+                disabled={!reminderReady}
+              />
               {kindsQ.data && kindsQ.data.length > 0 && (
                 <div className="flex flex-col gap-1.5">
                   <label className="form-label">{t('contract.appointmentKind.label')}</label>
                   <AppointmentKindPicker kinds={kindsQ.data} value={kind} onChange={setKind} />
                 </div>
               )}
+              <ReminderFields
+                value={reminder}
+                onChange={setReminder}
+                options={reminderReady ? remindQ.data : undefined}
+                optionsError={remindQ.isError}
+                resolved={resolved}
+                promiseTime={reminder.promiseTime}
+              />
               <div className="flex flex-col gap-1.5">
                 <label className="form-label">{t('callCenter.promiseNote')}</label>
                 <TextArea
@@ -299,7 +350,8 @@ export function PromiseModal({
           headline={t('callCenter.promiseSaved')}
           contractCode={contractCode ?? ''}
           detailRows={[
-            { label: t('callCenter.promiseDate'), value: <DateTime value={saved.date} showTime={false} /> },
+            { label: t('callCenter.promiseDate'), value: <AppointmentWhen date={saved.date} time={saved.time} /> },
+            ...(saved.remindScope ? [{ label: t('appointmentReminder.label'), value: <ReminderMark scope={saved.remindScope} remindTime={saved.remindTime} long /> }] : []),
             ...(saved.kind ? [{ label: t('contract.appointmentKind.label'), value: kindLabel(saved.kind) }] : []),
             ...(saved.note ? [{ label: t('callCenter.promiseNote'), value: saved.note }] : []),
           ]}

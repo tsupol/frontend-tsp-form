@@ -188,12 +188,12 @@ export function DeviceContextBadges({
 
 /** "มีนัด <date>" badge — an open promise-to-pay. Dunning is suppressed while
  *  it stands, so this tells the collector not to call again. */
-export function AppointmentBadge({ date }: { date: string | null }) {
+export function AppointmentBadge({ date, time }: { date: string | null; time?: string | null }) {
   const { t } = useTranslation();
   if (!date) return null;
   return (
     <Badge size="sm" color="success" startIcon={<CalendarClock size={11} />}>
-      {t('callCenter.appointmentOn')} <DateTime value={date} showTime={false} />
+      {t('callCenter.appointmentOn')} <DateTime value={date} showTime={false} />{time ? ` ${time}` : ''}
     </Badge>
   );
 }

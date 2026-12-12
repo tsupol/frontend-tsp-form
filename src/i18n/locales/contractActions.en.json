@@ -31,6 +31,7 @@
   "UPDATE_DELIVERY": "Update delivery",
   "APPOINTMENT_CREATE": "Create appointment",
   "APPOINTMENT_SET_KIND": "Change appointment kind",
+  "APPOINTMENT_SET_REMINDER": "Change appointment reminder",
   "APPOINTMENT_CANCEL": "Cancel appointment",
   "HOLDING_REFUND": "Holding refund",
   "PAY_OPEN_BILL": "Pay open bill",

@@ -14,6 +14,11 @@ import { translateApiError } from '../../lib/apiErrors';
 import {
   AppointmentKindPicker, defaultKindCode, useAppointmentKinds, useAppointmentRefresh, useKindLabel,
 } from './appointmentKinds';
+import {
+  AppointmentWhen, EMPTY_REMINDER, PromiseTimeField, ReminderFields, ReminderMark,
+  reminderFromRow, reminderParams, resolveReminder, useAppointmentReminderRow, useRemindOptions,
+  type ReminderValue,
+} from '../../components/appointmentReminder';
 
 // Backend RPCs (spec UI 50; mig 1844 — PIN only when the evaluator says so):
 //   fn_contract_appointment_create(p_contract_id, p_promise_date, p_note?, p_pin?)
@@ -25,6 +30,13 @@ import {
 //   fn_contract_appointment_create(..., p_kind?) — none sent = the DB's default.
 //   fn_contract_appointment_set_kind(p_appointment_id, p_kind, p_pin?) — switch the
 //     kind of the ACTIVE appointment (AppointmentSetKindModal).
+// Time + reminder (IMPLEMENT 2026-12-12 appointment_time_and_reminder, mig 1969–1982):
+//   fn_contract_appointment_create(..., p_promise_time?, p_remind_scope, p_remind_time?)
+//     — the reminder fields live in components/appointmentReminder.tsx. A reschedule
+//     starts on the replaced appointment's own time + reminder (v_contract_appointments)
+//     and always sends what the window shows: the DB drops the old reminder otherwise.
+//   fn_contract_appointment_set_reminder(p_appointment_id, p_remind_scope, p_remind_time?, p_pin?)
+//     — change only the reminder of the ACTIVE appointment (AppointmentSetReminderModal).
 
 interface ContractAppointment {
   id: number;
@@ -43,6 +55,8 @@ export interface OpenAppointment {
   appointment_date: string;
   appointment_note: string | null;
   appointment_kind?: string | null;
+  /** HH:MM, null = untimed (mig 1981a). */
+  appointment_time?: string | null;
 }
 
 /** The contract's open appointment, read when the caller did not pass one. */
@@ -86,7 +100,7 @@ type PinMode = 'loading' | 'none' | 'required' | 'optional';
  * shown but not required and the RPC decides; PIN_REQUIRED from the RPC turns it
  * required. Never decided from role or company type here.
  */
-function useAppointmentPin(contractId: number, actionCode: 'APPOINTMENT_CREATE' | 'APPOINTMENT_CANCEL' | 'APPOINTMENT_SET_KIND', open: boolean) {
+function useAppointmentPin(contractId: number, actionCode: 'APPOINTMENT_CREATE' | 'APPOINTMENT_CANCEL' | 'APPOINTMENT_SET_KIND' | 'APPOINTMENT_SET_REMINDER', open: boolean) {
   const q = useQuery({
     queryKey: ['contract-actions', contractId],
     queryFn: () => apiClient.rpc<{ actions?: { action_code: string; pin_required: boolean }[] }>(
@@ -148,8 +162,14 @@ export function AppointmentCreateModal({
   const [isTyping, setIsTyping] = useState(false);
   const [error, setError] = useState('');
   const [confirmDiscard, setConfirmDiscard] = useState(false);
-  const [saved, setSaved] = useState<{ date: string; note: string; kind: string | null } | null>(null);
+  const [saved, setSaved] = useState<{
+    date: string; time: string | null; note: string; kind: string | null; remindScope: string | null; remindTime: string | null;
+  } | null>(null);
   const { mode: pinMode, forcePin } = useAppointmentPin(contractId, 'APPOINTMENT_CREATE', open);
+  const remindQ = useRemindOptions(contractId, open);
+  const priorQ = useAppointmentReminderRow(openAppt?.appointment_id, open && view === 'form');
+  const [reminder, setReminder] = useState<ReminderValue>(EMPTY_REMINDER);
+  const [reminderStart, setReminderStart] = useState<ReminderValue | null>(null);
   // Fixed when the window opens: after a save the caller re-reads the appointment,
   // and a fresh booking must not turn into "rescheduled" on its done step.
   const [reschedule, setReschedule] = useState(!!current);
@@ -175,9 +195,26 @@ export function AppointmentCreateModal({
       setSaved(null);
       setReschedule(!!current);
       setKind(null);
+      setReminder(EMPTY_REMINDER);
+      setReminderStart(null);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
+
+  // Starting time + reminder: a reschedule carries the replaced appointment's own
+  // (NOTICE 1981 §3); a new one starts empty (defaults from the options). Waits for
+  // a fresh row, so a save can't go out on defaults and drop the old reminder.
+  const priorKnown = !openAppt || (priorQ.isFetched && !priorQ.isFetching) || priorQ.isError;
+  useEffect(() => {
+    if (!open || reminderStart !== null || !openKnown || !priorKnown || (!remindQ.data && !remindQ.isError)) return;
+    const start = openAppt && priorQ.data?.status === 'ACTIVE' ? reminderFromRow(priorQ.data, remindQ.data) : EMPTY_REMINDER;
+    setReminder(start);
+    setReminderStart(start);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, reminderStart, openKnown, priorKnown, remindQ.data, remindQ.isError, priorQ.data]);
+  const dateStr = toLocalDateStr(promiseDate);
+  const resolved = resolveReminder(reminder, remindQ.data, dateStr);
+  const reminderReady = reminderStart !== null;
 
   // The open appointment looked up here decides reschedule too — while the form
   // is up only, so a fresh booking stays "booked" on its done step.
@@ -198,7 +235,8 @@ export function AppointmentCreateModal({
   // replaced appointment's own kind; a new one then goes without (DB default).
   const kindToSend = kind ?? openAppt?.appointment_kind ?? null;
 
-  const dirty = view === 'form' && (!!promiseDate || note.trim() !== '');
+  const dirty = view === 'form' && (!!promiseDate || note.trim() !== ''
+    || (reminderStart !== null && JSON.stringify(reminder) !== JSON.stringify(reminderStart)));
   const handleClose = () => { if (dirty) setConfirmDiscard(true); else onClose(); };
 
   const mutation = useMutation({
@@ -210,10 +248,17 @@ export function AppointmentCreateModal({
       if (pinMode !== 'none' && pin) params.p_pin = pin;
       if (note.trim()) params.p_note = note.trim();
       if (kindToSend) params.p_kind = kindToSend;
-      return apiClient.rpc<{ kind_code?: string | null }>('fn_contract_appointment_create', params);
+      // Options failed to load → only the time goes; the DB picks the reminder.
+      Object.assign(params, remindQ.data ? reminderParams(reminder, resolved) : reminder.promiseTime ? { p_promise_time: reminder.promiseTime } : {});
+      return apiClient.rpc<{
+        kind_code?: string | null; promise_time?: string | null; remind_scope?: string | null; remind_time?: string | null;
+      }>('fn_contract_appointment_create', params);
     },
     onSuccess: (res) => {
-      setSaved({ date: toLocalDateStr(promiseDate), note: note.trim(), kind: res?.kind_code ?? kindToSend });
+      setSaved({
+        date: toLocalDateStr(promiseDate), time: res?.promise_time ?? null, note: note.trim(), kind: res?.kind_code ?? kindToSend,
+        remindScope: res?.remind_scope ?? null, remindTime: res?.remind_time ?? null,
+      });
       setView('done');
       refreshAll();
       onSuccess();
@@ -226,7 +271,8 @@ export function AppointmentCreateModal({
   });
 
   const kindReady = kind !== null || kindsQ.isError || (current === undefined && lookup.isError);
-  const canSubmit = !!promiseDate && promiseDate >= today && pinOk(pinMode, pin) && kindReady && !mutation.isPending;
+  const canSubmit = !!promiseDate && promiseDate >= today && pinOk(pinMode, pin) && kindReady
+    && reminderReady && (resolved.valid || !remindQ.data) && !mutation.isPending;
   const title = reschedule ? t('contract.appointment_reschedule') : t('contract.action_appointment_create');
 
   return (
@@ -249,7 +295,7 @@ export function AppointmentCreateModal({
                   {contractCode && <div className="font-semibold tabular-nums">{contractCode}</div>}
                   {openAppt && (
                     <div className={contractCode ? 'text-xs text-subtle mt-1' : ''}>
-                      {t('contract.appointment_current')}: <DateTime value={openAppt.appointment_date} showTime={false} />
+                      {t('contract.appointment_current')}: <AppointmentWhen date={openAppt.appointment_date} time={openAppt.appointment_time ?? priorQ.data?.promise_time} />
                       {openAppt.appointment_kind && <> · {kindLabel(openAppt.appointment_kind)}</>}
                       {openAppt.appointment_note && <> · {openAppt.appointment_note}</>}
                     </div>
@@ -291,12 +337,28 @@ export function AppointmentCreateModal({
                   />
                 </div>
 
+                <PromiseTimeField
+                  value={reminder.promiseTime}
+                  onChange={(v) => setReminder(r => ({ ...r, promiseTime: v }))}
+                  times={resolved.promiseTimes}
+                  disabled={!reminderReady}
+                />
+
                 {kindsQ.data && kindsQ.data.length > 0 && (
                   <div className="flex flex-col">
                     <label className="form-label">{t('contract.appointmentKind.label')} *</label>
                     <AppointmentKindPicker kinds={kindsQ.data} value={kind} onChange={setKind} />
                   </div>
                 )}
+
+                <ReminderFields
+                  value={reminder}
+                  onChange={setReminder}
+                  options={reminderReady ? remindQ.data : undefined}
+                  optionsError={remindQ.isError}
+                  resolved={resolved}
+                  promiseTime={reminder.promiseTime}
+                />
 
                 <div className="flex flex-col">
                   <label className="form-label">{t('contract.note')}</label>
@@ -332,7 +394,8 @@ export function AppointmentCreateModal({
             headline={reschedule ? t('contract.appointment_rescheduledHeadline') : t('contract.action_appointment_create_success')}
             contractCode={contractCode ?? ''}
             detailRows={[
-              { label: t('contract.appointment_promiseDate'), value: <DateTime value={saved.date} showTime={false} /> },
+              { label: t('contract.appointment_promiseDate'), value: <AppointmentWhen date={saved.date} time={saved.time} /> },
+              ...(saved.remindScope ? [{ label: t('appointmentReminder.label'), value: <ReminderMark scope={saved.remindScope} remindTime={saved.remindTime} long /> }] : []),
               ...(saved.kind ? [{ label: t('contract.appointmentKind.label'), value: kindLabel(saved.kind) }] : []),
               ...(saved.note ? [{ label: t('contract.note'), value: saved.note }] : []),
             ]}
@@ -644,6 +707,186 @@ export function AppointmentSetKindModal({
             stateTransition={result.changed ? { from: kindLabel(result.previous_kind_code), to: kindLabel(result.kind_code) } : undefined}
             detailRows={result.changed ? undefined : [{ label: t('contract.appointmentKind.label'), value: kindLabel(result.kind_code) }]}
             extras={<div className="text-sm text-subtle">{result.changed ? t('contract.appointmentKind.sentToPhone') : t('contract.appointmentKind.unchanged')}</div>}
+            onClose={onClose}
+          />
+        )}
+      </div>
+
+      <Modal open={confirmDiscard} onClose={() => setConfirmDiscard(false)} maxWidth="24rem" width="100%">
+        <div className="modal-header"><h2 className="modal-title">{t('common.unsavedChanges')}</h2></div>
+        <div className="modal-content"><p>{t('common.unsavedChangesMessage')}</p></div>
+        <div className="modal-footer">
+          <Button variant="ghost" onClick={() => setConfirmDiscard(false)}>{t('common.cancel')}</Button>
+          <Button color="danger" onClick={() => { setConfirmDiscard(false); onClose(); }}>{t('common.discard')}</Button>
+        </div>
+      </Modal>
+    </Modal>
+  );
+}
+
+interface SetReminderResult {
+  id: number;
+  promise_date: string;
+  promise_time: string | null;
+  remind_scope: string;
+  remind_time: string | null;
+  previous_remind_scope: string | null;
+  previous_remind_time: string | null;
+  already_reminded: boolean;
+  rearmed: boolean;
+  changed: boolean;
+}
+
+/**
+ * Change only the reminder of the ACTIVE appointment (fn_contract_appointment_set_reminder,
+ * WO 1969 §3.5): date, time, kind and note stay, nothing is re-booked. Starts on the
+ * appointment's own reminder (v_contract_appointments). "Only me" = the person saving
+ * here, not whoever booked it — said under the choice. PIN from the
+ * APPOINTMENT_SET_REMINDER row of fn_contract_available_actions.
+ */
+export function AppointmentSetReminderModal({
+  open, onClose, contractId, contractCode, appointment, onSuccess,
+}: {
+  open: boolean;
+  onClose: () => void;
+  contractId: number;
+  contractCode?: string | null;
+  /** Left out = this window reads the open appointment (the action footer). */
+  appointment?: { id: number; date: string } | null;
+  onSuccess?: () => void;
+}) {
+  const { t } = useTranslation();
+  const refreshAll = useAppointmentRefresh(contractId);
+  const { mode: pinMode, forcePin } = useAppointmentPin(contractId, 'APPOINTMENT_SET_REMINDER', open);
+  const remindQ = useRemindOptions(contractId, open);
+  const lookup = useLookedUpOpenAppointment(contractId, open && appointment === undefined);
+  const apptId = appointment !== undefined ? appointment?.id : lookup.data?.appointment_id;
+  const rowQ = useAppointmentReminderRow(apptId, open);
+  const [view, setView] = useState<'form' | 'done'>('form');
+  const [reminder, setReminder] = useState<ReminderValue>(EMPTY_REMINDER);
+  const [start, setStart] = useState<ReminderValue | null>(null);
+  const [pin, setPin] = useState('');
+  const [error, setError] = useState('');
+  const [result, setResult] = useState<SetReminderResult | null>(null);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+
+  useEffect(() => {
+    if (open) { setView('form'); setReminder(EMPTY_REMINDER); setStart(null); setPin(''); setError(''); setResult(null); setConfirmDiscard(false); }
+  }, [open]);
+  const row = rowQ.data;
+  useEffect(() => {
+    if (!open || start !== null || !row || rowQ.isFetching || !remindQ.data) return;
+    const s = reminderFromRow(row, remindQ.data);
+    setReminder(s);
+    setStart(s);
+  }, [open, start, row, rowQ.isFetching, remindQ.data]);
+
+  const resolved = resolveReminder(reminder, remindQ.data, row?.promise_date ?? '', false);
+
+  const mutation = useMutation({
+    mutationFn: () => {
+      const params: Record<string, unknown> = { p_appointment_id: row!.id, ...reminderParams(reminder, resolved, false) };
+      if (pinMode !== 'none' && pin) params.p_pin = pin;
+      return apiClient.rpc<SetReminderResult>('fn_contract_appointment_set_reminder', params);
+    },
+    onSuccess: (res) => {
+      setResult(res);
+      setView('done');
+      refreshAll();
+      onSuccess?.();
+    },
+    onError: (err) => {
+      if (err instanceof ApiError && err.code === 'CORE.AUTH.PIN_REQUIRED') forcePin();
+      if (err instanceof ApiError && err.code === 'CORE.AUTH.INVALID_PIN') setPin('');
+      if (err instanceof ApiError
+        && (err.code === 'SALE.STATE.APPOINTMENT_NOT_ACTIVE' || err.code === 'SALE.VALIDATION.APPOINTMENT_NOT_FOUND')) {
+        refreshAll();
+        setError(t('appointmentReminder.stale'));
+        return;
+      }
+      setError(appointmentErrorText(err, t));
+    },
+  });
+
+  const dirty = view === 'form' && start !== null && (JSON.stringify(reminder) !== JSON.stringify(start) || pin !== '');
+  const handleClose = () => { if (dirty && !mutation.isPending) setConfirmDiscard(true); else onClose(); };
+  const noAppt = (appointment === null || (appointment === undefined && lookup.isFetched && !lookup.data))
+    || (rowQ.isFetched && (!row || row.status !== 'ACTIVE'));
+  const canSubmit = !!row && start !== null && resolved.valid && pinOk(pinMode, pin) && !mutation.isPending;
+  const loadFailed = rowQ.isError || remindQ.isError || lookup.isError;
+
+  return (
+    <Modal open={open} onClose={handleClose} maxWidth="28rem" width="100%">
+      <div className="flex flex-col overflow-hidden">
+        <div className="modal-header">
+          <h2 className="modal-title">
+            {view === 'done' ? t('appointmentReminder.doneTitle') : t('appointmentReminder.windowTitle')}
+          </h2>
+          <button type="button" className="modal-close-btn" onClick={handleClose} aria-label={t('common.close')}>&times;</button>
+        </div>
+
+        {view === 'form' && (
+          <>
+            <div className="modal-content">
+              {row && (
+                <div className="mb-4 px-3 py-2.5 rounded-md bg-surface border border-line text-sm">
+                  {contractCode && <div className="font-semibold tabular-nums">{contractCode}</div>}
+                  <div className={contractCode ? 'text-xs text-subtle mt-1' : ''}>
+                    {t('contract.appointment_current')}: <AppointmentWhen date={row.promise_date} time={row.promise_time} />
+                  </div>
+                  <div className="mt-1">
+                    <ReminderMark scope={row.remind_scope} remindTime={row.remind_time} reminded={!!row.reminded_at} long />
+                  </div>
+                </div>
+              )}
+              {noAppt ? (
+                <div className="alert alert-warning"><span>{t('contract.appointment_noneActive')}</span></div>
+              ) : loadFailed ? (
+                <div className="alert alert-danger"><span>{t('appointmentReminder.optionsFailed')}</span></div>
+              ) : start === null ? (
+                <div className="text-sm text-subtle">{t('common.loading')}</div>
+              ) : (
+                <div className="form-grid">
+                  <ReminderFields
+                    value={reminder}
+                    onChange={setReminder}
+                    options={remindQ.data}
+                    optionsError={false}
+                    resolved={resolved}
+                    promiseTime={row?.promise_time ?? null}
+                  />
+                  {(pinMode === 'required' || pinMode === 'optional') && (
+                    <BranchPinInput value={pin} onChange={setPin} required={pinMode === 'required'} />
+                  )}
+                </div>
+              )}
+              <div className="text-xs text-subtle">{t('appointmentReminder.selfIsYouHint')}</div>
+            </div>
+            <ModalErrorBand message={error} onDismiss={() => setError('')} />
+            <div className="modal-footer">
+              <Button onClick={handleClose}>{t('common.cancel')}</Button>
+              <Button color="primary" onClick={() => mutation.mutate()} disabled={!canSubmit} data-action="APPOINTMENT_SET_REMINDER">
+                {mutation.isPending ? t('common.loading') : t('common.save')}
+              </Button>
+            </div>
+          </>
+        )}
+
+        {view === 'done' && result && (
+          <ActionDoneView
+            headline={t('appointmentReminder.doneTitle')}
+            contractCode={contractCode ?? ''}
+            detailRows={[
+              { label: t('contract.appointment_promiseDate'), value: <AppointmentWhen date={result.promise_date} time={result.promise_time} /> },
+              { label: t('appointmentReminder.label'), value: <ReminderMark scope={result.remind_scope} remindTime={result.remind_time} long /> },
+            ]}
+            extras={(result.already_reminded || result.rearmed || !result.changed) ? (
+              <div className="text-sm text-subtle">
+                {result.already_reminded ? t('appointmentReminder.alreadyReminded')
+                  : result.rearmed ? t('appointmentReminder.rearmed', { time: result.remind_time ?? '' })
+                    : t('appointmentReminder.unchanged')}
+              </div>
+            ) : undefined}
             onClose={onClose}
           />
         )}

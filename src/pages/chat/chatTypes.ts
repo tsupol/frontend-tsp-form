@@ -112,6 +112,13 @@ export interface ChatInboxRow {
    *  "is it due" from it — that is promise_state. */
   has_appointment?: boolean | null;
   appointment_note?: string | null;
+  /** mig 1982a: the ACTIVE appointment's id, time ("HH:MM", null = untimed) and
+   *  reminder (scope null = no appointment). */
+  appointment_id?: number | null;
+  appointment_time?: string | null;
+  appointment_remind_scope?: 'NONE' | 'SELF' | 'TEAM' | null;
+  appointment_remind_time?: string | null;
+  appointment_reminded?: boolean | null;
 
   // Promise on the row (mig 1853, UI 66 §5b). The DB decides the state and the
   // day counts; the screen only words them. null state = nothing to show (also
