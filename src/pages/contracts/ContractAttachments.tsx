@@ -19,10 +19,10 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, Modal } from 'tsp-form';
+import { Button, Modal, Tooltip } from 'tsp-form';
 import { QRCodeSVG } from 'qrcode.react';
 import {
-  Plus, XCircle, ImageOff, Image as ImageIcon, Loader2, CheckCircle2, AlertCircle, Info,
+  Plus, XCircle, ImageOff, Image as ImageIcon, Loader2, CheckCircle2, AlertCircle, Info, History,
 } from 'lucide-react';
 import { useMediaUrl } from '../../hooks/useMediaUrl';
 import { useBranchIsPartner } from '../../hooks/useAllowedPaymentMethods';
@@ -32,6 +32,9 @@ import { MediaLightboxKeyGallery } from '../../components/MediaLightbox';
 import { useMobileCaptureSession, type MobileCaptureSession } from './workspace/useMobileCaptureSession';
 import { ContractPhotoGroups, ChecklistSummary } from './ContractPhotoGroups';
 import { CustomerCaptureLinkButton } from './CustomerCaptureLink';
+import { CaptureLinksModal } from './CaptureLinksModal';
+import { PhotoPointPanel } from './PhotoPointPanel';
+import { useContractPhotoPoints, photoPointsKey, captureLinksKey } from './captureEvidence';
 import {
   useContractPhotoStatus, useContractAlbumPhotos, photosKey, statusKey, isCreditPhotoSlot, CREDIT_PHOTO_SLOTS,
   type ContractPhoto, type PhotoStatusSlot,
@@ -84,6 +87,9 @@ export function ContractAttachments({
   const [manageOpen, setManageOpen] = useState(false);
   // Index into `shown` — the viewer pages through every photo the box shows.
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+  const [linksOpen, setLinksOpen] = useState(false);
+  // Where each QR / link photo was taken (staff only — off for a shop).
+  const { data: points = [] } = useContractPhotoPoints(contractId);
 
   const { data: status } = useContractPhotoStatus(contractId);
   const allSlots: PhotoStatusSlot[] = status?.slots ?? [];
@@ -102,6 +108,8 @@ export function ContractAttachments({
     // Keep the detail panel's own photo list (ContractDetailPanel uses a
     // separate 'contract-media' query) in sync when photos change here.
     queryClient.invalidateQueries({ queryKey: ['contract-media', contractId] });
+    queryClient.invalidateQueries({ queryKey: photoPointsKey(contractId) });
+    queryClient.invalidateQueries({ queryKey: captureLinksKey(contractId) });
   };
 
   // Phone capture lives here, not in the window: closing the window must not
@@ -152,6 +160,18 @@ export function ContractAttachments({
           )}
         </h3>
         <div className="flex items-center gap-2 flex-wrap justify-end">
+          {!isDealPartner && (
+            <Tooltip content={t('captureLinks.title')} placement="top">
+              <Button
+                variant="outline"
+                size="sm"
+                startIcon={<History />}
+                aria-label={t('captureLinks.title')}
+                onClick={() => setLinksOpen(true)}
+                data-testid="capture-links-open"
+              />
+            </Tooltip>
+          )}
           <CustomerCaptureLinkButton contractId={contractId} contractCode={contractCode} onUploaded={refresh} />
           <Button
             variant="outline"
@@ -241,6 +261,17 @@ export function ContractAttachments({
         index={lightboxIndex ?? 0}
         onIndexChange={setLightboxIndex}
         alt={t('contract.attachments', { defaultValue: 'Photos' })}
+        renderFooter={(i) => {
+          const point = points.find(p => p.entity_media_id === shown[i]?.entity_media_id);
+          return point ? <PhotoPointPanel point={point} /> : null;
+        }}
+      />
+
+      <CaptureLinksModal
+        open={linksOpen}
+        onClose={() => setLinksOpen(false)}
+        contractId={contractId}
+        contractCode={contractCode}
       />
 
       <ManageModal

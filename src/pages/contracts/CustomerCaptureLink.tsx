@@ -1,12 +1,16 @@
 // "ส่งลิงก์ให้ลูกค้าถ่าย" — a link (+ QR) the shop sends the customer over
 // LINE / chat. The customer opens it on their own phone, no login: consent →
-// location (required) → front camera → send. Photos land in the contract
-// album's "ลูกค้าถ่ายเอง" group (CUSTOMER_CAPTURED, 0–10). UI_SUMMARY 161.
+// location (required) → live camera (front or back) → send. Photos land in the
+// contract album's "ลูกค้าถ่ายเอง" group (CUSTOMER_CAPTURED). UI_SUMMARY 161 §5.
 //
 // Same capture-bridge session as the album's own QR, pinned to that group by
 // meta.slot — the bridge opens in customer mode on its own when it sees it.
-// 24 h (the RPC's max) because the customer doesn't open it right away;
-// 10 photos = the group's cap. Works from DRAFT (the RPC ignores state).
+// 24 h (the RPC's max) because the customer doesn't open it right away.
+// 20 photos per link (mig 1959); the group itself holds 30 (`max_shots` from
+// the slots view). The window shows the link's own `max_uploads`, never this
+// constant. This button is the group's only way in: it is append-only and the
+// album offers no add / staff QR for it. Works from DRAFT (the RPC ignores
+// state) and for every role that reads the contract — no status or role gate.
 //
 // The session lives on the page, not in the window: closing the window keeps
 // the link alive, reopening shows the same link until it expires or fills.
@@ -27,7 +31,7 @@ import { CAPTURE_POLL_TAIL_CUSTOMER_MS } from '../../lib/capturePoll';
 
 const SESSION_META = { slot: 'CUSTOMER_CAPTURED', source: 'customer-link' };
 const TTL_MINUTES = 1440;
-const MAX_PHOTOS = 10;
+const MAX_PHOTOS = 20;
 /** Backend-side note on the session (data, as the work order gives it). */
 const SESSION_NOTE = 'ส่งให้ลูกค้าถ่าย';
 

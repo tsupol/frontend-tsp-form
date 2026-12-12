@@ -204,7 +204,10 @@ export function translateApiError(err: unknown, t: TranslateFn): string {
   // One code, several causes: when the backend names the cause in
   // `params.reason`, a `<key>_<reason>` sentence (reason lowercased) wins over
   // the code's general one, e.g. `partner.validation.source_account_invalid_not_pay_account`.
-  const reason = typeof err.messageParams?.reason === 'string' ? err.messageParams.reason.toLowerCase() : undefined;
+  // MEDIA_LOCKED names its cause as `locked_reason` (mig 1959/1963:
+  // group_append_only / group_link_only) — same idea, other field name.
+  const rawReason = err.messageParams?.reason ?? err.messageParams?.locked_reason;
+  const reason = typeof rawReason === 'string' ? rawReason.toLowerCase() : undefined;
   if (reason) {
     const byReason = tryKey(messageKey && `${messageKey}_${reason}`) || tryKey(codeLower && `${codeLower}_${reason}`);
     if (byReason) return byReason;

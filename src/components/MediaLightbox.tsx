@@ -93,6 +93,9 @@ interface KeyGalleryProps {
   index: number;
   onIndexChange: (next: number) => void;
   alt?: string;
+  /** Optional panel under the image for the photo on screen (e.g. where a
+   *  contract photo was taken). Return null for a photo with nothing to add. */
+  renderFooter?: (index: number) => React.ReactNode;
 }
 
 /**
@@ -104,7 +107,7 @@ interface KeyGalleryProps {
  * time because only one image is on screen.
  */
 export function MediaLightboxKeyGallery({
-  open, onClose, mediaKeys, index, onIndexChange, alt,
+  open, onClose, mediaKeys, index, onIndexChange, alt, renderFooter,
 }: KeyGalleryProps) {
   const count = mediaKeys.length;
   const { url, loading } = useMediaUrl(open ? (mediaKeys[index] ?? null) : null);
@@ -126,7 +129,7 @@ export function MediaLightboxKeyGallery({
   }, [open, count, index]);
 
   return (
-    <LightboxShell open={open} onClose={onClose}>
+    <LightboxShell open={open} onClose={onClose} footer={open && renderFooter ? renderFooter(index) : null}>
       {loading || !url
         ? <div className="text-white/60 text-sm">Loading…</div>
         : <ImageZoomPan key={index} src={url} alt={alt ?? ''} className="h-full w-full" imageFit="contain" rubberBand />}
@@ -159,10 +162,12 @@ function NavButton({ side, onClick }: { side: 'left' | 'right'; onClick: () => v
 }
 
 /** Shared chrome: full-bleed dark panel, close button, mobile full-screen. */
-function LightboxShell({ open, onClose, children }: {
+function LightboxShell({ open, onClose, children, footer }: {
   open: boolean;
   onClose: () => void;
   children: React.ReactNode;
+  /** Under the image, in the page theme; on a phone the image gives up the height. */
+  footer?: React.ReactNode;
 }) {
   return (
     <Modal
@@ -183,9 +188,20 @@ function LightboxShell({ open, onClose, children }: {
             ×
           </button>
         </div>
-        <div className="aspect-[4/3] max-md:aspect-auto max-md:h-full flex items-center justify-center relative">
-          {children}
-        </div>
+        {footer ? (
+          <div className="flex flex-col max-md:h-full">
+            {/* With a panel under it the image takes a share of the screen, not
+                4:3 of the width — 4:3 plus the panel overflowed a 800-high laptop. */}
+            <div className="md:h-[55dvh] max-md:flex-1 max-md:min-h-0 flex items-center justify-center relative">
+              {children}
+            </div>
+            <div className="shrink-0 bg-surface text-fg max-md:max-h-[45dvh] overflow-y-auto">{footer}</div>
+          </div>
+        ) : (
+          <div className="aspect-[4/3] max-md:aspect-auto max-md:h-full flex items-center justify-center relative">
+            {children}
+          </div>
+        )}
       </div>
     </Modal>
   );

@@ -1803,5 +1803,8 @@
   "CUSTOMER.VALIDATION.CONTACT_PERSON_KIND_INVALID": "Unknown contact type",
   "CUSTOMER.NOT_FOUND.CONTACT_PERSON": "This contact no longer exists. The list has been reloaded",
   "CUSTOMER.STATE.CONTACT_PERSON_ENDED": "Someone else already changed this contact. The list has been reloaded",
-  "CUSTOMER.NOT_FOUND": "Customer not found"
+  "CUSTOMER.NOT_FOUND": "Customer not found",
+  "media.state.media_locked": "This photo is locked and can't be changed",
+  "media.state.media_locked_group_append_only": "Photos the customer took can't be removed or moved. If one is unclear, send the customer a link to take more.",
+  "media.state.media_locked_group_link_only": "This group only takes photos the customer takes through the link"
 }

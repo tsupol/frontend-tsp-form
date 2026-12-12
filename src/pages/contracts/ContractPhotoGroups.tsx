@@ -13,6 +13,11 @@
 //   - Once a deal-partner shop submits its close-out, `editable` goes false and
 //     the groups flagged `locks_with_settlement` freeze (add/remove/drag all
 //     gone); "general" stays editable. Internal branches are never locked.
+//   - A group flagged `append_only` on the slots view (mig 1959/1963, today
+//     CUSTOMER_CAPTURED) takes photos only through the customer link and
+//     never lets one go: no add, no staff QR, no remove / replace / move, and
+//     no photo moves into it. Reorder and caption stay. Read the flag — never
+//     the group's name.
 //
 // Moving a photo between groups is one RPC that returns the fresh checklist —
 // the group lives in the database, not in the filename, so no re-upload.
@@ -49,6 +54,8 @@ import { normalizeKey, toStoragePath } from '../../lib/mediaPath';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { ModalErrorBand } from '../../components/ModalErrorBand';
 import { MediaLightboxKeyGallery } from '../../components/MediaLightbox';
+import { PhotoPointPanel } from './PhotoPointPanel';
+import { useContractPhotoPoints, photoPointsKey } from './captureEvidence';
 import { translateApiError } from '../../lib/apiErrors';
 import { uploadContractPhoto } from './uploadContractPhoto';
 import {
@@ -72,6 +79,9 @@ interface PhotoSlotRef {
   max_shots: number | null;
   locks_with_settlement: boolean;
   sort_order: number;
+  /** mig 1959/1963: photos come in only through the customer link and never
+   *  leave. Today: CUSTOMER_CAPTURED. */
+  append_only: boolean;
 }
 
 
@@ -157,11 +167,13 @@ export function ContractPhotoGroups({
   const [captionPhoto, setCaptionPhoto] = useState<ContractPhoto | null>(null);
   const [confirmRemove, setConfirmRemove] = useState<ContractPhoto | null>(null);
   const [lightbox, setLightbox] = useState<{ slot: string; index: number } | null>(null);
+  // Where each QR / link photo was taken, shown under it in the viewer (staff only).
+  const { data: photoPoints = [] } = useContractPhotoPoints(contractId);
 
   // Group definitions. Shops read their own view; the api client does not
   // rewrite this pair, so pick by session like the other partner views do.
   const slotsView = isDealPartner ? 'v_partner_contract_photo_slots' : 'v_contract_photo_slots';
-  const { data: slotRefs = [] } = useQuery({
+  const { data: slotRefs = [], isSuccess: slotsReady } = useQuery({
     queryKey: ['contract-photo-slots', slotsView],
     queryFn: () => apiClient.get<PhotoSlotRef[]>(`/${slotsView}?is_active=eq.true&order=sort_order`),
     staleTime: 60 * 60 * 1000,
@@ -177,9 +189,19 @@ export function ContractPhotoGroups({
     // The flat strip elsewhere on the page reads its own query.
     queryClient.invalidateQueries({ queryKey: ['contract-attachments', contractId] });
     queryClient.invalidateQueries({ queryKey: ['contract-media', contractId] });
+    queryClient.invalidateQueries({ queryKey: photoPointsKey(contractId) });
   }, [contractId, queryClient]);
 
   const photosIn = (slot: string) => photos.filter(p => p.usage_type === slot);
+
+  // The flag is on the slots view only (fn_contract_photo_status doesn't carry
+  // it). Until that view answers, no group offers add / QR and nothing crosses
+  // groups (`slotsReady`), so no button flashes up on the customer group before
+  // its flag lands — and an ordinary group is never mistaken for append-only.
+  const appendOnly = useCallback(
+    (slot: string) => slotRefs.find(s => s.usage_type === slot)?.append_only === true,
+    [slotRefs],
+  );
 
   // A group is frozen when a document locked the album AND this group is one
   // the document locks. There are two documents and each locks its own groups
@@ -294,6 +316,12 @@ export function ContractPhotoGroups({
 
     // A frozen group refuses the drop preview, in or out.
     if (lockedGroup(dragged.usage_type) || lockedGroup(targetSlot)) { setDragOverGroup(null); return; }
+    // An append-only group keeps its order changeable but nothing crosses its
+    // edge, either way (fn_contract_photo_move → MEDIA_LOCKED).
+    if (dragged.usage_type !== targetSlot && (!slotsReady || appendOnly(dragged.usage_type) || appendOnly(targetSlot))) {
+      setDragOverGroup(null);
+      return;
+    }
 
     if (dragged.usage_type === targetSlot) {
       setDragOverGroup(targetSlot);
@@ -320,7 +348,7 @@ export function ContractPhotoGroups({
         return [...without.filter(p => p.usage_type !== targetSlot), ...target];
       });
     }
-  }, [contractId, queryClient, setPhotosCache, status, lockedGroup]);
+  }, [contractId, queryClient, setPhotosCache, status, lockedGroup, appendOnly, slotsReady]);
 
   const handleDragEnd = useCallback(async (event: DragEndEvent) => {
     pointerY.current = null;
@@ -442,11 +470,13 @@ export function ContractPhotoGroups({
     label: isThai ? group.label_th : group.label_en,
     photos: photosIn(group.slot),
     locked: lockedGroup(group.slot),
+    appendOnly: appendOnly(group.slot),
+    slotsReady,
     busy: remove.isPending || moveTo.isPending,
     isDropTarget: dragOverGroup === group.slot,
     captions,
-    moveTargets: groups
-      .filter(g => g.slot !== group.slot && !lockedGroup(g.slot) && !isFull(g.count, g.max))
+    moveTargets: !slotsReady || appendOnly(group.slot) ? [] : groups
+      .filter(g => g.slot !== group.slot && !lockedGroup(g.slot) && !appendOnly(g.slot) && !isFull(g.count, g.max))
       .map(g => ({ slot: g.slot, label: isThai ? g.label_th : g.label_en })),
     onAdd: () => setAddGroup(group),
     onCapture: onCaptureGroup ? () => onCaptureGroup(group) : undefined,
@@ -542,6 +572,11 @@ export function ContractPhotoGroups({
         index={lightbox?.index ?? 0}
         onIndexChange={(i) => setLightbox(lb => (lb ? { ...lb, index: i } : lb))}
         alt={t('contractPhotos.title')}
+        renderFooter={(i) => {
+          const em = lightbox ? photosIn(lightbox.slot)[i]?.entity_media_id : undefined;
+          const point = photoPoints.find(p => p.entity_media_id === em);
+          return point ? <PhotoPointPanel point={point} /> : null;
+        }}
       />
     </>
   );
@@ -685,13 +720,18 @@ export function ChecklistSummary({ contractId }: { contractId: number }) {
 interface MoveTarget { slot: string; label: string }
 
 function GroupSection({
-  group, label, photos, locked, busy, isDropTarget, moveTargets, variant = 'grid', hideRequired, captions,
+  group, label, photos, locked, appendOnly, slotsReady, busy, isDropTarget, moveTargets, variant = 'grid', hideRequired, captions,
   onAdd, onCapture, onView, onMoveTo, onReplace, onCaption, onRemove,
 }: {
   group: PhotoStatusSlot;
   label: string;
   photos: ContractPhoto[];
   locked: boolean;
+  /** Photos arrive only through the customer link and stay: no add / QR
+   *  here, and each tile loses replace / remove / move. */
+  appendOnly: boolean;
+  /** The slots view has answered — until then no add / QR on any group. */
+  slotsReady: boolean;
   busy: boolean;
   isDropTarget: boolean;
   /** Groups a photo here can move to (not this one, not frozen, not full). */
@@ -722,6 +762,7 @@ function GroupSection({
       key={p.entity_media_id}
       photo={p}
       locked={locked || p.is_locked}
+      appendOnly={appendOnly}
       busy={busy}
       compact
       caption={captions}
@@ -745,7 +786,7 @@ function GroupSection({
         <div className="flex items-center gap-2 mb-1.5">
           <span className="text-xs font-medium">{label}</span>
           <span className="text-xs text-subtle tabular-nums">{photos.length}</span>
-          {!locked && (
+          {!locked && slotsReady && !appendOnly && (
             <div className="ml-auto shrink-0 whitespace-nowrap">
               <Button variant="ghost" size="sm" startIcon={<Plus size={14} />} onClick={onAdd} disabled={full}>
                 {t('contractPhotos.addPhoto')}
@@ -793,6 +834,9 @@ function GroupSection({
               {t('contractPhotos.locked')}
             </span>
           )
+        ) : !slotsReady ? null : appendOnly ? (
+          // The only way in is the "send link to customer" button on the page.
+          <span className="ml-auto text-xs text-subtle">{t('contractPhotos.linkOnly')}</span>
         ) : (
           <div className="ml-auto shrink-0 whitespace-nowrap flex items-center gap-1">
             {onCapture && (
@@ -837,9 +881,11 @@ function GroupSection({
 
 // ── Photo tile ───────────────────────────────────────────────────────────────
 
-function PhotoTile({ photo, locked, busy, compact, caption, moveTargets, onView, onMoveTo, onReplace, onCaption, onRemove }: {
+function PhotoTile({ photo, locked, appendOnly, busy, compact, caption, moveTargets, onView, onMoveTo, onReplace, onCaption, onRemove }: {
   photo: ContractPhoto;
   locked: boolean;
+  /** Stays draggable for reordering; the menu keeps only the caption. */
+  appendOnly: boolean;
   busy: boolean;
   /** Small tile in a pinned strip — smaller handle and menu buttons. */
   compact?: boolean;
@@ -908,7 +954,7 @@ function PhotoTile({ photo, locked, busy, compact, caption, moveTargets, onView,
         </button>
       )}
 
-      {!locked && (
+      {!locked && (!appendOnly || onCaption) && (
         <div className="absolute top-1 right-1">
           <PopOver
             isOpen={menuOpen}
@@ -956,19 +1002,23 @@ function PhotoTile({ photo, locked, busy, compact, caption, moveTargets, onView,
                   onClick={() => { setMenuOpen(false); onCaption(); }}
                 />
               )}
-              <MenuItem
-                icon={<RefreshCw size={14} />}
-                label={t('contractPhotos.replace')}
-                onClick={() => { setMenuOpen(false); onReplace(); }}
-              />
-              <MenuSeparator />
-              <MenuItem
-                icon={<Trash2 size={14} />}
-                label={t('common.remove', { defaultValue: 'Remove' })}
-                danger
-                disabled={busy}
-                onClick={() => { setMenuOpen(false); onRemove(); }}
-              />
+              {!appendOnly && (
+                <>
+                  <MenuItem
+                    icon={<RefreshCw size={14} />}
+                    label={t('contractPhotos.replace')}
+                    onClick={() => { setMenuOpen(false); onReplace(); }}
+                  />
+                  <MenuSeparator />
+                  <MenuItem
+                    icon={<Trash2 size={14} />}
+                    label={t('common.remove', { defaultValue: 'Remove' })}
+                    danger
+                    disabled={busy}
+                    onClick={() => { setMenuOpen(false); onRemove(); }}
+                  />
+                </>
+              )}
             </div>
           </PopOver>
         </div>

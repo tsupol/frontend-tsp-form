@@ -13,6 +13,8 @@ import { getStateColor, getStateLabel, productName, formatInstallment } from './
 import { ContractActionButtons } from './ContractActions';
 import { PartnerCaseCard } from '../partner-cases/PartnerCaseCard';
 import { CreditSupportPhotosCard } from '../partner-cases/CreditSupportPhotosCard';
+import { ContractAttachments } from './ContractAttachments';
+import { useAuth } from '../../contexts/AuthContext';
 
 interface ContractDetail extends ContractDevicePriceFields {
   id: number;
@@ -159,6 +161,7 @@ export function DraftDetailPanel({ contractId, isMobile }: { contractId: number;
 }
 
 function DraftOverviewTab({ contract, t }: { contract: ContractDetail; t: ReturnType<typeof useTranslation>['t'] }) {
+  const { isDealPartner } = useAuth();
   const isFin2 = contract.commercial_model === 'FIN2';
   const product = productName(contract.product_display_name);
 
@@ -178,6 +181,19 @@ function DraftOverviewTab({ contract, t }: { contract: ContractDetail; t: Return
         contractState={contract.state}
         targetAssetId={contract.target_asset_id}
       />
+      {/* The contract's Photos box, as the wizard's documents step shows it —
+          its "send link for customer photos" button is how credit staff ask the
+          customer for photos before approval, drafts included (VERIFY
+          2026-12-12: owner wants it at every stage). Staff only: a shop's
+          draft keeps its own credit-photo card above and nothing else. */}
+      {!isDealPartner && (
+        <ContractAttachments
+          contractId={contract.id}
+          contractCode={contract.code_display ?? contract.code}
+          branchId={contract.branch_id}
+          stage="draft"
+        />
+      )}
 
       <div className="border border-line rounded-md px-4 py-3">
         <div className="grid grid-cols-2 gap-3">

@@ -1804,5 +1804,8 @@
   "CUSTOMER.VALIDATION.CONTACT_PERSON_KIND_INVALID": "ประเภทผู้ติดต่อไม่ถูกต้อง",
   "CUSTOMER.NOT_FOUND.CONTACT_PERSON": "ไม่พบผู้ติดต่อนี้แล้ว โหลดรายการใหม่แล้ว",
   "CUSTOMER.STATE.CONTACT_PERSON_ENDED": "มีคนแก้ผู้ติดต่อนี้ไปแล้ว โหลดรายการใหม่แล้ว",
-  "CUSTOMER.NOT_FOUND": "ไม่พบลูกค้า"
+  "CUSTOMER.NOT_FOUND": "ไม่พบลูกค้า",
+  "media.state.media_locked": "รูปนี้ถูกล็อก แก้ไขไม่ได้",
+  "media.state.media_locked_group_append_only": "รูปที่ลูกค้าถ่ายเองลบหรือย้ายไม่ได้ ถ้ารูปไม่ชัด ให้ส่งลิงก์ให้ลูกค้าถ่ายเพิ่ม",
+  "media.state.media_locked_group_link_only": "กลุ่มนี้รับเฉพาะรูปที่ลูกค้าถ่ายผ่านลิงก์"
 }
