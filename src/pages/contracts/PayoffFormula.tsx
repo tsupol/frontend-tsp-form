@@ -5,7 +5,7 @@ import { Calculator, Info, Loader2 } from 'lucide-react';
 import { apiClient } from '../../lib/api';
 import { fmtCurrency } from '../../lib/format';
 import { DateTime } from '../../components/DateTime';
-import { PickRow } from '../../components/PickRow';
+import { PickList, PickRow } from '../../components/PickRow';
 import { ApiErrorBand } from '../../components/ApiErrorAlert';
 
 // ============================================================================
@@ -168,14 +168,14 @@ export function PayoffTierChoice({ formula, stepBack, onStepBackChange, reason, 
       <div className="mb-2"><PayoffTiersLine formula={formula} /></div>
       <FormulaHeader formula={formula} />
       {formula.step_back ? (
-        <div role="radiogroup" aria-label={t('payoffFormula.tiersTitle')} className="flex flex-col gap-2">
+        <PickList label={t('payoffFormula.tiersTitle')}>
           <PickRow selected={stepBack === false} onPick={() => { if (!disabled) onStepBackChange(false); }} testId="payoff-tier-current">
             <StepLabel kind="current" step={formula.current} />
           </PickRow>
           <PickRow selected={stepBack === true} onPick={() => { if (!disabled) onStepBackChange(true); }} testId="payoff-tier-back">
             <StepLabel kind="stepBack" step={formula.step_back} />
           </PickRow>
-        </div>
+        </PickList>
       ) : (
         <StepLabel kind="current" step={formula.current} />
       )}

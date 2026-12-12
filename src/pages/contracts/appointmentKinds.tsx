@@ -12,7 +12,7 @@ import { useTranslation } from 'react-i18next';
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { Badge } from 'tsp-form';
 import { apiClient } from '../../lib/api';
-import { PickRow } from '../../components/PickRow';
+import { PickList, PickRow } from '../../components/PickRow';
 import { forbearanceHistoryKey } from '../../components/ForbearanceHistory';
 
 export interface AppointmentKind {
@@ -50,7 +50,7 @@ export function AppointmentKindPicker({ kinds, value, onChange }: {
   const { t } = useTranslation();
   const label = useKindLabel();
   return (
-    <div className="flex flex-col gap-2" role="radiogroup" aria-label={t('contract.appointmentKind.label')}>
+    <PickList label={t('contract.appointmentKind.label')}>
       {kinds.map(k => (
         <PickRow key={k.code} selected={value === k.code} onPick={() => onChange(k.code)} testId={`appointment-kind-${k.code}`}>
           <span className="text-sm font-medium">{label(k.code)}</span>
@@ -59,7 +59,7 @@ export function AppointmentKindPicker({ kinds, value, onChange }: {
           </span>
         </PickRow>
       ))}
-    </div>
+    </PickList>
   );
 }
 

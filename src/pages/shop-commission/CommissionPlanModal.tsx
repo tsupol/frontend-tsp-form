@@ -13,6 +13,7 @@ import { Badge, Button, Modal } from 'tsp-form';
 import { apiClient } from '../../lib/api';
 import { translateApiError } from '../../lib/apiErrors';
 import { ModalErrorBand } from '../../components/ModalErrorBand';
+import { PickList, PickRow } from '../../components/PickRow';
 import { ActionDoneView } from '../contracts/ActionDoneView';
 import { useCommissionPlans, planTranchesLabel, type PlanTranche } from './shopCommissionTypes';
 
@@ -98,34 +99,18 @@ export function CommissionPlanModal({ open, shop: shopProp, onClose, onSaved }: 
     forceClose();
   };
 
-  const card = (code: string, title: string, sub: string | null, desc: string | null, closed = false) => {
-    const selected = picked === code;
-    return (
-      <button
-        key={code || 'none'}
-        type="button"
-        role="radio"
-        aria-checked={selected}
-        onClick={() => setPicked(code)}
-        className={`w-full text-left px-3 py-2.5 rounded-md border cursor-pointer transition-colors flex items-start gap-3 ${
-          selected ? 'border-primary bg-primary-soft' : 'border-line hover:bg-surface-hover'
-        }`}
-      >
-        <span className={`mt-1 shrink-0 w-4 h-4 rounded-full border-2 flex items-center justify-center ${selected ? 'border-primary' : 'border-line'}`}>
-          {selected && <span className="w-2 h-2 rounded-full bg-primary" />}
-        </span>
-        <span className="flex-1 min-w-0">
-          <span className="flex items-center gap-2 flex-wrap">
-            <span className="text-sm font-medium">{title}</span>
-            {code === current && <Badge size="sm" color="info">{t('shopCommission.planCurrent')}</Badge>}
-            {closed && <Badge size="sm" color="warning">{t('shopCommission.planClosedBadge')}</Badge>}
-          </span>
-          {sub && <span className="block text-sm mt-0.5">{sub}</span>}
-          {desc && <span className="block text-xs text-subtle mt-0.5">{desc}</span>}
-        </span>
-      </button>
-    );
-  };
+  // Built from PickRow (it was a hand-made copy of one, radio circle and all).
+  const card = (code: string, title: string, sub: string | null, desc: string | null, closed = false) => (
+    <PickRow key={code || 'none'} selected={picked === code} onPick={() => setPicked(code)}>
+      <span className="flex items-center gap-2 flex-wrap">
+        <span className="text-sm font-medium">{title}</span>
+        {code === current && <Badge size="sm" color="info">{t('shopCommission.planCurrent')}</Badge>}
+        {closed && <Badge size="sm" color="warning">{t('shopCommission.planClosedBadge')}</Badge>}
+      </span>
+      {sub && <span className="text-sm">{sub}</span>}
+      {desc && <span className="text-xs text-subtle">{desc}</span>}
+    </PickRow>
+  );
 
   return (
     <>
@@ -150,7 +135,7 @@ export function CommissionPlanModal({ open, shop: shopProp, onClose, onSaved }: 
                   <span>{t('shopCommission.planEffectHint')}</span>
                 </div>
 
-                <div role="radiogroup" aria-label={t('shopCommission.plan')} className="flex flex-col gap-2">
+                <PickList label={t('shopCommission.plan')}>
                   {cards.map(p => card(
                     p.code,
                     `${p.name_th} · ${Number(p.total_pct)}%`,
@@ -159,7 +144,7 @@ export function CommissionPlanModal({ open, shop: shopProp, onClose, onSaved }: 
                     !p.is_active,
                   ))}
                   {card('', t('shopCommission.planNoneShort'), null, t('shopCommission.planNoneDesc'))}
-                </div>
+                </PickList>
               </div>
             </div>
             <ModalErrorBand message={error} onDismiss={() => setError(null)} />

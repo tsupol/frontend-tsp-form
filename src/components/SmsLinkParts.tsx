@@ -15,7 +15,7 @@ import { useTranslation } from 'react-i18next';
 import { Badge, Button, LabeledCheckbox } from 'tsp-form';
 import { AlertTriangle, ArrowDownLeft, ArrowUpRight, CheckCircle2, Landmark, Link2, MessageSquareText, Smartphone } from 'lucide-react';
 import { DateTime } from './DateTime';
-import { PickRow } from './PickRow';
+import { PickList, PickRow } from './PickRow';
 import { fmtCurrency, formatRelativeAgo } from '../lib/format';
 import { translateApiError } from '../lib/apiErrors';
 import { useMyPermissions } from '../hooks/useMyPermissions';
@@ -285,7 +285,7 @@ export function PaymentCandidateList({ results, pickedKey, onPick, loading, smsD
     );
   }
   return (
-    <div className="flex flex-col gap-2">
+    <PickList>
       {results.map(r => {
         const key = paymentKey(r);
         return (
@@ -328,7 +328,7 @@ export function PaymentCandidateList({ results, pickedKey, onPick, loading, smsD
           </PickRow>
         );
       })}
-    </div>
+    </PickList>
   );
 }
 

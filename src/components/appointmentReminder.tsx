@@ -20,7 +20,7 @@ import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 import { IconText, Select } from 'tsp-form';
 import { apiClient, serverNow } from '../lib/api';
-import { PickRow } from './PickRow';
+import { PickList, PickRow } from './PickRow';
 import { DateTime } from './DateTime';
 
 /** An appointment's day and, when it has one, its time ("13 ธ.ค. 2026 14:15") — the
@@ -294,7 +294,7 @@ export function ReminderFields({ value, onChange, options, optionsError, resolve
     <>
       <div className="flex flex-col">
         <label className="form-label">{t('appointmentReminder.label')}</label>
-        <div className="flex flex-col gap-2" role="radiogroup" aria-label={t('appointmentReminder.label')}>
+        <PickList label={t('appointmentReminder.label')}>
           {options.scopes.map(s => {
             const Icon = SCOPE_ICON[s.code] ?? ReminderSelfIcon;
             const blockedToday = resolved.noHoursLeft && s.code !== 'NONE';
@@ -319,7 +319,7 @@ export function ReminderFields({ value, onChange, options, optionsError, resolve
               </PickRow>
             );
           })}
-        </div>
+        </PickList>
       </div>
       {resolved.needsRemindTime && (
         <div className="flex flex-col" data-testid="appointment-remind-time">

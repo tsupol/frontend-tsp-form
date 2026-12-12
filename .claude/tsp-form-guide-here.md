@@ -109,6 +109,10 @@ Reference implementations: `src/pages/pricing/PricebookPage.tsx` (brand / family
 - **No edit icon button** on desktop list rows — single click opens the editor/detail panel
 - Mobile: single tap navigates to detail panel
 
+## Pick-one cards — `PickList` + `PickRow`
+
+A pick-one choice drawn as cards (radio + title + a line under it) is `<PickRow>` inside `<PickList>` (both `src/components/PickRow.tsx`). `PickList` is the radiogroup and owns the 4px between cards, so they read as one group (Ton 2026-12-13: the old 8px made each card stand alone). Never give the list your own `gap-*`, and never hand-build the card (border + `bg-primary-soft` + a drawn circle): `CommissionPlanModal` had one and was rebuilt. Plain radio lines without a card stay tsp-form's `RadioGroup`.
+
 ## Color tokens — never fake a shade with `/opacity`
 
 The theme defines the muted ramps. Use the named token; **never** punch alpha on a color — `text-subtle/70`, `bg-primary/15`, `text-fg/40` are all wrong. No exceptions, including `text-fg/NN`.

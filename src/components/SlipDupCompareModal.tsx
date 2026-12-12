@@ -201,7 +201,7 @@ function MatchPicker({ data, pickedId, onPick }: {
           {t('slipCompare.moreNotShown', { shown: data.matches.length, total: data.match_count })}
         </div>
       )}
-      <div role="radiogroup" className="grid sm:grid-cols-2 lg:grid-cols-4 gap-2 max-h-36 overflow-auto better-scroll">
+      <div role="radiogroup" className="grid sm:grid-cols-2 lg:grid-cols-4 gap-1 max-h-36 overflow-auto better-scroll">
         {data.matches.map(m => (
           <PickRow
             key={m.submission_id}

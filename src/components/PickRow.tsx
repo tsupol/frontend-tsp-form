@@ -9,6 +9,24 @@ import { RadioCircle } from 'tsp-form';
  * insurance choice. `disabled` = a choice that exists but can't be taken; its
  * children say why.
  */
+/**
+ * The list a set of PickRows sits in: a radiogroup with 4px between the cards, so
+ * they read as one group (Ton 2026-12-13: 8px made each card stand alone). Every
+ * pick-one card list uses this rather than its own gap.
+ */
+export function PickList({ label, children, className = '', testId }: {
+  label?: string;
+  children: ReactNode;
+  className?: string;
+  testId?: string;
+}) {
+  return (
+    <div role="radiogroup" aria-label={label} data-testid={testId} className={`flex flex-col gap-1 ${className}`}>
+      {children}
+    </div>
+  );
+}
+
 export function PickRow({ selected, dim = false, disabled = false, onPick, children, testId }: {
   selected: boolean;
   dim?: boolean;

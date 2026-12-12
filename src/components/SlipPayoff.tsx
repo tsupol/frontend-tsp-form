@@ -14,7 +14,7 @@ import { fmtCurrency } from '../lib/format';
 import { prepareErrorParams, slipGroupKey, translateApiError, translateErrorCode } from '../lib/apiErrors';
 import { useAuth } from '../contexts/AuthContext';
 import { useMyPermissions } from '../hooks/useMyPermissions';
-import { PickRow } from './PickRow';
+import { PickList, PickRow } from './PickRow';
 import { ActionDoneView, type ActionDoneDetailRow } from '../pages/contracts/ActionDoneView';
 import { BranchPinInput } from './BranchPinInput';
 import { BranchPaymentAccountField } from './BranchPaymentAccountField';
@@ -657,6 +657,7 @@ export function SlipPayoffConfirmModal({
                         <div className="text-sm font-medium">
                           {t('paymentSubmissions.payoffInsuranceAsk', { amount: fmtCurrency(preview.wallets.insurance) })}
                         </div>
+                        <PickList>
                         {(['USE', 'KEEP'] as const).map(way => {
                           const o = preview.insurance_options![way === 'USE' ? 'use' : 'keep'];
                           const blocked = o.verdict === 'BLOCKED';
@@ -688,6 +689,7 @@ export function SlipPayoffConfirmModal({
                             </PickRow>
                           );
                         })}
+                        </PickList>
                       </div>
                     )}
 
