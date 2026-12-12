@@ -353,6 +353,9 @@ function SetAllowanceModal({
   const a = target?.allowance ?? null;
   const n = a ? ruleCount(a) : null;
   const reasonMissing = reason.trim() === '';
+  const grantWarn = a
+    ? t(`asset.mdm.allowance.grantWarnByCode.${a.allowance_code.toUpperCase()}`, { defaultValue: '' })
+    : '';
   const isDirty = reason !== '';
 
   const forceClose = () => { setConfirmClose(false); onClose(); };
@@ -414,6 +417,17 @@ function SetAllowanceModal({
                   </>
                 ) : t('asset.mdm.allowance.revokeBody')}
               </p>
+              {/* A flag whose grant can't be fully undone carries its own warning
+                  (PROFILE_INSTALL: a profile the customer installs stays after
+                  the flag is withdrawn). Keyed by code with an empty default, so
+                  a later flag gets one by adding text — who may press is still
+                  can_set alone. */}
+              {allowed && grantWarn && (
+                <div className="alert alert-warning">
+                  <AlertTriangle size={16} className="shrink-0" />
+                  <div className="alert-description text-xs">{grantWarn}</div>
+                </div>
+              )}
               {!allowed && a?.rule_says_yes && (
                 <div className="alert alert-warning">
                   <AlertTriangle size={16} className="shrink-0" />

@@ -46,6 +46,7 @@ const RESULT_COLOR: Record<string, BadgeColor> = {
   SUSPICIOUS: 'warning',
   FLIGHT_RISK: 'danger',
   FIELD_VISITED: 'info',
+  DOC_SIGNED: 'info',
   ANOMALY_FOUND: 'danger',
 };
 
