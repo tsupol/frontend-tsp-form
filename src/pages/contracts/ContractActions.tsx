@@ -54,6 +54,7 @@ import { useBillDatePreview, useBillDayConfirm } from '../../hooks/useBillDay';
 import { billDayDoneRow, type BillDay } from '../../lib/billDay';
 import { ContractFeeModal } from './ContractFeeModal';
 import { LateFeeCollectModal } from './LateFeeCollectModal';
+import { FundChargeBillModal } from './FundChargeBillModal';
 import { PartnerSlipSubmitModal } from './PartnerSlipSubmitModal';
 import { RescheduleDueDayModal } from './RescheduleDueDayModal';
 import { productName } from './contractUtils';
@@ -147,6 +148,8 @@ type ContractAction =
   | 'pay_installment'
   | 'service_charge'
   | 'late_fee_collect'
+  | 'damage_bill_open'
+  | 'recovery_fee_bill_open'
   | 'reschedule_due_day'
   | 'amend_signed_terms'
   | 'expire_draft'
@@ -644,6 +647,9 @@ const FE_TO_BACKEND_ACTION: Record<ContractAction, string> = {
   pay_installment: 'PAY_INSTALLMENT',
   service_charge: 'SERVICE_CHARGE',
   late_fee_collect: 'LATE_FEE_COLLECT',
+  // mig 1997/1998: fund contract charge bills — one window, the button fixes the charge type
+  damage_bill_open: 'DAMAGE_BILL_OPEN',
+  recovery_fee_bill_open: 'RECOVERY_FEE_BILL_OPEN',
   reschedule_due_day: 'RESCHEDULE_DUE_DAY',
   amend_signed_terms: 'AMEND_SIGNED_TERMS',
   expire_draft: 'EXPIRE_DRAFT',
@@ -690,6 +696,8 @@ const FOOTER_ACTION_ALLOWLIST: ReadonlySet<string> = new Set([
   'CREDIT_CASHOUT',
   // FEE
   'LATE_FEE_COLLECT', 'SERVICE_CHARGE', 'SAVING_DEDUCT',
+  // mig 1997/1998: fund contracts only (the evaluator hides them elsewhere)
+  'DAMAGE_BILL_OPEN', 'RECOVERY_FEE_BILL_OPEN',
   // DEVICE
   'BIND_DEVICE', 'UNBIND_DEVICE', 'SWAP_DEVICE', 'SWAP_DEVICE_COMPANY',
   'CUSTOMER_DEPOSIT_DEVICE', 'RETURN_DEPOSIT',
@@ -1021,6 +1029,9 @@ export function ContractActionButtons({ contract, onRefresh, requestedAction, on
   const isTransferBranch = activeAction === 'transfer_branch';
   const isServiceCharge = activeAction === 'service_charge';
   const isLateFeeCollect = activeAction === 'late_fee_collect';
+  const fundChargeType = activeAction === 'damage_bill_open' ? 'DAMAGE_COMPENSATION' as const
+    : activeAction === 'recovery_fee_bill_open' ? 'ASSET_RECOVERY_FEE' as const
+    : null;
   const isReschedule = activeAction === 'reschedule_due_day';
   const isAmendTerms = activeAction === 'amend_signed_terms';
   const isDepositDevice = activeAction === 'deposit_device';
@@ -1588,6 +1599,19 @@ export function ContractActionButtons({ contract, onRefresh, requestedAction, on
           queryClient.invalidateQueries({ queryKey: ['contract-actions', contract.id] });
         }}
       />
+      <FundChargeBillModal
+        open={!!fundChargeType}
+        chargeType={fundChargeType}
+        contract={contract}
+        onClose={() => setActiveAction(null)}
+        onSuccess={() => {
+          onRefresh();
+          queryClient.invalidateQueries({ queryKey: ['contract-actions', contract.id] });
+          queryClient.invalidateQueries({ queryKey: ['contract-notes', contract.id] });
+          queryClient.invalidateQueries({ queryKey: ['contract-bills', contract.id] });
+          queryClient.invalidateQueries({ queryKey: ['contract-bills-count', contract.id] });
+        }}
+      />
       <RescheduleDueDayModal
         open={isReschedule}
         contract={contract}
@@ -1645,7 +1669,7 @@ export function ContractActionButtons({ contract, onRefresh, requestedAction, on
         onNavigateMoney={() => onNavigateTab?.('money')}
       />
       <ContractActionModal
-        open={!!activeAction && !isSavingDeposit && !isCancelSaving && !isEarlyPayoff && !isContinuePay && !isVoidBill && !isPayInstallment && !isComplete && !isTerminate && !isLoanAssign && !isLoanReturn && !isRepairRequest && !isAppointmentCreate && !isAppointmentCancel && !isAppointmentSetKind && !isAppointmentSetReminder && !isTransferBranch && !isServiceCharge && !isLateFeeCollect && !isReschedule && !isAmendTerms && !isDepositDevice && !isReturnDeposit && !isPause && !isResume && !isPartnerSlip}
+        open={!!activeAction && !isSavingDeposit && !isCancelSaving && !isEarlyPayoff && !isContinuePay && !isVoidBill && !isPayInstallment && !isComplete && !isTerminate && !isLoanAssign && !isLoanReturn && !isRepairRequest && !isAppointmentCreate && !isAppointmentCancel && !isAppointmentSetKind && !isAppointmentSetReminder && !isTransferBranch && !isServiceCharge && !isLateFeeCollect && !fundChargeType && !isReschedule && !isAmendTerms && !isDepositDevice && !isReturnDeposit && !isPause && !isResume && !isPartnerSlip}
         action={activeAction}
         contract={contract}
         onClose={() => setActiveAction(null)}

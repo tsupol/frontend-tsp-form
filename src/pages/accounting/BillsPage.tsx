@@ -9,7 +9,7 @@ import {
 } from 'tsp-form';
 import {
   ArrowRightFromLine, ArrowLeft, Plus, Trash2, XCircle, CheckCircle, Ban, Printer,
-  Wrench, ChevronDown, Copy, Search, X, Download, Loader2, ExternalLink, Pencil, ArrowLeftRight,
+  Wrench, ChevronDown, Copy, Search, X, Download, Loader2, ExternalLink, Pencil, ArrowLeftRight, Info,
 } from 'lucide-react';
 import { FilterBar } from '../../components/FilterBar';
 import { apiClient, ApiError } from '../../lib/api';
@@ -779,6 +779,26 @@ function BillDetailPanel({ billId, onBillChanged }: { billId: number; onBillChan
           </Tooltip>
         </div>
       </div>
+
+      {/* Fund charge bill (mig 1997/1998): say whose money this is before anyone
+          takes it — the owner asked for this so staff don't mix it up with the
+          instalments. Fixed wording per charge type, nothing computed. */}
+      {(() => {
+        const fundCharge = lines.find(l => l.charge_type === 'DAMAGE_COMPENSATION' || l.charge_type === 'ASSET_RECOVERY_FEE')?.charge_type;
+        if (!fundCharge) return null;
+        return (
+          <div className="flex-none px-4 py-2 border-b border-line">
+            <div className="alert alert-info mb-0 text-sm" data-testid="fund-charge-banner">
+              <Info size={16} />
+              <div className="alert-description">
+                {t('fundChargeBill.bannerLead')}{' '}
+                <span className="font-semibold">{t(`serviceFee.svcType.${fundCharge}`)}</span>
+                {' — '}{t(`fundChargeBill.banner_${fundCharge}`)}
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Financial summary — 3-col key/value grid */}
       <div className="flex-none grid grid-cols-3 gap-3 px-4 py-3 border-b border-line">

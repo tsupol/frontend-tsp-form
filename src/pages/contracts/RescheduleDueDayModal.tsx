@@ -2,20 +2,23 @@ import { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 import { Modal, Button, TextArea } from 'tsp-form';
-import { XCircle, AlertCircle, Loader2, CheckCircle, CalendarClock } from 'lucide-react';
+import { AlertCircle, Loader2, CheckCircle, CalendarClock } from 'lucide-react';
 import { apiClient, ApiError } from '../../lib/api';
 import { BranchPinInput } from '../../components/BranchPinInput';
 import { DateTime } from '../../components/DateTime';
+import { ModalErrorBand } from '../../components/ModalErrorBand';
 import { ActionDoneView, type ActionDoneDetailRow } from './ActionDoneView';
 import { translateApiError } from '../../lib/apiErrors';
 
 /* ─────────────────────────────────────────────────────────────────────────────
-   Reschedule due day (RESCHEDULE_DUE_DAY) — เลื่อนวันครบกำหนดชำระ +1..+5 วัน
-   from the activation date, only while still inside the 5-day post-activate
-   window with zero payments. Doc: UI_SUMMARY/126_CONTRACT_RESCHEDULE_DUE_DAY.md
+   Reschedule due day (RESCHEDULE_DUE_DAY) — เลื่อนวันครบกำหนดชำระ +1..+max วัน
+   from the activation date, only while still inside the post-activate window
+   with zero payments. Normal contracts: +5 within 5 days; fund contracts
+   (mig 1995): +7 within 21 days — the view's row count and max_shift_days /
+   window_days say which; the FE never assumes 5. Doc: UI_SUMMARY/126_CONTRACT_RESCHEDULE_DUE_DAY.md
 
    ⚠ Two mistakes that hurt real customers (see doc §2.5 / Mistake 0-1):
-   1. p_shift_days is the ABSOLUTE total offset from activate (1..5), NOT a delta.
+   1. p_shift_days is the ABSOLUTE total offset from activate (1..max), NOT a delta.
       We send the `shift_days` the view returns verbatim — never compute it.
    2. The PIN field shows only when the evaluator says pin_required (BM=true,
       HQ=false). We take pinRequired straight from fn_contract_available_actions —
@@ -32,7 +35,7 @@ interface ContractForReschedule {
   code_display: string | null;
 }
 
-// api.v_contract_reschedule_options — one row per shift_days (1..5)
+// api.v_contract_reschedule_options — one row per shift_days (1..max_shift_days)
 interface RescheduleOption {
   contract_id: number;
   current_due_day: number;
@@ -44,6 +47,8 @@ interface RescheduleOption {
   new_first_due: string;
   is_selectable: boolean;
   not_selectable_reason: 'unstable_day' | 'current_due_day' | null;
+  max_shift_days?: number;     // mig 1995: 5 normal · 7 fund — same on every row
+  window_days?: number;        // mig 1995: 5 normal · 21 fund
 }
 
 interface RescheduleResult {
@@ -218,7 +223,7 @@ export function RescheduleDueDayModal({ open, contract, pinRequired, onClose, on
                   <>
                     {/* Day picker */}
                     <div className="flex flex-col gap-2">
-                      <label className="form-label">{t('reschedule.pickNewDay')}</label>
+                      <label className="form-label">{t('reschedule.pickNewDay', { max: meta.max_shift_days ?? options!.length })}</label>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                         {options!.map((opt) => {
                           const isCurrent = opt.not_selectable_reason === 'current_due_day';
@@ -299,14 +304,9 @@ export function RescheduleDueDayModal({ open, contract, pinRequired, onClose, on
                     )}
                   </>
                 )}
-
-                {error && (
-                  <div className="alert alert-danger">
-                    <XCircle size={16} />
-                    <div className="alert-description">{error}</div>
-                  </div>
-                )}
               </div>
+
+              <ModalErrorBand message={error} onDismiss={() => setError('')} />
 
               <div className="modal-footer">
                 <Button variant="outline" onClick={handleClose}>{t('common.cancel')}</Button>

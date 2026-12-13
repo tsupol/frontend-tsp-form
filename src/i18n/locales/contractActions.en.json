@@ -74,5 +74,7 @@
   "UPSERT_CONTACT": "Update contact",
   "ADD_REFERENCE": "Add reference",
   "UPDATE_IDENTITY": "Update identity",
-  "ADD_NOTE": "Add note"
+  "ADD_NOTE": "Add note",
+  "DAMAGE_BILL_OPEN": "Open damage compensation bill",
+  "RECOVERY_FEE_BILL_OPEN": "Open asset recovery cost bill"
 }

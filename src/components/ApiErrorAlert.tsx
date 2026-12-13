@@ -103,6 +103,23 @@ export function ErrorWayOutLink({ error, onNavigate }: { error: unknown; onNavig
       </Link>
     );
   }
+  // mig 1997: one unpaid fund charge bill of a kind per contract — the way out is
+  // that bill (take the money or cancel it there).
+  if (error instanceof ApiError && error.code === 'SALE.STATE.CHARGE_BILL_ALREADY_OPEN') {
+    const billId = error.messageParams?.bill_id;
+    const billCode = error.messageParams?.bill_code_display;
+    if (typeof billId !== 'number') return null;
+    return (
+      <Link
+        to={`/admin/accounting/bills/${billId}`}
+        onClick={(e) => { if (e.button === 0 && !e.ctrlKey && !e.metaKey && !e.shiftKey) onNavigate?.(); }}
+        className="text-sm font-medium text-primary-fg hover:underline inline-flex items-center gap-1 self-start"
+      >
+        {t('fundChargeBill.openExistingBill', { code: typeof billCode === 'string' ? billCode : '' })}
+        <ExternalLink size={12} />
+      </Link>
+    );
+  }
   return <ConflictAssetLink error={error} onNavigate={onNavigate} />;
 }
 
