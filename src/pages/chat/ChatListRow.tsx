@@ -6,6 +6,7 @@ import { ChatCollectorName, ChatOverdueLine, ChatSituationFlag } from './ChatSit
 import { ChatPromiseLine, promiseText } from './ChatAppointment';
 import { chatStatusBadgeColor, contractStateBadgeColor, contractStateLabel } from './chatStatus';
 import type { ChatInboxRow } from './chatTypes';
+import { DunningZoneMark } from '../../components/dunningZone/DunningZoneMark';
 
 interface Props {
   row: ChatInboxRow;
@@ -70,8 +71,13 @@ export function ChatListRow({ row, selected, onSelect, showBranch, lang, t, comp
           One flex-wrap cluster: code + all badges flow to a second line when the
           rail is too narrow to fit them on one row, instead of overlapping. */}
       <div className="flex items-center flex-wrap gap-x-2 gap-y-1 mt-0.5">
-        <div className="text-[11px] text-subtle truncate font-mono min-w-0 max-w-full">
-          {row.contract_code_display}
+        <div className="flex items-center gap-1 min-w-0 max-w-full">
+          <div className="text-[11px] text-subtle truncate font-mono min-w-0">
+            {row.contract_code_display}
+          </div>
+          {/* With the repo / legal team (WO 1988): the mark tells whoever answers that the
+              collectors no longer follow this contract. The room stays open. */}
+          <DunningZoneMark row={row} size={16} />
         </div>
         {!compact && showBranch && row.branch_name && (
           <Badge size="xs" color="secondary">{row.branch_name}</Badge>

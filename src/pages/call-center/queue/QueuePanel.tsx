@@ -33,7 +33,8 @@ import { MdmStoryBox } from '../../inventory/mdm/MdmStoryBox';
 import { MdmReliefPanel } from '../../inventory/mdm/MdmReliefPanel';
 import { LANES, baht, contactLong, type QueueBranch, type QueuePerson } from './queueApi';
 import { PaySignal } from '../../../components/paySignal/PaySignal';
-import { REPO_LOOK } from './repoLook';
+import { REPO_LOOK, REPO_ZONE } from './repoLook';
+import { DunningZoneIcon } from '../../../components/dunningZone/DunningZoneIcon';
 
 /** Where the customer stands with the repo team (mig 1681). A return shows who sent it back,
  *  when, and the repo team's reason in full — the collector has to read all of it. */
@@ -41,10 +42,12 @@ function RepoBox({ p }: { p: QueuePerson }) {
   const { t } = useTranslation();
   if (p.repo_state === 'NONE') return null;
   const { Icon } = REPO_LOOK[p.repo_state];
+  // With repo / legal: their mark (WO 1988), the same look as over the head and on every screen.
+  const zone = REPO_ZONE[p.repo_state];
   const tone = p.repo_state === 'WITH_REPO' ? 'alert-warning' : p.repo_state === 'RETURNED' ? 'alert-info' : 'alert-danger';
   return (
     <div className={`alert ${tone}`} data-testid="dq-repo-box" data-state={p.repo_state}>
-      <Icon size={16} />
+      {zone ? <DunningZoneIcon status={zone} size={16} /> : <Icon size={16} />}
       <div>
         <div className="alert-title">{t(`dunningQueue.repoState.${p.repo_state}`)}</div>
         {p.repo_state === 'RETURNED' && (
@@ -62,6 +65,10 @@ function RepoBox({ p }: { p: QueuePerson }) {
             {' · '}{p.repo_picked ? t('dunningQueue.repoPicked') : t('dunningQueue.repoNotPicked')}
             {' · '}{t('dunningQueue.repoAttempts', { n: p.repo_attempt_count })}
           </div>
+        )}
+        {/* mig 1989: the repo pool sent it — only they can send it back (WO 1987 header §3). */}
+        {p.repo_set_by_pool && p.repo_state !== 'RETURNED' && (
+          <div className="alert-description" data-testid="dq-repo-set-by-pool">{t('repoLegal.setByPool')}</div>
         )}
         {p.repo_state === 'WITH_LEGAL' && (
           <div className="alert-description">{t('dunningQueue.repoSince')} <DateTime value={p.repo_since} /></div>

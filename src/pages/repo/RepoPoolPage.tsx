@@ -4,11 +4,11 @@ import { useTranslation } from 'react-i18next';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   PageNav, PageNavPanel, MobileHeader, DataTable, Select, Badge, Tooltip,
-  Button, Checkbox, useSnackbarContext,
+  Button, Checkbox, IconText, useSnackbarContext,
 } from 'tsp-form';
 import {
   ArrowRightFromLine, ArrowLeft, Search, X, MapPin, Star, AlertTriangle, Clock,
-  ExternalLink, CheckCircle, Loader2, StarOff, Store,
+  ExternalLink, CheckCircle, Loader2, StarOff, Store, Footprints, History, Map as MapIcon,
 } from 'lucide-react';
 import { DateTime } from '../../components/DateTime';
 import { SearchInput } from '../../components/SearchInput';
@@ -355,6 +355,11 @@ export function RepoPoolPage() {
                 onRowActivate={(row) => selectRow(row.original.contract_id)}
                 renderRow={(row) => {
                   const r = row.original;
+                  // District and province are what the repo team chooses a trip
+                  // by; the full address was cut off before it reached them. The
+                  // full address stays in the detail panel. Free-text-only
+                  // addresses (no district/province) fall back to that text.
+                  const area = [r.district, r.province].filter(Boolean).join(', ') || r.address_display;
                   return (
                     <div
                       key={r.contract_id}
@@ -378,14 +383,11 @@ export function RepoPoolPage() {
                           <Link
                             to={`/admin/contracts/search/${r.contract_id}`}
                             onClick={(e) => e.stopPropagation()}
-                            className="font-mono text-sm font-medium truncate text-primary-fg hover:underline inline-flex items-center gap-1"
+                            className="font-mono text-sm font-medium text-primary-fg no-underline hover:underline"
                           >
-                            {r.contract_code_display}
-                            <ExternalLink size={12} className="shrink-0" />
+                            <IconText endIcon={<ExternalLink />}>{r.contract_code_display}</IconText>
                           </Link>
                         </Tooltip>
-                        {r.never_actioned && <Badge color="danger" size="xs">{t('repo.pool.neverBadge')}</Badge>}
-                        {r.is_unclaimed && <Badge color="warning" size="xs">{t('repo.pool.unclaimedBadge')}</Badge>}
                         <Tooltip content={r.on_focus ? t('repo.focus.remove') : t('repo.focus.add')} placement="top">
                           <button
                             type="button"
@@ -411,27 +413,49 @@ export function RepoPoolPage() {
                             for several companies and asked to see it (IMPLEMENT
                             2026-10-19). Never shrinks; the customer line gives way. */}
                         {r.branch_name && (
-                          <span className="shrink-0 whitespace-nowrap inline-flex items-center gap-1"><Store size={11} />{t('repo.pool.branch', { name: r.branch_name })} ·</span>
+                          <>
+                            <IconText startIcon={<Store />} className="shrink-0">{t('repo.pool.branch', { name: r.branch_name })}</IconText>
+                            <span className="shrink-0">·</span>
+                          </>
                         )}
-                        <span className="truncate">
-                          {r.customer_name ?? '—'}
-                          {r.address_display && <> · <span className="text-subtler">{r.address_display}</span></>}
-                        </span>
+                        <span className="truncate min-w-0">{r.customer_name ?? '—'}</span>
                       </div>
-                      <div className="flex items-center gap-2 text-xs text-subtler">
-                        <span className="inline-flex items-center gap-1"><Clock size={11} />{t('repo.pool.daysWaiting', { days: r.days_waiting })}</span>
-                        {r.attempt_count > 0 && <span>· {t('repo.pool.attempts', { count: r.attempt_count })}</span>}
+                      {/* Each piece is IconText (nowrap), and the line wraps
+                          between pieces: a narrow pane moves a whole piece down,
+                          never splits "299d waiting" in two. No "·" separators —
+                          one would start the wrapped line; the icons separate. */}
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-subtler">
+                        {/* The badges are the job's state, like the rest of this
+                            line. On the code line, two of them pushed the amount
+                            out of a narrow pane ("16,80"). */}
+                        {r.never_actioned && <Badge color="danger" size="xs">{t('repo.pool.neverBadge')}</Badge>}
+                        {r.is_unclaimed && <Badge color="warning" size="xs">{t('repo.pool.unclaimedBadge')}</Badge>}
+                        <IconText startIcon={<Clock />}>{t('repo.pool.daysWaiting', { days: r.days_waiting })}</IconText>
+                        {r.attempt_count > 0 && (
+                          <IconText startIcon={<Footprints />}>{t('repo.pool.attempts', { count: r.attempt_count })}</IconText>
+                        )}
+                        {/* The area lives here, not beside the name: on line 2,
+                            branch + name + area cut both name and area with "…"
+                            in 16 of 25 rows. Here it wraps whole; it is cut only
+                            if it is wider than the whole line. */}
+                        {area && <IconText startIcon={<MapIcon />} truncate className="text-subtle">{area}</IconText>}
                         {r.geo_precision === 'CENTROID' && (
                           <Tooltip content={t('repo.geo.CENTROID')} placement="top">
-                            <span className="inline-flex items-center gap-0.5 text-warning-fg"><MapPin size={11} />{t('repo.pool.approxArea')}</span>
+                            <IconText startIcon={<MapPin />} className="text-warning-fg">{t('repo.pool.approxArea')}</IconText>
                           </Tooltip>
                         )}
                         {r.geo_precision === 'NONE' && (
                           <Tooltip content={t('repo.geo.NONE')} placement="top">
-                            <span className="inline-flex items-center gap-0.5"><AlertTriangle size={11} />{t('repo.pool.noGeo')}</span>
+                            <IconText startIcon={<AlertTriangle />}>{t('repo.pool.noGeo')}</IconText>
                           </Tooltip>
                         )}
-                        {r.last_action_at && <span className="ml-auto"><DateTime value={r.last_action_at} showTime={false} /></span>}
+                        {/* Set by every logged attempt (ops_repo_log_attempt, which
+                            also counts the attempts), so "last visit" is honest. */}
+                        {r.last_action_at && (
+                          <IconText startIcon={<History />}>
+                            {t('repo.pool.lastVisit')} <DateTime value={r.last_action_at} showTime={false} />
+                          </IconText>
+                        )}
                       </div>
                     </div>
                   );

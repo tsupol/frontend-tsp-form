@@ -14,12 +14,14 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Badge, Button, TextArea, Tooltip, useSnackbarContext } from 'tsp-form';
 import {
   AlertTriangle, CheckCircle, Clock, ExternalLink, History, Loader2, MapPin, MapPinOff, MessageSquare,
-  Phone, RefreshCw, Save, Smartphone, Sunrise, Users, XCircle, Activity, Store, Home, Wrench,
+  Phone, RefreshCw, Save, Scale, Smartphone, Sunrise, Users, XCircle, Activity, Store, Home, Wrench,
 } from 'lucide-react';
 import { useBucketName } from '../../../components/deviceLocation/deviceLocationApi';
 import { DateTime } from '../../../components/DateTime';
 import { DetailLine, DetailSection } from '../../../components/DetailLine';
 import { EntityCodeLink } from '../../../components/EntityCodeLink';
+import { DunningZoneMark } from '../../../components/dunningZone/DunningZoneMark';
+import { RepoLegalDialog, useRepoLegalVisible } from '../../repo/RepoLegalPanel';
 import { TelLink } from '../../../components/TelLink';
 import { ContactValue } from '../../../components/ContactValue';
 import { CopyButton } from '../../../components/CopyButton';
@@ -78,6 +80,7 @@ export function SilentDetailPanel({ episodeId, embedded = false }: { episodeId: 
           <>
             {/* No link icon here: in a narrow header it was the part that got cut off. The code is still the link. */}
             <EntityCodeLink to={`/admin/contracts/search/${data.contract.id}`} code={data.contract.code} icon={null} className="font-mono text-sm font-medium shrink-0" />
+            <DunningZoneMark row={data.contract} size={16} />
             <span className="text-sm text-subtle truncate">{data.customer.name ?? '—'}</span>
             {data.is_test_data && <TestDataBadge />}
           </>
@@ -151,6 +154,11 @@ function HeadSection({ d }: { d: SilentTaskDetail }) {
   const dur = useSilentDuration();
   const e = d.episode;
   const c = d.contract;
+  // ยึด/คดี without leaving the device (WO 1988 §6): the pool's buttons, or the read-only view
+  // once the contract is with the teams. The evaluator is asked here, on opening the detail —
+  // never per row of the list. Sending it on does not close the silent-watch task.
+  const repoLegal = useRepoLegalVisible(c.id, c.dunning_status, true);
+  const [repoLegalOpen, setRepoLegalOpen] = useState(false);
   return (
     <DetailSection icon={<Clock size={14} />} title={t('silentWatch.sec.head')}>
       <div className="flex items-center gap-2 flex-wrap">
@@ -165,7 +173,14 @@ function HeadSection({ d }: { d: SilentTaskDetail }) {
       )}
       <DetailLine label={t('silentWatch.f.contract')}>
         <EntityCodeLink to={`/admin/contracts/search/${c.id}`} code={c.code} className="font-mono" />
+        <DunningZoneMark row={c} size={16} />
         <span className="text-xs text-subtle">{t(`contract.state_${c.state}`, { defaultValue: c.state })}</span>
+        {repoLegal.visible && (
+          <Button size="sm" variant="outline" startIcon={<Scale size={14} />} onClick={() => setRepoLegalOpen(true)} data-action="OPEN_REPO_LEGAL">
+            {t('repoLegal.tab')}
+          </Button>
+        )}
+        <RepoLegalDialog open={repoLegalOpen} contractId={c.id} contractCode={c.code} onClose={() => setRepoLegalOpen(false)} />
       </DetailLine>
       <DetailLine label={t('silentWatch.f.installments')}>
         {t('silentWatch.paidOf', { paid: c.paid_count, total: c.total_installments })}

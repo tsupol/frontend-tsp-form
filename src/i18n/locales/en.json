@@ -1702,6 +1702,62 @@
         "loopLast": "last fix",
         "lastFix": "Latest location"
       },
+      "health": {
+        "title": "Device health check",
+        "start": "Run health check",
+        "cancelWait": "Cancel the wait",
+        "confirmTitle": "Run a health check on this phone?",
+        "confirmBody": "The customer's screen will lock for a few seconds with the message \"Checking the device's security system — no action needed\", then unlock by itself. If the phone is offline, the command waits {{hours}} h and runs as soon as the phone comes back.",
+        "confirmButton": "Run health check",
+        "followHours": "Keep waiting for an offline phone",
+        "hours_one": "{{count}} hour",
+        "hours_other": "{{count}} hours",
+        "lastSeen": "Phone last contacted the system",
+        "lastRound": "Latest round",
+        "bySystem": "by the system",
+        "byUser": "by {{name}}",
+        "doneHeadline": "Health check sent",
+        "doneStatus": "Status",
+        "result": {
+          "WAITING_PHONE": "Waiting for the phone (until {{until}})",
+          "WAITING_PHONE_noTime": "Waiting for the phone",
+          "IN_PROGRESS": "Checking…",
+          "CANCELING": "Cancelling…",
+          "PASSED": "Passed — locked {{seconds}} s and released",
+          "PASSED_noSeconds": "Passed — locked and released",
+          "NO_ANSWER": "The phone never came online in time",
+          "CANCELED_BY_STAFF": "Wait cancelled by {{name}}",
+          "CANCELED_BY_STAFF_noName": "Wait cancelled",
+          "NO_FIX": "Locked and released, no location",
+          "OFFLINE": "The phone was offline",
+          "CANCELED": "Cancelled (replaced by a find job)",
+          "FAILED": "Failed"
+        },
+        "block": {
+          "RECENT": "This phone was checked recently — available again {{at}}",
+          "RECENT_noTime": "This phone was checked recently",
+          "EPISODE_OPEN": "A check is already running on this phone",
+          "HEALTH_EXEMPT": "Health checks are switched off for this phone",
+          "LOST_MODE_ACTIVE": "The phone is in Lost Mode",
+          "LOST_MODE_BUSY": "A lock or unlock command is still pending",
+          "MANUAL_LOCK_WAITING": "A lock or unlock command is still pending",
+          "FIELD_FIND_ACTIVE": "A find job is running on this phone",
+          "NOT_WITH_CUSTOMER": "The phone is not with a customer",
+          "PAUSED_FREEZE": "Enforcement is paused for this phone",
+          "PAUSED_GRACE": "Enforcement is paused for this phone",
+          "NOT_ENROLLED": "The phone is not in MDM",
+          "NOT_SUPERVISED": "The phone is not in MDM",
+          "COMPANY_OFF": "Health checks are not enabled for this company",
+          "NO_LOCK_TEXT": "No lock-screen phone number is set",
+          "DISABLED": "Health checks are switched off",
+          "UNKNOWN": "Not available right now"
+        },
+        "purpose": {
+          "HEALTH_CHECK": "Health check",
+          "HANDOVER": "Handover check",
+          "DUNNING": "System dunning round"
+        }
+      },
       "pause": {
         "intro": "Pause enforcement when you shouldn't act on this device yet — the customer is negotiating, promised a pay date, or it's under legal hold.",
         "reasonLabel": "Reason",
@@ -1763,6 +1819,7 @@
         "eraseQueued": "Erase command sent to the device.",
         "revealButton": "Activation Lock codes",
         "eraseInRepair": "Phone of contract {{contract}} · in repair {{repair}} — erasing removes the customer's data for good",
+        "erasePaidOff": "Phone of contract {{contract}} · fully paid — erasing removes the customer's data for good",
         "warning": {
           "CONTRACT_PHONE_NOT_IN_ABM": "This phone is not in ABM — after the erase it will not come back into MDM by itself. Enroll it again (add it to ABM with Apple Configurator, then enroll) before returning it to the customer."
         }
@@ -2013,7 +2070,7 @@
           "ERASED_SEEN": "Erase seen"
         },
         "err": {
-          "contractBound": "The device is still bound to contract {{contract_code}} — unbind it from the contract first",
+          "contractBound": "The device is still bound to contract {{contract_code}} — it can be erased once it is unbound, once the shop has taken it in for repair, or once the contract is fully paid",
           "wouldBrick": "The device reports Activation Lock is on and the system holds no unlock code for its current set — erasing may leave it unusable · have the customer sign out of iCloud first, or tell the office"
         }
       }
@@ -3188,8 +3245,10 @@
     },
     "dunningStatus": {
       "ACTIVE": "Active",
-      "WAIT_FOR_REPO": "Awaiting repossession",
-      "WAIT_FOR_LEGAL": "Awaiting legal"
+      "WAIT_FOR_REPO": "Awaiting repo team",
+      "WAIT_FOR_LEGAL": "Awaiting legal action",
+      "REPO_COMPLETED": "Repossessed",
+      "LEGAL_COMPLETED": "Legal closed"
     },
     "event": {
       "CALL": "Call",
@@ -3222,7 +3281,8 @@
       "CONTRACT_TERMINATED": "Contract ended",
       "FACEBOOK": "Facebook",
       "LINE": "LINE",
-      "OTHER_CHANNEL": "Other channel"
+      "OTHER_CHANNEL": "Other channel",
+      "LEGAL_STEP": "Legal progress"
     },
     "result_code": {
       "NO_ANSWER": "No answer",
@@ -3243,7 +3303,11 @@
       "ADDR_NO_TARGET": "At the address, customer not found",
       "SUCCESS": "Found, device repossessed",
       "REPLIED": "Customer replied",
-      "NO_REPLY": "No reply yet"
+      "NO_REPLY": "No reply yet",
+      "NOTICE_SENT": "Termination / recall notice sent",
+      "POLICE_REPORTED": "Police report filed",
+      "CASE_FILED": "Lawsuit filed",
+      "CUSTOMER_NEGOTIATING": "Customer called back, negotiating"
     },
     "contactType": {
       "FACEBOOK": "Facebook",
@@ -3594,8 +3658,8 @@
     "overdueContracts": "Overdue contracts",
     "overdueAmount": "Overdue amount",
     "outstandingTotal": "Outstanding total",
-    "waitForRepo": "Awaiting repossession",
-    "waitForLegal": "Awaiting legal",
+    "waitForRepo": "Awaiting repo team",
+    "waitForLegal": "Awaiting legal action",
     "suppressed": "Dunning suppressed",
     "openTransfers": "Open transfers",
     "unassignedSplit": "Unassigned",
@@ -4558,7 +4622,8 @@
     "earlyPayoff_stepConfirm": "Confirming...",
     "earlyPayoff_stepVoid": "Voiding old bill...",
     "earlyPayoff_voidAndRetry": "Void existing and continue",
-    "tab_contact": "Contact"
+    "tab_contact": "Contact",
+    "tab_repo": "Repo/Legal"
   },
   "contractAddon": {
     "title": "Add add-on",
@@ -7338,7 +7403,8 @@
       "negotiation_approved_staff": "Discount approved",
       "negotiation_rejected_staff": "Discount not approved",
       "contract_promise_due_staff": "Payment promised at {{time}}",
-      "contract_promise_today_staff": "Payment promised today"
+      "contract_promise_today_staff": "Payment promised today",
+      "contract_staff_reminder_due": "Reminder: {{kind}}"
     },
     "signingType": {
       "ADDENDUM": "addendum",
@@ -9374,8 +9440,8 @@
   "repo": {
     "noteHint": "At least {{min}} characters ({{count}})",
     "status": {
-      "WAIT_FOR_REPO": "Awaiting repossession",
-      "WAIT_FOR_LEGAL": "Awaiting legal",
+      "WAIT_FOR_REPO": "Awaiting repo team",
+      "WAIT_FOR_LEGAL": "Awaiting legal action",
       "REPO_COMPLETED": "Repossessed",
       "LEGAL_COMPLETED": "Legal closed",
       "ACTIVE": "Active"
@@ -9396,8 +9462,8 @@
     },
     "action": {
       "REPO_LOG_ATTEMPT": "Log field result",
-      "REPO_GIVE_UP": "Give up → Legal",
-      "REPO_REVERT_ACTIVE": "Return to active",
+      "REPO_GIVE_UP": "Give up → legal action",
+      "REPO_REVERT_ACTIVE": "Send back to collectors",
       "REPO_ADD_NOTE": "Add note",
       "REPO_SET_TARGET": "Change target address",
       "LEGAL_FINISH": "Close case",
@@ -9410,10 +9476,14 @@
       "REPO_PRINT_CONTRACT": "Print lease copy",
       "more": "More",
       "notWiredHere": "Not yet available in this screen",
-      "onlyWhileAwaitingRepo": "Only while the job is waiting to be repossessed",
-      "onlyWhileAwaitingLegal": "Only while the job is with legal",
-      "onlyWhileInPool": "Only while the job is waiting for repossession or legal",
-      "REPO_HANDOVER_START": "Device returned — customer signs"
+      "onlyWhileAwaitingRepo": "Only while the job is awaiting the repo team",
+      "onlyWhileAwaitingLegal": "Only while the job is awaiting legal action",
+      "onlyWhileInPool": "Only while the job is awaiting the repo team or legal action",
+      "REPO_HANDOVER_START": "Device returned — customer signs",
+      "POOL_TO_REPO": "Send to repo team",
+      "POOL_TO_LEGAL": "Send for legal action",
+      "POOL_RETURN_ACTIVE": "Send back to collectors",
+      "LEGAL_LOG_STEP": "Log progress"
     },
     "focus": {
       "add": "Add to today",
@@ -9451,7 +9521,8 @@
       "empty": "No contracts in this pool",
       "selectHint": "Select a contract to see details and act",
       "openContract": "Open contract",
-      "lensMine": "My jobs"
+      "lensMine": "My jobs",
+      "lastVisit": "Last visit"
     },
     "detail": {
       "inStatusFor": "In this status {{days}} day(s)",
@@ -9496,14 +9567,14 @@
       "locationLabel_done": "Location"
     },
     "giveUp": {
-      "title": "Give up → send to Legal",
-      "intro": "This hands the contract to the legal team. Explain why repossession isn't working — they'll read this.",
+      "title": "Give up → send for legal action",
+      "intro": "This sends the contract for legal action. Explain why repossession isn't working — the legal team will read this.",
       "noteLabel": "Reason",
       "notePlaceholder": "e.g. Visited 4 times, house abandoned, neighbours confirm they moved out",
       "noteHint": "At least {{min}} characters ({{count}})",
-      "confirm": "Send to Legal",
-      "done_headline": "Sent to Legal",
-      "done_note": "The job is now in the legal team's queue."
+      "confirm": "Send for legal action",
+      "done_headline": "Sent for legal action",
+      "done_note": "The job is now awaiting legal action."
     },
     "addNote": {
       "title": "Add note",
@@ -9514,12 +9585,12 @@
       "done_headline": "Note added"
     },
     "revertActive": {
-      "title": "Return to active",
-      "intro": "The customer paid — return the contract to active status.",
+      "title": "Send back to collectors",
+      "intro": "The customer paid — send the contract back to the collectors; it returns to active.",
       "noteLabel": "Note",
       "notePlaceholder": "e.g. Customer transferred 3,000",
-      "confirm": "Return to active",
-      "done_headline": "Returned to active"
+      "confirm": "Send back to collectors",
+      "done_headline": "Sent back to the collectors"
     },
     "legalFinish": {
       "title": "Close legal case",
@@ -9540,7 +9611,7 @@
     "grants": {
       "title": "Repossession Team Permissions",
       "description": "Choose who can work repossession and legal cases for this company.",
-      "hint": "Anyone with the Repossession role appears here. Turn on repossession or legal — a person can have both, or just one.",
+      "hint": "Anyone with the Repossession role, and this company's admins, appear here. Turn on repossession or legal — a person can have both, or just one.",
       "canRepo": "Repossession",
       "canLegal": "Legal",
       "holdingScoped": "Holding-wide",
@@ -12881,7 +12952,7 @@
       "none": "Not overdue",
       "some": "1–6 days overdue",
       "late": "7+ days overdue",
-      "repo": "Awaiting repo / legal",
+      "repo": "Awaiting repo team / Awaiting legal action",
       "resident": "Lives here",
       "stale": "Fix older than {{days}} days"
     },
@@ -13064,9 +13135,9 @@
     "reliefN": "Relief",
     "legendRelief": "24-hour relief (bank apps open for now) — the end time is under the feet",
     "repoState": {
-      "WITH_REPO": "With the repo team",
+      "WITH_REPO": "Awaiting repo team",
       "RETURNED": "Sent back by repo",
-      "WITH_LEGAL": "With legal"
+      "WITH_LEGAL": "Awaiting legal action"
     },
     "repoReturnedAt": "Sent back",
     "repoReturnedBy": "by {{name}}",
@@ -13653,6 +13724,69 @@
     "scanHint": "The customer scans this with their phone, reads the statement and signs. Or open the link on your own phone or tablet and hand it to them.",
     "waiting": "Waiting for the customer to sign…"
   },
+  "storeHandover": {
+    "title": "Device return sheet",
+    "boxHint": "The customer brings the device back to the shop. They sign the return sheet on their phone; then unbind the device and terminate the contract yourself.",
+    "issueButton": "Issue return sheet",
+    "paperButton": "Print paper sheet (no internet / no phone)",
+    "paperTitle": "Device return sheet — paper",
+    "status": {
+      "COLLECTING": "Waiting for customer",
+      "SEALED": "Signed",
+      "VOIDED": "Voided"
+    },
+    "expired": "Expired",
+    "expiredHint": "The customer can no longer sign this one. Issue a new one.",
+    "device": "Device",
+    "noteLabel": "Accessories returned / device condition",
+    "noNote": "not filled in",
+    "notePlaceholder": "e.g. box complete, cable, charger, screen cracked",
+    "noteHint": "Printed on the sheet; it cannot be changed once the customer signs.",
+    "chipBox": "Box complete",
+    "chipCable": "Cable",
+    "chipCharger": "Charger",
+    "signedAt": "Signed",
+    "signedWhere": "Where signed",
+    "waitingUntil": "Customer can sign until",
+    "voidedAt": "Voided",
+    "voidCode": {
+      "REISSUED": "Replaced by a new one",
+      "STAFF": "Voided by staff",
+      "EXPIRED": "Timed out",
+      "OTHER": "Voided"
+    },
+    "print": "Print",
+    "view": "View sheet",
+    "showQr": "Show QR",
+    "void": "Void",
+    "failed": "Could not load the sheet",
+    "voidTitle": "Void return sheet",
+    "voidHint": "Only a sheet the customer has not signed can be voided. Use this when it was issued on the wrong contract or the customer decided not to return the device.",
+    "voidReason": "Reason",
+    "voidConfirm": "Void sheet",
+    "voidDone": "Sheet voided",
+    "issueTitle": "Issue device return sheet",
+    "signTitle": "Customer signs the return sheet",
+    "formHint": "The sheet records that the customer returned the device at the shop and agrees to end the contract. Your company's signature is stamped on it; the customer signs on a phone by QR.",
+    "issuing": "Issuing…",
+    "issue": "Issue sheet",
+    "pdfHint": "Check the sheet before handing the QR to the customer.",
+    "reused": "This sheet was already waiting with the same text — the same one is shown.",
+    "voidedMeanwhile": "This sheet was voided. Close this window and issue a new one.",
+    "closeHint": "You can close this; the sheet keeps waiting in the list.",
+    "doneHeadline": "The customer signed the return sheet",
+    "contract": "Contract",
+    "nextTitle": "Next: unbind the device, then terminate the contract",
+    "nextSteps": "The sheet does neither. Press \"Unbind Device\" on the Device tab, then \"Terminate\" as usual.",
+    "qrExpired": "This QR has expired. The sheet is still waiting — get a new QR.",
+    "newQr": "New QR",
+    "qrNoPermission": "You do not have permission to collect the customer's signature",
+    "scanHint": "The customer scans this with their phone, reads the sheet and signs. Or open the link on the shop's phone or tablet and hand it to them.",
+    "waiting": "Waiting for the customer to sign…",
+    "bannerBound": "The customer signed the device return (sheet {{code}}) — the device is not unbound and the contract is not terminated yet",
+    "bannerUnbound": "The customer signed the device return (sheet {{code}}) — the device is unbound, the contract is not terminated yet",
+    "bannerGoUnbind": "Go to Unbind device"
+  },
   "termination": {
     "title": "Termination notice",
     "boxHint": "Notice terminating the lease and demanding the device back, sent by chat and EMS with return receipt. Issuing does not change the contract status.",
@@ -14083,6 +14217,7 @@
     "noDueOnDay": "No installments due on this day",
     "contractsPaidOfDue": "{{paid}}/{{due}} contracts paid in full",
     "contractsUnit": "contracts",
+    "tipInstallments": "{{count}} inst.",
     "contractsPaidLabel": "Paid / due",
     "contractsDue": "Due",
     "contractsPaid": "Paid in full",
@@ -14105,13 +14240,15 @@
       "SLIP_PENDING": "Slip sent, awaiting check",
       "NOT_DUE": "Not due yet",
       "PAID": "Paid in full",
-      "CLOSED": "Contract closed"
+      "CLOSED": "Contract closed",
+      "REPO_LEGAL": "Awaiting repo team / legal"
     },
     "groupShort": {
       "SLIP_PENDING": "Slip",
       "PROMISED": "Promise",
       "BROKEN": "Broken",
-      "NO_PROMISE": "No promise"
+      "NO_PROMISE": "No promise",
+      "REPO_LEGAL": "Repo/legal"
     },
     "legendCollected": "Collected",
     "legendSlip": "Slip awaiting check",
@@ -14167,7 +14304,8 @@
       "noBook": "You do not hold any contracts yet",
       "showAll": "Show all",
       "unassignedHint": "Contracts go to a collector once 2 days overdue, so most instalments that just fell due have no one yet"
-    }
+    },
+    "legendRepoLegal": "Awaiting repo team / legal"
   },
   "collectionToday": {
     "title": "Instalments due today",
@@ -14978,6 +15116,81 @@
     "kindLabel": "Contact kind",
     "resultLabel": "Result"
   },
+  "staffReminder": {
+    "pageTitle": "My reminders",
+    "boxTitle": "Remind me",
+    "boxTitleCount": "My reminders on this contract ({{count}})",
+    "boxEmpty": "Only you see your reminders. Set one to come back to this contract at a time you choose.",
+    "remindMe": "Remind me",
+    "tick": "Remind me to contact again",
+    "kindLabel": "What to do",
+    "noteLabel": "Note",
+    "notePlaceholder": "What to do, for yourself (optional)",
+    "notePlaceholderRequired": "Write what to do",
+    "noteRequired": "This kind needs a note",
+    "noteTooLong": "The note is too long ({{length}}/{{max}} characters)",
+    "optionsFailed": "Couldn't load the reminder choices — try again",
+    "privateHint": "Only you see this reminder. At its time it pops up on your screen.",
+    "createTitle": "Remind me",
+    "createSubmit": "Set reminder",
+    "createdHeadline": "Reminder set",
+    "editTitle": "Edit reminder",
+    "editedHeadline": "Reminder saved",
+    "rescheduledHint": "The new time counts from now — you'll be reminded again then.",
+    "snooze": "Snooze",
+    "snoozeTitle": "Snooze reminder",
+    "snoozeTo": "Remind me again",
+    "snoozedHeadline": "Reminder snoozed",
+    "done": "Done",
+    "doneSaved": "Marked as done",
+    "cancel": "Cancel reminder",
+    "cancelTitle": "Cancel reminder",
+    "cancelConfirm": "Cancel this reminder? It can't be reopened — set a new one instead.",
+    "cancelSubmit": "Cancel reminder",
+    "cancelledHeadline": "Reminder cancelled",
+    "closedElsewhere": "This reminder was already closed (perhaps in another tab). The list has been refreshed.",
+    "closedAt": "Closed",
+    "errNoPermission": "You don't have access to this contract, so you can't set a reminder on it.",
+    "logSavedOnly": "Contact saved. The reminder isn't set yet.",
+    "logSavedReminderFailed": "The contact was saved, but the reminder wasn't set: {{reason}}",
+    "logAndReminderSaved": "Contact saved and reminder set",
+    "skipReminder": "Skip reminder",
+    "dueCount_one": "{{count}} due",
+    "dueCount_other": "{{count}} due",
+    "countsLine": "Today {{today}} · open {{open}}",
+    "menuDot_one": "{{count}} reminder due",
+    "menuDot_other": "{{count}} reminders due",
+    "scopeLabel": "Which reminders",
+    "scope": {
+      "OPEN": "Open",
+      "CLOSED": "Closed"
+    },
+    "group": {
+      "due": "Due now"
+    },
+    "day": {
+      "today": "Today",
+      "tomorrow": "Tomorrow"
+    },
+    "pageEmpty": "No reminders. Set one from a contract's Contact tab (Remind me).",
+    "pageEmptyClosed": "No closed reminders yet.",
+    "moreThanShown": "Showing the first {{shown}} of {{open}} open reminders.",
+    "closedLatestOnly_one": "Showing the latest {{count}} only.",
+    "closedLatestOnly_other": "Showing the latest {{count}} only.",
+    "when": {
+      "label": "When",
+      "keep": "Keep the time",
+      "hour": "In 1 hour",
+      "today": "Today {{time}}",
+      "tomorrow": "Tomorrow {{time}}",
+      "custom": "Pick a time",
+      "timePick": "Time",
+      "willRemind": "Remind at:",
+      "passed": "That time has passed — pick a later one",
+      "tooFar_one": "At most {{count}} day ahead",
+      "tooFar_other": "At most {{count}} days ahead"
+    }
+  },
   "appointmentReminder": {
     "appointmentLabel": "Appointment",
     "promiseTime": "Time",
@@ -15018,5 +15231,63 @@
     "teamCount_other": "({{count}} people)",
     "leadHint_one": "{{count}} minute before the appointment",
     "leadHint_other": "{{count}} minutes before the appointment"
+  },
+  "dunningZone": {
+    "WAIT_FOR_REPO": "Awaiting repo team",
+    "WAIT_FOR_LEGAL": "Awaiting legal action",
+    "since": "{{status}} since {{at}}",
+    "sinceReason": "{{status}} since {{at}} — {{reason}}"
+  },
+  "repoLegal": {
+    "tab": "Repo/Legal",
+    "dialogTitle": "Repo/Legal · {{code}}",
+    "nowTitle": "Where it stands",
+    "status": "Status",
+    "since": "Since",
+    "setBy": "by {{name}}",
+    "reason": "Reason",
+    "latestTitle": "Latest repo work",
+    "historyTitle": "History",
+    "noHistory": "No repo / legal history yet",
+    "showAll": "Show everything",
+    "openInPool": "Open in the repo pool",
+    "setByPool": "The repo team sent it — only they can send it back",
+    "setByPoolError": "The repo team sent this contract — ask them to send it back",
+    "unavailable": {
+      "closed": "This job is closed; the status can no longer change",
+      "alreadyRepo": "Already awaiting the repo team",
+      "alreadyLegal": "Already awaiting legal action",
+      "alreadyActive": "Already with the collectors"
+    },
+    "move": {
+      "hint": "This reason goes into the contract history, where both the collectors and the repo team read it",
+      "WAIT_FOR_REPO": {
+        "title": "Send to repo team",
+        "confirm": "Send to repo team",
+        "done": "Sent to the repo team",
+        "placeholder": "Why it goes to the repo team, e.g. device silent 5 days, customer unreachable"
+      },
+      "WAIT_FOR_LEGAL": {
+        "title": "Send for legal action",
+        "confirm": "Send for legal action",
+        "done": "Sent for legal action",
+        "placeholder": "Why it goes to legal, e.g. not found after several visits, customer refuses to return the device"
+      },
+      "ACTIVE": {
+        "title": "Send back to collectors",
+        "confirm": "Send back to collectors",
+        "done": "Sent back to the collectors",
+        "placeholder": "Why it goes back — the collectors read this, e.g. customer got in touch and agreed to pay"
+      }
+    },
+    "logStep": {
+      "title": "Log progress",
+      "intro": "Record how far the legal work has got — the contract status does not change",
+      "result": "Result",
+      "note": "Note",
+      "notePlaceholder": "e.g. sent by EMS, tracking number …",
+      "confirm": "Save",
+      "done": "Progress logged"
+    }
   }
 }

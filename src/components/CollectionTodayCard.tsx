@@ -36,8 +36,9 @@ interface CollectionToday extends CollectionFigures {
 
 interface NamedRow { id: number; name: string }
 
-/** The groups shown as links, "นัดแล้ว" first — it is the owner's question. */
-const CARD_GROUPS: GroupCode[] = ['PROMISED', 'SLIP_PENDING', 'BROKEN', 'NO_PROMISE', 'PAID', 'CLOSED'];
+/** The groups shown as links, "นัดแล้ว" first — it is the owner's question.
+ *  REPO_LEGAL (grey, WO 1988 §4) after the red ones: moved out of them, not the collectors' work. */
+const CARD_GROUPS: GroupCode[] = ['PROMISED', 'SLIP_PENDING', 'BROKEN', 'NO_PROMISE', 'REPO_LEGAL', 'PAID', 'CLOSED'];
 
 /** §2.2 — what the dashboard picker means for the card's params. */
 function cardParams(scope: Scope, user: ReturnType<typeof useAuth>['user']) {

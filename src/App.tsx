@@ -22,6 +22,7 @@ import { ApprovalNotices } from './components/ApprovalNotices';
 import { CallProvider } from './voice-call/CallProvider';
 import { CallIncoming, CallStrip } from './voice-call/CallOverlay';
 import { CALL_SETTINGS_PATH, CALL_TEAM_PATH } from './voice-call/voiceCall';
+import { MY_REMINDERS_PATH } from './pages/staff-reminder/staffReminderApi';
 import { UsersPage } from './pages/UsersPage';
 import { PermissionGrantsPage } from './pages/users/PermissionGrantsPage';
 import { UsersLayout } from './pages/users/UsersLayout';
@@ -204,6 +205,7 @@ import { isLocalDev } from './lib/devEnv';
 
 const CallSettingsPage = lazy(() => import('./voice-call/CallSettingsPage'));
 const CallTeamPage = lazy(() => import('./voice-call/CallTeamPage'));
+const MyRemindersPage = lazy(() => import('./pages/staff-reminder/MyRemindersPage'));
 
 function ProtectedRoute({ children }: { children: ReactNode }) {
   const { isAuthenticated } = useAuth();
@@ -383,6 +385,16 @@ function App() {
             <AdminLayout>
               <FundDayBalancePage />
             </AdminLayout>
+          </ProtectedRoute>
+        }
+      />
+
+      {/* My own reminders on contracts (WO 2026-12-13 staff_personal_reminder_1992), from the account menu. */}
+      <Route
+        path={MY_REMINDERS_PATH}
+        element={
+          <ProtectedRoute>
+            <AdminLayout><Suspense fallback={null}><MyRemindersPage /></Suspense></AdminLayout>
           </ProtectedRoute>
         }
       />

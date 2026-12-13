@@ -23,7 +23,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from 'tsp-form';
 import {
   MapPin, BellOff, LocateFixed, AlertTriangle,
@@ -36,7 +36,7 @@ import { useAuth } from '../../../contexts/AuthContext';
 import {
   disableLostMode,
   requestLocation, signalLocationLoop, stopLocationLoop,
-  fetchLostModeCompliance, fetchActiveLoop, fetchLastLocationAt,
+  fetchLostModeCompliance, fetchActiveLoop, fetchLastLocationAt, healthCheckKey,
   type AssetMdmStatus, type MdmActiveLoop,
 } from './mdmApi';
 import { useMdmCommand } from './useMdmCommand';
@@ -44,6 +44,7 @@ import { MDM_NO_CACHE } from './useMdmStatus';
 import { MdmErrorAlert, CommandAckNote } from './MdmSharedBits';
 import { FieldFindPanel } from '../../../components/fieldFind/FieldFindPanel';
 import { fetchFieldFindStatus, fieldFindKey, isJobOpen } from '../../../components/fieldFind/fieldFindApi';
+import { MdmHealthCheckCard } from './MdmHealthCheckCard';
 
 const LOOP_WINDOW_SEC = 3600; // 60 min, matching ops (§8.4).
 
@@ -77,6 +78,19 @@ export function SubTabLostMode({
     staleTime: 10_000,
   });
   const fieldFindOpen = isJobOpen(fieldFind);
+
+  // The health-check card's block_code moves with a find job (FIELD_FIND_ACTIVE,
+  // a waiting round cancelled) and with Lost Mode off (567 §7): re-read it when
+  // either happens. Watches the job flag rather than editing the shared panel.
+  const queryClient = useQueryClient();
+  const refreshHealthCheck = () => queryClient.invalidateQueries({ queryKey: healthCheckKey(status.asset_id) });
+  const prevFieldFindOpen = useRef<boolean | null>(null);
+  useEffect(() => {
+    if (fieldFind === undefined) return; // not read yet — no change to react to
+    if (prevFieldFindOpen.current != null && prevFieldFindOpen.current !== fieldFindOpen) void refreshHealthCheck();
+    prevFieldFindOpen.current = fieldFindOpen;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fieldFindOpen, fieldFind === undefined]);
 
   // Lost-mode signals — the ack-driven state machine flag, not the slow
   // device-reported one (see fetchLostModeCompliance). Owner asked this panel
@@ -140,6 +154,13 @@ export function SubTabLostMode({
   };
   /* eslint-disable react-hooks/exhaustive-deps */
   useEffect(() => stopWhenFlipped(lostBackoff), [lostOn]);
+  // Lost Mode really went off/on (the phone confirmed) → LOST_MODE_ACTIVE may have cleared.
+  const prevLostOn = useRef<boolean | null>(null);
+  useEffect(() => {
+    if (compliance === undefined) return;
+    if (prevLostOn.current != null && prevLostOn.current !== lostOn) void refreshHealthCheck();
+    prevLostOn.current = lostOn;
+  }, [lostOn, compliance === undefined]);
   useEffect(() => stopWhenFlipped(loopBackoff), [loop != null]);
   useEffect(() => {
     if (locBackoff.active && newestFixAt
@@ -222,7 +243,7 @@ export function SubTabLostMode({
                   startIcon={disableBtn.icon ?? <BellOff />} disabled={disableBtn.busy || actorId == null}
                   // The backoff waits for the record to flip to off, so it only runs when
                   // the record says on; otherwise the command's ack note answers the press.
-                  onClick={() => actorId != null && run('LOST_OFF', () => disableLostMode(status.asset_id, actorId), () => { if (lostOn) lostBackoff.start(); })}>
+                  onClick={() => actorId != null && run('LOST_OFF', () => disableLostMode(status.asset_id, actorId), () => { void refreshHealthCheck(); if (lostOn) lostBackoff.start(); })}>
                   {disableBtn.label ?? t('asset.mdm.lost.disable')}
                 </Button>
               </div>
@@ -305,6 +326,10 @@ export function SubTabLostMode({
           )}
         </div>
       )}
+
+      {/* ── Health check (IMPLEMENT 2026-12-13 manual_health_check_567) — drawn on
+          its own status's may_start, not on canLostMode / canLocation. ── */}
+      <MdmHealthCheckCard key={status.asset_id} assetId={status.asset_id} onAck={onAck} />
 
     </div>
   );

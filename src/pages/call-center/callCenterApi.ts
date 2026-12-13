@@ -564,7 +564,8 @@ export interface SetDunningStatusResult {
   status_by: number;
 }
 
-export const setDunningStatus = (contractId: number, status: 'WAIT_FOR_REPO' | 'ACTIVE', reason: string | null) =>
+// WAIT_FOR_LEGAL: the repo + legal pool sends straight to legal (WO 1987 §4.1).
+export const setDunningStatus = (contractId: number, status: 'WAIT_FOR_REPO' | 'WAIT_FOR_LEGAL' | 'ACTIVE', reason: string | null) =>
   apiClient.rpc<SetDunningStatusResult>('ops_contract_set_status', {
     p_contract_id: contractId,
     p_status: status,

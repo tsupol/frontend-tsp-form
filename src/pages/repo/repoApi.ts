@@ -121,9 +121,11 @@ export type RepoActionCode =
   | 'REPO_FOCUS_ADD' | 'REPO_FOCUS_REMOVE' | 'REPO_SET_TARGET'
   | 'REPO_PRINT_AUTHORITY' | 'REPO_PRINT_CONTRACT'
   | 'REPO_LOCATE_START' | 'REPO_LOCATE_STOP' | 'REPO_LOCATION_TRAIL'
-  | 'LEGAL_FINISH' | 'LEGAL_RETURN_TO_REPO' | string;
+  | 'LEGAL_FINISH' | 'LEGAL_RETURN_TO_REPO'
+  // WO 1987 (mig 1987a–c): the repo + legal pool sets the status itself, and logs legal steps.
+  | 'POOL_TO_REPO' | 'POOL_TO_LEGAL' | 'POOL_RETURN_ACTIVE' | 'LEGAL_LOG_STEP' | string;
 
-// fn_repo_available_actions — bare array, all 15 always present.
+// fn_repo_available_actions — bare array, every code always present (19 since WO 1987).
 //  is_permitted = who (hide when false) · is_available = now (disable when false).
 export interface RepoAction {
   action_code: RepoActionCode;
@@ -423,4 +425,110 @@ export function fetchRepoStatusReason(
       `/v_repo_pool?contract_id=eq.${contractId}&select=status_reason,status_at`,
     )
     .then((rows) => rows[0] ?? null);
+}
+
+// ── The repo + legal pool sets the status itself (WO 1987 · mig 1987/1989) ──────────────────
+// Who sees which button is fn_repo_available_actions alone (1987 §3) — never the role.
+// Some pool actions do the same thing as an older one; one button per job (1987 §3):
+//  · back to the collectors: REPO_REVERT_ACTIVE while waiting for repo (the button people
+//    know), POOL_RETURN_ACTIVE otherwise;
+//  · to the repo team: LEGAL_RETURN_TO_REPO while waiting for legal, POOL_TO_REPO otherwise;
+//  · to legal: REPO_GIVE_UP while waiting for repo (records "the repo team gave up", which
+//    tells legal more), POOL_TO_LEGAL otherwise. Not named in 1987; same rule (Ton 12-14).
+// The older one wins only when this user is permitted it: otherwise hiding the pool one
+// would take away their only way.
+
+/** The pool's own actions plus the four older ones the contract page's ยึด/คดี tab shows
+ *  (1988 §5). The yard's other actions stay on the pool screen. */
+export const REPO_LEGAL_TAB_ACTIONS: RepoActionCode[] = [
+  'POOL_TO_REPO', 'POOL_TO_LEGAL', 'POOL_RETURN_ACTIVE', 'REPO_REVERT_ACTIVE', 'REPO_GIVE_UP',
+  'LEGAL_RETURN_TO_REPO', 'LEGAL_FINISH', 'LEGAL_LOG_STEP',
+];
+
+const SAME_JOB: Array<{ older: RepoActionCode; pool: RepoActionCode; stage: DunningStatus }> = [
+  { older: 'REPO_REVERT_ACTIVE', pool: 'POOL_RETURN_ACTIVE', stage: 'WAIT_FOR_REPO' },
+  { older: 'LEGAL_RETURN_TO_REPO', pool: 'POOL_TO_REPO', stage: 'WAIT_FOR_LEGAL' },
+  { older: 'REPO_GIVE_UP', pool: 'POOL_TO_LEGAL', stage: 'WAIT_FOR_REPO' },
+];
+
+/** Drops the one of each same-job pair that must not show (see above). Keeps the order. */
+export function dedupeRepoActions(actions: RepoAction[], status: DunningStatus | null | undefined): RepoAction[] {
+  const permitted = (c: RepoActionCode) => actions.some((a) => a.action_code === c && a.is_permitted);
+  const drop = new Set<RepoActionCode>();
+  for (const pair of SAME_JOB) {
+    if (!permitted(pair.older) || !permitted(pair.pool)) continue;
+    // In the older one's stage it is the one people know; elsewhere it can't be used and the
+    // pool one can (or neither can) — show the pool one.
+    drop.add(status === pair.stage ? pair.pool : pair.older);
+  }
+  return actions.filter((a) => !drop.has(a.action_code));
+}
+
+/** The status the pool buttons move the contract to (ops_contract_set_status · p_status). */
+export const POOL_TARGET: Partial<Record<RepoActionCode, 'WAIT_FOR_REPO' | 'WAIT_FOR_LEGAL' | 'ACTIVE'>> = {
+  POOL_TO_REPO: 'WAIT_FOR_REPO',
+  POOL_TO_LEGAL: 'WAIT_FOR_LEGAL',
+  POOL_RETURN_ACTIVE: 'ACTIVE',
+};
+
+/** The contract's place with the teams (v_contract_detail, WO 1988 §3). Read on its own key so
+ *  the repo section's refresh covers it; the contract page's own query is refreshed beside it. */
+export interface ContractZone {
+  id: number;
+  code_display: string;
+  dunning_status: DunningStatus | null;
+  dunning_status_at: string | null;
+  dunning_status_reason: string | null;
+}
+
+export const repoZoneKey = (contractId: number) => ['repo', 'zone', contractId] as const;
+
+export function fetchContractZone(contractId: number): Promise<ContractZone | null> {
+  return apiClient
+    .get<ContractZone[]>(
+      `/v_contract_detail?id=eq.${contractId}&select=id,code_display,dunning_status,dunning_status_at,dunning_status_reason`,
+    )
+    .then((rows) => rows[0] ?? null);
+}
+
+/** The yard's latest work on the contract (1988 §5). [] = this user can't read the pool — the
+ *  section is hidden, not an error. */
+export interface RepoPoolLatest {
+  last_action_at: string | null;
+  last_action_result: string | null;
+  days_waiting: number;
+  attempt_count: number;
+  never_actioned: boolean;
+}
+
+export function fetchRepoPoolLatest(contractId: number): Promise<RepoPoolLatest | null> {
+  return apiClient
+    .get<RepoPoolLatest[]>(
+      `/v_repo_pool?contract_id=eq.${contractId}&select=last_action_at,last_action_result,days_waiting,attempt_count,never_actioned`,
+    )
+    .then((rows) => rows[0] ?? null);
+}
+
+// ── Legal progress (ops_legal_log_step, WO 1987 §4.2) ─────────────────────────────────────
+// The result list is the database's (v_ref_dunning_result · LEGAL_STEP), read every time the
+// form opens — new results arrive without a deploy; one with no translation shows its code.
+
+export interface LegalStepResult {
+  log_id: number;
+  deduped: boolean;
+  logged_at?: string;
+  contract_id: number;
+  result_code?: string;
+  dunning_status: DunningStatus;
+}
+
+export function legalLogStep(
+  contractId: number, resultCode: string, note: string | null, clientActionId: string,
+): Promise<LegalStepResult> {
+  return apiClient.rpc<LegalStepResult>('ops_legal_log_step', {
+    p_contract_id: contractId,
+    p_result_code: resultCode,
+    p_note: note,
+    p_client_action_id: clientActionId,
+  });
 }

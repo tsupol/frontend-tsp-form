@@ -48,6 +48,11 @@ export const CHAT_STATUS_VALUES: ChatStatus[] = [
 
 export interface ChatInboxRow {
   contract_id: number;
+  /** WO 1988 §3 — with the repo / legal team (WAIT_FOR_REPO · WAIT_FOR_LEGAL) the row and the
+   *  room header show their mark beside the code. null = never had a status row = ACTIVE. */
+  dunning_status?: string | null;
+  dunning_status_at?: string | null;
+  dunning_status_reason?: string | null;
   contract_code: string;
   contract_code_display: string;
   customer_id: number;

@@ -31,7 +31,7 @@ import { ShieldOff, Trash2, KeyRound, CheckCircle2 } from 'lucide-react';
 import { useAuth } from '../../../contexts/AuthContext';
 import { useMyPermissions } from '../../../hooks/useMyPermissions';
 import { ActivationLockRevealModal } from '../../nnf-extra/ActivationLockRevealModal';
-import { EraseNotesLines, MdmChallengeDialog, NO_ERASE_NOTES, type EraseNotes } from './MdmChallengeDialog';
+import { EraseNotesLines, MdmChallengeDialog, NO_ERASE_NOTES, eraseNotesFrom, hasEraseNotes, type EraseNotes } from './MdmChallengeDialog';
 import {
   removeEnforcementPreview, removeEnforcementCommit,
   erasePreview, eraseCommit, parseMdmError,
@@ -103,7 +103,7 @@ export function MdmDangerZone({ status, onChanged }: {
         setChallenge(res.challenge);
       } else {
         const res = await erasePreview(serial!, actorId!);
-        setEraseNotes({ contract: res.contract_code ?? null, repair: res.repair_code ?? null, warning: res.warning_code ?? null });
+        setEraseNotes(eraseNotesFrom(res));
         // Erasing a device whose Activation Lock is on with no key on file
         // leaves a brick. The BE refuses; warn before the dialog, not after.
         if (res.activation_lock && !res.has_bypass_key) {
@@ -249,7 +249,7 @@ export function MdmDangerZone({ status, onChanged }: {
         confirmLabel={flow ? dialogCopy[flow].confirm : ''}
         tone={flow ? dialogCopy[flow].tone : 'warning'}
         note={flow === 'remove' ? reconcilerNote : null}
-        extraFields={flow === 'erase' && (eraseNotes.repair || eraseNotes.warning)
+        extraFields={flow === 'erase' && hasEraseNotes(eraseNotes)
           ? <EraseNotesLines notes={eraseNotes} />
           : undefined}
         busy={busy}

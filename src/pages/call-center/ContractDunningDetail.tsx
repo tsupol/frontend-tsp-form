@@ -12,7 +12,7 @@ import {
   Users, Save, Clock, Flag, CalendarClock,
   MessageSquare, Cloud, Truck, Undo2, Info, Receipt, Briefcase,
   Repeat,
-  BellRing,
+  BellRing, Scale,
 } from 'lucide-react';
 import { apiClient, ApiError } from '../../lib/api';
 import { useChatDock } from '../../contexts/ChatDockContext';
@@ -34,6 +34,7 @@ import { ReminderMark, useAppointmentReminderRow } from '../../components/appoin
 import { AppointmentKindBadge, useAppointmentKinds } from '../contracts/appointmentKinds';
 import { OverflowTabs } from '../../components/OverflowTabs';
 import { SendToRepoModal, type SendToRepoDirection } from './SendToRepoModal';
+import { RepoLegalDialog, useRepoActions } from '../repo/RepoLegalPanel';
 import { DeviceSignalsPanel, deviceSignalsKey, useDeviceSignals } from '../../components/DeviceSignalsPanel';
 import { DetailLine } from '../../components/DetailLine';
 import { ContactValue } from '../../components/ContactValue';
@@ -174,6 +175,10 @@ function OverviewTab({ row, hideLog }: { row: BookRow; hideLog?: boolean }) {
   const [repoDirection, setRepoDirection] = useState<SendToRepoDirection | null>(null);
   const lastRepoDirection = useRef<SendToRepoDirection>('send');
   if (repoDirection) lastRepoDirection.current = repoDirection;
+  // In the repo + legal pool = the evaluator permits POOL_TO_REPO (never the role, WO 1987 §5).
+  const { data: repoActions } = useRepoActions(row.contract_id);
+  const isPoolMember = !!repoActions?.some((a) => a.action_code === 'POOL_TO_REPO' && a.is_permitted);
+  const [repoLegalOpen, setRepoLegalOpen] = useState(false);
 
   const { data: appointment } = useActiveAppointment(row.contract_id);
   const { data: remindRow } = useAppointmentReminderRow(appointment?.appointment_id, !!appointment);
@@ -217,13 +222,20 @@ function OverviewTab({ row, hideLog }: { row: BookRow; hideLog?: boolean }) {
         <DunningStatusBadge status={row.dunning_status} />
         <SkipReasonBadge reason={row.dunning_skip_reason} />
         {/* Send to the repo team now (§2) — or take it back. The backend
-            decides who may; a refusal comes back as a translated error. */}
-        {row.dunning_status === 'ACTIVE' && (
+            decides who may; a refusal comes back as a translated error.
+            A member of the repo + legal pool gets the pool's buttons instead, in the ยึด/คดี
+            window — never both, they call the same RPC (WO 1987 header §4). */}
+        {isPoolMember && (
+          <Button variant="outline" size="sm" startIcon={<Scale size={14} />} onClick={() => setRepoLegalOpen(true)} data-action="OPEN_REPO_LEGAL">
+            {t('repoLegal.tab')}
+          </Button>
+        )}
+        {!isPoolMember && row.dunning_status === 'ACTIVE' && (
           <Button variant="outline" size="sm" startIcon={<Truck size={14} className="text-danger-fg" />} onClick={() => setRepoDirection('send')}>
             {t('callCenter.sendToRepo.button')}
           </Button>
         )}
-        {row.dunning_status === 'WAIT_FOR_REPO' && (
+        {!isPoolMember && row.dunning_status === 'WAIT_FOR_REPO' && (
           <Button variant="outline" size="sm" startIcon={<Undo2 size={14} />} onClick={() => setRepoDirection('takeBack')}>
             {t('callCenter.sendToRepo.takeBackButton')}
           </Button>
@@ -379,6 +391,12 @@ function OverviewTab({ row, hideLog }: { row: BookRow; hideLog?: boolean }) {
         currentManual={row.manual_flag_level}
         onClose={() => setFlagOpen(false)}
         onChanged={refreshRow}
+      />
+      <RepoLegalDialog
+        open={repoLegalOpen}
+        contractId={row.contract_id}
+        contractCode={row.contract_code_display}
+        onClose={() => setRepoLegalOpen(false)}
       />
       <SendToRepoModal
         open={!!repoDirection}
@@ -662,7 +680,7 @@ export function ContractDunningDetail({
         <div className="flex-none flex items-center gap-2 h-panel-header-h px-4 border-b border-line">
           <span className="font-semibold truncate">{row.contract_code_display}</span>
           <span className="text-sm text-subtle truncate">{row.customer_name}</span>
-          <PaySignal row={row} contractId={row.contract_id} size={22} />
+          <PaySignal row={row} contractId={row.contract_id} size={20} />
           <div className="ml-auto shrink-0 flex items-center gap-2">
             <Button
               variant="outline"

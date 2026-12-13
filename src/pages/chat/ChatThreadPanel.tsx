@@ -26,6 +26,7 @@ import { submissionStatusColor, type SubmissionRow } from '../../components/Subm
 import { SlipPayoffBadge } from '../../components/SlipPayoff';
 import { buildChatTimeline, type ChatTimelineItem } from './chatTimeline';
 import type { ChatInboxRow, ChatMessage, ChatRoomAccess } from './chatTypes';
+import { DunningZoneMark } from '../../components/dunningZone/DunningZoneMark';
 import {
   ChatStatusBadge, ChatStatusSetterLine, ChatThreadActionsMenu, ChatPinnedNoteRow,
 } from './ChatStatusHeader';
@@ -895,6 +896,7 @@ export function ChatThreadPanel({
         {inboxRow.contract_code_display}
         <ExternalLink size={12} />
       </Link>
+      <DunningZoneMark row={inboxRow} size={16} />
       <span className="text-subtle">{t('chat.messageCount', { count: inboxRow.total_messages })}</span>
       {hasSetter && <span aria-hidden className="h-3 border-l border-line" />}
       <ChatStatusSetterLine row={inboxRow} lang={i18n.language} />

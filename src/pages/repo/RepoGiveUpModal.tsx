@@ -1,9 +1,11 @@
 import { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Modal, Button, TextArea } from 'tsp-form';
-import { XCircle, Loader2, Scale, ArrowRight } from 'lucide-react';
+import { Loader2, Scale, ArrowRight } from 'lucide-react';
 import { apiClient, ApiError } from '../../lib/api';
 import { ActionDoneView } from '../contracts/ActionDoneView';
+import { ModalErrorBand } from '../../components/ModalErrorBand';
+import { DeviceSignalsPanel } from '../../components/DeviceSignalsPanel';
 import { translateApiError } from '../../lib/apiErrors';
 
 /* ยอมแพ้ → ส่งต่อทีมกฎหมาย (ops_repo_give_up). WAIT_FOR_REPO → WAIT_FOR_LEGAL.
@@ -110,6 +112,10 @@ export function RepoGiveUpModal({ open, contractId, contractCode, onClose, onSuc
                   <div className="alert-description">{t('repo.giveUp.intro')}</div>
                 </div>
 
+                {/* What the device can still do is what the move to legal is decided on — the
+                    pool's own "send for legal action" window shows it too (SendToRepoModal). */}
+                {contractId != null && <DeviceSignalsPanel contractId={contractId} />}
+
                 <div className="flex flex-col">
                   <label className="form-label">{t('repo.giveUp.noteLabel')}</label>
                   <TextArea
@@ -122,14 +128,9 @@ export function RepoGiveUpModal({ open, contractId, contractCode, onClose, onSuc
                     {t('repo.giveUp.noteHint', { min: MIN_NOTE_LEN, count: noteLen })}
                   </div>
                 </div>
-
-                {error && (
-                  <div className="alert alert-danger">
-                    <XCircle size={16} />
-                    <div className="alert-description">{error}</div>
-                  </div>
-                )}
               </div>
+
+              <ModalErrorBand message={error} onDismiss={() => setError('')} />
 
               <div className="modal-footer">
                 <Button variant="outline" onClick={handleClose}>{t('common.cancel')}</Button>

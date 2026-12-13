@@ -73,6 +73,8 @@ import {
   Medal,
   // Parts-change tasks
   Replace,
+  // My reminders (account menu)
+  BellRing,
 } from 'lucide-react';
 import { useLocationViewCan } from './components/deviceLocation/deviceLocationApi';
 import { useSilentWatchCan } from './pages/nnf-extra/silentWatch/silentWatchApi';
@@ -102,6 +104,7 @@ import { contractMenuActivePath } from './lib/contractMenuPath';
 import { useSettingsNavItems } from './pages/settings/settingsNavItems';
 import { useVoiceCall } from './voice-call/CallProvider';
 import { CALL_TEAM_PATH } from './voice-call/voiceCall';
+import { MY_REMINDERS_PATH, useReminderCounts, useStaffRemindersAllowed } from './pages/staff-reminder/staffReminderApi';
 
 // The menu highlights the item whose path is the longest prefix of the address.
 // The dashboard's path '/admin' is a prefix of every page, so a page with no menu
@@ -136,6 +139,11 @@ function UserMenu({ collapsed }: { collapsed: boolean }) {
   const { theme, setTheme } = useTheme();
   const settingsItems = useSettingsNavItems();
   const { available: callingAvailable, me: callMe, inCall } = useVoiceCall();
+  // My reminders (WO 2026-12-13 staff_personal_reminder_1992 §4.2): the badge is the
+  // DB's counts.due, loaded here at app open; not for deal-partner shops.
+  const remindersAllowed = useStaffRemindersAllowed();
+  const { data: reminderCounts } = useReminderCounts();
+  const remindersDue = remindersAllowed ? reminderCounts?.due ?? 0 : 0;
 
   const handleLogout = async () => {
     setOpen(false);
@@ -177,7 +185,17 @@ function UserMenu({ collapsed }: { collapsed: boolean }) {
           onClick={() => setOpen(!open)}
         >
           {/* Coloured by user id: two user accounts of one person share a name. */}
-          <UserAvatar userId={user?.user_id} name={displayName} size={36} />
+          <span className="relative shrink-0 inline-flex">
+            <UserAvatar userId={user?.user_id} name={displayName} size={36} />
+            {remindersDue > 0 && (
+              <span
+                className="absolute -top-0.5 -right-0.5 w-3 h-3 rounded-full bg-warning border-2 border-side-menu-bg"
+                role="img"
+                aria-label={t('staffReminder.menuDot', { count: remindersDue })}
+                data-testid="reminder-due-dot"
+              />
+            )}
+          </span>
           <div className="flex-1 text-left min-w-0 gap-1 flex flex-col">
             <div className="text-sm font-medium truncate leading-tight">{displayName}</div>
             <div className="text-xs leading-tight text-subtle truncate">{roleName}</div>
@@ -206,6 +224,14 @@ function UserMenu({ collapsed }: { collapsed: boolean }) {
               ? <span className="w-2 h-2 rounded-full bg-success" role="img" aria-label={t('voiceCall.status.talking')} />
               : callMe && !callMe.profile.enabled ? <Badge size="xs">{t('voiceCall.menu.notEnabled')}</Badge> : undefined}
             onClick={() => { navigate(CALL_TEAM_PATH); setOpen(false); }}
+          />
+        )}
+        {remindersAllowed && (
+          <MenuItem
+            icon={<BellRing size={14} />}
+            label={t('staffReminder.pageTitle')}
+            rightIcon={remindersDue > 0 ? <Badge size="xs" color="warning">{remindersDue}</Badge> : undefined}
+            onClick={() => { navigate(MY_REMINDERS_PATH); setOpen(false); }}
           />
         )}
         <MenuItem

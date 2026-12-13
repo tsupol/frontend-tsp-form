@@ -85,6 +85,8 @@
    back by them · with legal. Same size as the relief hourglass. */
 .dq-tag-repo { display: inline-flex; align-items: center; justify-content: center; width: var(--tag-h); height: var(--tag-h); border-radius: 50%; color: #fff; font-style: normal; flex-shrink: 0; }
 .dq-repo-label { display: inline-flex; align-items: center; gap: 5px; }
+/* With the repo / legal team (WO 1988): their mark, the same drawing as on every other screen. */
+.dq-tag-zone { display: inline-flex; align-items: center; height: var(--tag-h); font-style: normal; flex-shrink: 0; }
 
 
 /* Shout: speech bubble + sound rings over the customer's head. */

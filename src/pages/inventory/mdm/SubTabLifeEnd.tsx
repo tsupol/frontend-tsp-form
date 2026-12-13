@@ -28,7 +28,7 @@ import { ApiError } from '../../../lib/api';
 import { formatDateTime } from '../../../lib/format';
 import { DateTime } from '../../../components/DateTime';
 import { ActivationLockRevealModal } from '../../nnf-extra/ActivationLockRevealModal';
-import { EraseNotesLines, MdmChallengeDialog, NO_ERASE_NOTES, type EraseNotes } from './MdmChallengeDialog';
+import { EraseNotesLines, MdmChallengeDialog, NO_ERASE_NOTES, eraseNotesFrom, hasEraseNotes, type EraseNotes } from './MdmChallengeDialog';
 import {
   erasePreview, eraseCommit, parseMdmError,
   type MdmChallenge, type MdmLifeEnd, type MdmLifeEndRow, type MdmLifeEndState,
@@ -88,7 +88,7 @@ export function SubTabLifeEnd({ data, loadFailed, onChanged }: {
     setBusy(true); setPageError(null); setNotice(null); setDialogError(null);
     try {
       const res = await erasePreview(serial, actorId);
-      setEraseNotes({ contract: res.contract_code ?? null, repair: res.repair_code ?? null, warning: res.warning_code ?? null });
+      setEraseNotes(eraseNotesFrom(res));
       if (res.activation_lock && !res.has_bypass_key) {
         setPageError(t('asset.mdm.lifeEnd.err.wouldBrick'));
         return;
@@ -306,7 +306,7 @@ export function SubTabLifeEnd({ data, loadFailed, onChanged }: {
         confirmLabel={t('asset.mdm.danger.eraseConfirm')}
         tone="danger"
         note={null}
-        extraFields={(eraseNotes.repair || eraseNotes.warning)
+        extraFields={hasEraseNotes(eraseNotes)
           ? <EraseNotesLines notes={eraseNotes} />
           : undefined}
         busy={busy}

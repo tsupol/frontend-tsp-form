@@ -11,7 +11,7 @@ import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { Badge, Button, LabeledCheckbox } from 'tsp-form';
 import {
   ArrowRightLeft, Banknote, Car, Clock, Flag, Lock, LockOpen, MapPin,
-  MessageCircle, NotebookPen, Phone, RotateCw, Send, Users, XCircle,
+  MessageCircle, NotebookPen, Phone, RotateCw, Scale, Send, Users, XCircle,
 } from 'lucide-react';
 import { apiClient } from '../../lib/api';
 import { DateTime } from '../../components/DateTime';
@@ -23,11 +23,16 @@ import './dunningTimeline.css';
 const PAGE = 30;
 const NOISE = ['FLAG_CHANGED', 'STAGE_CHANGED', 'SENT', 'DELIVERED'];
 
+/** The ยึด/คดี tab's cut (WO 1988 §5): repo / legal rows and every status change. OR, not AND:
+ *  a status change is dunning_type SYSTEM (checked on DEV 97712), not REPO / LEGAL. */
+const REPO_LEGAL_CUT = '&or=(dunning_type.in.(REPO,LEGAL),event_type.eq.STATUS_CHANGED)';
+
 /** withSystem off: `contactOnly` keeps only what a person did (event_class ACTOR —
- *  the contact panel, WO 1967 §3.1); otherwise the dunning view's cut of the noise. */
-const base = (contractId: number, withSystem: boolean, contactOnly = false) =>
+ *  the contact panel, WO 1967 §3.1); `repoLegalOnly` the repo / legal cut; otherwise the
+ *  dunning view's cut of the noise. */
+const base = (contractId: number, withSystem: boolean, contactOnly = false, repoLegalOnly = false) =>
   `/v_contract_dunning_timeline?contract_id=eq.${contractId}`
-  + (withSystem ? '' : contactOnly ? '&event_class=eq.ACTOR' : `&event_type=not.in.(${NOISE.join(',')})`)
+  + (withSystem ? '' : contactOnly ? '&event_class=eq.ACTOR' : repoLegalOnly ? REPO_LEGAL_CUT : `&event_type=not.in.(${NOISE.join(',')})`)
   + '&order=created_at.desc,id.desc';
 
 // ── result colour (RECOMMEND §5) ────────────────────────────────────────────
@@ -46,6 +51,7 @@ function EventIcon({ type }: { type: string }) {
     case 'FACEBOOK': case 'LINE': case 'OTHER_CHANNEL': return <MessageCircle size={s} />;
     case 'FIELD_VISIT': case 'REPO_ATTEMPT': return <Car size={s} />;
     case 'REPO_NOTE': return <MapPin size={s} />;
+    case 'LEGAL_STEP': return <Scale size={s} />;
     case 'PROMISE_TO_PAY': return <LaneIcon mark="promise" size={s} />;
     case 'SUMMARY_UPDATED': case 'NOTE': case 'CORRECTION': return <NotebookPen size={s} />;
     case 'LOST_MODE_ON': return <Lock size={s} />;
@@ -274,20 +280,22 @@ function Rows({ rows, compact, tail }: { rows: TimelineRow[]; compact?: boolean;
 }
 
 /** The full timeline: switch for system events, 30 at a time, "ดูเพิ่ม". */
-export function DunningTimeline({ contractId, summary, contactOnly = false, emptyText }: {
+export function DunningTimeline({ contractId, summary, contactOnly = false, repoLegalOnly = false, emptyText }: {
   contractId: number;
   summary?: { text: string | null; by?: string | null; at: string | null };
   /** Only what people did unless the switch is on (the contact panel). */
   contactOnly?: boolean;
+  /** Only repo / legal rows and status changes unless the switch is on (the ยึด/คดี tab). */
+  repoLegalOnly?: boolean;
   emptyText?: string;
 }) {
   const { t } = useTranslation();
   const [withSystem, setWithSystem] = useState(false);
   const q = useInfiniteQuery({
-    queryKey: [...ccKeys.timeline(contractId), 'pages', withSystem, contactOnly],
+    queryKey: [...ccKeys.timeline(contractId), 'pages', withSystem, contactOnly, repoLegalOnly],
     initialPageParam: null as string | null,
     queryFn: ({ pageParam }) => apiClient.get<TimelineRow[]>(
-      base(contractId, withSystem, contactOnly) + `&limit=${PAGE}` + (pageParam ? `&created_at=lt.${encodeURIComponent(pageParam)}` : ''),
+      base(contractId, withSystem, contactOnly, repoLegalOnly) + `&limit=${PAGE}` + (pageParam ? `&created_at=lt.${encodeURIComponent(pageParam)}` : ''),
     ),
     getNextPageParam: (last) => (last.length === PAGE ? last[last.length - 1].created_at : null),
   });
@@ -297,7 +305,7 @@ export function DunningTimeline({ contractId, summary, contactOnly = false, empt
     <div className="flex flex-col gap-3" data-timeline>
       {summary && <PinnedSummary {...summary} />}
       <LabeledCheckbox
-        label={contactOnly ? t('contactLog.showSystem') : t('callCenter.timelineShowSystem')}
+        label={contactOnly ? t('contactLog.showSystem') : repoLegalOnly ? t('repoLegal.showAll') : t('callCenter.timelineShowSystem')}
         checked={withSystem}
         onChange={(ev) => setWithSystem(ev.target.checked)}
       />

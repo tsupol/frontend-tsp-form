@@ -76,9 +76,22 @@ function secondsUntil(iso: string | undefined): number {
  *  `repair` (nnf-mdm 535): on a contract but in for repair — whose phone is
  *  about to be wiped. `warning` (nnf-mdm 536): the preview's warning_code, e.g.
  *  CONTRACT_PHONE_NOT_IN_ABM; shown only when the preview sends one, never
- *  worked out from in_abm here, and it does not block the confirm. */
-export interface EraseNotes { contract: string | null; repair: string | null; warning: string | null }
-export const NO_ERASE_NOTES: EraseNotes = { contract: null, repair: null, warning: null };
+ *  worked out from in_abm here, and it does not block the confirm.
+ *  `paidOff` (nnf-mdm 569): on a contract but allowed because that contract is
+ *  fully paid — the preview's paid_off, never true together with `repair`. */
+export interface EraseNotes { contract: string | null; repair: string | null; warning: string | null; paidOff: boolean }
+export const NO_ERASE_NOTES: EraseNotes = { contract: null, repair: null, warning: null, paidOff: false };
+
+/** True when the erase window has a line to show. */
+export const hasEraseNotes = (n: EraseNotes) => !!(n.repair || n.warning || n.paidOff);
+
+/** The erase preview's fields, as the window's notes. */
+export const eraseNotesFrom = (res: { contract_code?: string | null; repair_code?: string | null; warning_code?: string | null; paid_off?: boolean }): EraseNotes => ({
+  contract: res.contract_code ?? null,
+  repair: res.repair_code ?? null,
+  warning: res.warning_code ?? null,
+  paidOff: res.paid_off === true,
+});
 
 const KNOWN_ERASE_WARNINGS = new Set(['CONTRACT_PHONE_NOT_IN_ABM']);
 
@@ -86,9 +99,15 @@ const KNOWN_ERASE_WARNINGS = new Set(['CONTRACT_PHONE_NOT_IN_ABM']);
  *  warning code is shown as the code itself, never hidden. */
 export function EraseNotesLines({ notes }: { notes: EraseNotes }) {
   const { t } = useTranslation();
-  if (!notes.repair && !notes.warning) return null;
+  if (!hasEraseNotes(notes)) return null;
   return (
     <div className="flex flex-col gap-2">
+      {notes.paidOff && (
+        <div className="alert alert-warning" data-testid="erase-paid-off">
+          <AlertTriangle size={16} className="shrink-0" />
+          <span>{t('asset.mdm.danger.erasePaidOff', { contract: notes.contract ?? '—' })}</span>
+        </div>
+      )}
       {notes.repair && (
         <div className="alert alert-warning" data-testid="erase-in-repair">
           <AlertTriangle size={16} className="shrink-0" />

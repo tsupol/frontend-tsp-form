@@ -69,6 +69,11 @@ export interface QueuePerson extends PaySignalFields {
   /** 24-hour relief still running, until when (mig 1658). null = none. Marker only — never moves the line. */
   relief_until: string | null;
   repo_state: RepoState;
+  /** WO 1988 §3 — the same repo / legal status every other screen reads; decides the mark. */
+  dunning_status?: string | null;
+  /** mig 1989 — the repo pool sent it: only the pool can send it back, the collector can't
+   *  pull it back (true/false always). */
+  repo_set_by_pool?: boolean;
   /** Entered the repo / legal queue (WITH_REPO · WITH_LEGAL). */
   repo_since: string | null;
   repo_picked: boolean;

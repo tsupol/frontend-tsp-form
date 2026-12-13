@@ -1,10 +1,10 @@
 import { useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useTranslation } from 'react-i18next';
-import { PopOver } from 'tsp-form';
+import { Badge, PopOver } from 'tsp-form';
 import { fmtCompact, type DayHoliday } from './ContractsOpenedChart';
-import { CollectionDayTip, CollectionStrip } from './CollectionDailyChart';
-import { ACTION_GROUPS, GROUP_COLOR, type CollectionDay } from '../pages/accounting/collectionDailyTypes';
+import { CollectionDayTip, CollectionStrip, SWATCH_TEXT_SHIFT } from './CollectionDailyChart';
+import { CALENDAR_GROUPS, GROUP_COLOR, type CollectionDay } from '../pages/accounting/collectionDailyTypes';
 
 /* ───────────────────────────────────────────────────────────────────────────
  * Calendar view of เก็บค่างวด(รายวัน) — the same `days[]` as the bars, laid
@@ -81,6 +81,7 @@ export function CollectionDailyCalendar({ month, days, holidaysByDay, showCompan
     setHoverDay(iso);
   };
   const hoverPoint = hoverDay ? dayByIso.get(hoverDay) : undefined;
+  const hoverHolidays = hoverDay ? holidaysByDay.get(hoverDay) : undefined;
 
   return (
     <div className="select-none">
@@ -98,9 +99,10 @@ export function CollectionDailyCalendar({ month, days, holidaysByDay, showCompan
           const d = c.inMonth ? dayByIso.get(c.iso) : undefined;
           const holidays = c.inMonth ? holidaysByDay.get(c.iso) : undefined;
           const hasDue = !!d && d.expected_total > 0;
+          const hasTip = hasDue || !!holidays?.length;
           const interactive = !!d;
           const isToday = !!d?.is_today;
-          const chips = d ? ACTION_GROUPS.filter(g => (d.groups[g]?.installments ?? 0) > 0) : [];
+          const chips = d ? CALENDAR_GROUPS.filter(g => (d.groups[g]?.installments ?? 0) > 0) : [];
           return (
             <div key={c.iso} className={`p-0.5 sm:p-1 min-w-0 ${c.weekend ? 'bg-surface-hover' : ''}`}>
               <div
@@ -112,8 +114,8 @@ export function CollectionDailyCalendar({ month, days, holidaysByDay, showCompan
                   ${interactive ? 'cursor-pointer hover:border-primary' : ''}
                   ${selectedDay === c.iso ? 'border-primary bg-primary-soft' : ''}
                   ${!c.inMonth ? 'opacity-40 border-transparent bg-transparent' : ''}`}
-                onPointerEnter={hasDue ? (e) => { if (e.pointerType === 'mouse') openAt(e.currentTarget, c.iso); } : undefined}
-                onPointerLeave={hasDue ? (e) => { if (e.pointerType === 'mouse') scheduleClose(); } : undefined}
+                onPointerEnter={hasTip ? (e) => { if (e.pointerType === 'mouse') openAt(e.currentTarget, c.iso); } : undefined}
+                onPointerLeave={hasTip ? (e) => { if (e.pointerType === 'mouse') scheduleClose(); } : undefined}
                 onClick={d ? () => { setHoverDay(null); onDayClick(d); } : undefined}
                 onKeyDown={d ? (e) => {
                   if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onDayClick(d); }
@@ -124,13 +126,6 @@ export function CollectionDailyCalendar({ month, days, holidaysByDay, showCompan
                     {c.dayNum}
                   </span>
                   {holidays && holidays.length > 0 && (
-                    <span className="text-[10px] leading-4 px-1 rounded bg-warning-soft text-warning-fg truncate min-w-0 max-sm:hidden">
-                      {holidays.length > 1 && showCompany
-                        ? t('contractsOpened.holidayCompanies', { count: holidays.length })
-                        : holidays[0].description}
-                    </span>
-                  )}
-                  {holidays && holidays.length > 0 && (
                     <span className="w-1.5 h-1.5 mt-1 rounded-full bg-warning sm:hidden" />
                   )}
                   {d && hasDue && (
@@ -139,6 +134,18 @@ export function CollectionDailyCalendar({ month, days, holidaysByDay, showCompan
                     </span>
                   )}
                 </div>
+                {/* The holiday has its own row under the day number, the cell's full width
+                    (it was squeezed beside the number). Still cut in a narrow cell, so a
+                    holiday opens the hover too (Ton 2026-12-14). */}
+                {holidays && holidays.length > 0 && (
+                  <div className="flex min-w-0 max-sm:hidden">
+                    <Badge size="xs" color="warning" truncate>
+                      {holidays.length > 1 && showCompany
+                        ? t('contractsOpened.holidayCompanies', { count: holidays.length })
+                        : holidays[0].description}
+                    </Badge>
+                  </div>
+                )}
                 {d && hasDue && (
                   <div className="mt-auto flex flex-col gap-0.5 min-w-0">
                     <span className="text-xs sm:text-sm font-semibold tabular-nums leading-tight">
@@ -155,7 +162,14 @@ export function CollectionDailyCalendar({ month, days, holidaysByDay, showCompan
                         {chips.map(g => (
                           <span key={g} className="inline-flex items-center gap-0.5 text-[10px] leading-4 tabular-nums text-subtle">
                             <span className="w-1.5 h-1.5 rounded-full" style={{ background: GROUP_COLOR[g] }} />
-                            {t(`collectionDaily.groupShort.${g}`)} {d.groups[g]?.installments}
+                            {/* A narrow cell (list open beside it) keeps dot + count only — the
+                                name wrapped word by word there (Ton 2026-12-14). The legend
+                                above and the cell's hover still name the group. */}
+                            {/* Text sits high in this font: the words move down to centre on the dot. */}
+                            <span className="inline-flex gap-0.5" style={SWATCH_TEXT_SHIFT}>
+                              <span className="@max-[6rem]:hidden">{t(`collectionDaily.groupShort.${g}`)}</span>
+                              {d.groups[g]?.installments}
+                            </span>
                           </span>
                         ))}
                       </div>
@@ -169,22 +183,19 @@ export function CollectionDailyCalendar({ month, days, holidaysByDay, showCompan
       </div>
 
       <PopOver
-        isOpen={!!hoverPoint}
+        isOpen={!!hoverPoint || !!hoverHolidays?.length}
         onClose={() => setHoverDay(null)}
         triggerRef={anchorRef}
         placement="bottom"
         align="center"
         maxWidth="22rem"
+        className="bg-surface-elevated"
       >
         <div className="px-3 py-2 text-xs pointer-events-none">
-          {hoverPoint && (
-            <>
-              {holidaysByDay.get(hoverPoint.day)?.map((h, i) => (
-                <div key={i} className="text-warning-fg mb-1">{showCompany ? `${h.company_name}: ${h.description}` : h.description}</div>
-              ))}
-              <CollectionDayTip day={hoverPoint} />
-            </>
-          )}
+          {hoverHolidays?.map((h, i) => (
+            <div key={i} className="text-warning-fg mb-1">{showCompany ? `${h.company_name}: ${h.description}` : h.description}</div>
+          ))}
+          {hoverPoint && <CollectionDayTip day={hoverPoint} />}
         </div>
       </PopOver>
     </div>

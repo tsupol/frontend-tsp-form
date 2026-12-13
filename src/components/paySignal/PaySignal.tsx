@@ -7,9 +7,14 @@ import { apiClient } from '../../lib/api';
 import { useAuth } from '../../contexts/AuthContext';
 import { formatDateTime } from '../../lib/format';
 import { PaySignalIcon, type PaySignalValue } from './PaySignalIcon';
+import type { IconSize } from './iconGrid';
+import { DunningZoneMark, type DunningZoneFields } from '../dunningZone/DunningZoneMark';
+import { isDunningZone } from '../dunningZone/DunningZoneIcon';
 
-/** Set A of BE UI 180 §2 — the contract's pay signal, as every endpoint returns it. */
-export interface PaySignalFields {
+/** Set A of BE UI 180 §2 — the contract's pay signal, as every endpoint returns it.
+ *  `dunning_status` (WO 1988 §3) rides along: with the repo / legal team, the mark
+ *  replaces the signal. */
+export interface PaySignalFields extends DunningZoneFields {
   pay_signal?: number | null;
   pay_signal_pay_no?: number | null;
   pay_signal_due_date?: string | null;
@@ -66,11 +71,12 @@ function paySignalSentence(
  * hover). Renders nothing when the row has no `pay_signal` key at all — partner
  * and customer views don't carry it and must not show it (UI 180 §5).
  */
-export function PaySignal({ row, contractId, size = 18, interactive = true }: {
+export function PaySignal({ row, contractId, size = 16, interactive = true }: {
   row: PaySignalFields;
   /** Enables the per-installment history in the card. */
   contractId?: number | null;
-  size?: number;
+  /** 16 in a list (beside 14px text), 20 in a header — iconGrid.ts. */
+  size?: IconSize;
   /** false inside a row that is itself a button (nested buttons are invalid):
    *  hover shows the sentence, and tapping the row opens the contract, whose
    *  header carries the clickable signal. */
@@ -81,7 +87,10 @@ export function PaySignal({ row, contractId, size = 18, interactive = true }: {
   const [open, setOpen] = useState(false);
   const value = asValue(row.pay_signal);
   // Staff only (UI 180 §5) — fn_contract_search also answers shop sessions.
-  if (value === undefined || isDealPartner) return null;
+  if (isDealPartner) return null;
+  // With the repo / legal team: their mark INSTEAD of the signal, same slot (WO 1988 §2b).
+  if (isDunningZone(row.dunning_status)) return <DunningZoneMark row={row} size={size} interactive={interactive} />;
+  if (value === undefined) return null;
   const sentence = paySignalSentence({
     payNo: row.pay_signal_pay_no, due: row.pay_signal_due_date, paidAt: row.pay_signal_paid_at,
     daysLate: row.pay_signal_days_late, signal: row.pay_signal,
@@ -147,7 +156,7 @@ function PaySignalCard({ row, value, sentence, contractId }: {
   return (
     <div className="p-3 flex flex-col gap-2 text-sm" data-testid="pay-signal-card">
       <div className="flex items-center gap-2">
-        <PaySignalIcon value={value} size={28} />
+        <PaySignalIcon value={value} size={24} />
         <span className="font-semibold">{paySignalHeadline(row, t)}</span>
       </div>
       <div>{sentence}</div>
@@ -169,7 +178,7 @@ function PaySignalCard({ row, value, sentence, contractId }: {
                 }, t, i18n.language)}
               >
                 <span className="flex flex-col items-center gap-0.5">
-                  <PaySignalIcon value={asValue(r.pay_signal) ?? null} size={18} />
+                  <PaySignalIcon value={asValue(r.pay_signal) ?? null} size={16} />
                   <span className="text-xs text-subtle tabular-nums">{t('paySignal.payNo', { no: r.pay_no })}</span>
                 </span>
               </Tooltip>
@@ -185,7 +194,7 @@ function PaySignalCard({ row, value, sentence, contractId }: {
  *  Hover gives the same sentence as the card. Nothing for rows without the key. */
 export function InstallmentPaySignal({ row, size = 16 }: {
   row: { pay_no: number; due_date: string | null; customer_paid_at?: string | null; pay_days_late?: number | null; pay_signal?: number | null };
-  size?: number;
+  size?: IconSize;
 }) {
   const { t, i18n } = useTranslation();
   const { isDealPartner } = useAuth();

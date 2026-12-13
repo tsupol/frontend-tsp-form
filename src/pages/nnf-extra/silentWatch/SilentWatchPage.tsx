@@ -20,6 +20,7 @@ import { translateApiError } from '../../../lib/apiErrors';
 import { useSilentTaskList, type SilentGroup, type SilentTaskRow, type SilentView } from './silentWatchApi';
 import { GroupBadge, LevelBadge, ResultBadge, TestDataBadge, useSilentDuration } from './silentWatchBits';
 import { SilentDetailPanel } from './SilentDetailPanel';
+import { DunningZoneMark } from '../../../components/dunningZone/DunningZoneMark';
 
 const VIEWS: SilentView[] = ['TASK', 'WATCH', 'CLOSED'];
 /** The task tab's group filter (nnf-mdm 538): '' = every group. */
@@ -290,6 +291,8 @@ function QueueRow({ r, onOpen }: { r: SilentTaskRow; onOpen: () => void }) {
       </div>
       <div className="flex items-center gap-2 min-w-0 text-sm">
         <EntityCodeLink to={`/admin/contracts/search/${r.contract.id}`} code={r.contract.code} stopPropagation className="font-mono shrink-0" />
+        {/* Already handed to the repo / legal team (WO 1988 §6). */}
+        <DunningZoneMark row={r.contract} size={16} />
         <span className="truncate">{r.customer.name ?? '—'}</span>
       </div>
       <div className="flex items-center gap-1.5 text-xs text-subtle min-w-0">

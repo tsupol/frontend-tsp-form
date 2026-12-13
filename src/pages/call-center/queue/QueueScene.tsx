@@ -390,7 +390,7 @@ export const QueueScene = forwardRef<SceneHandle, {
                 <span className={p.contact_hours == null ? 'dq-tag-never' : ''}>{contactShort(t, p.contact_hours)}</span>
                 {p.chat_unread > 0 && <em className="dq-tag-chat">{p.chat_unread}</em>}
                 {p.relief_until && <i className="dq-tag-relief"><Hourglass size={9} strokeWidth={2.6} /></i>}
-                {p.repo_state !== 'NONE' && <RepoBadge state={p.repo_state} />}
+                <RepoBadge state={p.repo_state} dunningStatus={p.dunning_status} />
               </div>
               {(s.head || s.tail || p.lane === 'PROMISED' || p.relief_until) && (
                 <div className="dq-tag-foot">

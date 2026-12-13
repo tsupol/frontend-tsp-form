@@ -1344,6 +1344,79 @@ export function fetchLastLocationAt(assetId: number): Promise<string | null> {
     .then((r) => r[0]?.last_location_at ?? null);
 }
 
+// ── Sub-tab 6: manual health check (IMPLEMENT 2026-12-13 manual_health_check_567)
+// Three RPCs, all by p_asset_id, no actor (read from the token). start/cancel
+// return the same object as status (+ started_/canceled_episode_id), so the card
+// redraws from the reply. Not an intent_id command — never through useMdmCommand.
+// A caller without the right gets only the first five fields (may_start false,
+// block_code NO_PERMISSION), so everything after them is optional.
+
+/** One round (open = `current`, latest closed = `last`). Show `result_code`;
+ *  `state` is for debugging only (§5.1). */
+export interface MdmHealthCheckEpisode {
+  episode_id: number;
+  /** WAITING_PHONE · IN_PROGRESS · CANCELING (open) · PASSED · NO_ANSWER ·
+   *  CANCELED_BY_STAFF · NO_FIX · OFFLINE · CANCELED · FAILED (closed); a later
+   *  code may appear → show it raw. */
+  result_code: string | null;
+  /** HEALTH_CHECK · HANDOVER · DUNNING */
+  purpose: string | null;
+  /** MANUAL · AUTO · LAB */
+  launch_source: string | null;
+  launched_by: { user_id: number; username: string | null } | null;
+  is_open: boolean;
+  created_at: string | null;
+  /** null on WAITING_PHONE = a system round that doesn't wait. */
+  wait_until: string | null;
+  enabled_at: string | null;
+  located_at: string | null;
+  disabled_at: string | null;
+  closed_at: string | null;
+  lock_seconds: number | null;
+  has_fix: boolean;
+  cancel_requested_at: string | null;
+  cancel_requested_by: { user_id: number; username: string | null } | null;
+  can_cancel: boolean;
+  state?: string | null;
+}
+
+export interface MdmHealthCheckStatus {
+  asset_id: number;
+  contract_id: number | null;
+  /** false = draw no card. */
+  may_start: boolean;
+  can_start: boolean;
+  /** Why the button is grey (§6); null when can_start. */
+  block_code: string | null;
+  block_episode_id?: number | null;
+  /** Set when block_code = RECENT. */
+  next_allowed_at?: string | null;
+  follow_hours?: { min: number; max: number; default: number };
+  recent_hours?: number;
+  phone_last_seen_at?: string | null;
+  serial_number?: string | null;
+  current?: MdmHealthCheckEpisode | null;
+  last?: MdmHealthCheckEpisode | null;
+  started_episode_id?: number;
+  canceled_episode_id?: number;
+}
+
+/** Query key of one device's health-check status. Starts with `mdm-` so the
+ *  tab's manual refresh reloads it with everything else. */
+export const healthCheckKey = (assetId: number) => ['mdm-health-check', assetId] as const;
+
+export function fetchHealthCheckStatus(assetId: number): Promise<MdmHealthCheckStatus> {
+  return apiClient.rpc<MdmHealthCheckStatus>('fn_mdm_health_check_status', { p_asset_id: assetId });
+}
+export function startHealthCheck(assetId: number, followHours: number): Promise<MdmHealthCheckStatus> {
+  return apiClient.rpc<MdmHealthCheckStatus>('fn_mdm_health_check_start', {
+    p_asset_id: assetId, p_follow_hours: Math.round(followHours),
+  });
+}
+export function cancelHealthCheck(assetId: number): Promise<MdmHealthCheckStatus> {
+  return apiClient.rpc<MdmHealthCheckStatus>('fn_mdm_health_check_cancel', { p_asset_id: assetId });
+}
+
 // ── Sub-tab 7: enforcement pause (§9) — DB-only, no device command ───────────
 // mig 220 (2026-07-27) added asset_id + mode to the view (answered our ASK), so
 // the list is now asset-scoped directly: ?asset_id=eq.<id>. asset_id resolves
@@ -1487,6 +1560,10 @@ export interface MdmErasePreview {
    *  confirm). CONTRACT_PHONE_NOT_IN_ABM = a contract phone erased while in
    *  repair that will not come back into MDM by itself. null = none. */
   warning_code?: string | null;
+  /** nnf-mdm 569: bound to a contract but erasable because that contract is
+   *  fully paid (COMPLETED, or every installment paid with no fee left).
+   *  Never true together with repair_code. */
+  paid_off?: boolean;
 }
 
 export interface MdmEraseResult {

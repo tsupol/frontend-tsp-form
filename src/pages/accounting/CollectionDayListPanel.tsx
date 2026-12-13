@@ -46,6 +46,8 @@ const BADGE: Record<GroupCode, { color: 'success' | 'warning' | 'danger' | 'defa
   NOT_DUE: { color: 'default', variant: 'outline' },
   PAID: { color: 'success', variant: 'solid' },
   CLOSED: { color: 'secondary', variant: 'outline' },
+  // The grey group (WO 1988 §4) — solid, apart from the outlined greys of not due / closed.
+  REPO_LEGAL: { color: 'default', variant: 'solid' },
 };
 
 export const dayListKey = (day: string, branchId: string, holder: HolderFilter, group: string, offset: number, limit: number) =>
@@ -207,7 +209,9 @@ export function CollectionDayListPanel({
                 onClick={() => onGroup(g.code)}
                 className="shrink-0"
                 data-group={g.code}
-                startIcon={<span className="w-2 h-2 rounded-full inline-block" style={{ background: GROUP_COLOR[g.code] }} />}
+                // On the picked (solid primary) chip no group colour reaches 3:1 against the blue,
+                // so the dot gets a white ring there; on the outline chip it needs none.
+                startIcon={<span className={`w-2 h-2 rounded-full inline-block ${group === g.code ? 'ring-[1.5px] ring-primary-contrast' : ''}`} style={{ background: GROUP_COLOR[g.code] }} />}
               >
                 <span className="whitespace-nowrap">
                   {t(`collectionDaily.group.${g.code}`)} {g.installments}

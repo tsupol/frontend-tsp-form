@@ -33,6 +33,7 @@ import { DepositNotCollectedSteps } from './DepositNotCollectedSteps';
 import { SwapDeviceModal, type SwapAction } from './SwapDeviceModal';
 import { SwapProblemBox } from './swapDeviceMessages';
 import { blockingReasonText } from '../../lib/apiErrors';
+import { StoreHandoverBox, storeHandoverKey } from './StoreHandover';
 
 type IdentifierType = 'IMEI' | 'SERIAL_NO';
 
@@ -515,6 +516,7 @@ export function DeviceTab({ contract, onRequestAction }: DeviceTabProps) {
                       variant="outline"
                       color="danger"
                       startIcon={<Link2Off size={14} />}
+                      data-action="UNBIND_DEVICE"
                       onClick={() => onRequestAction('unbind_device')}
                     >
                       {t('contract.action_unbind_device')}
@@ -646,6 +648,10 @@ export function DeviceTab({ contract, onRequestAction }: DeviceTabProps) {
           )}
         </div>
       </section>
+
+      {/* ใบคืนเครื่องที่ร้าน (183): the step before unbind / cancel. Its own box,
+          not inside the device card, so the sheets still show after unbind. */}
+      <StoreHandoverBox contractId={contract.id} contractCode={contract.code_display ?? contract.code ?? null} />
 
       {showIcloudLock && <IcloudLockBox contract={contract} />}
 
@@ -897,6 +903,7 @@ export function DeviceTab({ contract, onRequestAction }: DeviceTabProps) {
           setUndoUnbindOpen(false);
           queryClient.invalidateQueries({ queryKey: ['contract-detail', contract.id] });
           queryClient.invalidateQueries({ queryKey: ['contract-unbind-undo-check', contract.id] });
+          queryClient.invalidateQueries({ queryKey: storeHandoverKey(contract.id) });
           queryClient.invalidateQueries({ queryKey: ['contract-actions', contract.id] });
           addSnackbar({
             message: (
@@ -957,9 +964,6 @@ function UndoUnbindModal({ open, contractId, unboundAt, onClose, onSuccess }: {
         <button type="button" className="modal-close-btn" onClick={onClose} aria-label="Close">&times;</button>
       </div>
       <div className="modal-content">
-        {error && (
-          <div className="alert alert-danger mb-3"><XCircle size={16} /><span>{error}</span></div>
-        )}
         <p className="text-sm text-subtle mb-3">
           {t('contract.unbindUndoHint')}
           {unboundAt && (
@@ -974,6 +978,7 @@ function UndoUnbindModal({ open, contractId, unboundAt, onClose, onSuccess }: {
           <BranchPinInput value={pin} onChange={setPin} required />
         </div>
       </div>
+      <ModalErrorBand message={error} onDismiss={() => setError('')} />
       <div className="modal-footer">
         <Button variant="ghost" onClick={onClose}>{t('common.cancel')}</Button>
         <Button

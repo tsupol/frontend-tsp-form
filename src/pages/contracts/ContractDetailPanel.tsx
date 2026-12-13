@@ -36,6 +36,7 @@ import { useContractMoney } from '../fund-bills/useFundBills';
 import { useBranchIsPartner } from '../../hooks/useAllowedPaymentMethods';
 import { WalletsTab } from './wallet/WalletsTab';
 import { DeviceTab } from './DeviceTab';
+import { StoreHandoverBanner, storeHandoverKey } from './StoreHandover';
 import { SigningTab } from './SigningTab';
 import { ContactLogPanel } from '../call-center/ContactLogPanel';
 import { ContractNotifyTab } from './ContractNotifyTab';
@@ -69,6 +70,7 @@ import { useMyPermissions } from '../../hooks/useMyPermissions';
 import { OccupationRows } from '../../components/occupation/OccupationRows';
 import { CreditScoreModal } from './creditScore/CreditScoreModal';
 import { CreditScoreStrip } from './creditScore/CreditScoreSummary';
+import { RepoLegalPanel, useRepoLegalVisible } from '../repo/RepoLegalPanel';
 
 /** One blacklisted party on the contract, from v_contract_detail.blacklist_hits.
  *  A blacklisted party blocks opening NEW contracts (the checklist surfaces
@@ -292,10 +294,12 @@ interface EntityMedia {
 
 // ── Tabs ─────────────────────────────────────────────────────────────────────
 
-type DetailTab = 'overview' | 'money' | 'device' | 'customers' | 'signing' | 'contact' | 'notify' | 'notes';
+type DetailTab = 'overview' | 'money' | 'device' | 'customers' | 'signing' | 'contact' | 'repo' | 'notify' | 'notes';
 
 // 'contact' sits right after 'signing' (owner, WO 1967 §2).
-const TABS: DetailTab[] = ['overview', 'money', 'device', 'customers', 'signing', 'contact', 'notify', 'notes'];
+// 'repo' = ยึด/คดี (WO 1988 §5): always a valid ?tab= so a deep link survives while the tab's
+// visibility is still loading; it is drawn only when useRepoLegalVisible says so.
+const TABS: DetailTab[] = ['overview', 'money', 'device', 'customers', 'signing', 'contact', 'repo', 'notify', 'notes'];
 
 type MoneySection = 'installments' | 'txns' | 'wallets' | 'bills' | 'shopMoney';
 
@@ -420,6 +424,17 @@ export function ContractDetailPanel({ contractId, isMobile }: { contractId: numb
   const approvalExpired = isDealPartner && contract?.state === 'APPROVED' && approvalCase.latest?.outcome === 'EXPIRED';
   usePartnerCaseLive(contractId);
 
+  // ยึด/คดี tab (WO 1988 §5): with the teams (anyone, read-only) or a pool member's buttons.
+  // A deep link to a tab that turns out hidden falls back to the overview once both answers are in.
+  const repoTab = useRepoLegalVisible(contractId, contract?.dunning_status, !!contract);
+  const shownTabs = repoTab.visible ? TABS : TABS.filter((tab) => tab !== 'repo');
+  useEffect(() => {
+    if (activeTab === 'repo' && repoTab.resolved && !repoTab.visible) {
+      setActiveTab('overview');
+      syncTabToUrl('overview');
+    }
+  }, [activeTab, repoTab.resolved, repoTab.visible, syncTabToUrl]);
+
   // An opening bill paid in full but never confirmed leaves the contract
   // waiting for payment. Confirm it as soon as the contract is shown
   // (BUG 2026-10-04 §3.6); if that fails, say so and offer a retry.
@@ -460,7 +475,7 @@ export function ContractDetailPanel({ contractId, isMobile }: { contractId: numb
           >
             {contract.code_display ?? contract.code}
           </IconText>
-          <PaySignal row={contract} contractId={contract.id} size={22} />
+          <PaySignal row={contract} contractId={contract.id} size={20} />
           <div className="flex flex-wrap items-center gap-x-2 gap-y-4 max-h-5 min-w-0 overflow-hidden">
             <Badge size="xs" color={approvalExpired ? 'danger' : getStateColor(contract.state)}>
               {approvalExpired ? t('partnerCase.outcome_EXPIRED') : getStateLabel(contract.state, t)}
@@ -468,9 +483,10 @@ export function ContractDetailPanel({ contractId, isMobile }: { contractId: numb
             {contract.is_paused && (
               <Badge size="xs" color="warning">{t('contract.paused')}</Badge>
             )}
-            <OwnerBadge size="sm" ownerType={contract.owner_type as OwnerType | null} ownerName={contract.owner_name} />
+            {/* All xs, one height (Ton 2026-12-14: the owner was sm and the model plain text). */}
+            <OwnerBadge size="xs" ownerType={contract.owner_type as OwnerType | null} ownerName={contract.owner_name} />
             {contract.commercial_model && (
-              <span className="text-xs text-subtle whitespace-nowrap">{contract.commercial_model}</span>
+              <Badge size="xs">{contract.commercial_model}</Badge>
             )}
           </div>
           {/* Chat with the customer without leaving the contract — opens the
@@ -493,7 +509,7 @@ export function ContractDetailPanel({ contractId, isMobile }: { contractId: numb
 
       {/* Tabs — the ones that don't fit fold into the More dropdown */}
       <OverflowTabs
-        tabs={TABS}
+        tabs={shownTabs}
         activeTab={activeTab}
         onTabChange={handleTabChange}
         renderLabel={(tab) => t(`contract.tab_${tab}`)}
@@ -548,6 +564,10 @@ export function ContractDetailPanel({ contractId, isMobile }: { contractId: numb
         </div>
       )}
 
+      {/* ใบคืนเครื่องที่ร้าน (183 §3.7): the customer signed the return sheet but
+          the contract is not cancelled yet — on every tab, not dismissable. */}
+      <StoreHandoverBanner contractId={contract.id} onShowDevice={() => handleTabChange('device')} />
+
       <CreditScoreModal
         contractId={contract.id}
         contractCode={contract.code_display ?? contract.code}
@@ -601,6 +621,11 @@ export function ContractDetailPanel({ contractId, isMobile }: { contractId: numb
             <ContactLogPanel contractId={contractId} contractState={contract.state} />
           </div>
         )}
+        {activeTab === 'repo' && repoTab.visible && (
+          <div className="p-4">
+            <RepoLegalPanel contractId={contractId} />
+          </div>
+        )}
         {activeTab === 'notify' && <ContractNotifyTab contractId={contractId} />}
         {activeTab === 'notes' && <NotesTab contractId={contractId} t={t} dirtyRef={notesDirtyRef} />}
         {activeTab === 'device' && (
@@ -648,6 +673,8 @@ export function ContractDetailPanel({ contractId, isMobile }: { contractId: numb
           // signing tab data too so the user doesn't have to reload.
           queryClient.invalidateQueries({ queryKey: ['contract-signings', contractId] });
           queryClient.invalidateQueries({ queryKey: ['contract-signing-parties', contractId] });
+          // Unbind / cancel change can_start and clear the store-handover banner.
+          queryClient.invalidateQueries({ queryKey: storeHandoverKey(contractId) });
         }}
       />
 
@@ -1061,30 +1088,24 @@ function OverviewTab({ contract, t, queryClient, onRequestBindDevice, onNavigate
   // when it went active), so it leads the tab: below the tall money card it
   // sat off the screen.
   const signingReminder = liveCollectingCount > 0 && (
-      <div className="border rounded-md px-4 py-3 border-warning-border bg-warning-soft">
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2 min-w-0">
-            <Pencil size={14} className="text-warning-fg shrink-0" />
-            <div className="min-w-0">
-              <div className="text-xs font-semibold uppercase tracking-wider text-warning-fg">
-                {t('contract.signingNeeded')}
-              </div>
-              <div className="text-sm text-warning-fg/90 mt-0.5">
-                {t('contract.signingNeededReminder', { count: liveCollectingCount })}
-              </div>
-            </div>
+      <div className="alert alert-warning">
+        <Pencil size={16} />
+        <div className="flex-1 min-w-0">
+          <div className="alert-title">{t('contract.signingNeeded')}</div>
+          <div className="alert-description">
+            {t('contract.signingNeededReminder', { count: liveCollectingCount })}
           </div>
-          <div className="flex items-center gap-2 flex-wrap justify-end shrink-0">
-            <PreStartVoidButton
-              contractId={contract.id}
-              contractState={contract.state}
-              t={t}
-              onRequestManageAction={onRequestManageAction}
-            />
-            <Button size="sm" color="primary" onClick={onNavigateSigning} className="shrink-0">
-              {t(isDealPartner ? 'contract.action_go_to_signing' : 'contract.goToSigning')}
-            </Button>
-          </div>
+        </div>
+        <div className="flex items-center gap-2 flex-wrap justify-end shrink-0">
+          <PreStartVoidButton
+            contractId={contract.id}
+            contractState={contract.state}
+            t={t}
+            onRequestManageAction={onRequestManageAction}
+          />
+          <Button size="sm" color="primary" onClick={onNavigateSigning} className="shrink-0">
+            {t(isDealPartner ? 'contract.action_go_to_signing' : 'contract.goToSigning')}
+          </Button>
         </div>
       </div>
   );
@@ -1131,28 +1152,26 @@ function OverviewTab({ contract, t, queryClient, onRequestBindDevice, onNavigate
           chase a paused customer. Days from paused_from (v_contract_detail.pause_days
           is the overdue-clock deduction, not calendar days — pause/resume guide §0.1). */}
       {contract.is_paused && contract.paused_from && (
-        <div className="border rounded-md px-4 py-3 border-warning-border bg-warning-soft">
-          <div className="flex items-start gap-2">
-            <Pause size={14} className="text-warning-fg shrink-0 mt-0.5" />
-            <div className="min-w-0">
-              <div className="text-xs font-semibold uppercase tracking-wider text-warning-fg">
-                {(() => {
-                  const reason = t(`pause.reason_${contract.pause_reason_code ?? 'OTHER'}`, { defaultValue: '' });
-                  return reason
-                    ? t('pause.strip_title_reason', { reason })
-                    : t('pause.strip_title');
-                })()}
-              </div>
-              <div className="text-sm text-warning-fg mt-0.5">
-                {t('pause.strip_since')}{' '}
-                <DateTime value={contract.paused_from} showTime={false} />
-                {' · '}
-                {t('pause.strip_days', {
-                  days: Math.max(0, Math.floor((Date.now() - new Date(contract.paused_from).getTime()) / 86_400_000)),
-                })}
-              </div>
-              <div className="text-xs text-warning-fg mt-0.5">{t('pause.strip_effects')}</div>
+        <div className="alert alert-warning">
+          <Pause size={16} />
+          <div className="flex-1 min-w-0">
+            <div className="alert-title">
+              {(() => {
+                const reason = t(`pause.reason_${contract.pause_reason_code ?? 'OTHER'}`, { defaultValue: '' });
+                return reason
+                  ? t('pause.strip_title_reason', { reason })
+                  : t('pause.strip_title');
+              })()}
             </div>
+            <div className="alert-description">
+              {t('pause.strip_since')}{' '}
+              <DateTime value={contract.paused_from} showTime={false} />
+              {' · '}
+              {t('pause.strip_days', {
+                days: Math.max(0, Math.floor((Date.now() - new Date(contract.paused_from).getTime()) / 86_400_000)),
+              })}
+            </div>
+            <div className="alert-description">{t('pause.strip_effects')}</div>
           </div>
         </div>
       )}
@@ -1164,23 +1183,15 @@ function OverviewTab({ contract, t, queryClient, onRequestBindDevice, onNavigate
       {/* Bind device reminder — shown below signing; device can be bound even
           before signing/activation. */}
       {needsDeviceBind && (
-        <div className="border rounded-md px-4 py-3 border-warning-border bg-warning-soft">
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2 min-w-0">
-              <Smartphone size={14} className="text-warning-fg shrink-0" />
-              <div className="min-w-0">
-                <div className="text-xs font-semibold uppercase tracking-wider text-warning-fg">
-                  {t('contract.deviceNotBound')}
-                </div>
-                <div className="text-sm text-warning-fg/90 mt-0.5">
-                  {t('contract.bindDeviceReminder')}
-                </div>
-              </div>
-            </div>
-            <Button size="sm" color="primary" onClick={onRequestBindDevice} className="shrink-0">
-              {t('contract.action_bind_device')}
-            </Button>
+        <div className="alert alert-warning">
+          <Smartphone size={16} />
+          <div className="flex-1 min-w-0">
+            <div className="alert-title">{t('contract.deviceNotBound')}</div>
+            <div className="alert-description">{t('contract.bindDeviceReminder')}</div>
           </div>
+          <Button size="sm" color="primary" onClick={onRequestBindDevice} className="shrink-0">
+            {t('contract.action_bind_device')}
+          </Button>
         </div>
       )}
 

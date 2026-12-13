@@ -6,7 +6,7 @@ import { Button, Badge, Tooltip, PopOver, useSnackbarContext } from 'tsp-form';
 import {
   User, Phone, Smartphone, Loader2, ClipboardList, Scale,
   Star, StarOff, CheckCircle, AlertTriangle, Repeat, ExternalLink,
-  Printer, FileText, ChevronDown, PenLine, Eye, Store,
+  Printer, FileText, ChevronDown, PenLine, Eye, Store, History, Truck, Undo2, NotebookPen,
 } from 'lucide-react';
 import { DateTime } from '../../components/DateTime';
 import { apiClient } from '../../lib/api';
@@ -14,8 +14,13 @@ import { formatTel } from '../../lib/format';
 import { DeviceLink } from '../call-center/ccBadges';
 import {
   fetchContractRepo, fetchRepoActions, fetchContractDeviceId, fetchRepoStatusReason, invalidateRepoQueries,
+  dedupeRepoActions, POOL_TARGET,
   type RepoAction, type RepoActionCode,
 } from './repoApi';
+import { SendToRepoModal, type PoolMove } from '../call-center/SendToRepoModal';
+import { DunningTimeline } from '../call-center/DunningTimeline';
+import { LegalLogStepModal, legalResultLabel } from './LegalLogStepModal';
+import { useRefreshRepoLegal } from './RepoLegalPanel';
 import { RepoLogAttemptModal } from './RepoLogAttemptModal';
 import { RepoGiveUpModal } from './RepoGiveUpModal';
 import { RepoNoteActionModal, type NoteActionConfig } from './RepoNoteActionModal';
@@ -30,11 +35,12 @@ import { DeviceLocationButton } from '../../components/deviceLocation/DeviceLoca
 import { useMyPermissions } from '../../hooks/useMyPermissions';
 import { DetailLine, DetailSection } from '../../components/DetailLine';
 import { DeviceSignalsPanel, useDeviceSignals } from '../../components/DeviceSignalsPanel';
+import { middleClick } from '../../lib/middleClick';
 
 // Actions handled inline (focus toggle) or dedicated modals — not the note modal.
 const INLINE_OR_DEDICATED = new Set<RepoActionCode>([
   'REPO_LOG_ATTEMPT', 'REPO_GIVE_UP', 'REPO_FOCUS_ADD', 'REPO_FOCUS_REMOVE', 'REPO_SET_TARGET',
-  'REPO_PRINT_AUTHORITY', 'REPO_PRINT_CONTRACT', 'REPO_HANDOVER_START',
+  'REPO_PRINT_AUTHORITY', 'REPO_PRINT_CONTRACT', 'REPO_HANDOVER_START', 'LEGAL_LOG_STEP',
 ]);
 
 const ACTION_COLOR: Partial<Record<RepoActionCode, 'primary' | 'warning' | 'danger'>> = {
@@ -48,6 +54,14 @@ const ACTION_ICON: Partial<Record<RepoActionCode, React.ReactNode>> = {
   REPO_PRINT_AUTHORITY: <Printer size={14} />,
   REPO_PRINT_CONTRACT: <FileText size={14} />,
   REPO_HANDOVER_START: <PenLine size={14} />,
+  // Same icons as the contract page's ยึด/คดี tab (RepoLegalPanel).
+  POOL_TO_REPO: <Truck size={14} />,
+  LEGAL_RETURN_TO_REPO: <Truck size={14} />,
+  POOL_TO_LEGAL: <Scale size={14} />,
+  POOL_RETURN_ACTIVE: <Undo2 size={14} />,
+  REPO_REVERT_ACTIVE: <Undo2 size={14} />,
+  LEGAL_LOG_STEP: <NotebookPen size={14} />,
+  LEGAL_FINISH: <CheckCircle size={14} />,
 };
 
 // Why an action can't be used right now.
@@ -72,6 +86,10 @@ const STAGE_REQUIRED: Partial<Record<RepoActionCode, 'REPO' | 'LEGAL' | 'EITHER'
   REPO_HANDOVER_START: 'EITHER',
   LEGAL_FINISH: 'LEGAL',
   LEGAL_RETURN_TO_REPO: 'LEGAL',
+  // WO 1987: the pool's own moves + the legal progress log.
+  POOL_TO_LEGAL: 'REPO',
+  POOL_RETURN_ACTIVE: 'EITHER',
+  LEGAL_LOG_STEP: 'LEGAL',
 };
 
 function unavailableReason(
@@ -122,6 +140,11 @@ export function RepoDetailPanel({ contractId, onChanged }: {
   const [logOpen, setLogOpen] = useState(false);
   const [giveUpOpen, setGiveUpOpen] = useState(false);
   const [noteAction, setNoteAction] = useState<NoteActionConfig | null>(null);
+  // The pool's three moves (WO 1987 §4.1) and the legal progress log (§4.2).
+  const [move, setMove] = useState<PoolMove | null>(null);
+  const lastMove = useRef<PoolMove>({ from: 'WAIT_FOR_REPO', to: 'WAIT_FOR_LEGAL' });
+  if (move) lastMove.current = move;
+  const [logStepOpen, setLogStepOpen] = useState(false);
   const [focusBusy, setFocusBusy] = useState(false);
   const [printDoc, setPrintDoc] = useState<RepoPrintDoc | null>(null);
   const [moreOpen, setMoreOpen] = useState(false);
@@ -140,6 +163,9 @@ export function RepoDetailPanel({ contractId, onChanged }: {
     invalidateRepoQueries(queryClient);
     onChanged();
   };
+  // A status change or a legal step also moves the contract's timeline and its page.
+  const refreshRepoLegal = useRefreshRepoLegal(contractId);
+  const refreshAll = () => { refreshRepoLegal(); onChanged(); };
 
   const contractCode = detail?.contract_code_display ?? '';
 
@@ -186,7 +212,10 @@ export function RepoDetailPanel({ contractId, onChanged }: {
       case 'REPO_PRINT_AUTHORITY': setPrintDoc('authority'); break;
       case 'REPO_PRINT_CONTRACT': setPrintDoc('contract'); break;
       case 'REPO_HANDOVER_START': setHandoverOpen(true); break;
+      case 'LEGAL_LOG_STEP': setLogStepOpen(true); break;
       default: {
+        const target = POOL_TARGET[a.action_code];
+        if (target && detail) { setMove({ from: detail.dunning_status, to: target }); break; }
         const cfg = NOTE_ACTIONS[a.action_code];
         if (cfg) setNoteAction(cfg);
       }
@@ -210,7 +239,8 @@ export function RepoDetailPanel({ contractId, onChanged }: {
   //   · picking the job up       → its own header control
   //   · everything else          → one menu, every action listed with its
   //                                reason when it can't be used
-  const permitted = actions.filter((a) => a.is_permitted);
+  // One button per job (WO 1987 §3): the older "send back" / "back to repo" wins in its stage.
+  const permitted = dedupeRepoActions(actions.filter((a) => a.is_permitted), detail.dunning_status);
   const isFocusAction = (c: RepoActionCode) => c === 'REPO_FOCUS_ADD' || c === 'REPO_FOCUS_REMOVE';
   const isPrintAction = (c: RepoActionCode) => c === 'REPO_PRINT_AUTHORITY' || c === 'REPO_PRINT_CONTRACT';
   // Lock + locate live in their own section with the device's status.
@@ -313,11 +343,13 @@ export function RepoDetailPanel({ contractId, onChanged }: {
             </DetailLine>
           )}
           <DetailLine label={t('repo.detail.lastAction')}>
-            {detail.never_actioned ? (
+            {/* Since WO 1987 a legal progress step lands here too (its own result codes) while
+                never_actioned stays true, so the result decides. */}
+            {!detail.last_action_result ? (
               <span className="text-subtler">{t('repo.detail.neverActioned')}</span>
             ) : (
               <>
-                <span>{detail.last_action_result ? t(`repo.result.${detail.last_action_result}`, { defaultValue: detail.last_action_result }) : '—'}</span>
+                <span>{t(`repo.result.${detail.last_action_result}`, { defaultValue: legalResultLabel(t, detail.last_action_result) })}</span>
                 <span className="text-xs text-subtle">
                   {detail.last_action_at && <DateTime value={detail.last_action_at} showTime />}
                   {detail.last_action_by_username && <> · {detail.last_action_by_username}</>}
@@ -368,10 +400,7 @@ export function RepoDetailPanel({ contractId, onChanged }: {
                     size="sm"
                     startIcon={ACTION_ICON[a.action_code]}
                     disabled={!a.is_available}
-                    onAuxClick={(e) => {
-                      // middle click
-                      if (e.button === 1) { e.preventDefault(); openPrint(a.action_code, true); }
-                    }}
+                    {...middleClick(() => openPrint(a.action_code, true))}
                     onClick={(e) => openPrint(a.action_code, e.ctrlKey || e.metaKey)}
                   >
                     {t(`repo.action.${a.action_code}`, { defaultValue: a.action_code })}
@@ -435,6 +464,12 @@ export function RepoDetailPanel({ contractId, onChanged }: {
         )}
 
         <RepoAlbum contractId={contractId} contractCode={contractCode} canEdit={canEditAlbum} />
+
+        {/* The job's story (WO 1987 §4.3): the pool reads the contract's timeline — repo / legal
+            rows and status changes, everything one switch away. */}
+        <DetailSection icon={<History size={14} />} title={t('repoLegal.historyTitle')}>
+          <DunningTimeline contractId={contractId} repoLegalOnly emptyText={t('repoLegal.noHistory')} />
+        </DetailSection>
       </div>
 
       {/* Actions.
@@ -506,7 +541,7 @@ export function RepoDetailPanel({ contractId, onChanged }: {
       >
         <div className="flex flex-col p-1.5">
           {moreActions.map((a) => {
-            const wired = INLINE_OR_DEDICATED.has(a.action_code) || !!NOTE_ACTIONS[a.action_code];
+            const wired = INLINE_OR_DEDICATED.has(a.action_code) || !!NOTE_ACTIONS[a.action_code] || !!POOL_TARGET[a.action_code];
             const isSetTarget = a.action_code === 'REPO_SET_TARGET'; // no address picker yet
             const disabled = !a.is_available || !wired || isSetTarget;
             const reason = isSetTarget
@@ -560,6 +595,22 @@ export function RepoDetailPanel({ contractId, onChanged }: {
         contractCode={contractCode}
         onClose={() => setNoteAction(null)}
         onSuccess={refresh}
+      />
+      <SendToRepoModal
+        open={!!move}
+        direction="send"
+        pool={move ?? lastMove.current}
+        contractId={contractId}
+        contractCode={contractCode}
+        onClose={() => setMove(null)}
+        onChanged={refreshAll}
+      />
+      <LegalLogStepModal
+        open={logStepOpen}
+        contractId={contractId}
+        contractCode={contractCode}
+        onClose={() => setLogStepOpen(false)}
+        onSuccess={refreshAll}
       />
       <RepoPrintModal
         open={!!printDoc}

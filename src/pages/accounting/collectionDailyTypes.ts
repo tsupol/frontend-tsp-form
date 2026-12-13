@@ -11,8 +11,9 @@
 
 import type { PaySignalFields } from '../../components/paySignal/PaySignal';
 
-/** The seven follow-up groups, in the RPC's order (§4). */
-export const GROUP_CODES = ['NO_PROMISE', 'BROKEN', 'PROMISED', 'SLIP_PENDING', 'NOT_DUE', 'PAID', 'CLOSED'] as const;
+/** The follow-up groups, in the RPC's order (§4). REPO_LEGAL (WO 1988 §4) is last: unpaid
+ *  installments of contracts with the repo / legal team — not the collectors' work any more. */
+export const GROUP_CODES = ['NO_PROMISE', 'BROKEN', 'PROMISED', 'SLIP_PENDING', 'NOT_DUE', 'PAID', 'CLOSED', 'REPO_LEGAL'] as const;
 export type GroupCode = typeof GROUP_CODES[number];
 
 export interface GroupFigure { installments: number; remaining: number }
@@ -127,14 +128,17 @@ export interface CollectionDayList {
 }
 
 /* ── Colours (§3 — tone and order are fixed by the owner) ──────────────────
- * Solid fills from the theme's semantic tokens, so dark mode follows. The two
- * red groups share one colour on purpose: they draw as one red block. */
-export const COLOR_COLLECTED = 'var(--color-success)';
-export const COLOR_SLIP = 'color-mix(in oklab, var(--color-success) 45%, var(--color-bg))';
-export const COLOR_PROMISED = 'var(--color-warning)';
-export const COLOR_UNPAID = 'var(--color-danger)';
-export const COLOR_NOT_DUE = 'var(--chart-neutral)';
-export const COLOR_CLOSED = 'color-mix(in oklab, var(--chart-neutral) 55%, var(--color-fg))';
+ * One token per group in chart-theme.css (--chart-collect-*), the same value in
+ * light and dark. The two red groups share one colour on purpose: they draw as
+ * one red block. */
+export const COLOR_COLLECTED = 'var(--chart-collect-paid)';
+export const COLOR_SLIP = 'var(--chart-collect-slip)';
+export const COLOR_PROMISED = 'var(--chart-collect-promised)';
+export const COLOR_UNPAID = 'var(--chart-collect-unpaid)';
+export const COLOR_NOT_DUE = 'var(--chart-collect-not-due)';
+export const COLOR_CLOSED = 'var(--chart-collect-closed)';
+/** WO 1988 §4: grey = "with the repo / legal team, no need to follow". */
+export const COLOR_REPO_LEGAL = 'var(--chart-collect-repo-legal)';
 
 export const GROUP_COLOR: Record<GroupCode, string> = {
   NO_PROMISE: COLOR_UNPAID,
@@ -144,6 +148,7 @@ export const GROUP_COLOR: Record<GroupCode, string> = {
   NOT_DUE: COLOR_NOT_DUE,
   PAID: COLOR_COLLECTED,
   CLOSED: COLOR_CLOSED,
+  REPO_LEGAL: COLOR_REPO_LEGAL,
 };
 
 /** A bar/strip segment: one RPC field each, bottom → top (left → right). */
@@ -159,6 +164,8 @@ export function segmentsOf(f: CollectionFigures): Segment[] {
     { key: 'PROMISED', value: g('PROMISED'), color: COLOR_PROMISED },
     { key: 'BROKEN', value: g('BROKEN'), color: COLOR_UNPAID },
     { key: 'NO_PROMISE', value: g('NO_PROMISE'), color: COLOR_UNPAID },
+    // Grey right after green / orange / red (WO 1988 §4): moved here out of the groups above.
+    { key: 'REPO_LEGAL', value: g('REPO_LEGAL'), color: COLOR_REPO_LEGAL },
     { key: 'NOT_DUE', value: g('NOT_DUE'), color: COLOR_NOT_DUE },
     { key: 'CLOSED', value: g('CLOSED'), color: COLOR_CLOSED },
   ];
@@ -167,6 +174,10 @@ export function segmentsOf(f: CollectionFigures): Segment[] {
 /** The four groups a collector acts on — counted on the calendar cell and the
  *  today card (§5.2, §10 "แต่ละวันเห็นจำนวนสลิป / นัด / ผิดนัด / ยังไม่มีนัด"). */
 export const ACTION_GROUPS: GroupCode[] = ['SLIP_PENDING', 'PROMISED', 'BROKEN', 'NO_PROMISE'];
+
+/** The calendar cell's counts: the collector's four, then the grey one (WO 1988 §4 — "กลุ่มเทา
+ *  +1" is read off the calendar). Not an action group: nobody in the collector team acts on it. */
+export const CALENDAR_GROUPS: GroupCode[] = [...ACTION_GROUPS, 'REPO_LEGAL'];
 
 /** Label key of the green part: a future day's money came in early. */
 export function collectedLabelKey(day: { is_future?: boolean } | null | undefined): string {

@@ -235,6 +235,14 @@ export async function beMediaTerminationPdf(noticeId: number): Promise<Blob> {
   return postContractPdf('/contract/pdf/termination', { notice_id: noticeId });
 }
 
+// ใบคืนเครื่องที่ร้าน — ใบกระดาษสำรอง (UI_SUMMARY/183 §3.8): the same one-page
+// sheet the customer signs by QR, with date, accessories/condition and the
+// lessee's signature left blank for handwriting. Creates nothing — press it as
+// often as needed. Same gate (`can_start`) and errors as issuing the sheet.
+export async function beMediaStoreHandoverBlankPdf(contractId: number): Promise<Blob> {
+  return postContractPdf('/contract/pdf/store-handover', { contract_id: contractId });
+}
+
 // ── Repair PDF ────────────────────────────────────────────────────────
 // Server-rendered repair document (INTAKE / CHARGE_NOTICE / RETURN), raw
 // application/pdf. Rendered live from current state (be-media repair.go). INTAKE

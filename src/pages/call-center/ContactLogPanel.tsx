@@ -9,6 +9,10 @@
 //   contract that is ACTIVE. The server still decides; a refusal is translated.
 //   Without the right the history is still shown, just no button (WO §4).
 // - Saved entries can't be changed or removed — the hint says how to correct one.
+// - "เตือนฉัน" (WO 2026-12-13 staff_personal_reminder_1992 §4.1): my own reminders on
+//   this contract sit between the form and the history, for everyone who can open the
+//   panel — also without the right to log, and on a contract that isn't ACTIVE (the DB
+//   decides on save). The form gets the "remind me too" tick. Not for deal-partner shops.
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -17,6 +21,8 @@ import { Plus } from 'lucide-react';
 import { useMyPermissions } from '../../hooks/useMyPermissions';
 import { DunningTimeline } from './DunningTimeline';
 import { ContactLogForm } from './ContactLogForm';
+import { StaffReminderBox } from '../staff-reminder/StaffReminderList';
+import { useStaffRemindersAllowed } from '../staff-reminder/staffReminderApi';
 
 /** Whether this user may add an entry to a contract in this state: OPS.CONTACT.LOG
  *  (never the role name) AND an ACTIVE contract. The chat window sizes itself by it. */
@@ -43,6 +49,7 @@ export function ContactLogPanel({ contractId, contractState, onDirtyChange, layo
   const [adding, setAdding] = useState(false);
   useEffect(() => { setAdding(false); }, [contractId]);
   const canAdd = useCanAddContactLog(contractState);
+  const remindersAllowed = useStaffRemindersAllowed();
 
   // The space the body gets, not the screen's (the window is capped at 60rem).
   const boxRef = useRef<HTMLDivElement>(null);
@@ -77,8 +84,14 @@ export function ContactLogPanel({ contractId, contractState, onDirtyChange, layo
         onSaved={split ? undefined : () => setAdding(false)}
         onCancel={split ? undefined : () => setAdding(false)}
         onDirtyChange={onDirtyChange}
+        withReminder={remindersAllowed}
       />
       <div className="text-xs text-subtler">{t('contactLog.noEditHint')}</div>
+    </div>
+  );
+  const reminders = remindersAllowed && (
+    <div className="p-2.5 border border-line rounded-lg">
+      <StaffReminderBox contractId={contractId} />
     </div>
   );
   const timeline = (
@@ -93,6 +106,7 @@ export function ContactLogPanel({ contractId, contractState, onDirtyChange, layo
             <div className="w-[26rem] shrink-0 p-4 border-r border-line overflow-y-auto better-scroll flex flex-col gap-3" data-contact-log-form-pane>
               <h3 className="text-sm font-medium">{t('contactLog.add')}</h3>
               {form}
+              {reminders}
             </div>
             <div className="flex-1 min-w-0 p-4 overflow-y-auto better-scroll flex flex-col gap-3" data-contact-log-history-pane>
               {heading}
@@ -103,6 +117,7 @@ export function ContactLogPanel({ contractId, contractState, onDirtyChange, layo
           <div className="modal-content min-w-0 flex flex-col gap-3">
             {heading}
             {form}
+            {reminders}
             {timeline}
           </div>
         )}
@@ -114,6 +129,7 @@ export function ContactLogPanel({ contractId, contractState, onDirtyChange, layo
     <div ref={boxRef} className="flex flex-col gap-3 min-w-0" data-contact-log-panel>
       {heading}
       {form}
+      {reminders}
       {timeline}
     </div>
   );

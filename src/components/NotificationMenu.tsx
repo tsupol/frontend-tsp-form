@@ -109,6 +109,19 @@ export type NotificationRow = {
     promise_date?: string;
     promise_time?: string;
     remind_time?: string;
+    // My own reminder came due (mig 1992a, event contract_staff_reminder_due): kind
+    // STAFF_REMINDER. Values as of when it fired. `note` is the whole note — the
+    // server's body can drop a line ending in ":" (WO §5); missing = no note.
+    reminder_id?: number;
+    reminder_kind?: string;
+    kind_name_th?: string;
+    kind_name_en?: string;
+    note?: string;
+    note_line?: string;
+    remind_at?: string;
+    customer_id?: number;
+    branch_id?: number;
+    deeplink?: string;
   } | null;
   contract_ids: number[] | null;
   created_at: string;
@@ -213,6 +226,11 @@ export function deeplinkFor(row: NotificationRow): string | null {
   // ABM enrollment OTP — not contract-related; the full SMS lives on the
   // ABM account OTP screen (UI_SUMMARY/137).
   if (evt === 'abm_otp_received') return '/admin/company/abm-otp';
+  // A personal reminder came due (WO 1992): the contract's contact tab, where
+  // the reminder box and the log form are.
+  if (row.payload?.kind === 'STAFF_REMINDER' && row.payload?.contract_id) {
+    return `/admin/contracts/search/${row.payload.contract_id}?tab=contact`;
+  }
   // A missed call from a colleague: where it can be returned.
   if (evt === 'voice_call_missed_staff') return CALL_TEAM_PATH;
   // A silent device became work (UI_SUMMARY 163 §3): the console, on that row.
@@ -311,6 +329,14 @@ export function titleFor(row: NotificationRow, t: ReturnType<typeof useTranslati
     return time
       ? t('notifCenter.event.contract_promise_due_staff', { time })
       : t('notifCenter.event.contract_promise_today_staff');
+  }
+  // My own reminder (mig 1992a): "ถึงเวลา: <kind>" in the screen's language, the kind
+  // name from the payload (a kind switched off since still has its name).
+  if (row.payload?.kind === 'STAFF_REMINDER' || evt === 'contract_staff_reminder_due') {
+    const p = row.payload;
+    const kind = (i18n.language === 'th' ? p?.kind_name_th : p?.kind_name_en || p?.kind_name_th) || p?.reminder_kind;
+    if (kind) return t('notifCenter.event.contract_staff_reminder_due', { kind });
+    return row.title || evt;
   }
   // Bank SMS: the admin's own words for that phone, as it was when sent.
   if (evt === 'sms_received') {

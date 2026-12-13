@@ -2,13 +2,18 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
-import { AlarmClock, Banknote, ChevronRight, ClipboardCheck, X } from 'lucide-react';
+import { AlarmClock, Banknote, Check, ChevronRight, ClipboardCheck, NotebookPen, Timer, X, XCircle } from 'lucide-react';
+import { Button, useSnackbarContext } from 'tsp-form';
 import { apiClient } from '../lib/api';
 import { wsClient } from '../lib/api/ws';
 import { ownCountersChannel } from '../lib/scope';
 import { sellRequestPriceLogKey, sellRequestActionsKey } from '../pages/inventory/SellOutActionModals';
 import { useAuth } from '../contexts/AuthContext';
 import { bangkokNow } from './appointmentReminder';
+import {
+  NOTICES_CHECK_EVENT, isClosedElsewhere, refreshAfterReminderCard, reminderErrorText, useReminderActions, type ReminderTarget,
+} from '../pages/staff-reminder/staffReminderApi';
+import { ReminderSnoozeModal } from '../pages/staff-reminder/ReminderModals';
 import {
   approvalLineOf, contractCodeOf, customerNameOf, deeplinkFor, detailFor, resolveCategory, titleFor, useReasonName,
   type ListResponse, type NotificationRow,
@@ -41,16 +46,20 @@ function mustStay(row: NotificationRow): boolean {
 
 /** Which kind of card, read from the row — never from the event name one by one
  *  (WO 1969 §5.3): a payment appointment coming up (payload.kind PROMISE_DUE — not
- *  category "reminder" alone, which also holds the customer's overdue events), a
- *  money result, or the approval work that was the only kind before. */
-type CardKind = 'promise' | 'money' | 'approval';
+ *  category "reminder" alone, which also holds the customer's overdue events), my own
+ *  reminder come due (payload.kind STAFF_REMINDER, WO 2026-12-13 1992 §5), a money
+ *  result, or the approval work that was the only kind before. */
+type CardKind = 'promise' | 'staff' | 'money' | 'approval';
 function cardKindOf(row: NotificationRow): CardKind {
   if (row.payload?.kind === 'PROMISE_DUE') return 'promise';
+  if (row.payload?.kind === 'STAFF_REMINDER') return 'staff';
   if (row.sound_hint === 'money') return 'money';
   return 'approval';
 }
 const CARD_LOOK: Record<CardKind, { icon: typeof ClipboardCheck; dot: string; stripe: string }> = {
   promise: { icon: AlarmClock, dot: 'bg-warning-soft text-warning-fg', stripe: 'bg-warning' },
+  // A note to myself: a notepad, in the colour no other card uses (owner 12-12).
+  staff: { icon: NotebookPen, dot: 'bg-info-soft text-info-fg', stripe: 'bg-info' },
   money: { icon: Banknote, dot: 'bg-success-soft text-success-fg', stripe: 'bg-success' },
   approval: { icon: ClipboardCheck, dot: 'bg-primary-soft text-primary-fg', stripe: 'bg-primary' },
 };
@@ -66,8 +75,29 @@ function contractIdOf(row: NotificationRow): number | null {
   return row.payload?.contract_id ?? row.contract_ids?.[0] ?? null;
 }
 
+/** A reminder card's own reminder, for the snooze window (values as of when it fired). */
+function reminderTargetOf(row: NotificationRow, lang: string): ReminderTarget | null {
+  const p = row.payload;
+  if (p?.kind !== 'STAFF_REMINDER' || !p.reminder_id) return null;
+  return {
+    id: p.reminder_id,
+    contract_id: p.contract_id ?? row.contract_ids?.[0] ?? 0,
+    contract_code: p.contract_code ?? null,
+    customer_full_name: p.customer_full_name ?? null,
+    kindName: (lang === 'th' ? p.kind_name_th : p.kind_name_en || p.kind_name_th) || p.reminder_kind || '',
+    note: p.note ?? null,
+    remind_at: p.remind_at ?? row.created_at,
+  };
+}
+
 export function ApprovalNotices() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const { addSnackbar } = useSnackbarContext();
+  const reminderActions = useReminderActions();
+  // The snooze window of a reminder card. Lives outside the cards: the card hides
+  // once the new time is in, and the window must stay for its done step.
+  const [snoozing, setSnoozing] = useState<ReminderTarget | null>(null);
+  const [busyReminder, setBusyReminder] = useState<number | null>(null);
   const { user, isAuthenticated } = useAuth();
   const queryClient = useQueryClient();
   const location = useLocation();
@@ -107,6 +137,10 @@ export function ApprovalNotices() {
     // new price, history and approve state without a reload.
     const fresh = rows.filter(r => !seenRef.current.has(r.notification_id));
     rows.forEach(r => seenRef.current.add(r.notification_id));
+    // My reminder came due → the reminder lists and the badge re-read (WO 1992 §5
+    // item 5). Read from the rows, not the cards drawn: the card is held back on the
+    // contract's own page, but the badge must still move.
+    if (fresh.some(r => r.payload?.kind === 'STAFF_REMINDER')) refreshAfterReminderCard(queryClient);
     const sellOutIds = fresh
       .filter(r => r.event_type === 'sell_out_approval_required_staff')
       .map(r => Number(r.payload?.request_id))
@@ -145,6 +179,14 @@ export function ApprovalNotices() {
       if (timerRef.current) { clearTimeout(timerRef.current); timerRef.current = null; }
     };
   }, [isAuthenticated, channel, check]);
+
+  // A reminder was done / snoozed / cancelled from a list: its card (closed by the
+  // server) goes now, not at the next poll.
+  useEffect(() => {
+    const onCheck = () => { void check(); };
+    window.addEventListener(NOTICES_CHECK_EVENT, onCheck);
+    return () => window.removeEventListener(NOTICES_CHECK_EVENT, onCheck);
+  }, [check]);
 
   // Dev only: preview the stack with real rows (DEV rarely has several live
   // requests at once). window.dispatchEvent(new CustomEvent('dev:approval-notices', { detail: rows }))
@@ -198,13 +240,45 @@ export function ApprovalNotices() {
       .catch(() => setAcked(prev => { const next = new Set(prev); ids.forEach(id => next.delete(id)); return next; }));
   };
 
-  if (!notices.length) return null;
+  // A reminder card done or snoozed: the server closes the notice itself — no
+  // acknowledgement. Only this card hides (not the contract's others), then look again.
+  const hideReminderCard = (row: NotificationRow) => {
+    setAcked(prev => new Set([...prev, row.notification_id]));
+    void check();
+  };
+  const markReminderDone = async (row: NotificationRow, target: ReminderTarget) => {
+    setBusyReminder(row.notification_id);
+    try {
+      await reminderActions.done(target.id);
+      hideReminderCard(row);
+    } catch (err) {
+      if (isClosedElsewhere(err)) { reminderActions.refetchQuietly(); hideReminderCard(row); }
+      else addSnackbar({
+        message: <div className="alert alert-danger"><XCircle size={16} /><span>{reminderErrorText(err, t)}</span></div>,
+        type: 'error', duration: 5000,
+      });
+    } finally {
+      setBusyReminder(null);
+    }
+  };
+  const snoozeRowRef = useRef<NotificationRow | null>(null);
+
+  const snoozeModal = (
+    <ReminderSnoozeModal
+      target={snoozing}
+      onClose={() => setSnoozing(null)}
+      onSnoozed={() => { if (snoozeRowRef.current) hideReminderCard(snoozeRowRef.current); }}
+    />
+  );
 
   const visible = notices.slice(0, MAX_VISIBLE);
   const hidden = notices.length - visible.length;
 
+  // One shape whether or not cards show, so the snooze window stays mounted (and on
+  // its done step) after its card has gone.
   return (
-    <div
+    <>
+    {notices.length > 0 && <div
       // Below the page header, so its buttons stay reachable; the bottom is
       // worse — that's where a detail panel keeps its action footer.
       className="fixed z-[60] top-16 md:top-[3.25rem] right-3 left-3 md:left-auto md:w-[22rem] flex flex-col gap-2"
@@ -219,6 +293,7 @@ export function ApprovalNotices() {
         const kind = cardKindOf(row);
         const look = CARD_LOOK[kind];
         const Icon = look.icon;
+        const reminder = kind === 'staff' ? reminderTargetOf(row, i18n.language) : null;
         const body = (
           <>
             <span className={`flex-none mt-0.5 w-7 h-7 rounded-full ${look.dot} flex items-center justify-center`}>
@@ -234,6 +309,10 @@ export function ApprovalNotices() {
                 <span className="text-xs text-subtle truncate">{approvalLineOf(row)}</span>
               )}
               {detail && <span className="text-xs">{detail}</span>}
+              {/* The note I wrote myself — from payload.note, never cut from the body (WO 1992 §5). */}
+              {kind === 'staff' && row.payload?.note && (
+                <span className="text-xs whitespace-pre-wrap break-words line-clamp-4" data-testid="reminder-card-note">{row.payload.note}</span>
+              )}
               {to && (
                 <span className="mt-1 text-xs font-medium text-primary-fg inline-flex items-center gap-0.5">
                   {t('approvalNotice.open')}
@@ -264,6 +343,19 @@ export function ApprovalNotices() {
             ) : (
               <div className={cardCls}>{body}</div>
             )}
+            {/* Outside the link: no button inside an <a>. */}
+            {reminder && (
+              <div className="flex items-center justify-end gap-1.5 px-3 pb-2.5 -mt-1" data-testid="reminder-card-actions">
+                <Button size="sm" variant="outline" startIcon={<Timer />} disabled={busyReminder === row.notification_id}
+                  onClick={() => { snoozeRowRef.current = row; setSnoozing(reminder); }} data-action="REMINDER_SNOOZE">
+                  {t('staffReminder.snooze')}
+                </Button>
+                <Button size="sm" color="primary" startIcon={<Check />} disabled={busyReminder === row.notification_id}
+                  onClick={() => void markReminderDone(row, reminder)} data-action="REMINDER_DONE">
+                  {t('staffReminder.done')}
+                </Button>
+              </div>
+            )}
             <button
               type="button"
               className="absolute top-2 right-2 w-6 h-6 rounded-md flex items-center justify-center text-subtle hover:bg-item-hover-bg hover:text-fg cursor-pointer"
@@ -280,6 +372,8 @@ export function ApprovalNotices() {
           {t('approvalNotice.more', { count: hidden })}
         </div>
       )}
-    </div>
+    </div>}
+    {snoozeModal}
+    </>
   );
 }

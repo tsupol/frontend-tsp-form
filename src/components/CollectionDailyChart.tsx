@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useRef } from 'react';
+import { Fragment, memo, useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { X } from 'lucide-react';
 import {
@@ -8,22 +8,23 @@ import { fmtCurrency } from '../lib/format';
 import { DateTime } from './DateTime';
 import { fmtCompact } from './ContractsOpenedChart';
 import {
-  COLOR_CLOSED, COLOR_COLLECTED, COLOR_NOT_DUE, COLOR_PROMISED, COLOR_SLIP, COLOR_UNPAID,
-  collectedLabelKey, segmentsOf,
-  type CollectionDay, type CollectionFigures,
+  COLOR_CLOSED, COLOR_COLLECTED, COLOR_NOT_DUE, COLOR_PROMISED, COLOR_REPO_LEGAL, COLOR_SLIP, COLOR_UNPAID,
+  GROUP_COLOR, collectedLabelKey, segmentsOf,
+  type CollectionDay, type CollectionFigures, type GroupCode,
 } from '../pages/accounting/collectionDailyTypes';
 
 /* ───────────────────────────────────────────────────────────────────────────
  * เก็บค่างวด(รายวัน) bars — ONE bar per day, height = `expected_total`,
  * split bottom → top by §3 "สีในแท่ง": collected · slip waiting · promised ·
- * broken + no promise (one red block, no line between) · not due · closed.
+ * broken + no promise (one red block, no line between) · with repo / legal
+ * (grey, WO 1988 §4) · not due · closed.
  * Each segment is one RPC field; nothing is summed here. No minimum segment
  * height (a thin part would make the whole bar the wrong height) — small
  * amounts are read from the hover.
  * Spec: UI_FEEDBACK/2026-12-01_IMPLEMENT_collection_daily_1857.md §3, §5.5
  * ─────────────────────────────────────────────────────────────────────────── */
 
-const SEGMENT_KEYS = ['collected', 'SLIP_PENDING', 'PROMISED', 'BROKEN', 'NO_PROMISE', 'NOT_DUE', 'CLOSED'] as const;
+const SEGMENT_KEYS = ['collected', 'SLIP_PENDING', 'PROMISED', 'BROKEN', 'NO_PROMISE', 'REPO_LEGAL', 'NOT_DUE', 'CLOSED'] as const;
 type SegmentKey = typeof SEGMENT_KEYS[number];
 
 const SEGMENT_FILL: Record<SegmentKey, string> = {
@@ -32,6 +33,7 @@ const SEGMENT_FILL: Record<SegmentKey, string> = {
   PROMISED: COLOR_PROMISED,
   BROKEN: COLOR_UNPAID,
   NO_PROMISE: COLOR_UNPAID,
+  REPO_LEGAL: COLOR_REPO_LEGAL,
   NOT_DUE: COLOR_NOT_DUE,
   CLOSED: COLOR_CLOSED,
 };
@@ -143,11 +145,18 @@ interface TooltipPayloadItem { payload: BarPoint }
 function ChartTooltip({ active, payload }: { active?: boolean; payload?: TooltipPayloadItem[] }) {
   if (!active || !payload || payload.length === 0) return null;
   return (
-    <div className="rounded-md border border-line bg-surface shadow-md px-3 py-2 text-xs">
+    <div className="rounded-md border border-line bg-surface-elevated shadow-md px-3 py-2 text-xs">
       <CollectionDayTip day={payload[0].payload.src} />
     </div>
   );
 }
+
+/** Text sits high in its line box in this font (room for Thai marks below), so a
+ *  swatch centred on the line sits low. Words beside a swatch move down 0.12em: measured
+ *  on screen 2026-12-14, that centres the swatch on "Collected" and on "เก็บได้แล้ว"
+ *  (the theme's --text-shift-y, .06em, left it 1–2px low). Shared with the calendar. */
+export const SWATCH_TEXT_SHIFT = { transform: 'translateY(0.12em)' } as const;
+const TEXT_SHIFT = SWATCH_TEXT_SHIFT;
 
 /** Legend — 5 entries (§3), plus "สัญญาปิดแล้ว" when the month has some.
  *  The red entry is the one block of broken + no promise. */
@@ -158,15 +167,17 @@ export function CollectionLegend({ totals }: { totals: CollectionFigures }) {
     { color: COLOR_SLIP, label: t('collectionDaily.legendSlip') },
     { color: COLOR_PROMISED, label: t('collectionDaily.legendPromised') },
     { color: COLOR_UNPAID, label: t('collectionDaily.legendUnpaid') },
-    { color: COLOR_NOT_DUE, label: t('collectionDaily.legendNotDue') },
   ];
+  // WO 1988 §4 — only when the month has some, like "closed".
+  if ((totals.groups.REPO_LEGAL?.remaining ?? 0) > 0) items.push({ color: COLOR_REPO_LEGAL, label: t('collectionDaily.legendRepoLegal') });
+  items.push({ color: COLOR_NOT_DUE, label: t('collectionDaily.legendNotDue') });
   if ((totals.groups.CLOSED?.remaining ?? 0) > 0) items.push({ color: COLOR_CLOSED, label: t('collectionDaily.legendClosed') });
   return (
     <div className="flex items-center gap-x-4 gap-y-1 flex-wrap text-xs text-subtle">
       {items.map(it => (
         <span key={it.label} className="inline-flex items-center gap-1.5">
           <span className="w-3 h-3 rounded-sm shrink-0" style={{ background: it.color }} />
-          {it.label}
+          <span style={TEXT_SHIFT}>{it.label}</span>
         </span>
       ))}
     </div>
@@ -178,23 +189,52 @@ export function CollectionLegend({ totals }: { totals: CollectionFigures }) {
  *  never needs to be reached into. */
 export function CollectionDayTip({ day }: { day: CollectionDay }) {
   const { t } = useTranslation();
+  // One row per part of the bar, in the bar's order; every figure is one RPC field.
+  const rows: { key: string; color: string; label: string; installments: number; amount: number }[] = [
+    { key: 'collected', color: COLOR_COLLECTED, label: t(collectedLabelKey(day)), installments: day.installments_paid, amount: day.collected_total },
+    ...TIP_GROUPS
+      .filter(g => (day.groups[g]?.installments ?? 0) > 0 || (day.groups[g]?.remaining ?? 0) > 0)
+      .map(g => ({ key: g, color: GROUP_COLOR[g], label: t(`collectionDaily.group.${g}`), installments: day.groups[g]?.installments ?? 0, amount: day.groups[g]?.remaining ?? 0 })),
+  ];
   return (
-    <div className="tabular-nums">
-      <div className="font-semibold">
-        <DateTime value={day.day} showTime={false} />
-        {day.is_today && <span className="text-primary-fg"> · {t('collectionDaily.today')}</span>}
+    <div className="tabular-nums flex flex-col gap-2 min-w-56">
+      <div className="flex items-baseline justify-between gap-4">
+        <span className="font-semibold">
+          <DateTime value={day.day} showTime={false} />
+          {day.is_today && <span className="text-primary-fg"> · {t('collectionDaily.today')}</span>}
+        </span>
         {day.expected_total > 0 && (
-          <span className="font-normal"> · {t('collectionDaily.contractsPaidOfDue', { paid: day.contracts_paid, due: day.contracts_due })}</span>
+          <span className="font-semibold">{day.collection_pct == null ? '-' : `${day.collection_pct}%`}</span>
         )}
       </div>
-      <div className="text-subtle">
-        {day.expected_total === 0
-          ? t('collectionDaily.noDue')
-          : `${t(collectedLabelKey(day))} ฿${fmtCurrency(day.collected_total)} / ฿${fmtCurrency(day.expected_total)} · ${day.collection_pct == null ? '-' : `${day.collection_pct}%`}`}
-      </div>
+      {day.expected_total === 0 ? (
+        <div className="text-subtle">{t('collectionDaily.noDue')}</div>
+      ) : (
+        <>
+          <div className="text-subtle">{t('collectionDaily.contractsPaidOfDue', { paid: day.contracts_paid, due: day.contracts_due })}</div>
+          <CollectionStrip figures={day} className="h-1.5" />
+          <div className="grid grid-cols-[auto_1fr_auto_auto] items-center gap-x-2 gap-y-1">
+            {rows.map(r => (
+              <Fragment key={r.key}>
+                <span className="w-2.5 h-2.5 rounded-sm" style={{ background: r.color }} />
+                <span className="truncate" style={TEXT_SHIFT}>{r.label}</span>
+                <span className="text-right text-subtle" style={TEXT_SHIFT}>{t('collectionDaily.tipInstallments', { count: r.installments })}</span>
+                <span className="text-right" style={TEXT_SHIFT}>฿{fmtCurrency(r.amount)}</span>
+              </Fragment>
+            ))}
+          </div>
+          <div className="flex justify-between gap-4 border-t border-line pt-1.5">
+            <span className="text-subtle">{t('collectionDaily.expected')}</span>
+            <span className="font-semibold">฿{fmtCurrency(day.expected_total)}</span>
+          </div>
+        </>
+      )}
     </div>
   );
 }
+
+/** The hover's rows after the green one, in the bar's order (bottom → top). */
+const TIP_GROUPS: GroupCode[] = ['SLIP_PENDING', 'PROMISED', 'BROKEN', 'NO_PROMISE', 'REPO_LEGAL', 'NOT_DUE', 'CLOSED'];
 
 /** One day split by branch — the folded part of the day list's header. */
 /** The first and last columns carry their own side padding, so a hovered row's

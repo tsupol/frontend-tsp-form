@@ -41,6 +41,8 @@ export interface SilentTaskRow {
   contract: {
     id: number; code: string; state: string; overdue_days: number; next_due_date: string | null;
     paid_count: number; total_installments: number; contract_day: number;
+    /** WO 1988 §6 — with the repo / legal team the row shows their mark. */
+    dunning_status?: string | null;
   };
   customer: { id: number; name: string | null; tel: string | null };
   device: {
@@ -122,6 +124,8 @@ export interface SilentTaskDetail {
     outstanding: number | null; next_due_date: string | null; next_due_amount: number | null;
     overdue_days: number; situation_code: string | null; down_payment: number | null;
     opened_by_username: string | null;
+    /** WO 1988 §3/§6 — the repo / legal status, when and why it was set. */
+    dunning_status?: string | null; dunning_status_at?: string | null; dunning_status_reason?: string | null;
     chat: { total: number; last_chat_at: string | null; last_customer_chat_at: string | null; last_staff_chat_at: string | null };
   };
   shop: {
