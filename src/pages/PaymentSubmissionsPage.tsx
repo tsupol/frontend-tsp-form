@@ -27,6 +27,7 @@ import { SlipPayoffBadge } from '../components/SlipPayoff';
 import { SearchInput } from '../components/SearchInput';
 import { FilterBar } from '../components/FilterBar';
 import { OverflowTabs } from '../components/OverflowTabs';
+import { middleClick } from '../lib/middleClick';
 
 const COMPANY_TIER_ROLES = new Set([
   'COMPANY_ADMIN', 'COMPANY_ACCOUNTANT', 'COMPANY_COLLECTOR',
@@ -75,7 +76,7 @@ export function PaymentSubmissionsPage() {
       variant="outline"
       startIcon={<ListChecks />}
       onClick={e => openReconcile(e.ctrlKey || e.metaKey)}
-      onAuxClick={e => { if (e.button === 1) { e.preventDefault(); openReconcile(true); } }}
+      {...middleClick(() => openReconcile(true))}
       className="shrink-0"
       data-testid="slip-reconcile-open"
     >

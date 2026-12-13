@@ -9,6 +9,7 @@ import { apiClient } from '../../lib/api';
 import { printWithMarker } from '../../lib/printDoc';
 import { useBillPdfDownload } from '../../hooks/useBillPdfDownload';
 import { BillReceipt } from './workspace/BillReceipt';
+import { middleClick } from '../../lib/middleClick';
 
 export type ActionDoneTone = 'success' | 'warning' | 'danger' | 'neutral';
 
@@ -221,7 +222,7 @@ export function ActionDoneView({
               if (to && (e.ctrlKey || e.metaKey)) { window.open(to, '_blank'); return; }
               secondaryAction.onClick();
             }}
-            onAuxClick={(e) => { if (e.button === 1 && secondaryAction.to) window.open(secondaryAction.to, '_blank'); }}
+            {...(secondaryAction.to ? middleClick(() => window.open(secondaryAction.to, '_blank')) : {})}
             startIcon={secondaryAction.startIcon}
             endIcon={secondaryAction.endIcon}
           >

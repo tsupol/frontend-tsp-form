@@ -35,6 +35,7 @@ import { BankAccountSelect } from '../../components/BankAccountSelect';
 import { BankAccountInline } from '../../components/BankAccountLine';
 import { BillReceipt } from '../contracts/workspace/BillReceipt';
 import { blockingReasonText, translateApiError } from '../../lib/apiErrors';
+import { middleClick } from '../../lib/middleClick';
 
 /* ── Types ── */
 
@@ -1613,7 +1614,7 @@ function BillActionBar({ actions, suppressLifecycle, onVoidOrCancel, onCancelClo
                 if (e.ctrlKey || e.metaKey) { window.open(to, '_blank'); return; }
                 navigate(to);
               }}
-              onAuxClick={(e) => { if (e.button === 1) window.open(to, '_blank'); }}
+              {...middleClick(() => window.open(to, '_blank'))}
               data-testid="bill-cancel-at-parent"
             >
               {t('accounting.bills.cancelAtParent')}

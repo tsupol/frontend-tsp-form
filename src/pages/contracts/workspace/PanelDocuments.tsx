@@ -18,6 +18,7 @@ import { ConfidenceScoreEditor } from './ConfidenceScoreEditor';
 import { useContractCoLessees } from './useContractCoLessees';
 import type { ContractMin } from '../../../lib/contractPdf/contractMin';
 import { translateApiError } from '../../../lib/apiErrors';
+import { middleClick } from '../../../lib/middleClick';
 
 interface CustomerDocument {
   id: number;
@@ -269,7 +270,7 @@ export function PanelDocuments({ onClose: _onClose }: Props) {
             size="sm"
             variant="outline"
             startIcon={<Eye size={14} />}
-            onAuxClick={(e) => { if (e.button === 1) { e.preventDefault(); openPreviewAll(true); } }}
+            {...middleClick(() => openPreviewAll(true))}
             onClick={(e) => openPreviewAll(e.ctrlKey || e.metaKey)}
             disabled={!previewContract || !prereqsMet}
           >

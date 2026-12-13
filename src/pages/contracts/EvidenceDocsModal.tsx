@@ -24,6 +24,7 @@ import { OverflowTabs } from '../../components/OverflowTabs';
 import { ModalErrorBand } from '../../components/ModalErrorBand';
 import { MediaLightboxKeyGallery } from '../../components/MediaLightbox';
 import { PdfCanvasViewer } from '../../components/PdfCanvasViewer';
+import { middleClick } from '../../lib/middleClick';
 
 interface EvidenceItem {
   media_id: number;
@@ -320,7 +321,7 @@ export function EvidenceDocsModal({
             <Button
               color="primary"
               startIcon={generating ? <Loader2 size={16} className="animate-spin" /> : <FileText size={16} />}
-              onAuxClick={(e) => { if (e.button === 1) { e.preventDefault(); create(true); } }}
+              {...middleClick(() => create(true))}
               onClick={(e) => create(e.ctrlKey || e.metaKey)}
               disabled={!canCreate}
             >

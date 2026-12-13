@@ -28,6 +28,7 @@ import {
   fetchRepoAuthorities, fetchRepoGrants, repoAuthorityIssue, repoAuthorityVoid,
   type RepoAuthorityRow, type RepoAuthorityKind,
 } from './repoApi';
+import { middleClick } from '../../lib/middleClick';
 
 const ADMIN_ROLES = ['COMPANY_ADMIN', 'HOLDING_ADMIN', 'SYSTEM_DEV'];
 const KINDS: RepoAuthorityKind[] = ['REPO', 'LEGAL'];
@@ -470,7 +471,7 @@ function AuthorityRow({ row, isAdmin, onPrint, onVoid }: {
             variant="outline"
             size="sm"
             startIcon={<Printer size={14} />}
-            onAuxClick={(e) => { if (e.button === 1) { e.preventDefault(); onPrint(row, true); } }}
+            {...middleClick(() => onPrint(row, true))}
             onClick={(e) => onPrint(row, e.ctrlKey || e.metaKey)}
           />
         </Tooltip>

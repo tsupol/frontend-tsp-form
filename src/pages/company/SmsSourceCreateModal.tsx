@@ -14,6 +14,7 @@ import { translateApiError } from '../../lib/apiErrors';
 import { ModalErrorBand } from '../../components/ModalErrorBand';
 import { SmsSetupDetails } from './SmsSetupModal';
 import type { SmsSourceSetup } from './smsRelayTypes';
+import { middleClick } from '../../lib/middleClick';
 
 export const SMS_LABEL_MAX = 100;
 export const SMS_PURPOSE_MAX = 200;
@@ -155,7 +156,7 @@ export function SmsSourceCreateModal({ open, companyId, onClose, onCreated, onOp
                     if (e.ctrlKey || e.metaKey) { window.open(messagesHref(result.source_id), '_blank'); return; }
                     onOpenMessages(result.source_id);
                   }}
-                  onAuxClick={(e) => { if (e.button === 1) window.open(messagesHref(result.source_id), '_blank'); }}
+                  {...middleClick(() => window.open(messagesHref(result.source_id), '_blank'))}
                 >
                   {t('smsRelay.create.openMessages')}
                 </Button>

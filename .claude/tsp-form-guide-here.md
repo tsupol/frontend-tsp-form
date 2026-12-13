@@ -256,11 +256,16 @@ carrying the user's JWT, so there is no URL to follow. Use `openPdfInNewTab`
 from `src/lib/beMedia.ts`:
 
 ```tsx
-onAuxClick={(e) => { if (e.button === 1) { e.preventDefault(); openDoc(true); } }}
+{...middleClick(() => openDoc(true))}          // src/lib/middleClick.ts
 onClick={(e) => openDoc(e.ctrlKey || e.metaKey)}
 // openDoc(newTab): newTab ? openPdfInNewTab(fetch) : showInPlace()
 // …and fall back to showInPlace() when the helper returns false (tab blocked).
 ```
+
+Never a bare `onAuxClick` on a button: Chrome on Windows starts autoscroll on a middle
+press over anything that isn't a link and never fires `auxclick`, so the page scrolls
+instead (Ton 2026-12-14; all 13 buttons shipped that way). `middleClick` also cancels
+the press. A real `<Link>` needs none of this.
 
 Don't re-implement the helper: it opens the tab *before* the request (else it's
 blocked as a popup) and deliberately omits `noopener` (which would sever the

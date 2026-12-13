@@ -29,6 +29,7 @@ import { RepairConditionPhotos } from './RepairConditionPhotos';
 import { RepairTimeline } from './RepairTimeline';
 import { PauseContractModal } from '../../contracts/PauseContractModal';
 import { BankAccountInline } from '../../../components/BankAccountLine';
+import { middleClick } from '../../../lib/middleClick';
 
 // fn_contract_check_pausable — just the slice the repair-page pause prompt needs.
 interface PausableCheck {
@@ -117,7 +118,7 @@ export function RepairDetailPanel({
     if (!opened) setPreviewDoc(doc);
   };
   const docClickProps = (doc: BeMediaRepairDoc) => ({
-    onAuxClick: (e: React.MouseEvent) => { if (e.button === 1) { e.preventDefault(); openDoc(doc, true); } },
+    ...middleClick(() => { void openDoc(doc, true); }),
     onClick: (e: React.MouseEvent) => openDoc(doc, e.ctrlKey || e.metaKey),
   });
   const [moreOpen, setMoreOpen] = useState(false);

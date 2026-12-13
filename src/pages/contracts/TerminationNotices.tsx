@@ -21,6 +21,7 @@ import { ModalErrorBand } from '../../components/ModalErrorBand';
 import { PdfCanvasViewer } from '../../components/PdfCanvasViewer';
 import { ActionDoneView } from './ActionDoneView';
 import { IssueTerminationNoticeModal, NOTE_MAX } from './IssueTerminationNoticeModal';
+import { middleClick } from '../../lib/middleClick';
 
 interface TerminationNotice {
   notice_id: number;
@@ -159,7 +160,7 @@ function NoticeRow({ notice: n, onPrint, onEms, onVoid }: {
           size="sm"
           variant="outline"
           startIcon={<Printer size={14} />}
-          onAuxClick={(e) => { if (e.button === 1) { e.preventDefault(); onPrint(true); } }}
+          {...middleClick(() => onPrint(true))}
           onClick={(e) => onPrint(e.ctrlKey || e.metaKey)}
         >
           {t('termination.print')}

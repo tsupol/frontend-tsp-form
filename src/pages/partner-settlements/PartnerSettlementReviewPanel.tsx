@@ -42,6 +42,7 @@ import {
   type PartnerSettlementCloseLogRow,
   type PartnerSettlementAction,
 } from './partnerSettlementTypes';
+import { middleClick } from '../../lib/middleClick';
 
 /** Blocking reasons that mean "this user should not see the button at all". */
 const HIDDEN_REASONS = new Set(['status_not_allowed', 'permission_denied']);
@@ -271,7 +272,7 @@ export function PartnerSettlementReviewPanel({
               color="primary"
               endIcon={<ArrowRight size={14} />}
               onClick={(e) => (e.ctrlKey || e.metaKey ? window.open(buildPayoutPath, '_blank') : navigate(buildPayoutPath))}
-              onAuxClick={(e) => { if (e.button === 1) window.open(buildPayoutPath, '_blank'); }}
+              {...middleClick(() => window.open(buildPayoutPath, '_blank'))}
             >
               {t('fundBill.buildTitle')}
             </Button>
