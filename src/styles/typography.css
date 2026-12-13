@@ -4,9 +4,9 @@
     --text-shift-y: .06em;          /* Button, Select, IconText, side menu */
     --text-shift-y-input: .05em;    /* <input> and other fixed-height controls */
     --badge-text-top-xs: 0.7px;     /* badge 16px tall, words 10px */
-    --badge-text-top-sm: 0.7px;     /* badge 20px tall, words 11px */
-    --badge-text-top-md: 0.7px;     /* badge 24px tall, words 12px */
-    --badge-text-top-lg: 0.8px;     /* badge 28px tall, words 14px */
+    --badge-text-top-sm: 0.6px;     /* badge 18px tall, words 11px */
+    --badge-text-top-md: 0.7px;     /* badge 20px tall, words 12px */
+    --badge-text-top-lg: 0.9px;     /* badge 24px tall, words 14px */
 }
 
 @layer components {
