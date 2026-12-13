@@ -26,7 +26,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Modal, Badge, LabeledCheckbox } from 'tsp-form';
 import {
-  CheckCircle, AlertTriangle, Loader2, XCircle, Lock, Cloud, CircleDashed,
+  CheckCircle, AlertTriangle, Loader2, XCircle, Lock, CircleDashed,
   ShieldCheck, KeyRound, HelpCircle, LockOpen, PauseCircle,
 } from 'lucide-react';
 import { RelativeDateTime } from '../RelativeDateTime';
@@ -274,7 +274,7 @@ export function EnrollReadinessSteps({
           computes these, staff never sets them. The two keys are separate lines
           on purpose — they protect against different things and one without the
           other is not safety (IMPLEMENT 2026-08-12). */}
-      <StepRow n={6} icon={Cloud} title={t('asset.mdm.step6.title')} state={step6State}>
+      <StepRow n={6} title={t('asset.mdm.step6.title')} state={step6State}>
         <div className="flex flex-col gap-2">
           <StatusLine label={t('asset.mdm.step6.nnfAppLabel')}>
             <NnfAppBadge view={view} />
@@ -319,7 +319,7 @@ export function EnrollReadinessSteps({
           Disabling the button would strip it. Press it early and often; the
           system upgrades to light_open by itself once the org key lands. The
           gate belongs at handover, not here. */}
-      <StepRow n={7} icon={Lock} title={t('asset.mdm.step7.title')} state={step7State} last>
+      <StepRow n={7} title={t('asset.mdm.step7.title')} state={step7State} last>
         <div className="flex flex-col gap-2">
           <StatusLine label={t('asset.mdm.step7.lockLabel')}>
             <EnforcementBadge badge={view.enforcement_badge ?? 'NOT_IN_MDM'} />

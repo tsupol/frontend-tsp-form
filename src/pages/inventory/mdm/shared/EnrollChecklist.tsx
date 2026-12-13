@@ -20,7 +20,7 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Badge } from 'tsp-form';
 import {
-  Fingerprint, ScanLine, Send, RotateCcw, Smartphone, CheckCircle,
+  Send, RotateCcw, Smartphone, CheckCircle,
   Loader2, XCircle, HelpCircle, ShieldCheck, CircleDashed, PackageCheck,
   PackageOpen, Plus,
 } from 'lucide-react';
@@ -31,11 +31,11 @@ import { StepRow, type StepStatus } from './StepRow';
 // ── Step model ──────────────────────────────────────────────────────────────
 
 const STEPS_1_5 = [
-  { key: 'serial', icon: Fingerprint, where: 'system' },
-  { key: 'scan', icon: ScanLine, where: 'device' },
-  { key: 'send', icon: Send, where: 'system' },
-  { key: 'wipe', icon: RotateCcw, where: 'device' },
-  { key: 'enrolled', icon: Smartphone, where: 'auto' },
+  { key: 'serial', where: 'system' },
+  { key: 'scan', where: 'device' },
+  { key: 'send', where: 'system' },
+  { key: 'wipe', where: 'device' },
+  { key: 'enrolled', where: 'auto' },
 ] as const;
 
 // ── The two-key banner ──────────────────────────────────────────────────────
@@ -298,7 +298,6 @@ export function EnrollChecklist({
               <StepRow
                 key={step.key}
                 n={i + 1}
-                icon={step.icon}
                 title={t(`asset.mdm.step.${step.key}`)}
                 where={t(`asset.mdm.stepWhere.${step.where}`)}
                 state={state}

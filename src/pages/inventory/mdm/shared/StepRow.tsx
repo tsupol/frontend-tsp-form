@@ -9,20 +9,25 @@
 // for.
 
 import type { ReactNode } from 'react';
-// Check, not CheckCircle: the dot the icon sits inside is already a filled
-// circle, so a circled glyph draws a ring inside a ring.
-import { Check, type LucideIcon } from 'lucide-react';
 
 /** `blocked` = the current step, but it cannot be done here until the user
  *  fixes something first (e.g. a device with no serial) — drawn as a warning so
  *  it doesn't read like an ordinary next step. */
 export type StepStatus = 'done' | 'current' | 'blocked' | 'todo';
 
+// Solid fills, not tsp-form's Badge: Badge's "solid" is a soft tint in this
+// theme, and the bright fill is what shows how far the flow has got.
+const DOT_CLASS: Record<StepStatus, string> = {
+  done: 'bg-success border-success text-success-contrast',
+  current: 'bg-primary border-primary text-primary-contrast',
+  blocked: 'bg-warning border-warning text-warning-contrast',
+  todo: 'bg-surface border-subtler text-subtle',
+};
+
 export function StepRow({
-  n, icon: Icon, title, where, state, last, children,
+  n, title, where, state, last, children,
 }: {
   n: number;
-  icon: LucideIcon;
   title: string;
   where?: string;
   state: StepStatus;
@@ -32,18 +37,17 @@ export function StepRow({
   return (
     <div className="flex gap-3">
       <div className="flex flex-col items-center shrink-0">
-        {/* motion-safe: the colour change is the only cue that the flow moved
-            forward, so it transitions rather than snapping — but a user who
-            asked for less motion gets it instantly. */}
-        <div className={`w-6 h-6 rounded-full flex items-center justify-center border-2 motion-safe:transition-colors motion-safe:duration-200 ${
-          state === 'current' ? 'bg-primary border-primary text-primary-contrast'
-            : state === 'blocked' ? 'bg-warning border-warning text-warning-contrast'
-              : state === 'done' ? 'bg-success border-success text-success-contrast'
-                : 'bg-surface border-line text-subtle'
-        }`}>
-          {state === 'done' ? <Check size={14} strokeWidth={3} /> : <Icon size={12} />}
+        {/* The step number sits in the dot; the dot's colour says done / now /
+            blocked / not yet. The digit moves down by the theme's
+            --text-shift-y (as UserAvatar does), or it sits ~1px high in the
+            Thai font. motion-safe: the colour change is the only cue that the
+            flow moved forward, so it transitions rather than snapping. */}
+        <div className={`w-5 h-5 rounded-full flex items-center justify-center border text-[11px] font-semibold tabular-nums motion-safe:transition-colors motion-safe:duration-200 ${DOT_CLASS[state]}`}>
+          <span style={{ transform: 'translateY(var(--text-shift-y, 0px))' }}>{n}</span>
         </div>
-        {!last && <div className={`w-0.5 flex-1 min-h-[0.75rem] my-0.5 motion-safe:transition-colors motion-safe:duration-200 ${state === 'done' ? 'bg-success' : 'bg-line'}`} />}
+        {/* 1px: line-coloured (10% white) vanishes at this width, so the
+            not-yet line is the solid subtler grey. */}
+        {!last && <div className={`w-px flex-1 min-h-[0.75rem] my-1 motion-safe:transition-colors motion-safe:duration-200 ${state === 'done' ? 'bg-success' : 'bg-subtler'}`} />}
       </div>
       <div className="pb-3 min-w-0 flex-1">
         <div className={`text-sm font-medium leading-snug motion-safe:transition-colors ${
@@ -51,7 +55,7 @@ export function StepRow({
             : state === 'blocked' ? 'text-warning-fg'
               : state === 'done' ? 'text-success-fg' : 'text-fg'
         }`}>
-          <span className="text-subtler tabular-nums">{n}. </span>{title}
+          {title}
         </div>
         {where && <div className="text-xs text-subtle leading-snug mt-0.5">{where}</div>}
         {children && <div className="mt-2">{children}</div>}
