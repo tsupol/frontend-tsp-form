@@ -1138,62 +1138,52 @@ div:has(> .checkbox-hidden) {
 .d-score-star-on { fill: var(--d-score-on); color: var(--d-score-on-line); }
 .d-score-star-off { fill: var(--d-score-off); color: var(--d-score-off-line); }
 
-/* Credit score 0–5 (#7, ScoreScaleInput / ScoreChip): red at 0 → amber at 2 → green at 5.
-   Each step has a fill, a text (-fg), a tint (-soft) and a text-on-fill (-contrast) colour;
-   the in-between steps are mixed from the danger / warning / success tokens. */
-[data-score="0"] { --sc: var(--color-danger); --sc-fg: var(--color-danger-fg); --sc-soft: var(--color-danger-soft); --sc-on: var(--color-danger-contrast); }
-[data-score="1"] {
-  --sc: color-mix(in oklch, var(--color-danger) 55%, var(--color-warning));
-  --sc-fg: color-mix(in oklch, var(--color-danger-fg) 55%, var(--color-warning-fg));
-  --sc-soft: color-mix(in oklch, var(--color-danger-soft) 55%, var(--color-warning-soft));
-  --sc-on: var(--color-danger-contrast);
+/* Credit score 0–5 (#7, ScoreStars + the history numbers): the work order's level colours
+   (ฉบับ 6 §5b) — one colour per level for the stars, and in light a darker one for the number
+   so it reads on white. 0 has no colour of its own: unlit stars with a red edge and a red 0,
+   so it never looks like "not scored" (plain unlit stars, no number) — Ton 2026-12-14.
+   Light first: [data-theme="dark"] also matches :root, so the later rule wins. */
+:root {
+  --cs-off: #e7e5e4; --cs-off-line: #d6d3d1;
+  --cs-1: #e11d48; --cs-1-fg: #be123c;
+  --cs-2: #ea580c; --cs-2-fg: #c2410c;
+  --cs-3: #d97706; --cs-3-fg: #b45309;
+  --cs-4: #65a30d; --cs-4-fg: #4d7c0f;
+  --cs-5: #16a34a; --cs-5-fg: #15803d;
 }
-[data-score="2"] { --sc: var(--color-warning); --sc-fg: var(--color-warning-fg); --sc-soft: var(--color-warning-soft); --sc-on: var(--color-warning-contrast); }
-[data-score="3"] {
-  --sc: color-mix(in oklch, var(--color-warning) 55%, var(--color-success));
-  --sc-fg: color-mix(in oklch, var(--color-warning-fg) 55%, var(--color-success-fg));
-  --sc-soft: color-mix(in oklch, var(--color-warning-soft) 55%, var(--color-success-soft));
-  --sc-on: var(--color-warning-contrast);
+[data-theme="dark"] {
+  --cs-off: #2a2b30; --cs-off-line: #3d3f45;
+  --cs-1: #f43f5e; --cs-1-fg: #f43f5e;
+  --cs-2: #f97316; --cs-2-fg: #f97316;
+  --cs-3: #f59e0b; --cs-3-fg: #f59e0b;
+  --cs-4: #a3e635; --cs-4-fg: #a3e635;
+  --cs-5: #4ade80; --cs-5-fg: #4ade80;
 }
-[data-score="4"] {
-  --sc: color-mix(in oklch, var(--color-warning) 20%, var(--color-success));
-  --sc-fg: color-mix(in oklch, var(--color-warning-fg) 20%, var(--color-success-fg));
-  --sc-soft: var(--color-success-soft);
-  --sc-on: var(--color-success-contrast);
-}
-[data-score="5"] { --sc: var(--color-success); --sc-fg: var(--color-success-fg); --sc-soft: var(--color-success-soft); --sc-on: var(--color-success-contrast); }
+[data-score="0"] { --sc: var(--cs-off); --sc-edge: var(--cs-1); --sc-fg: var(--cs-1-fg); }
+[data-score="1"] { --sc: var(--cs-1); --sc-edge: var(--cs-1); --sc-fg: var(--cs-1-fg); }
+[data-score="2"] { --sc: var(--cs-2); --sc-edge: var(--cs-2); --sc-fg: var(--cs-2-fg); }
+[data-score="3"] { --sc: var(--cs-3); --sc-edge: var(--cs-3); --sc-fg: var(--cs-3-fg); }
+[data-score="4"] { --sc: var(--cs-4); --sc-edge: var(--cs-4); --sc-fg: var(--cs-4-fg); }
+[data-score="5"] { --sc: var(--cs-5); --sc-edge: var(--cs-5); --sc-fg: var(--cs-5-fg); }
 
-/* tsp-form's .btn-group joins the row; here only the colours: tinted numbers, the chosen one
-   solid. Sets the Button's own colour variables. */
-.score-scale > .score-scale-btn {
-  --color-text: var(--sc-fg);
-  --color-bg: var(--sc-soft);
-  --color-border: var(--color-line);
-  --color-bg-hover: var(--sc);
-  --color-text-hover: var(--sc-on);
-  --color-border-hover: var(--sc);
-  position: relative;
-  min-width: 2rem;
-  padding-left: 0;
-  padding-right: 0;
-}
-.score-scale > .score-scale-btn[aria-checked="true"] {
-  --color-text: var(--sc-on);
-  --color-bg: var(--sc);
-  --color-border: var(--sc);
-  font-weight: 700;
-  z-index: 2;
-}
+.score-star { width: 20px; height: 20px; fill: var(--cs-off); stroke: var(--cs-off-line); stroke-width: 1.75; }
+.score-stars[data-score="0"] .score-star { stroke: var(--sc-edge); }
+.score-star[data-lit] { fill: var(--sc); stroke: var(--sc); }
+/* Pressable stars: tsp-form's ghost icon Button (28px) with a 20px star in it. Read-only stars
+   keep the same pitch so a locked panel lines up with an open one. */
+.score-stars .score-star-btn .btn-icon-slot svg { width: 20px; height: 20px; }
+.score-stars-static { gap: 8px; padding: 0 4px; }
+.score-number { font-size: 1.25rem; font-weight: 700; line-height: 1; color: var(--sc-fg); margin-right: 2px; }
 .score-text { color: var(--sc-fg); }
 /* Credit score categories: one hue each, all kept out of the red → amber → green the
    0–5 scores use, so a category's colour never reads as a score. */
 .dim-icon { color: var(--color-subtle); }
+.dim-icon[data-dim="PRODUCT_FIT"] { color: color-mix(in oklch, var(--color-primary-fg) 50%, var(--color-secondary-fg)); }
 .dim-icon[data-dim="OCCUPATION"] { color: var(--color-primary-fg); }
 .dim-icon[data-dim="REFERENCE"] { color: var(--color-secondary-fg); }
 .dim-icon[data-dim="ADDRESS"] { color: var(--color-info-fg); }
 .dim-icon[data-dim="SOCIAL"] { color: color-mix(in oklch, var(--color-secondary-fg) 50%, var(--color-danger-fg)); }
 .dim-icon[data-dim="PHOTO"] { color: color-mix(in oklch, var(--color-info-fg) 50%, var(--color-primary-fg)); }
-.score-chip.badge { background: var(--sc-soft); color: var(--sc-fg); border-color: transparent; }
 
 /* On a fractional display scale the map's tiles land a hair apart. Behind them, the tiles' own land colour
    hides the gap (Leaflet's default grey shows it as a grid of lines). */

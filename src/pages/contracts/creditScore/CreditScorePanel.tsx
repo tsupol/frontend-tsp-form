@@ -1,6 +1,7 @@
 // The credit team's "คะแนนประเมิน" panel (#7, migs 1975a–1978a): one row per
-// category with a 0–5 number row, a reason and who scored it; the total; history; the
-// scores frozen at each decision; the customer's earlier contracts.
+// category with 0–5 stars in the level's colour (ฉบับ 6, design A), a reason and who
+// scored it; the total; history, which a row's "ประวัติ" link narrows to that one
+// category; the scores frozen at each decision; the customer's earlier contracts.
 //
 // Rendered in two places, the same component:
 // - the shop credit review page (partner-cases/:caseId), under the checklist —
@@ -8,18 +9,19 @@
 // - a window opened from the contract page's strip (CreditScoreModal, `bare`) —
 //   for every other fund-side reader, and for scoring a shop draft that has no
 //   request yet.
-// Every number press saves that one category at once (no Save-all button); the
+// Every star press saves that one category at once (no Save-all button); the
 // reason saves on blur / Enter. Renders nothing for a user who may not see it.
 
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, IconText, Input, Skeleton, Tooltip } from 'tsp-form';
-import { Briefcase, Camera, ChevronDown, ChevronRight, ClipboardCheck, Lock, MapPin, Share2, Users, X, XCircle } from 'lucide-react';
+import { Briefcase, Camera, ChevronDown, ChevronRight, ClipboardCheck, Info, Lock, MapPin, Scale, Share2, Users, X, XCircle } from 'lucide-react';
 import { ApiError } from '../../../lib/api';
 import { translateApiError } from '../../../lib/apiErrors';
 import { DateTime } from '../../../components/DateTime';
 import { EntityCodeLink } from '../../../components/EntityCodeLink';
-import { ScoreChip, ScoreScaleInput } from '../../../components/ScoreScaleInput';
+import { ScoreStars } from '../../../components/ScoreStars';
+import { CreditScoreProductLine } from './CreditScoreSummary';
 import {
   useCreditScore,
   useCanViewCreditScore,
@@ -44,6 +46,11 @@ export function CreditScorePanel({ contractId, bare = false, split = false }: {
   const { t } = useTranslation();
   const canView = useCanViewCreditScore();
   const { data, isLoading } = useCreditScore(contractId);
+  // One category's history only (a row's "ประวัติ" link); null = every category.
+  const [filter, setFilter] = useState<string | null>(null);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const historyRef = useRef<HTMLDivElement>(null);
+  const dimText = useDimText();
 
   if (!canView || contractId == null) return null;
   if (isLoading) {
@@ -63,6 +70,16 @@ export function CreditScorePanel({ contractId, bare = false, split = false }: {
     ? data.snapshots.find(s => s.reason === 'CASE_APPROVED') ?? null
     : null;
   const earlierDecisions = data.can_edit ? data.snapshots : [];
+  const countOf = (code: string) => data.history.filter(h => h.code === code).length;
+  const showHistory = (code: string) => {
+    const next = filter === code ? null : code;
+    setFilter(next);
+    // Folded layout: open the history and bring it into view.
+    if (!split && next) {
+      setHistoryOpen(true);
+      requestAnimationFrame(() => historyRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }));
+    }
+  };
 
   const head = (
     <>
@@ -75,14 +92,23 @@ export function CreditScorePanel({ contractId, bare = false, split = false }: {
           </span>
         </span>
       </div>
+      {!bare && data.product && <CreditScoreProductLine product={data.product} className="mt-1" />}
       {lockedNote && (
         <IconText startIcon={<Lock />} className="text-xs text-subtle mt-1">{lockedNote}</IconText>
       )}
       {decided && <DecisionLine snap={decided} className="mt-1" />}
 
-      <div className="divide-y divide-line mt-2">
+      <div className="divide-y divide-line mt-2 -mx-2">
         {data.dimensions.map(d => (
-          <DimensionRow key={d.code} contractId={data.contract_id} dim={d} editable={data.can_edit} />
+          <DimensionRow
+            key={d.code}
+            contractId={data.contract_id}
+            dim={d}
+            editable={data.can_edit}
+            historyCount={countOf(d.code)}
+            selected={filter === d.code}
+            onShowHistory={() => showHistory(d.code)}
+          />
         ))}
       </div>
     </>
@@ -108,12 +134,12 @@ export function CreditScorePanel({ contractId, bare = false, split = false }: {
 
   if (split) {
     return (
-      <section className="flex-1 min-h-0 grid grid-cols-[minmax(0,1fr)_22rem] grid-rows-[minmax(0,1fr)] gap-4">
-        <div className="min-h-0 overflow-y-auto better-scroll pr-3">{head}</div>
+      <section className="@container flex-1 min-h-0 grid grid-cols-[minmax(0,1fr)_22rem] grid-rows-[minmax(0,1fr)] gap-4">
+        <div className="min-h-0 overflow-y-auto better-scroll pl-2 pr-3">{head}</div>
         <div className="min-h-0 overflow-y-auto better-scroll border-l border-line pl-4 -mr-4 pr-4 flex flex-col gap-2">
-          <h3 className="text-sm font-semibold">{t('creditScore.history', { count: data.history.length })}</h3>
+          <HistoryHead data={data} filter={filter} onShowAll={() => setFilter(null)} />
           {data.history.length > 0
-            ? <HistoryList data={data} />
+            ? <HistoryList data={data} filter={filter} />
             : <div className="text-sm text-subtler">{t('creditScore.historyEmpty')}</div>}
           <div className="flex flex-col gap-1">{pastFolds}</div>
         </div>
@@ -122,13 +148,26 @@ export function CreditScorePanel({ contractId, bare = false, split = false }: {
   }
 
   return (
-    <section className={bare ? '' : 'border border-line rounded-md px-4 py-3'}>
+    <section className={`@container ${bare ? 'px-2' : 'border border-line rounded-md px-4 py-3'}`}>
       {head}
       <div className="flex flex-col gap-1 mt-2">
         {data.history.length > 0 && (
-          <Fold label={t('creditScore.history', { count: data.history.length })}>
-            <HistoryList data={data} />
-          </Fold>
+          <div ref={historyRef}>
+            <Fold
+              label={filter
+                ? t('creditScore.historyFor', { name: nameOfCode(data, filter, dimText), count: countOf(filter) })
+                : t('creditScore.history', { count: data.history.length })}
+              open={historyOpen}
+              onToggle={setHistoryOpen}
+            >
+              {filter && (
+                <Button size="xs" variant="ghost" className="-ml-2 mb-1" startIcon={<X />} onClick={() => setFilter(null)}>
+                  {t('creditScore.showAll')}
+                </Button>
+              )}
+              <HistoryList data={data} filter={filter} />
+            </Fold>
+          </div>
         )}
         {pastFolds}
       </div>
@@ -138,10 +177,15 @@ export function CreditScorePanel({ contractId, bare = false, split = false }: {
 
 // ── One category ────────────────────────────────────────────────────────────
 
-function DimensionRow({ contractId, dim, editable }: {
+function DimensionRow({ contractId, dim, editable, historyCount, selected, onShowHistory }: {
   contractId: number;
   dim: CreditScoreDimension;
   editable: boolean;
+  /** This category's lines in the history. */
+  historyCount: number;
+  /** The history is narrowed to this category. */
+  selected: boolean;
+  onShowHistory: () => void;
 }) {
   const { t } = useTranslation();
   const dimText = useDimText();
@@ -150,6 +194,7 @@ function DimensionRow({ contractId, dim, editable }: {
   const [pending, setPending] = useState<number | null | undefined>(undefined);
   const [note, setNote] = useState(dim.note ?? '');
   const [noteFocused, setNoteFocused] = useState(false);
+  const [hintOpen, setHintOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   // Someone else's change (or our own save) arrives as a new blob: follow it,
@@ -177,24 +222,36 @@ function DimensionRow({ contractId, dim, editable }: {
   const shownScore = pending !== undefined ? pending : dim.score;
   const busy = setScore.isPending;
 
-  const nameBlock = (
-    <div className="flex-1 min-w-[10rem]">
-      <IconText startIcon={<DimIcon code={dim.code} />} className="text-sm font-medium [--icon-text-icon-size:12px]" truncate>{name}</IconText>
-      {/* Under the name, not under the icon: icon 1em + gap .3em of the text-sm name. */}
-      {hint && <div className={`text-xs text-subtle ${INDENT}`}>{hint}</div>}
-    </div>
-  );
-
   return (
-    <div className="py-2.5">
-      {/* Name on the left, the 0–5 row on the right; the reason field only once
-          there is a score, so unscored categories take one line pair. */}
-      <div className="flex items-start gap-x-3 gap-y-1.5 flex-wrap">
-        {nameBlock}
-        {editable ? (
-          <div className="flex items-center gap-0.5">
-            <ScoreScaleInput value={shownScore} onChange={v => save(v)} busy={busy} label={name} />
-            {/* Keeps its place when empty so the row doesn't shift on clear. */}
+    <div className={`px-2 py-2.5 ${selected ? 'bg-primary-soft' : ''}`}>
+      {/* Name on the left, the stars on the right; the reason field only once
+          there is a score. The panel is a size container: when it is narrow
+          (iPad portrait, phone) the hint hides behind an i button (§5b) and the
+          stars drop under the name. */}
+      <div className="flex items-center gap-x-3 gap-y-1.5 flex-wrap">
+        <div className="flex-1 min-w-[10rem]">
+          <div className="flex items-center gap-1 min-w-0">
+            <IconText startIcon={<DimIcon code={dim.code} />} className="text-sm font-medium [--icon-text-icon-size:12px] min-w-0" truncate>{name}</IconText>
+            {hint && (
+              <span className="@min-[36rem]:hidden">
+                <Button
+                  size="xs"
+                  variant="ghost"
+                  startIcon={<Info />}
+                  aria-label={t('creditScore.hint')}
+                  aria-expanded={hintOpen}
+                  onClick={() => setHintOpen(o => !o)}
+                />
+              </span>
+            )}
+          </div>
+          {/* Under the name, not under the icon: icon 1em + gap .3em of the text-sm name. */}
+          {hint && <div className={`text-xs text-subtle ${INDENT} ${hintOpen ? '' : 'hidden'} @min-[36rem]:block`}>{hint}</div>}
+        </div>
+        <div className="flex items-center">
+          <ScoreStars value={shownScore} onChange={editable ? v => save(v) : undefined} busy={busy} label={name} />
+          {editable && (
+            // Keeps its place when empty so the row doesn't shift on clear.
             <span className="inline-flex w-7 justify-center">
               {dim.score != null && (
                 <Tooltip content={t('creditScore.clear')}>
@@ -209,12 +266,8 @@ function DimensionRow({ contractId, dim, editable }: {
                 </Tooltip>
               )}
             </span>
-          </div>
-        ) : dim.score == null ? (
-          <span className="text-sm text-subtler">{t('creditScore.notScored')}</span>
-        ) : (
-          <ScoreChip value={dim.score} label={name} />
-        )}
+          )}
+        </div>
       </div>
 
       {/* Everything under the name lines up with the name, past the icon. */}
@@ -234,9 +287,23 @@ function DimensionRow({ contractId, dim, editable }: {
       )}
       {!editable && dim.note && <div className="text-sm mt-1">{dim.note}</div>}
 
-      {dim.scored_by_name && (
+      {(dim.scored_by_name || historyCount > 0) && (
         <div className="text-xs text-subtle mt-1">
-          {t('creditScore.by', { name: dim.scored_by_name })} · <DateTime value={dim.scored_at} showTime />
+          {dim.scored_by_name && (
+            <>{t('creditScore.by', { name: dim.scored_by_name })} · <DateTime value={dim.scored_at} showTime /></>
+          )}
+          {dim.scored_by_name && historyCount > 0 && ' · '}
+          {historyCount > 0 && (
+            // Narrows the history to this category; pressed again = every category.
+            <button
+              type="button"
+              aria-pressed={selected}
+              onClick={onShowHistory}
+              className="text-primary-fg hover:underline bg-transparent border-none p-0 cursor-pointer"
+            >
+              {t('creditScore.history', { count: historyCount })}
+            </button>
+          )}
         </div>
       )}
       {error && (
@@ -252,8 +319,16 @@ function DimensionRow({ contractId, dim, editable }: {
 
 // ── Folded extras ───────────────────────────────────────────────────────────
 
-function Fold({ label, children }: { label: string; children: ReactNode }) {
-  const [open, setOpen] = useState(false);
+function Fold({ label, children, open: openProp, onToggle }: {
+  label: string;
+  children: ReactNode;
+  /** Controlled: the parent opens it (a row's history link). */
+  open?: boolean;
+  onToggle?: (open: boolean) => void;
+}) {
+  const [openSelf, setOpenSelf] = useState(false);
+  const open = openProp ?? openSelf;
+  const setOpen = (f: (o: boolean) => boolean) => (onToggle ? onToggle(f(open)) : setOpenSelf(f));
   return (
     <div>
       <Button
@@ -271,9 +346,10 @@ function Fold({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-/** One icon per category, so the five rows (and history lines) tell apart at a
+/** One icon per category, so the rows (and history lines) tell apart at a
  *  glance. A category BE adds later gets the panel's own icon until it has one. */
 const DIM_ICONS: Record<string, typeof Briefcase> = {
+  PRODUCT_FIT: Scale,
   OCCUPATION: Briefcase,
   REFERENCE: Users,
   ADDRESS: MapPin,
@@ -297,12 +373,39 @@ function ScoreText({ score }: { score: number | null }) {
   return <span data-score={score} className="score-text">{score}</span>;
 }
 
-function HistoryList({ data }: { data: CreditScore }) {
+/** A category's name by its code; a category closed since shows its code. */
+function nameOfCode(data: CreditScore, code: string, dimText: ReturnType<typeof useDimText>) {
+  const d = data.dimensions.find(x => x.code === code) ?? data.history.find(x => x.code === code);
+  return d ? dimText(d).name : code;
+}
+
+/** The history column's title: every category, or the one a row's link picked + a way back. */
+function HistoryHead({ data, filter, onShowAll }: { data: CreditScore; filter: string | null; onShowAll: () => void }) {
   const { t } = useTranslation();
   const dimText = useDimText();
+  if (!filter) return <h3 className="text-sm font-semibold">{t('creditScore.history', { count: data.history.length })}</h3>;
+  return (
+    <div className="flex items-center gap-2 min-w-0">
+      <h3 className="text-sm font-semibold truncate min-w-0">
+        {t('creditScore.historyFor', {
+          name: nameOfCode(data, filter, dimText),
+          count: data.history.filter(h => h.code === filter).length,
+        })}
+      </h3>
+      <Button size="xs" variant="ghost" className="ml-auto shrink-0" startIcon={<X />} onClick={onShowAll}>
+        {t('creditScore.showAll')}
+      </Button>
+    </div>
+  );
+}
+
+function HistoryList({ data, filter }: { data: CreditScore; filter: string | null }) {
+  const { t } = useTranslation();
+  const dimText = useDimText();
+  const rows = filter ? data.history.filter(h => h.code === filter) : data.history;
   return (
     <div className="rounded-md border border-line divide-y divide-line">
-      {data.history.map(h => {
+      {rows.map(h => {
         const noteOnly = h.old_score === h.new_score;
         return (
           <div key={h.id} className="px-3 py-2 text-sm">

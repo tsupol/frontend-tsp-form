@@ -7,6 +7,8 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Modal } from 'tsp-form';
 import { CreditScorePanel } from './CreditScorePanel';
+import { CreditScoreProductLine } from './CreditScoreSummary';
+import { useCreditScore } from './creditScore';
 
 /** Body width (px, inside the padding) from which history gets its own column. */
 const SPLIT_MIN_PX = 860;
@@ -19,6 +21,7 @@ export function CreditScoreModal({ contractId, contractCode, customerName, open,
   onClose: () => void;
 }) {
   const { t } = useTranslation();
+  const { data } = useCreditScore(contractId);
   // Wide enough → scoring and history side by side (the panel's `split`).
   // Decided by the room the window's body gets, not the screen.
   const [body, setBody] = useState<HTMLDivElement | null>(null);
@@ -43,9 +46,14 @@ export function CreditScoreModal({ contractId, contractCode, customerName, open,
           <button type="button" className="modal-close-btn" onClick={handleClose} aria-label={t('common.close')}>&times;</button>
         </div>
         <div ref={setBody} className={`modal-content min-w-0 ${split ? 'flex flex-col overflow-hidden' : ''}`}>
-          <div className="flex-none mb-3 px-3 py-2.5 rounded-md bg-surface border border-line text-sm min-w-0">
-            <div className="font-semibold tabular-nums">{contractCode}</div>
-            {customerName && <div className="text-xs text-subtle mt-0.5 truncate">{customerName}</div>}
+          {/* One line where the window is wide: code + customer, then the device and
+              the cash down (read before scoring ความสอดคล้อง, §4.0b); wraps when narrow. */}
+          <div className="flex-none mb-3 px-3 py-2 rounded-md bg-surface border border-line text-sm min-w-0 flex items-baseline gap-x-4 gap-y-0.5 flex-wrap">
+            <span className="min-w-0 truncate">
+              <b className="tabular-nums">{contractCode}</b>
+              {customerName && <span className="text-subtle"> · {customerName}</span>}
+            </span>
+            {data?.product && <CreditScoreProductLine product={data.product} className="min-w-0" />}
           </div>
           <CreditScorePanel contractId={contractId} bare split={split} />
         </div>

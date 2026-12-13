@@ -3766,7 +3766,6 @@
     "scoredOf": "{{n}} of {{m}} scored",
     "partial": "({{n}}/{{m}} scored)",
     "none": "not scored yet",
-    "notScored": "Not scored",
     "missing": "Not scored: {{list}}",
     "missingCount": "{{count}} categories not scored",
     "viewAll": "All {{count}} categories",
@@ -3784,7 +3783,12 @@
     "earlier": "Earlier contracts of this customer ({{count}})",
     "locked_CONTRACT_STATE": "Scores are locked — they can be changed only until approval",
     "locked_NO_PERMISSION": "View only",
-    "locked_NOT_IN_POOL": "You are not in this shop's credit team"
+    "locked_NOT_IN_POOL": "You are not in this shop's credit team",
+    "down": "Down",
+    "baht": "THB",
+    "hint": "What this category checks",
+    "historyFor": "History: {{name}} ({{count}})",
+    "showAll": "All categories"
   },
   "dScore": {
     "label": "D-score",

@@ -73,6 +73,15 @@ export interface CreditScorePreviousContract {
   scores: Record<string, number | null>;
 }
 
+/** The contract's device and money, shown beside the score (ฉบับ 5 §3.1b). Every field may be
+ *  null (a draft not filled in yet). The owner wants only the name and the down payment shown. */
+export interface CreditScoreProduct {
+  product_display_name: string | null;
+  down_payment: number | null;
+  down_pct: number | null;
+  d_score: number | null;
+}
+
 export interface CreditScore {
   contract_id: number;
   contract_state: string;
@@ -89,6 +98,7 @@ export interface CreditScore {
   history: CreditScoreHistoryRow[];
   snapshots: CreditScoreSnapshot[];
   previous_contracts: CreditScorePreviousContract[];
+  product?: CreditScoreProduct | null;
 }
 
 export const creditScoreKey = (contractId: number | null) => ['credit-score', contractId] as const;
