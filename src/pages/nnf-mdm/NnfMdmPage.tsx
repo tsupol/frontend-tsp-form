@@ -284,7 +284,6 @@ function AnomalyCard({ row, showBranch }: { row: MdmAnomalyRow; showBranch: bool
           <EntityCodeLink
             to={`/admin/contracts/search/${row.contract_id}`}
             code={row.contract_code}
-            iconSize={11}
             className="text-xs font-medium tabular-nums"
           />
         )}
@@ -349,7 +348,6 @@ function SilentCard({ row, showBranch }: { row: MdmSilentRow; showBranch: boolea
           <EntityCodeLink
             to={`/admin/contracts/search/${row.contract_id}`}
             code={row.contract_code}
-            iconSize={11}
             className="text-xs font-medium tabular-nums"
           />
         )}
@@ -407,7 +405,6 @@ function DeviceIdentity({ serial, assetCode, assetId }: {
           <EntityCodeLink
             to={`/admin/inventory/assets/${assetId}`}
             code={assetCode}
-            iconSize={13}
             className="max-w-full text-[0.95rem] font-semibold tabular-nums truncate"
           />
           <div className="mt-0.5 flex items-center gap-1.5 text-xs text-subtle tabular-nums">

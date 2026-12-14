@@ -1035,7 +1035,8 @@
     "method": {
       "CASH": "เงินสด",
       "TRANSFER": "เงินโอน",
-      "HOLDING_BUDGET": "งบบริษัท"
+      "HOLDING_BUDGET": "งบบริษัท",
+      "PARTNER_COLLECT": "หน้าร้าน"
     }
   },
   "amendTerms": {

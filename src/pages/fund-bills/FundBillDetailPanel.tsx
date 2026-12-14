@@ -895,7 +895,6 @@ export function FundBillDetailPanel({ billId, isMobile }: FundBillDetailPanelPro
                       <EntityCodeLink
                         to={d.contract_id != null ? `/admin/contracts/search/${d.contract_id}` : null}
                         code={d.contract_code}
-                        iconSize={11}
                       />{' '}·{' '}
                       {t(`fundBill.owner_${d.from_owner_type}`, { defaultValue: d.from_owner_type ?? '—' })}
                       {' → '}

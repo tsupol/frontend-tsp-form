@@ -1347,7 +1347,7 @@ function OverviewTab({ contract, t, queryClient, onRequestBindDevice, onNavigate
           {/* The figure opens where the down payment came from (opening bill, top-ups,
               refunds — UI 166 §4); the figure itself stays the contract's down_payment. */}
           <InfoCell label={t('contract.downPayment')} value={<span className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-1"><DownPaymentHistoryButton contractId={contract.id}
-            onAdjust={adjustDownOpen ? onRequestAmendTerms : undefined} adjustLabel={adjustDownLabel}>{fmtCurrency(contract.down_payment)}</DownPaymentHistoryButton><DownPctBadge value={contract.down_pct} size="lg" /></span>} />
+            onAdjust={adjustDownOpen ? onRequestAmendTerms : undefined} adjustLabel={adjustDownLabel}>{fmtCurrency(contract.down_payment)}</DownPaymentHistoryButton><DownPctBadge value={contract.down_pct} /></span>} />
           {/* A non-uniform plan (FIN1, flat interest) must never be shown as
               "X × n" — the final installment is lighter and the customer will
               be told the wrong number. mig 1179 exposes the split. */}

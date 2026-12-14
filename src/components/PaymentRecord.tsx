@@ -202,7 +202,7 @@ export function PaymentRecordList({ record, emptyText, showBranch = false, bySta
           <div className="flex flex-wrap gap-x-3 gap-y-1">
             {dropped.map(c => (
               <span key={c.contract_id} className="text-xs inline-flex items-center gap-1">
-                <EntityCodeLink to={`/admin/contracts/search/${c.contract_id}`} code={c.contract_code} iconSize={10} />
+                <EntityCodeLink to={`/admin/contracts/search/${c.contract_id}`} code={c.contract_code} />
                 <span className="text-subtle">{t(`contract.state_${c.state}`, { defaultValue: c.state })}</span>
               </span>
             ))}

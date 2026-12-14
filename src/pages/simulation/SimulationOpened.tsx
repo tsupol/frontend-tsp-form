@@ -69,7 +69,7 @@ export function SimulationOpened({ target, generatedAt, stack, onClose }: { targ
     const down = list.find(c => c.key === 'down');
     if (down && totals.down != null && totals.financed != null && totals.financed + totals.down > 0) {
       const pct = Math.round((totals.down * 1000) / (totals.financed + totals.down)) / 10;
-      down.badge = <DownPctBadge value={pct} size="lg" />;
+      down.badge = <DownPctBadge value={pct} />;
     }
     // The notice's order: … ยอดจ่าย · ค่าคอม · เงินลงทุน …
     const ci = list.findIndex(c => c.key === 'commission');

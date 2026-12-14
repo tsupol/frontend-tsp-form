@@ -473,7 +473,6 @@ export function PaymentListPage() {
                             <EntityCodeLink
                               to={`/admin/accounting/bills/${p.bill_id}`}
                               code={p.bill_code_display}
-                              iconSize={10}
                               className="font-mono"
                               stopPropagation
                             />
@@ -483,7 +482,6 @@ export function PaymentListPage() {
                                 <EntityCodeLink
                                   to={`/admin/contracts/search/${p.contract_id}`}
                                   code={p.contract_code_display ?? `CT#${p.contract_id}`}
-                                  iconSize={10}
                                   className="font-mono"
                                   stopPropagation
                                 />
@@ -604,14 +602,12 @@ function PaymentDetailPanel({
           <EntityCodeLink
             to={`/admin/accounting/bills/${p.bill_id}`}
             code={p.bill_code_display}
-            iconSize={13}
             className="font-mono self-start"
           />
           {p.contract_id && (
             <EntityCodeLink
               to={`/admin/contracts/search/${p.contract_id}`}
               code={p.contract_code_display ?? `CT#${p.contract_id}`}
-              iconSize={13}
               className="font-mono self-start"
             />
           )}

@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
-import { Badge, Button, PopOver } from 'tsp-form';
-import { AlertTriangle, History, Loader2, Pencil } from 'lucide-react';
+import { Badge, Button, IconText, PopOver } from 'tsp-form';
+import { AlertTriangle, ChevronDown, Loader2, Pencil } from 'lucide-react';
 import { apiClient } from '../../lib/api';
 import { translateApiError } from '../../lib/apiErrors';
 import { fmtCurrency } from '../../lib/format';
@@ -65,16 +65,17 @@ export function DownPaymentHistoryButton({ contractId, children, onAdjust, adjus
       align="start"
       maxWidth="420px"
       trigger={
+        // The chevron says "this opens" on a touch screen too, where there is no
+        // hover; a history clock beside the figure read as decoration (Ton 2026-12-14).
         <button
           type="button"
-          className="inline-flex items-center gap-1 bg-transparent border-none p-0 cursor-pointer text-inherit hover:text-primary-fg"
+          className="bg-transparent border-none p-0 cursor-pointer text-inherit hover:text-primary-fg"
           aria-expanded={open}
           aria-label={t('downHistory.open')}
           data-testid="down-history-trigger"
           onClick={() => setOpen(o => !o)}
         >
-          {children}
-          <History size={14} className="text-subtle shrink-0" />
+          <IconText endIcon={<ChevronDown className={`text-subtle transition-transform ${open ? 'rotate-180' : ''}`} />}>{children}</IconText>
         </button>
       }
     >
@@ -96,7 +97,7 @@ export function DownPaymentHistoryButton({ contractId, children, onAdjust, adjus
                       </Badge>
                       {it.bill_date && <span className="text-xs text-subtle"><DateTime value={it.bill_date} showTime={false} /></span>}
                     </div>
-                    <div className="text-xs text-subtle flex items-center gap-1.5 flex-wrap">
+                    <div className="text-xs text-subtle flex items-baseline gap-1.5 flex-wrap">
                       <EntityCodeLink to={it.bill_id ? `/admin/accounting/bills/${it.bill_id}` : null} code={it.bill_code_display} />
                       {(it.payment_methods ?? []).length > 0 && (
                         <span>· {(it.payment_methods ?? []).map(m => t(`downHistory.method.${m}`, { defaultValue: m })).join(', ')}</span>

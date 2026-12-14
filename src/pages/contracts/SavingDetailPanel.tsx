@@ -285,7 +285,7 @@ function SavingOverviewTab({ contract, t }: { contract: ContractDetail; t: Retur
               )}
             </div>
             <InfoCell label={t('contract.agreedPrice')} value={fmtCurrency(contract.agreed_price)} />
-            <InfoCell label={t('contract.downPayment')} value={<span className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-1">{fmtCurrency(contract.down_payment)}<DownPctBadge value={contract.down_pct} size="lg" /></span>} />
+            <InfoCell label={t('contract.downPayment')} value={<span className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-1">{fmtCurrency(contract.down_payment)}<DownPctBadge value={contract.down_pct} /></span>} />
             <InfoCell label={t('contract.installmentAmount')} value={formatInstallment(contract, t, fmtCurrency)} />
             <InfoCell
               label={t('contract.termMonths')}

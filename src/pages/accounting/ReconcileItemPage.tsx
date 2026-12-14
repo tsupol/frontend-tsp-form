@@ -397,7 +397,6 @@ function GroupRow({
               <EntityCodeLink
                 to={`/admin/accounting/bills/${r.bill_id}`}
                 code={r.bill_code}
-                iconSize={10}
                 className="font-mono shrink-0"
               />
               <span className="flex-1 min-w-0 truncate text-subtle">

@@ -14,19 +14,19 @@ export function formatDownPct(v: number | null | undefined): string | null {
 }
 
 /** `chip` = "ดาวน์ 23%" for a list row with no down label of its own; else just "23%".
- *  Size it at least as large as the baht beside it (§3.2): md (12px) next to 12px row
- *  figures, lg (14px) next to the 14px money fields. */
-export function DownPctBadge({ value, chip, size = 'md', className }: {
+ *  Always md: lg (as large as the baht, the notice's suggested size §3.2) looked too big
+ *  beside the money fields (Ton 2026-12-14). The notice only requires that the % stands
+ *  out (③), which the filled info badge does at md too. */
+export function DownPctBadge({ value, chip, className }: {
   value: number | null | undefined;
   chip?: boolean;
-  size?: 'md' | 'lg';
   className?: string;
 }) {
   const { t } = useTranslation();
   const pct = formatDownPct(value);
   if (!pct) return null;
   return (
-    <Badge color="info" size={size} className={`font-semibold tabular-nums shrink-0 ${className ?? ''}`} data-testid="down-pct">
+    <Badge color="info" className={`font-semibold tabular-nums shrink-0 ${className ?? ''}`} data-testid="down-pct">
       {chip ? t('downPct.chip', { pct }) : pct}
     </Badge>
   );

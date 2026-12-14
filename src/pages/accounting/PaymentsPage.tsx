@@ -305,7 +305,6 @@ export function PaymentsPage() {
                         <> · <EntityCodeLink
                           to={p.contract_id ? `/admin/contracts/search/${p.contract_id}` : null}
                           code={p.contract_code}
-                          iconSize={11}
                           className="font-mono"
                         /></>
                       )}

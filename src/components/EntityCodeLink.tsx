@@ -12,6 +12,7 @@
 import type { ReactNode, MouseEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { ExternalLink } from 'lucide-react';
+import { IconText } from 'tsp-form';
 import { formatEntityCode } from '../lib/format';
 
 interface EntityCodeLinkProps {
@@ -21,8 +22,6 @@ interface EntityCodeLinkProps {
   code: string | null | undefined;
   /** Trailing icon. Defaults to ExternalLink; pass null for none. */
   icon?: ReactNode;
-  /** Icon size, matched to the text size. */
-  iconSize?: number;
   /** Placeholder when there is no code at all. */
   fallback?: string;
   /** Extra classes on the link / span (sizing, weight, truncate). */
@@ -35,26 +34,27 @@ export function EntityCodeLink({
   to,
   code,
   icon,
-  iconSize = 12,
   fallback = '—',
   className,
   stopPropagation,
 }: EntityCodeLinkProps) {
   const label = code ? formatEntityCode(code) : fallback;
-  const end = icon === undefined ? <ExternalLink size={iconSize} className="shrink-0" /> : icon;
+  const end = icon === undefined ? <ExternalLink /> : icon;
 
   if (!to || !code) {
     return <span className={className}>{label}</span>;
   }
 
+  // IconText, not a hand-made inline-flex: it centres the icon on the words and
+  // keeps the words on the baseline of the text beside them (Ton 2026-12-14).
+  // Its icon follows the font size.
   return (
     <Link
       to={to}
       onClick={stopPropagation ? (e: MouseEvent) => e.stopPropagation() : undefined}
-      className={`text-primary-fg hover:underline inline-flex items-center gap-1 ${className ?? ''}`}
+      className={`text-primary-fg no-underline hover:underline ${className ?? ''}`}
     >
-      {label}
-      {end}
+      {end ? <IconText endIcon={end} className="align-baseline">{label}</IconText> : label}
     </Link>
   );
 }

@@ -1035,7 +1035,8 @@
     "method": {
       "CASH": "Cash",
       "TRANSFER": "Transfer",
-      "HOLDING_BUDGET": "Company budget"
+      "HOLDING_BUDGET": "Company budget",
+      "PARTNER_COLLECT": "Collected at store"
     }
   },
   "amendTerms": {

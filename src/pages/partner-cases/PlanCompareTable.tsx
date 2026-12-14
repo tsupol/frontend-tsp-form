@@ -77,7 +77,7 @@ export function PlanCompareTable({ requested, approved, changes, pending }: Prop
         <div className="grid grid-cols-subgrid col-span-3 gap-x-4 px-3 py-2 border-t border-line items-center" data-testid="compare-down-pct">
           <span className="font-medium">{t('downPct.label')}</span>
           <span className="text-right tabular-nums text-subtle">{formatDownPct(requested.downPct) ?? '—'}</span>
-          <span className={`text-right ${newCls}`}>{approved.downPct != null ? <DownPctBadge value={approved.downPct} size="lg" /> : '—'}</span>
+          <span className={`text-right ${newCls}`}>{approved.downPct != null ? <DownPctBadge value={approved.downPct} /> : '—'}</span>
         </div>
       )}
       {(requested.dScore != null || approved.dScore != null) && (

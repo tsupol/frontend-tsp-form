@@ -563,7 +563,7 @@ export function PartnerCaseDetailPanel({
                     <span className="text-subtle flex-1 min-w-0">{t('downPct.label')}</span>
                     <span className="text-subtle tabular-nums">{formatDownPct(detail.down_pct) ?? '—'}</span>
                     <span className="text-subtler">→</span>
-                    <DownPctBadge value={detail.approved_down_pct} size="lg" />
+                    <DownPctBadge value={detail.approved_down_pct} />
                   </div>
                 )}
                 {detail.approved_d_score != null && (
@@ -856,7 +856,7 @@ export function PartnerCaseDetailPanel({
             {/* The % in force beside the baht in force (deal_*), against the net price above. */}
             <Field
               label={t('partnerCase.downPayment')}
-              value={<span className="flex flex-wrap items-center gap-x-1.5 gap-y-1">{fmtCurrency(detail.deal_down_payment)}<DownPctBadge value={detail.deal_down_pct} size="lg" /></span>}
+              value={<span className="flex flex-wrap items-center gap-x-1.5 gap-y-1">{fmtCurrency(detail.deal_down_payment)}<DownPctBadge value={detail.deal_down_pct} /></span>}
             />
             <Field
               label={t('partnerCase.financedAmount')}

@@ -368,7 +368,6 @@ export function InstallmentCheckPage() {
                         <EntityCodeLink
                           to={`/admin/accounting/payment-list?${p.toString()}`}
                           code={r.payment_code}
-                          iconSize={10}
                           className={`font-mono text-sm font-medium ${r.is_reversed ? 'line-through text-subtler' : ''}`}
                         />
                       );
@@ -405,7 +404,6 @@ export function InstallmentCheckPage() {
                     <EntityCodeLink
                       to={`/admin/accounting/bills/${r.bill_id}`}
                       code={r.bill_code}
-                      iconSize={10}
                       className="font-mono"
                     />
                     <span className="text-line">|</span>
@@ -413,7 +411,6 @@ export function InstallmentCheckPage() {
                     <EntityCodeLink
                       to={`/admin/contracts/search/${r.contract_id}`}
                       code={r.contract_code}
-                      iconSize={10}
                       className="font-mono"
                     />
                     <span className="text-fg">{r.customer_name}</span>
