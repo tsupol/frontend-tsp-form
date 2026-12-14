@@ -14,9 +14,10 @@
 import { OverflowTabs } from '../../components/OverflowTabs';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
 import { Badge, Button, Tooltip } from 'tsp-form';
 import {
-  ArrowLeft, FileQuestion, Image as ImageIcon, PackageSearch, Wrench,
+  ArrowLeft, FileQuestion, Image as ImageIcon, PackageSearch, PenLine, Wrench,
 } from 'lucide-react';
 import { DateTime } from '../../components/DateTime';
 import { EntityCodeLink } from '../../components/EntityCodeLink';
@@ -35,6 +36,7 @@ import {
 } from './usePartnerReturns';
 import {
   nextStepColor,
+  nextStepLabelKey,
   returnStatusColor,
   type PartnerReturnAction,
   type PartnerReturnQueueRow,
@@ -47,13 +49,17 @@ import { ReturnWarehouseReceiveModal } from './ReturnWarehouseReceiveModal';
 import { ReturnCloseModal } from './ReturnCloseModal';
 import { ReturnVoidModal } from './ReturnVoidModal';
 import { ReturnReissueModal } from './ReturnReissueModal';
+import { ReturnDeviceInHandModal } from './ReturnDeviceInHandModal';
+import { ReturnBuybackIssueModal, fmtAdjustment, fmtPayTo } from './ReturnBuybackIssueModal';
 
-/** Reasons that mean the button has no business being on screen at all. */
-const HIDDEN_REASONS = new Set(['status_not_allowed', 'permission_denied']);
+/** Reasons that mean the button has no business being on screen at all.
+ *  `already_in_hand`: the device-in-hand fact shows in the body instead (mig 2010). */
+const HIDDEN_REASONS = new Set(['status_not_allowed', 'permission_denied', 'already_in_hand']);
 
 /** Actions with a modal here. Anything else the backend adds shows as not-wired. */
 const WIRED_ACTIONS = new Set([
   'SET_RESOLUTION', 'BUYBACK_PAID', 'SHIP', 'WAREHOUSE_RECEIVE', 'CLOSE', 'VOID', 'SIGNING_REISSUE',
+  'DEVICE_IN_HAND', 'BUYBACK_ISSUE',
 ]);
 
 type Tab = 'detail' | 'history';
@@ -85,6 +91,8 @@ export function PartnerReturnDetailPanel({ returnId, isMobile, onBack, queueRow 
   const [closeOpen, setCloseOpen] = useState(false);
   const [voidOpen, setVoidOpen] = useState(false);
   const [reissueOpen, setReissueOpen] = useState(false);
+  const [inHandOpen, setInHandOpen] = useState(false);
+  const [issueOpen, setIssueOpen] = useState(false);
 
   useEffect(() => { setTab('detail'); }, [returnId]);
 
@@ -110,9 +118,21 @@ export function PartnerReturnDetailPanel({ returnId, isMobile, onBack, queueRow 
   const productName = extras?.product_display_name ?? null;
   const closeBlock = actions?.close_block ?? queueRow?.close_block ?? null;
 
+  // The buyback the fund has issued to the shop (mig 2011/2015), if any.
+  const issued = actions?.buyback_issued_at != null;
+  const inHandAt = actions?.device_in_hand_at ?? null;
+
   const footerActions = (actions?.actions ?? [])
     .filter(a => a.is_available || !HIDDEN_REASONS.has(a.blocking_reason ?? ''))
+    // Once the fund has the money, re-issuing is over; the button says nothing useful.
+    .filter(a => !(a.action_code === 'BUYBACK_ISSUE' && a.blocking_reason === 'already_paid'))
     .sort((a, b) => a.sort_order - b.sort_order);
+
+  // The receipt still waits for the customer: company staff collect the
+  // signature from the contract's signing tab (QR / link, mig 2009).
+  const signingId = actions?.signing_id ?? detail?.signing_id ?? null;
+  const canSign = !!detail?.is_open && !detail.device_received && signingId != null
+    && actions?.signing_status !== 'SEALED' && inHandAt == null;
 
   const runAction = (code: string) => {
     if (code === 'SET_RESOLUTION') setResolutionOpen(true);
@@ -122,10 +142,14 @@ export function PartnerReturnDetailPanel({ returnId, isMobile, onBack, queueRow 
     else if (code === 'CLOSE') setCloseOpen(true);
     else if (code === 'VOID') setVoidOpen(true);
     else if (code === 'SIGNING_REISSUE') setReissueOpen(true);
+    else if (code === 'DEVICE_IN_HAND') setInHandOpen(true);
+    else if (code === 'BUYBACK_ISSUE') setIssueOpen(true);
   };
 
   const renderActionButton = (a: PartnerReturnAction) => {
-    const label = t(`partnerReturn.action_${a.action_code}`, { defaultValue: a.action_code });
+    const label = a.action_code === 'BUYBACK_ISSUE' && issued
+      ? t('partnerReturn.buybackReissueButton')
+      : t(`partnerReturn.action_${a.action_code}`, { defaultValue: a.action_code });
     const wired = WIRED_ACTIONS.has(a.action_code);
     const lines: string[] = [label];
     let endIcon: React.ReactNode = undefined;
@@ -150,8 +174,8 @@ export function PartnerReturnDetailPanel({ returnId, isMobile, onBack, queueRow 
       <Tooltip key={a.action_code} content={tooltipContent}>
         <Button
           size="sm"
-          variant={a.action_code === 'CLOSE' ? 'primary' : 'outline'}
-          color={a.action_code === 'VOID' ? 'danger' : undefined}
+          variant={a.action_code === 'CLOSE' ? 'solid' : 'outline'}
+          color={a.action_code === 'CLOSE' ? 'primary' : a.action_code === 'VOID' ? 'danger' : undefined}
           endIcon={endIcon}
           disabled={!a.is_available || !wired}
           onClick={() => runAction(a.action_code)}
@@ -190,7 +214,7 @@ export function PartnerReturnDetailPanel({ returnId, isMobile, onBack, queueRow 
         )}
         {queueRow && (
           <Badge color={nextStepColor(queueRow.next_step)} size="sm">
-            {t(`partnerReturn.nextStep_${queueRow.next_step}`, { defaultValue: queueRow.next_step })}
+            {t(nextStepLabelKey(queueRow), { defaultValue: queueRow.next_step })}
           </Badge>
         )}
       </div>
@@ -324,32 +348,53 @@ export function PartnerReturnDetailPanel({ returnId, isMobile, onBack, queueRow 
                 {t('partnerReturn.progressSection')}
               </div>
               <div className="px-3 py-2.5 border-t border-line grid gap-2 sm:grid-cols-2 text-sm">
-                <Fact label={t('partnerReturn.receivedAt')}>
-                  {detail.received_at
-                    ? <><DateTime value={detail.received_at} showTime />
-                        {detail.received_by_name && <span className="text-xs text-subtle ml-1">· {detail.received_by_name}</span>}
-                      </>
-                    : '—'}
-                </Fact>
+                {/* The old receive step; a "—" beside the device-in-hand line reads as a contradiction. */}
+                {(detail.received_at || !inHandAt) && (
+                  <Fact label={t('partnerReturn.receivedAt')}>
+                    {detail.received_at
+                      ? <><DateTime value={detail.received_at} showTime />
+                          {detail.received_by_name && <span className="text-xs text-subtle ml-1">· {detail.received_by_name}</span>}
+                        </>
+                      : '—'}
+                  </Fact>
+                )}
+                {inHandAt && (
+                  <Fact label={t('partnerReturn.deviceInHandAt')}>
+                    <DateTime value={inHandAt} showTime />
+                    <span className="text-xs text-subtle ml-1">
+                      · {actions?.device_in_hand_source === 'STAFF_MARKED'
+                        ? t('partnerReturn.inHandByStaff', { name: actions.device_in_hand_by_name ?? '—' })
+                        : t('partnerReturn.inHandBySigning')}
+                    </span>
+                    {actions?.device_in_hand_note && (
+                      <span className="block text-xs text-subtle">{actions.device_in_hand_note}</span>
+                    )}
+                  </Fact>
+                )}
+                {actions?.signing_status === 'SEALED' && signingId != null && (
+                  <Fact label={t('partnerReturn.signedReceipt')}>
+                    <EntityCodeLink
+                      to={`/admin/contracts/search/${detail.contract_id}?tab=signing`}
+                      code={t('partnerReturn.signedReceiptLink')}
+                    />
+                  </Fact>
+                )}
                 <Fact label={t('partnerReturn.resolutionLabel')}>
                   {detail.resolution ? resolutionLabel(detail.resolution) : t('partnerReturn.resolutionNotSet')}
                 </Fact>
-                {detail.resolution === 'BUYBACK' && (
+                {/* Documents from before mig 2011 priced the buyback the old way. */}
+                {detail.resolution === 'BUYBACK' && !issued && (
                   <>
+                    {/* The backend's own figures, side by side — never added up here. */}
                     <Fact label={t('partnerReturn.buybackAmount')}>
-                      {detail.buyback_amount != null ? fmtCurrency(detail.buyback_amount) : '—'}
-                    </Fact>
-                    <Fact label={t('partnerReturn.buybackFee')}>
-                      {detail.buyback_fee != null ? fmtCurrency(detail.buyback_fee) : '—'}
-                    </Fact>
-                    <Fact label={t('partnerReturn.buybackTotal')}>
-                      <b className="tabular-nums">
-                        {fmtCurrency((detail.buyback_amount ?? 0) + (detail.buyback_fee ?? 0))}
-                      </b>
+                      <b className="tabular-nums">{detail.buyback_amount != null ? fmtCurrency(detail.buyback_amount) : '—'}</b>
                       {detail.buyback_bill_id != null && (
                         <Badge color="success" size="sm" className="ml-1">{t('partnerReturn.buybackPaidBadge')}</Badge>
                       )}
                     </Fact>
+                    {!!detail.buyback_fee && (
+                      <Fact label={t('partnerReturn.buybackFee')}>{fmtCurrency(detail.buyback_fee)}</Fact>
+                    )}
                   </>
                 )}
                 {detail.resolution === 'TO_WAREHOUSE' && (
@@ -393,6 +438,66 @@ export function PartnerReturnDetailPanel({ returnId, isMobile, onBack, queueRow 
                 </div>
               )}
             </div>
+
+            {/* What the fund asked the shop to pay to take the device back
+             *  (mig 2011/2015), and what the shop says it paid. */}
+            {issued && actions && (
+              <div className="rounded-md border border-line overflow-hidden" data-box="buyback-issued">
+                <div className="px-3 py-2 bg-surface text-sm font-medium flex items-center gap-2">
+                  <span className="flex-1">{t('partnerReturn.buybackBoxTitle')}</span>
+                  {detail.buyback_bill_id != null ? (
+                    <Badge color="success" size="sm">{t('partnerReturn.buybackConfirmedBadge')}</Badge>
+                  ) : actions.shop_paid_at ? (
+                    <Badge color="info" size="sm">{t('partnerReturn.buybackSubmittedBadge')}</Badge>
+                  ) : (
+                    <Badge color="warning" size="sm">{t('partnerReturn.buybackWaitingBadge')}</Badge>
+                  )}
+                </div>
+                <div className="px-3 py-2.5 border-t border-line text-sm flex flex-col gap-1.5">
+                  <div className="flex items-baseline gap-2">
+                    <span className="text-subtle flex-1">{t('partnerReturn.buybackListAmount')}</span>
+                    <span className="tabular-nums">{fmtCurrency(actions.buyback_list_amount)}</span>
+                  </div>
+                  {!!actions.buyback_adjustment && (
+                    <div className="flex items-baseline gap-2">
+                      <span className="text-subtle flex-1 min-w-0">
+                        {t('partnerReturn.buybackAdjustment')}
+                        {actions.buyback_adjustment_reason && <> · {actions.buyback_adjustment_reason}</>}
+                      </span>
+                      <span className="tabular-nums">{fmtAdjustment(actions.buyback_adjustment)}</span>
+                    </div>
+                  )}
+                  <div className="flex items-baseline gap-2 border-t border-line pt-1.5">
+                    <span className="font-medium flex-1">{t('partnerReturn.buybackShopPays')}</span>
+                    <b className="tabular-nums">{fmtCurrency(actions.buyback_amount)}</b>
+                  </div>
+                  {actions.pay_to_account && (
+                    <div className="text-xs text-subtle">
+                      {t('partnerReturn.payToAccount')}: {fmtPayTo(actions.pay_to_account)}
+                    </div>
+                  )}
+                  <div className="text-xs text-subtle">
+                    {t('partnerReturn.buybackIssuedAt')} <DateTime value={actions.buyback_issued_at ?? null} showTime />
+                    {actions.payout_bill_code && <> · {t('partnerReturn.buybackSoldBill')} {actions.payout_bill_code}</>}
+                  </div>
+                </div>
+                {actions.shop_paid_at && (
+                  <div className="px-3 py-2.5 border-t border-line text-sm" data-box="shop-paid">
+                    <div className="font-medium">{t('partnerReturn.shopPaidTitle')}</div>
+                    <div className="grid gap-2 sm:grid-cols-2 mt-1.5">
+                      <Fact label={t('partnerReturn.paidDate')}>
+                        <DateTime value={actions.shop_paid_date ?? null} showTime={false} />
+                      </Fact>
+                      <Fact label={t('partnerReturn.reference')}>{actions.shop_paid_reference || '—'}</Fact>
+                      {actions.shop_paid_note && <Fact label={t('partnerReturn.note')}>{actions.shop_paid_note}</Fact>}
+                      <Fact label={t('partnerReturn.shopPaidBy')}>
+                        {actions.shop_paid_by_name ?? '—'} · <DateTime value={actions.shop_paid_at} showTime />
+                      </Fact>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
 
             {/* Where to send the money, next to what is owed. The shop had to
              *  phone and ask for this before, and the obvious guess — the
@@ -466,8 +571,15 @@ export function PartnerReturnDetailPanel({ returnId, isMobile, onBack, queueRow 
         )}
       </div>
 
-      {footerActions.length > 0 && tab === 'detail' && (
+      {(footerActions.length > 0 || canSign) && tab === 'detail' && (
         <div className="flex-none border-t border-line px-4 py-3 flex items-center gap-2 flex-wrap">
+          {canSign && detail && (
+            <Link to={`/admin/contracts/search/${detail.contract_id}?tab=signing`} data-action="RETURN_CUSTOMER_SIGN">
+              <Button size="sm" variant="outline" startIcon={<PenLine size={14} />}>
+                {t('partnerReturn.action_CUSTOMER_SIGN')}
+              </Button>
+            </Link>
+          )}
           {footerActions.map(renderActionButton)}
         </div>
       )}
@@ -504,6 +616,13 @@ export function PartnerReturnDetailPanel({ returnId, isMobile, onBack, queueRow 
       />
       <ReturnVoidModal open={voidOpen} detail={detail} onClose={() => setVoidOpen(false)} />
       <ReturnReissueModal open={reissueOpen} detail={detail} onClose={() => setReissueOpen(false)} />
+      <ReturnDeviceInHandModal open={inHandOpen} detail={detail} onClose={() => setInHandOpen(false)} />
+      <ReturnBuybackIssueModal
+        open={issueOpen}
+        detail={detail}
+        actions={actions}
+        onClose={() => setIssueOpen(false)}
+      />
     </>
   );
 }

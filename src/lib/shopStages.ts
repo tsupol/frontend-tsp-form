@@ -1,6 +1,6 @@
 import {
   Search, FilePlus, FileEdit, ClipboardCheck, Undo2, CreditCard,
-  PackageCheck, Hourglass, Banknote, Percent, PackageOpen, Layers, ListTodo, type LucideIcon,
+  PackageCheck, Hourglass, Banknote, Percent, PackageOpen, Layers, ListTodo, HandCoins, type LucideIcon,
 } from 'lucide-react';
 
 // The deal-partner shop's contract menu, in the order a shop works: one entry
@@ -11,7 +11,7 @@ import {
 //
 // Which pages a shop may reach at all is still decided by shopMenu.ts.
 export type ShopStageGroup = 'money';
-export type ShopStageCount = 'todo' | 'draft' | 'pendingApproval' | 'returned' | 'pendingPayment' | 'settlementClose';
+export type ShopStageCount = 'todo' | 'draft' | 'pendingApproval' | 'returned' | 'pendingPayment' | 'settlementClose' | 'buybacksWaitingPay';
 
 export interface ShopStage {
   key: string;
@@ -54,6 +54,9 @@ export const SHOP_STAGES: ShopStage[] = [
   { key: 'partner-commission', path: '/admin/contracts/partner-commission', labelKey: 'nav.partnerCommission', icon: Percent, group: 'money' },
   { key: 'my-shop-commission', path: '/admin/contracts/my-commission', labelKey: 'nav.myShopCommission', icon: Layers, group: 'money' },
   { key: 'partner-returns', path: '/admin/contracts/returns', labelKey: 'nav.partnerReturns', icon: PackageOpen, group: 'money' },
+  // Money the shop pays OUT to buy a returned device back (mig 2016–2017) —
+  // its own menu, never netted against what the shop receives.
+  { key: 'shop-buybacks', path: '/admin/contracts/buybacks', labelKey: 'nav.shopBuybacks', icon: HandCoins, group: 'money', count: 'buybacksWaitingPay' },
 ];
 
 /** The stage a contracts address belongs to, if it is one of the listed pages. */

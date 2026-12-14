@@ -407,6 +407,7 @@ export const AppSideNav = () => {
     partnerActionRequiredCount,
     partnerCasesReturnedCount,
     partnerSettlementsAwaitingCloseCount,
+    partnerBuybacksWaitingPayCount,
     depositOverdueCount,
     pausedContractsCount,
     readyToCloseCount,
@@ -469,7 +470,7 @@ export const AppSideNav = () => {
 
   // A deal-partner shop's contract menu: its own list, in the order a shop
   // works, under two headings. ContractsLayout builds from the same list.
-  const shopCounts = { todo: partnerActionRequiredCount, draft: draftContractsCount, pendingApproval: partnerCasesPendingCount, returned: partnerCasesReturnedCount, pendingPayment: pendingPaymentCount, settlementClose: partnerSettlementsAwaitingCloseCount };
+  const shopCounts = { todo: partnerActionRequiredCount, draft: draftContractsCount, pendingApproval: partnerCasesPendingCount, returned: partnerCasesReturnedCount, pendingPayment: pendingPaymentCount, settlementClose: partnerSettlementsAwaitingCloseCount, buybacksWaitingPay: partnerBuybacksWaitingPayCount };
   const shopContractChildren: SideMenuItemData[] = [];
   let shopGroup: string | undefined;
   for (const s of SHOP_STAGES) {

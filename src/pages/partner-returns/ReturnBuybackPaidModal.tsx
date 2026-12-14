@@ -1,9 +1,10 @@
-// "บันทึกร้านโอนเงินซื้อคืน" — the shop has transferred the buyback money back.
+// "กองทุนยืนยันรับเงินซื้อคืน" — the fund confirms the shop's buyback money arrived.
 //
-// Recording it writes an adjustment row onto the payout that originally paid
-// this settlement (145 §7), which is why the success view names that payout and
-// offers a way to it: the money is not held here, it is a correction on a
-// document that already exists.
+// Pressing it makes the buyback document (`fund_bill` BUYBACK), takes the device
+// off the contract and hands it to the shop (mig 2011). What the shop recorded
+// as paid (`shop_paid_*`) only pre-fills the date and reference — it is not
+// money in the fund until this press. The done step shows the company's share
+// (`return_spread`, mig 2013), which joins the monthly fees.
 //
 // The date is the day the transfer really happened; the backend refuses a
 // future one, so the button disables before the round trip.
@@ -12,7 +13,7 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { Modal, Button, Input, InputDatePicker, TextArea } from 'tsp-form';
-import { ExternalLink, Info, Keyboard } from 'lucide-react';
+import { AlertTriangle, ExternalLink, Info, Keyboard } from 'lucide-react';
 import { apiClient } from '../../lib/api';
 import { FundDayClosedHint, FundPayErrorBand } from '../../components/FundDayPayGuard';
 import { amendedDoneRows } from '../../lib/fundDayPay';
@@ -24,6 +25,8 @@ import { DateTime } from '../../components/DateTime';
 import { ActionDoneView } from '../contracts/ActionDoneView';
 import { fmtCurrency, makeDatePickerFormat, parseLocalDate, toLocalDateStr } from '../../lib/format';
 import { usePartnerReturnInvalidate } from './usePartnerReturns';
+import { formatFeeMonth } from '../fund-fees/fundFeesTypes';
+import { BuybackSlipStrip } from '../partner-return/BuybackSlips';
 import { FundAccountField } from '../../components/FundAccountField';
 import { useFundAccountChoice } from '../../hooks/useFundAccountChoice';
 import type {
@@ -66,7 +69,9 @@ export function ReturnBuybackPaidModal({ open, detail, actions, onClose }: Props
   // Which of the fund's own accounts received the shop's transfer — always
   // named since mig 1531, so the line lands in that account's passbook (155).
   const account = useFundAccountChoice(detail?.company_id ?? null);
-  const { reset: resetAccount } = account;
+  const { reset: resetAccount, setAccountId } = account;
+  // The account the shop was told to pay into (mig 2020) is the first guess.
+  const startAccount = actions?.buyback_bank_account_id != null ? String(actions.buyback_bank_account_id) : '';
   const [saving, setSaving] = useState(false);
   const attempt = useFundPayAttempt();
   const slip = useFundPaySlip();
@@ -78,19 +83,26 @@ export function ReturnBuybackPaidModal({ open, detail, actions, onClose }: Props
   useEffect(() => {
     if (!open) return;
     setView('form');
-    setPaidDate(toLocalDateStr(new Date()));
+    // The shop's own record, when there is one, is the best first guess.
+    setPaidDate(actions?.shop_paid_date ?? toLocalDateStr(new Date()));
     setTyping(false);
-    setReference('');
+    setReference(actions?.shop_paid_reference ?? '');
     setNote('');
     resetAccount();
+    if (startAccount) setAccountId(startAccount);
     setSaving(false);
     resetAttempt();
     resetSlip();
     setResult(null);
     setConfirmClose(false);
-  }, [open, resetAttempt, resetSlip, resetAccount]);
+    // Only on open: a refetch of the actions must not overwrite what was typed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, resetAttempt, resetSlip, resetAccount, setAccountId]);
 
-  const dirty = paidDate !== today || !!reference.trim() || !!note.trim() || account.changed || slip.files.length > 0;
+  const startDate = actions?.shop_paid_date ?? today;
+  const startRef = actions?.shop_paid_reference ?? '';
+  const accountMoved = startAccount ? account.accountId !== startAccount : account.changed;
+  const dirty = paidDate !== startDate || reference.trim() !== startRef || !!note.trim() || accountMoved || slip.files.length > 0;
   const futureDate = !!paidDate && paidDate > today;
   const canSubmit = !!paidDate && !futureDate && !!account.accountId;
 
@@ -101,7 +113,8 @@ export function ReturnBuybackPaidModal({ open, detail, actions, onClose }: Props
     forceClose();
   };
 
-  const amount = (actions?.buyback_amount ?? 0) + (actions?.buyback_fee ?? 0);
+  // What the shop owes, as the backend put it (list price + adjustment) — never re-added here.
+  const amount = actions?.buyback_amount ?? 0;
 
   const handleSave = async (amend = false) => {
     if (!detail || !canSubmit) return;
@@ -163,13 +176,20 @@ export function ReturnBuybackPaidModal({ open, detail, actions, onClose }: Props
                 )}
               </div>
 
-              <div className="alert alert-info mt-3">
-                <Info size={16} className="shrink-0" />
-                <span>
-                  {t('partnerReturn.buybackPaidHint', {
-                    code: detail?.paid_bill_code ?? '—',
-                  })}
-                </span>
+              {actions?.shop_paid_at && (
+                <div className="alert alert-info mt-3">
+                  <Info size={16} className="shrink-0" />
+                  <span>
+                    {t('partnerReturn.buybackShopSaidPaid', {
+                      name: actions.shop_paid_by_name ?? '—',
+                    })}
+                  </span>
+                </div>
+              )}
+
+              <div className="alert alert-warning mt-3">
+                <AlertTriangle size={16} className="shrink-0" />
+                <span>{t('partnerReturn.buybackPaidConfirm', { amount: fmtCurrency(amount) })}</span>
               </div>
 
               <div className="form-grid mt-4">
@@ -209,6 +229,14 @@ export function ReturnBuybackPaidModal({ open, detail, actions, onClose }: Props
 
                 <FundAccountField choice={account} label={t('fundAccount.intoAccount')} disabled={saving} />
 
+                {/* The shop's own transfer slips (mig 2021) — look only; the fund never adds to them. */}
+                {actions?.buyback_slip_can_view && (
+                  <div className="flex flex-col min-w-0">
+                    <label className="form-label">{t('partnerReturn.shopSlips')}</label>
+                    <BuybackSlipStrip slips={actions.buyback_slips ?? []} />
+                  </div>
+                )}
+
                 <FundPaySlipField
                   slip={slip}
                   disabled={saving}
@@ -245,12 +273,33 @@ export function ReturnBuybackPaidModal({ open, detail, actions, onClose }: Props
                 ? [{ label: t('partnerReturn.payoutDocument'), value: result.settles_bill_code }]
                 : []),
               { label: t('partnerReturn.buybackTotal'), value: fmtCurrency(result.amount), emphasis: true },
+              ...(result.return_spread
+                ? [{
+                    label: t('partnerReturn.returnSpread'),
+                    value: t('partnerReturn.returnSpreadLine', {
+                      amount: fmtCurrency(result.return_spread.amount),
+                      month: result.return_spread.fee_month ? formatFeeMonth(result.return_spread.fee_month, i18n.language) : '—',
+                    }),
+                  }]
+                : []),
               ...amendedDoneRows(result.day_close_amended, t, i18n.language),
               ...fundPaySlipDoneRows(slip, t),
             ]}
             extras={(
               <div className="flex flex-col gap-3">
                 {slip.outcome?.kind === 'failed' && <FundPaySlipFailedNotice slip={slip} />}
+                {/* What still stands between this document and a close (late fee, …). */}
+                {result.close_block?.reason && (
+                  <div className="alert alert-info">
+                    <Info size={16} className="shrink-0" />
+                    <span>
+                      {t('partnerReturn.closeBlockLabel')}:{' '}
+                      {t(`partnerReturn.closeBlock_${result.close_block.reason}`, {
+                        defaultValue: t('partnerReturn.closeBlockGeneric'),
+                      })}
+                    </span>
+                  </div>
+                )}
                 <SmsAttachInline paymentId={result.payment_id} />
               </div>
             )}

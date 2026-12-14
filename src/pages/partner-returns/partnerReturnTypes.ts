@@ -128,6 +128,21 @@ export interface PartnerReturnQueueRow extends PartnerReturn {
   next_step: PartnerReturnNextStep;
   close_block: PartnerReturnCloseBlock | null;
   resolution_default: PartnerReturnResolution | null;
+  /** The company has the device (customer signed or staff marked) — mig 2010. */
+  device_in_hand_at?: string | null;
+  buyback_issued_at?: string | null;
+}
+
+/**
+ * The label key for a row's next step. A return the company collected itself
+ * sits on `resolution_missing` while still OPEN, but its way forward is the
+ * shop payment request, not picking a resolution (INDEX 2026-12-14).
+ */
+export function nextStepLabelKey(row: Pick<PartnerReturnQueueRow, 'next_step' | 'status' | 'device_in_hand_at'>): string {
+  if (row.next_step === 'resolution_missing' && row.status === 'OPEN' && row.device_in_hand_at) {
+    return 'partnerReturn.nextStep_buyback_issue_missing';
+  }
+  return `partnerReturn.nextStep_${row.next_step}`;
 }
 
 export interface PartnerReturnLogRow {
@@ -220,7 +235,90 @@ export interface PartnerReturnActionsResponse {
   buyback_bill_id: number | null;
   transfer_shipped_at: string | null;
   warehouse_received_at: string | null;
+  /** The receipt the customer signs: COLLECTING / SEALED / VOIDED / EXPIRED (mig 2010). */
+  signing_status?: string | null;
+  /** The company has the device (customer signed, or staff marked it) — mig 2010. */
+  device_in_hand_at?: string | null;
+  device_in_hand_source?: 'CUSTOMER_SIGNED' | 'STAFF_MARKED' | null;
+  device_in_hand_by_name?: string | null;
+  device_in_hand_note?: string | null;
+  /** "ออกใบคืนเครื่องให้ร้าน" (mig 2011/2015). Null until it has been issued. */
+  buyback_list_amount?: number | null;
+  /** Signed: negative = taken off for the shop, positive = the shop pays more. */
+  buyback_adjustment?: number | null;
+  buyback_adjustment_reason?: string | null;
+  buyback_issued_at?: string | null;
+  /** What the shop said it paid — not money in the fund yet. */
+  shop_paid_at?: string | null;
+  shop_paid_date?: string | null;
+  shop_paid_reference?: string | null;
+  shop_paid_note?: string | null;
+  shop_paid_by_name?: string | null;
+  /** The fund's payout that paid the shop for this device. */
+  payout_bill_code?: string | null;
+  /** The price and account the issue button will use (mig 2022); company side only. */
+  buyback_preview?: {
+    buyback_list_amount: number | null;
+    default_pay_to_account: PayToAccount | null;
+  } | null;
+  /** The fund account the shop was told to pay into (mig 2020). */
+  pay_to_account?: PayToAccount | null;
+  buyback_bank_account_id?: number | null;
+  /** The shop's transfer slips (mig 2021); empty without `buyback_slip_can_view`. */
+  buyback_slips?: BuybackSlip[];
+  buyback_slip_can_view?: boolean;
   actions: PartnerReturnAction[];
+}
+
+export interface PayToAccount {
+  bank_account_id: number;
+  bank_code: string | null;
+  bank_name: string | null;
+  account_number: string | null;
+  account_name: string | null;
+}
+
+export interface BuybackSlip {
+  entity_media_id: number;
+  media_id: number;
+  sort_order: number | null;
+  created_at: string;
+  paths: { original?: string | null; [size: string]: string | null | undefined };
+}
+
+/** fn_partner_return_buyback_issue — the price the shop pays to take the device back. */
+export interface ReturnBuybackIssueResult {
+  return_id: number;
+  return_code: string;
+  buyback_list_amount: number;
+  buyback_adjustment: number;
+  buyback_adjustment_reason?: string | null;
+  buyback_amount: number;
+  contract_code: string | null;
+  device_code: string | null;
+  settlement_code: string | null;
+  payout_bill_code: string | null;
+  /** The shop's "paid" record was wiped because the amount or account changed. */
+  shop_record_cleared?: boolean;
+  pay_to_account?: PayToAccount | null;
+}
+
+/** fn_partner_return_device_in_hand. */
+export interface ReturnDeviceInHandResult {
+  return_id: number;
+  return_code: string;
+  device_in_hand_at: string;
+  device_in_hand_source?: string | null;
+}
+
+/** What the company earns from a confirmed buyback (mig 2013) — never shown to a shop. */
+export interface ReturnSpread {
+  down_payment: number;
+  commission: number;
+  insurance_fee: number;
+  adjustment: number;
+  amount: number;
+  fee_month: string | null;
 }
 
 export interface ReturnSetResolutionResult {
@@ -250,6 +348,10 @@ export interface ReturnBuybackPaidResult {
    *  nothing went through a bank. */
   payment_id: number | null;
   payment_ids: number[];
+  /** OPEN → RECEIVED here when the company collected the device (mig 2011). */
+  status?: PartnerReturnStatus;
+  /** The company's share, owed through the monthly fees (mig 2013). */
+  return_spread?: ReturnSpread | null;
 }
 
 export interface ReturnShipResult {

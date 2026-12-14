@@ -360,6 +360,8 @@ export function beMediaCanPresign(key: string): boolean {
     /^private\/sell_out\/\d+\/condition-/.test(k) ||
     // the buyer's transfer slip on a fund sale (mig 1850/1852, be-media sell_out_slip).
     /^private\/sell_out\/\d+\/slip-/.test(k) ||
+    // the shop's transfer slip for a device buyback (mig 2021, be-media partner_buyback_slip).
+    /^private\/partner_return\/\d+\/slip-/.test(k) ||
     // fund payment slips (mig 1293 / 1420): staff and the shop on the row can
     // view; be-media presigns the shape (checked 2026-10-12 as a shop user).
     // Missing here meant privateMediaUrl threw before the request was made.
@@ -552,6 +554,14 @@ export const SELL_OUT_SLIP_RESIZE: ResizeOptions = {
   maxWidth: 1800, maxHeight: 1800, mode: 'contain', format: 'webp', quality: 0.82,
 };
 
+// ── partner_buyback_slip — hardcoded spec (single lg=1800, PRIVATE) ──
+// The shop's transfer slip for buying a returned device back (PARTNER_RETURN /
+// BUYBACK_SLIP, mig 2021). Same shape as sell_out_slip: proof only, no money
+// moves, one lg frame, be-media mints the leaf, the returned key is the name.
+export const PARTNER_BUYBACK_SLIP_TYPE = 'partner_buyback_slip';
+export const PARTNER_BUYBACK_SLIP_MAX = 10;
+export const PARTNER_BUYBACK_SLIP_RESIZE: ResizeOptions = SELL_OUT_SLIP_RESIZE;
+
 // ── repair_attachment_bridge — hardcoded spec (single md=1280, PRIVATE) ─
 // Repair photo album (REPAIR_ORDER / ATTACHMENT) — device condition on intake,
 // work-in-progress, and return handover. Both the mobile QR bridge (entity_type
@@ -682,6 +692,10 @@ export const UPLOAD_SPECS: Record<string, BeMediaSpec> = {
   sell_out_slip: {
     type: 'sell_out_slip', privacy: 'private', resize_mode: 'contain', quality: 0.82,
     sizes: [{ label: 'lg', width: 1800 }], max_files: 10, path_params: ['request_id'],
+  },
+  partner_buyback_slip: {
+    type: 'partner_buyback_slip', privacy: 'private', resize_mode: 'contain', quality: 0.82,
+    sizes: [{ label: 'lg', width: 1800 }], max_files: 10, path_params: ['return_id'],
   },
   repair_attachment_bridge: {
     // mig 633: repair photo album. DB required_path_params = ['repair_order_id'] ONLY.

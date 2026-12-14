@@ -103,6 +103,7 @@ import { ShopPayoutsPage } from './pages/partner-settlement/ShopPayoutsPage';
 import { PartnerCommissionPage } from './pages/partner-settlement/PartnerCommissionPage';
 import { FinanceShopCommissionPage, MyShopCommissionPage } from './pages/shop-commission/ShopCommissionPage';
 import { ShopReturnsPage } from './pages/partner-return/ShopReturnsPage';
+import { ShopBuybacksPage } from './pages/partner-return/ShopBuybacksPage';
 import { PendingPairingPage } from './pages/contracts/PendingPairingPage';
 import { ShopTodoPage } from './pages/contracts/ShopTodoPage';
 import { DepositedDevicesPage } from './pages/contracts/DepositedDevicesPage';
@@ -1017,6 +1018,17 @@ function App() {
           <ProtectedRoute>
             <AdminLayout>
               <ContractsLayout><ShopReturnsPage /></ContractsLayout>
+            </AdminLayout>
+          </ProtectedRoute>
+        }
+      />
+      {/* The shop buys a returned device back from the fund (mig 2017). */}
+      <Route
+        path="/admin/contracts/buybacks/:returnId?"
+        element={
+          <ProtectedRoute>
+            <AdminLayout>
+              <ContractsLayout><ShopBuybacksPage /></ContractsLayout>
             </AdminLayout>
           </ProtectedRoute>
         }

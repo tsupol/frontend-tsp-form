@@ -78,6 +78,8 @@ export type NotificationRow = {
     // Shop close-out request (mig 1471). net_amount_text only on a submit;
     // the return reason + note only on a return.
     settlement_id?: number;
+    /** Device buyback events (mig 2020). */
+    return_id?: number;
     settlement_code?: string;
     net_amount_text?: string;
     // On a return (case or close-out). The name is Thai only — label the
@@ -264,6 +266,13 @@ export function deeplinkFor(row: NotificationRow): string | null {
     return `/admin/partner-settlements/${row.payload.settlement_id}`;
   }
   if (evt === 'partner_settlement_returned_staff' && pcid) return `/admin/contracts/settlement-close/${pcid}`;
+  // Device buyback (mig 2020): the shop lands on its buyback menu tab; the
+  // fund lands on the return, where the confirm button is.
+  if (evt === 'partner_buyback_issued_staff') return '/admin/contracts/buybacks?tab=WAITING';
+  if (evt === 'partner_buyback_confirmed_staff') return '/admin/contracts/buybacks?tab=PAID';
+  if (evt === 'partner_buyback_shop_paid_staff' && row.payload?.return_id) {
+    return `/admin/partner-returns/${row.payload.return_id}`;
+  }
   const cid = row.payload?.contract_id ?? row.contract_ids?.[0];
   if (!cid) return null;
   if (evt.startsWith('chat_')) return `/admin/chat?contract=${cid}`;

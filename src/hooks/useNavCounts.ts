@@ -178,6 +178,8 @@ export function useNavCounts() {
     partnerActionRequiredCount: n('partner_action_required'),
     partnerCasesReturnedCount: n('partner_cases_returned'),
     partnerSettlementsAwaitingCloseCount: n('partner_settlements_awaiting_close'),
+    // Returned devices the fund asked this shop to buy back, not yet paid (mig 2017).
+    partnerBuybacksWaitingPayCount: n('partner_buybacks_waiting_pay'),
     pendingSlips: n('payment_submissions_slips'),
     pendingSlipBranches,
     unclosedCount,

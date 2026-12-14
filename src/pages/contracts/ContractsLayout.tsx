@@ -16,7 +16,7 @@ export function ContractsLayout({ children }: { children: ReactNode }) {
   const location = useLocation();
   const navigate = useNavigate();
   const activePath = contractMenuActivePath(location.pathname, location.search);
-  const { savingContractsCount, draftContractsCount, pendingPairingCount, pendingPaymentCount, depositOverdueCount, pausedContractsCount, readyToCloseCount, deviceUnboundCount, partnerCasesPendingCount, partnerActionRequiredCount, partnerCasesReturnedCount, partnerSettlementsAwaitingCloseCount } = useNavCounts();
+  const { savingContractsCount, draftContractsCount, pendingPairingCount, pendingPaymentCount, depositOverdueCount, pausedContractsCount, readyToCloseCount, deviceUnboundCount, partnerCasesPendingCount, partnerActionRequiredCount, partnerCasesReturnedCount, partnerSettlementsAwaitingCloseCount, partnerBuybacksWaitingPayCount } = useNavCounts();
 
   type NavRow =
     | { group: string }
@@ -39,7 +39,7 @@ export function ContractsLayout({ children }: { children: ReactNode }) {
   // two headings (dual-nav rule — AppSideNav builds from the same list). Only
   // stages with a backend counter carry a badge (BE asked us not to count the
   // shop views on every menu open); mig 1550 added the three the shop acts on.
-  const shopCounts = { todo: partnerActionRequiredCount, draft: draftContractsCount, pendingApproval: partnerCasesPendingCount, returned: partnerCasesReturnedCount, pendingPayment: pendingPaymentCount, settlementClose: partnerSettlementsAwaitingCloseCount };
+  const shopCounts = { todo: partnerActionRequiredCount, draft: draftContractsCount, pendingApproval: partnerCasesPendingCount, returned: partnerCasesReturnedCount, pendingPayment: pendingPaymentCount, settlementClose: partnerSettlementsAwaitingCloseCount, buybacksWaitingPay: partnerBuybacksWaitingPayCount };
   const shopItems: NavRow[] = [];
   let shopGroup: string | undefined;
   for (const s of SHOP_STAGES) {

@@ -28,7 +28,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { Badge, MobileHeader } from 'tsp-form';
 import {
-  ArrowRightFromLine, CheckCircle2, ChevronRight, ClipboardCheck, FileEdit, FileText, ListChecks,
+  ArrowRightFromLine, CheckCircle2, ChevronRight, ClipboardCheck, FileEdit, FileText, HandCoins, ListChecks,
   Percent, Smartphone, Trophy, Undo2,
 } from 'lucide-react';
 import { apiClient } from '../lib/api';
@@ -44,6 +44,7 @@ import { translateApiError } from '../lib/apiErrors';
 import type { PartnerCase } from './partner-cases/partnerCaseTypes';
 import { SHOP_TODO_PATH, shopTodoRowPath } from './contracts/ShopTodoPage';
 import { SimulationLink } from './simulation/SimulationLink';
+import { useShopBuybackSummary, type ShopBuybackSummary } from './partner-return/useShopBuybacks';
 
 /** v_partner_my_rank_today — always exactly one row, the shop's own. */
 interface MyRankToday {
@@ -86,6 +87,8 @@ export function PartnerDashboardPage() {
   const { user } = useAuth();
   // The same counters RPC the side menu reads — React Query dedupes the two.
   const { pendingPairingCount, draftContractsCount, partnerCasesPendingCount } = useNavCounts();
+
+  const buybackSummary = useShopBuybackSummary();
 
   const rankQuery = useQuery({
     queryKey: ['partner-dashboard', 'rank-today'],
@@ -305,6 +308,10 @@ export function PartnerDashboardPage() {
           </div>
         </section>
 
+        {/* ③ devices the shop buys back — money OUT, in a box of its own,
+         *  never added to or netted against what the shop receives (mig 2017). */}
+        <BuybackSummaryBox summary={buybackSummary.data ?? null} t={t} />
+
         {/* ④ the month's opened contracts */}
         <section className="border border-line bg-surface rounded-lg p-4">
           <div className="flex items-start justify-between gap-3 mb-3">
@@ -339,6 +346,55 @@ export function PartnerDashboardPage() {
 }
 
 // ── Cards ─────────────────────────────────────────────────────────────────────
+
+/**
+ * "ซื้อเครื่องคืน": what the shop still owes the fund for returned devices,
+ * what it paid today, and what waits on the fund's confirm. Shown only once a
+ * buyback exists — a shop that never had one has nothing to read here.
+ */
+function BuybackSummaryBox({ summary, t }: { summary: ShopBuybackSummary | null; t: ReturnType<typeof useTranslation>['t'] }) {
+  if (!summary) return null;
+  const any = summary.waiting_count + summary.paid_today_count + summary.submitted_count > 0;
+  if (!any) return null;
+  return (
+    <section className="flex flex-col gap-3" data-box="buyback-summary">
+      <h2 className="text-sm font-semibold flex items-center gap-2 m-0">
+        <HandCoins size={16} className="text-subtle" />{t('shopBuyback.title')}
+      </h2>
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <Link
+          to="/admin/contracts/buybacks?tab=WAITING"
+          className={`block border rounded-lg p-4 hover:shadow-sm transition-shadow no-underline text-current ${summary.waiting_count > 0 ? 'border-warning-border bg-warning-soft' : 'border-line bg-surface'}`}
+        >
+          <div className="flex items-start justify-between gap-2 mb-2">
+            <h3 className="text-sm font-semibold m-0">{t('shopBuyback.sumWaiting')}</h3>
+            <ChevronRight size={16} className="text-subtle" />
+          </div>
+          <div className="text-2xl font-semibold tabular-nums">{fmtCurrency(summary.waiting_amount)}</div>
+          <div className="text-xs text-subtle mt-1">{t('shopBuyback.sumCount', { count: summary.waiting_count })}</div>
+        </Link>
+        <div className="border border-line bg-surface rounded-lg p-4">
+          <h3 className="text-sm font-semibold m-0 mb-2">{t('shopBuyback.sumPaidToday')}</h3>
+          <div className="text-2xl font-semibold tabular-nums">{fmtCurrency(summary.paid_today_amount)}</div>
+          <div className="text-xs text-subtle mt-1">{t('shopBuyback.sumCount', { count: summary.paid_today_count })}</div>
+        </div>
+        {summary.submitted_count > 0 && (
+          <Link
+            to="/admin/contracts/buybacks?tab=PAID"
+            className="block border border-line bg-surface rounded-lg p-4 hover:shadow-sm transition-shadow no-underline text-current"
+          >
+            <div className="flex items-start justify-between gap-2 mb-2">
+              <h3 className="text-sm font-semibold m-0">{t('shopBuyback.sumSubmitted')}</h3>
+              <ChevronRight size={16} className="text-subtle" />
+            </div>
+            <div className="text-2xl font-semibold tabular-nums">{fmtCurrency(summary.submitted_amount)}</div>
+            <div className="text-xs text-subtle mt-1">{t('shopBuyback.sumCount', { count: summary.submitted_count })}</div>
+          </Link>
+        )}
+      </div>
+    </section>
+  );
+}
 
 /** Where the shop stands today among the fund's shops — its own row only. */
 function RankCard({ rank, loading, error, t }: {

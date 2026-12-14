@@ -17,10 +17,10 @@
 import { OverflowTabs } from '../../components/OverflowTabs';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Badge, Button, Tooltip } from 'tsp-form';
 import {
-  ArrowLeft, Camera, CheckCircle2, FileSignature, History, Info, PenLine,
+  ArrowLeft, Camera, CheckCircle2, ExternalLink, FileSignature, History, Info, PenLine,
   Send, Trash2, XCircle,
 } from 'lucide-react';
 import { DateTime } from '../../components/DateTime';
@@ -170,7 +170,18 @@ export function ReturnDetailPanel({ returnId, isMobile, onBack }: {
             {stage != null && stage !== 'AWAITING_SIGNATURE' && stage !== 'DONE' && (
               <div className={`alert ${stage === 'BUYBACK_WAITING_PAY' ? 'alert-warning' : 'alert-success'}`}>
                 <CheckCircle2 size={16} className="shrink-0" />
-                <span>{t(`partnerReturn.shopStageHint_${stage}`)}</span>
+                <span className="min-w-0">
+                  {t(`partnerReturn.shopStageHint_${stage}`)}
+                  {stage.startsWith('BUYBACK_') && (
+                    <>
+                      {' '}
+                      <Link to={`/admin/contracts/buybacks/${detail.return_id}`} className="text-primary-fg hover:underline inline-flex items-center gap-1">
+                        {t('shopBuyback.openMenu')}
+                        <ExternalLink size={12} />
+                      </Link>
+                    </>
+                  )}
+                </span>
               </div>
             )}
 

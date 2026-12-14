@@ -42,6 +42,8 @@ export const SHOP_ALLOWED_PATHS = new Set<string>([
   '/admin/contracts/my-commission',
   // Device-return documents (146) — the only way an active shop contract ends.
   '/admin/contracts/returns',
+  // Buying a returned device back from the fund (mig 2017).
+  '/admin/contracts/buybacks',
   '/admin/contracts/pending-payment',
   '/admin/contracts/new',
   // Customers (own branch)

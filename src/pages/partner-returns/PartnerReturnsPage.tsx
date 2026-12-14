@@ -28,6 +28,7 @@ import { PartnerReturnDetailPanel } from './PartnerReturnDetailPanel';
 import {
   NEXT_STEPS,
   nextStepColor,
+  nextStepLabelKey,
   returnStatusColor,
   type PartnerReturn,
   type PartnerReturnNextStep,
@@ -264,7 +265,7 @@ function ReturnRow({ row, statusLabel, onPick }: {
         <Badge color={returnStatusColor(row.status)} size="sm">{statusLabel(row.status)}</Badge>
         {nextStep && (
           <Badge color={nextStepColor(nextStep)} size="sm">
-            {t(`partnerReturn.nextStep_${nextStep}`, { defaultValue: nextStep })}
+            {t(nextStepLabelKey(row as PartnerReturnQueueRow), { defaultValue: nextStep })}
           </Badge>
         )}
         <span className="flex-1" />
