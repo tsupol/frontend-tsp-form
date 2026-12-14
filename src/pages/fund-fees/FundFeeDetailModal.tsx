@@ -9,7 +9,8 @@ import { useTranslation } from 'react-i18next';
 import { Button, Modal } from 'tsp-form';
 import { DateTime } from '../../components/DateTime';
 import { fmtCurrency, formatEntityCode } from '../../lib/format';
-import { formatFeeMonth, type FeeAccruingRow, type FeeOpenRow } from './fundFeesTypes';
+import { formatFeeMonth, RETURN_SPREAD_KIND, type FeeAccruingRow, type FeeOpenRow } from './fundFeesTypes';
+import { fmtAdjustment } from '../partner-returns/ReturnBuybackIssueModal';
 
 interface FundFeeDetailModalProps {
   open: boolean;
@@ -22,7 +23,9 @@ export function FundFeeDetailModal({ open, row: rowProp, onClose }: FundFeeDetai
   const lastRow = useRef(rowProp);
   if (rowProp) lastRow.current = rowProp;
   const row = rowProp ?? lastRow.current;
-  const detail = row && 'detail' in row ? row.detail : null;
+  const detail = row && 'detail' in row ? row.detail ?? null : null;
+  const isSpread = row?.fee_kind === RETURN_SPREAD_KIND;
+  const returns = detail?.returns ?? [];
 
   return (
     <Modal open={open} onClose={onClose} maxWidth="34rem" width="100%" ariaLabel={t('fundFees.detailTitle')}>
@@ -50,7 +53,10 @@ export function FundFeeDetailModal({ open, row: rowProp, onClose }: FundFeeDetai
               {row.rate_percent > 0 ? (
                 <div className="px-3 py-2 flex items-center gap-2 border-b border-line-subtle">
                   <span className="text-sm flex-1">
-                    {t('fundFees.partCollection', { base: fmtCurrency(row.collection_base), pct: row.rate_percent })}
+                    {/* The spread is taken whole — "× 100%" says nothing (2013). */}
+                    {isSpread
+                      ? t('fundFees.partSpread', { base: fmtCurrency(row.collection_base) })
+                      : t('fundFees.partCollection', { base: fmtCurrency(row.collection_base), pct: row.rate_percent })}
                   </span>
                   <span className="text-sm tabular-nums">{fmtCurrency(row.amount_collection)}</span>
                 </div>
@@ -86,7 +92,45 @@ export function FundFeeDetailModal({ open, row: rowProp, onClose }: FundFeeDetai
               </div>
             )}
 
-            {detail && detail.collection_by_day.length > 0 && (
+            {returns.length > 0 && (
+              <div className="rounded-md border border-line overflow-hidden" data-box="spread-returns">
+                <div className="px-3 py-2 bg-surface-shallow text-sm font-medium">
+                  {t('fundFees.spreadReturns', { count: returns.length })}
+                </div>
+                {returns.map(r => (
+                  <div key={r.return_id} className="px-3 py-2 border-t border-line-subtle">
+                    <div className="flex items-center gap-2">
+                      <Link
+                        to={`/admin/partner-returns/${r.return_id}`}
+                        className="text-sm text-primary-fg hover:underline min-w-0 truncate"
+                      >
+                        {formatEntityCode(r.return_code)}
+                      </Link>
+                      <span className="flex-1" />
+                      <span className="text-sm font-semibold tabular-nums">{fmtCurrency(r.amount)}</span>
+                    </div>
+                    <div className="text-xs text-subtle flex flex-wrap gap-x-2">
+                      <Link to={`/admin/contracts/search/${r.contract_id}`} className="text-primary-fg hover:underline">
+                        {formatEntityCode(r.contract_code)}
+                      </Link>
+                      {r.device_code && <span>{formatEntityCode(r.device_code)}</span>}
+                      {r.confirmed_at && <DateTime value={r.confirmed_at} showTime={false} />}
+                    </div>
+                    {/* The backend's parts, side by side — the spread itself is its own field. */}
+                    <div className="text-xs text-subtler tabular-nums mt-0.5">
+                      {t('fundFees.spreadParts', {
+                        down: fmtCurrency(r.down_payment),
+                        commission: fmtCurrency(r.commission),
+                        insurance: fmtCurrency(r.insurance_fee),
+                      })}
+                      {r.adjustment !== 0 && <> · {t('fundFees.spreadAdjustment', { amount: fmtAdjustment(r.adjustment) })}</>}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {!isSpread && detail && detail.collection_by_day.length > 0 && (
               <div className="rounded-md border border-line overflow-hidden">
                 <div className="px-3 py-2 bg-surface-shallow text-sm font-medium">{t('fundFees.detailByDay')}</div>
                 {detail.collection_by_day.map(d => (

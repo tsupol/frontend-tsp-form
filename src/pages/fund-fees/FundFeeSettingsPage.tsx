@@ -16,7 +16,7 @@ import { fmtCurrency } from '../../lib/format';
 import { useFundFeeSettings } from './useFundFees';
 import { FundFeeSettingModal } from './FundFeeSettingModal';
 import { FundPayeeModal } from './FundPayeeModal';
-import { formatFeeMonth, type FeeSettingItem, type FeeSettingValue, type FundPayeeRow } from './fundFeesTypes';
+import { formatFeeMonth, RETURN_SPREAD_KIND, type FeeSettingItem, type FeeSettingValue, type FundPayeeRow } from './fundFeesTypes';
 
 export function FundFeeSettingsPage() {
   const { t, i18n } = useTranslation();
@@ -60,6 +60,7 @@ export function FundFeeSettingsPage() {
         <div className="flex items-center gap-2 flex-wrap">
           <span className="text-sm font-medium">{item.name_th}</span>
           {!item.is_computed && <Badge size="xs" color="warning">{t('fundFees.notComputedYet')}</Badge>}
+          {item.fee_kind === RETURN_SPREAD_KIND && <Badge size="xs" color="default">{t('fundFees.spreadFixed')}</Badge>}
         </div>
         {item.current ? (
           <>
@@ -80,7 +81,9 @@ export function FundFeeSettingsPage() {
           </div>
         ))}
       </div>
-      {canEdit && (
+      {/* The return spread is a formula (down − commission − insurance ± adjustment),
+       *  not a rate anyone sets: read-only until BE locks it (2013). */}
+      {canEdit && item.fee_kind !== RETURN_SPREAD_KIND && (
         <Button size="sm" variant="outline" startIcon={<Pencil />} onClick={() => setEditItem(item)}>
           {t('common.edit')}
         </Button>

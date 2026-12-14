@@ -23,6 +23,7 @@ import { useTranslation } from 'react-i18next';
 import { CheckCircle2 } from 'lucide-react';
 import { apiClient } from '../../lib/api';
 import { fmtCurrency } from '../../lib/format';
+import { ContractFundNetButton } from './ContractFundNetModal';
 
 /** One contract's capital position. Every figure comes down ready-made. */
 interface ContractCapital {
@@ -70,12 +71,10 @@ export function ContractCapitalStrip({ contractId }: ContractCapitalStripProps) 
     <div className="rounded-md border border-line overflow-hidden">
       <div className="px-3 py-2 bg-surface flex items-center gap-2">
         <span className="text-sm font-medium">{t('contractCapital.title')}</span>
-        {row.is_capital_recovered && (
-          <>
-            <span className="flex-1" />
-            <Badge />
-          </>
-        )}
+        <span className="flex-1" />
+        {row.is_capital_recovered && <Badge />}
+        {/* Fund contracts only: the full in/out list with the fund's NET (2014). */}
+        <ContractFundNetButton contractId={contractId} />
       </div>
 
       <div className="px-3 py-2.5 grid gap-3 sm:grid-cols-3">

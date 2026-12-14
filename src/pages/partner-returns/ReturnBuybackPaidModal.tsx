@@ -254,7 +254,7 @@ export function ReturnBuybackPaidModal({ open, detail, actions, onClose }: Props
 
             <div className="modal-footer">
               <Button variant="ghost" onClick={handleClose} disabled={saving}>{t('common.cancel')}</Button>
-              <Button color="primary" onClick={() => { void handleSave(); }} disabled={saving || !canSubmit}>
+              <Button color="primary" data-action="BUYBACK_PAID" onClick={() => { void handleSave(); }} disabled={saving || !canSubmit}>
                 {t('common.save')}
               </Button>
             </div>

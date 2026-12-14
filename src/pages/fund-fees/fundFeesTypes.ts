@@ -275,6 +275,8 @@ export interface FeeOpenRow {
   detail: {
     contracts: { contract_id: number; contract_code: string; activated_on: string }[];
     collection_by_day: { date: string; amount: number; entries: number }[];
+    /** `RETURN_SPREAD` only (mig 2013/2015): one row per confirmed device return. */
+    returns?: FeeReturnSpreadRow[] | null;
     window_from?: string;
     window_to?: string;
   } | null;
@@ -305,6 +307,28 @@ export interface FeeAccruingRow {
   carry_in: number;
   sort_order: number;
   payee_party_type: FeePayeePartyType;
+  /** Sent for `RETURN_SPREAD` while it accrues (its per-return list). */
+  detail?: FeeOpenRow['detail'];
+}
+
+/** The fee kind whose amount is the device-return spread owed to the company (mig 2013). */
+export const RETURN_SPREAD_KIND = 'RETURN_SPREAD';
+
+/** One device return inside the `RETURN_SPREAD` fee — every figure from the backend. */
+export interface FeeReturnSpreadRow {
+  return_id: number;
+  return_code: string;
+  contract_id: number;
+  contract_code: string;
+  device_id: number | null;
+  device_code: string | null;
+  confirmed_at: string | null;
+  down_payment: number;
+  commission: number;
+  insurance_fee: number;
+  /** Signed: negative = given to the shop, positive = shop paid extra. */
+  adjustment: number;
+  amount: number;
 }
 
 export interface FeePaidRow {
