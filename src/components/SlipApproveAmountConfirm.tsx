@@ -37,6 +37,9 @@ interface Pending {
    *  while open, even if the read finishes meanwhile (work order). */
   row: SubmissionRow;
   run: () => void;
+  /** 'split' when the check runs before the split box (work order 2002 §A5): the
+   *  title and button then say split, not อนุมัติ. */
+  mode: 'approve' | 'split';
 }
 
 export function useSlipAmountConfirm({ onAdjust }: {
@@ -68,9 +71,9 @@ export function useSlipAmountConfirm({ onAdjust }: {
     return () => window.clearTimeout(id);
   }, [open, typed]);
 
-  const guard = (row: SubmissionRow, run: () => void) => {
+  const guard = (row: SubmissionRow, run: () => void, mode: 'approve' | 'split' = 'approve') => {
     if (!slipNeedsAmountConfirm(row)) { run(); return; }
-    setPending({ row, run });
+    setPending({ row, run, mode });
     setOpen(true);
   };
 
@@ -99,10 +102,10 @@ export function useSlipAmountConfirm({ onAdjust }: {
     : kind === 'B' ? t('slipApproveConfirm.readB') : t('slipApproveConfirm.readC'));
 
   const dialog = (
-    <Modal open={open} onClose={close} maxWidth="30rem" width="100%" ariaLabel={t('slipApproveConfirm.title')}>
+    <Modal open={open} onClose={close} maxWidth="30rem" width="100%" ariaLabel={t(pending?.mode === 'split' ? 'slipApproveConfirm.titleSplit' : 'slipApproveConfirm.title')}>
       <div className="flex flex-col overflow-hidden" style={{ maxHeight: '90dvh' }} data-testid="slip-approve-confirm">
         <div className="modal-header">
-          <h2 className="modal-title">{t('slipApproveConfirm.title')}</h2>
+          <h2 className="modal-title">{t(pending?.mode === 'split' ? 'slipApproveConfirm.titleSplit' : 'slipApproveConfirm.title')}</h2>
           <button type="button" className="modal-close-btn" onClick={close} aria-label="Close">×</button>
         </div>
         <div className="modal-content min-w-0">
@@ -171,7 +174,7 @@ export function useSlipAmountConfirm({ onAdjust }: {
         <div className="modal-footer">
           <Button variant="ghost" size="sm" onClick={close}>{t('common.cancel')}</Button>
           <Button color="success" size="sm" onClick={confirm} disabled={!matches} data-testid="slip-approve-confirm-ok">
-            {t('slipApproveConfirm.confirm')}
+            {t(pending?.mode === 'split' ? 'slipApproveConfirm.confirmSplit' : 'slipApproveConfirm.confirm')}
           </Button>
         </div>
       </div>

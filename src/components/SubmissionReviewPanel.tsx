@@ -5,7 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Badge, Button, IconText,
 } from 'tsp-form';
-import { XCircle, AlertTriangle, ImageOff, ExternalLink, CheckCircle, Loader2, Copy, Columns2, PencilLine, History, Info, ChevronDown, ChevronUp } from 'lucide-react';
+import { XCircle, AlertTriangle, ImageOff, ExternalLink, CheckCircle, Check, Loader2, Copy, Columns2, PencilLine, History, Info, ChevronDown, ChevronUp, Split } from 'lucide-react';
 import { SlipDupCompareModal } from './SlipDupCompareModal';
 import { apiClient, ApiError } from '../lib/api';
 import { wsClient } from '../lib/api/ws';
@@ -14,7 +14,6 @@ import { fmtCurrency, formatDateTime } from '../lib/format';
 import { useAuth } from '../contexts/AuthContext';
 import { useMyPermissions } from '../hooks/useMyPermissions';
 import { MediaLightbox, MediaThumbButton } from './MediaLightbox';
-import { CopyButton } from './CopyButton';
 import { normalizeKey } from '../lib/mediaPath';
 import { translateApiError } from '../lib/apiErrors';
 import { BillDayBlockedNotice } from './BillDayPreview';
@@ -35,9 +34,12 @@ import { useSlipStaffNote } from './SlipStaffNote';
 import { SlipAmountAdjustModal } from './SlipAmountAdjustModal';
 import { useSlipAmountConfirm } from './SlipApproveAmountConfirm';
 import { SlipHistoryModal } from './SlipHistoryModal';
+import { CodeLink } from './CodeLink';
 import { useJumpFlash, type JumpRequest } from '../hooks/useJumpFlash';
 import { InstallmentTargetBox } from './InstallmentTargetBox';
 import { shortLabel, type InstallmentTarget } from '../lib/installmentTarget';
+import type { TFunction } from 'i18next';
+import { SlipSplitModal, splitPartLabel, splitPartsShort } from './SlipSplitModal';
 
 export type SubmissionStatus = 'PENDING_REVIEW' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
 
@@ -171,6 +173,37 @@ export interface SubmissionRow {
    *  ACTUAL once approved), PAYOFF for a payoff slip, null otherwise. Read every
    *  number off it — src/lib/installmentTarget.ts. */
   installment_target?: InstallmentTarget | null;
+  /** mig 2002 (slip split): what this pending slip may be taken as. NONE = as today ·
+   *  OPTIONAL = SPLIT offered beside อนุมัติ · REQUIRED = a damage bill is open, only
+   *  SPLIT / REJECT · null = the slip is done or being paid off. */
+  allocation_mode?: 'NONE' | 'OPTIONAL' | 'REQUIRED' | null;
+  /** mig 2002: the parts of a slip taken by รับแบบแบ่งยอด; null on an ordinary slip.
+   *  `payment_id` is then only one part's — never stands for the whole slip. */
+  split_parts?: {
+    kind: 'INSTALLMENT' | 'LATE_FEE' | 'BILL';
+    amount: number;
+    bill_id: number;
+    bill_code: string;
+    bill_status: string;
+    bill_payment_id: number | null;
+  }[] | null;
+}
+
+/**
+ * The short "what this slip pays" label of a list row / chat card (mig 1957–1959),
+ * with the split order's two cases on top (2026-12-14 §A2): a slip already split
+ * names its parts instead of an installment; a REQUIRED slip cannot go in as an
+ * installment, so its installment preview is not shown — it says it must be split.
+ */
+export function slipShortLabel(
+  t: TFunction,
+  row: Pick<SubmissionRow, 'installment_target' | 'total_installments' | 'is_voided' | 'allocation_mode' | 'split_parts'>,
+): { text: string; tone: 'good' | 'bad' | 'muted' } | null {
+  if (row.split_parts && row.split_parts.length > 0) {
+    return { text: t('slipSplit.shortLabel', { parts: splitPartsShort(row.split_parts, t) }), tone: 'good' };
+  }
+  if (row.allocation_mode === 'REQUIRED') return { text: t('slipSplit.requiredShort'), tone: 'bad' };
+  return shortLabel(t, row.installment_target, row.total_installments, row.is_voided);
 }
 
 /**
@@ -201,7 +234,7 @@ export function SubmissionContractInfoLine({ row, variant, className }: {
       date: formatDateTime(row.contract_activated_at, i18n.language, false),
     }));
   }
-  const label = variant === 'queue' ? shortLabel(t, row.installment_target, row.total_installments, row.is_voided) : null;
+  const label = variant === 'queue' ? slipShortLabel(t, row) : null;
   if (!label && row.current_installment_no != null && row.total_installments != null) {
     parts.push(t('paymentSubmissions.installmentNoShort', {
       current: row.current_installment_no,
@@ -322,6 +355,8 @@ export function useSubmissionReview({
   // The "ปิดจบยังไม่ได้" line in the details opens to every reason; folds again on another slip.
   const [payoffWhyOpen, setPayoffWhyOpen] = useState(false);
   const [busy, setBusy] = useState<ReviewAction | null>(null);
+  // The header's copy icon turns to a tick for a moment after copying.
+  const [codeCopied, setCodeCopied] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   // The caught approve error — its way out (the open payoff bill) is a link.
   const [errorCause, setErrorCause] = useState<unknown>(null);
@@ -411,8 +446,9 @@ export function useSubmissionReview({
 
   // Fund day close §D1: approving issues the installment bill. Ask which day it
   // lands on while the slip is open for review.
+  // mig 2002: a REQUIRED slip has SPLIT and no APPROVE — the same checks apply to it.
   const reviewable = active && !!row && row.status === 'PENDING_REVIEW' && !liveCancelled
-    && (row.allowed_actions ?? []).includes('APPROVE');
+    && (row.allowed_actions ?? []).some(a => a === 'APPROVE' || a === 'SPLIT');
   const billDayPreview = useBillDatePreview(row?.branch_id ?? null, 'CONTRACT_PAYMENT', reviewable);
   const billDayConfirm = useBillDayConfirm(billDayPreview);
   const billDayBlocked = reviewable && billDayPreview.data?.state === 'BLOCKED';
@@ -440,17 +476,19 @@ export function useSubmissionReview({
   const [rejectOpen, setRejectOpen] = useState(false);
   const [adjustOpen, setAdjustOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
+  // mig 2002: รับแบบแบ่งยอด.
+  const [splitOpen, setSplitOpen] = useState(false);
   // mig 1930: อนุมัติ on a slip that could pay the contract off opens this box first.
   const [gateOpen, setGateOpen] = useState(false);
   useEffect(() => {
-    if (!active) { setPayoffOpen(false); setWithdrawOpen(false); setReopenOpen(false); setRejectOpen(false); setAdjustOpen(false); setHistoryOpen(false); setGateOpen(false); }
+    if (!active) { setPayoffOpen(false); setWithdrawOpen(false); setReopenOpen(false); setRejectOpen(false); setAdjustOpen(false); setHistoryOpen(false); setGateOpen(false); setSplitOpen(false); }
   }, [active]);
   // Typed amount confirm before every approve whose amount the picture does not
   // back (UI 64 §5.1b) — both the plain อนุมัติ and the gate box's installment way.
   // Its "the figure you typed is the picture's" offers แก้ยอด when that button
   // would show in the panel (same rule as canAdjust below).
   const adjustableNow = !!row && row.status === 'PENDING_REVIEW' && !liveCancelled && !isDealPartner
-    && (row.allowed_actions ?? []).includes('APPROVE') && row.can_adjust_amount === true;
+    && (row.allowed_actions ?? []).some(a => a === 'APPROVE' || a === 'SPLIT') && row.can_adjust_amount === true;
   const amountConfirm = useSlipAmountConfirm({
     onAdjust: adjustableNow ? () => { setGateOpen(false); setAdjustOpen(true); } : null,
   });
@@ -482,14 +520,91 @@ export function useSubmissionReview({
     };
   };
 
+  // SALE.STATE.SLIP_MUST_SPLIT (§A3): the screen held an old allowed_actions and
+  // the slip now has a damage bill to pay first. Read the row again (list + chat
+  // drawer — not onChanged, which would close the panel) and open the split box.
+  const openSplitForMustSplit = () => {
+    void queryClient.invalidateQueries({ queryKey: ['payment-submissions'] });
+    if (row) void queryClient.invalidateQueries({ queryKey: ['chat-thread-submissions', row.contract_id] });
+    setGateOpen(false);
+    setPayoffOpen(false);
+    setErrorMessage('');
+    setErrorCause(null);
+    setSplitOpen(true);
+  };
+
+  // The split box takes the account from the same list as อนุมัติ (§A5: every
+  // account of v_slip_review_accounts serves every part, mig 2006a).
+  const pickedBank = bankAccounts.find(b => String(b.id) === bankAccountId) ?? null;
+  const splitPending = !!row && row.status === 'PENDING_REVIEW' && !liveCancelled;
+  const splitAccountField = splitPending ? (
+    <div>
+      <div className="form-label mb-1">{t('paymentSubmissions.bankAccount')}</div>
+      <BankAccountSelect
+        accounts={bankAccounts}
+        valueOf={b => String(b.id)}
+        value={bankAccountId || null}
+        onChange={v => setBankAccountId(v || '')}
+        badges={b => (
+          <>
+            {slipAccount?.id === b.id && <Badge color="success" size="sm">{t('paymentSubmissions.slipMatchBadge')}</Badge>}
+            {b.is_installment_account && <Badge color="default" size="sm">{t('paymentSubmissions.installmentAccountBadge')}</Badge>}
+          </>
+        )}
+        labelSuffix={b => (b.is_installment_account ? ` · ${t('paymentSubmissions.installmentAccountBadge')}` : '')}
+        showWhere={false}
+        size="sm"
+        placeholder={t('paymentSubmissions.selectBankAccount')}
+        searchable={false}
+      />
+    </div>
+  ) : null;
+  const splitReceiverWarning = splitPending && row ? (
+    <>
+      {slipAccount && pickedBank && pickedBank.id !== slipAccount.id && (
+        <div className="alert alert-warning">
+          <AlertTriangle size={14} />
+          <div className="alert-description text-xs">{t('paymentSubmissions.receiverMismatch')}</div>
+        </div>
+      )}
+      {row.ocr_receiver_match === 'NO_MATCH' && (
+        <div className="alert alert-warning">
+          <AlertTriangle size={14} />
+          <div className="alert-description text-xs">{t('paymentSubmissions.receiverNoMatch')}</div>
+        </div>
+      )}
+    </>
+  ) : null;
+  const splitCanGoPayoff = !!row && (row.allowed_actions ?? []).includes('PAYOFF') && (payoffPreview?.approve_gate?.required === true
+    ? payoffPreview?.payoff_allowed_for_me === true
+    : hasPermission('PAYMENT.RECORD') && hasPermission('BILL.PAYMENT_CONFIRM'));
+
   const overlays = (
     <>
+      <SlipSplitModal
+        open={splitOpen}
+        row={row}
+        accountField={splitAccountField}
+        accountLabel={pickedBank
+          // A QR / channel account may have no number: name only what exists.
+          ? [[pickedBank.bank_name, pickedBank.account_number].filter(Boolean).join(' '), pickedBank.account_name].filter(Boolean).join(' · ')
+          : '—'}
+        receiverWarning={splitReceiverWarning}
+        bankAccountId={bankAccountId}
+        onAccountsStale={() => { void queryClient.invalidateQueries({ queryKey: ['bank-accounts', 'slip-review', row?.branch_id] }); }}
+        canGoPayoff={splitCanGoPayoff}
+        onGoPayoff={() => { setSplitOpen(false); setPayoffOpen(true); }}
+        onClose={() => setSplitOpen(false)}
+        onStale={onStale}
+        onFinished={onChanged}
+      />
       <SlipPayoffConfirmModal
         open={payoffOpen}
         row={row}
         preview={payoffPreview}
         onClose={() => setPayoffOpen(false)}
         onFinished={onChanged}
+        onMustSplit={openSplitForMustSplit}
       />
       <SlipPayoffWithdrawModal
         open={withdrawOpen}
@@ -508,6 +623,7 @@ export function useSubmissionReview({
         guardDay={guardApprove}
         onStale={onStale}
         onFinished={onChanged}
+        onMustSplit={openSplitForMustSplit}
       />
       <SlipRejectModal
         open={rejectOpen}
@@ -544,10 +660,14 @@ export function useSubmissionReview({
   const isRejected = effectiveStatus === 'REJECTED';
   const allowed = liveCancelled ? [] : (row.allowed_actions ?? []);
   const canApprove = allowed.includes('APPROVE');
+  // mig 2002: รับแบบแบ่งยอด. REQUIRED = the only way to take the slip (no อนุมัติ).
+  const canSplit = allowed.includes('SPLIT');
+  const splitRequired = canSplit && row.allocation_mode === 'REQUIRED';
+  const canTakeMoney = canApprove || canSplit;
   const canReject = allowed.includes('REJECT');
   const canReopen = allowed.includes('REOPEN');
   // แก้ยอด (UI 178 §2): the database's verdict, shown only to someone who sees อนุมัติ.
-  const canAdjust = isPending && canApprove && row.can_adjust_amount === true && !isDealPartner;
+  const canAdjust = isPending && canTakeMoney && row.can_adjust_amount === true && !isDealPartner;
   // allowed_actions says what the slip allows; the person also needs the payment
   // permissions (DELIVERY §6) — a company admin reviews slips but cannot take money,
   // and withdraws without them (no PIN). UI visibility only; the backend decides.
@@ -588,6 +708,7 @@ export function useSubmissionReview({
       if (err instanceof ApiError) {
         const translated = translateApiError(err, t);
         if (err.code === 'CORE.CONFLICT.ALREADY_REVIEWED') onStale(translated || err.message);
+        else if (err.code === 'SALE.STATE.SLIP_MUST_SPLIT') openSplitForMustSplit();
         else if (err.code === 'SALE.STATE.SLIP_COVERS_PAYOFF') {
           // The preview had not loaded (or was out of date): read it fresh and open
           // the gate box. Its error params lack payoff_allowed_for_me, so without a
@@ -616,6 +737,17 @@ export function useSubmissionReview({
   };
 
   const headerCode = row.code_display ?? row.contract_code_display;
+  // Slips from the customer app rarely carry these: a card shows only the lines it has.
+  const senderAccount = [row.sender_bank, row.sender_account_no].filter(Boolean).join(' · ');
+  const receiverAccount = [row.receiver_bank, row.receiver_account_no].filter(Boolean).join(' · ');
+  const hasSender = !!(row.sender_account_name || row.ocr_sender_name || senderAccount);
+  const hasReceiver = !!(row.receiver_account_name || receiverAccount);
+  const copyCode = () => {
+    navigator.clipboard.writeText(headerCode).then(() => {
+      setCodeCopied(true);
+      window.setTimeout(() => setCodeCopied(false), 1500);
+    });
+  };
 
   const footerAlerts = (
     <>
@@ -634,7 +766,7 @@ export function useSubmissionReview({
         </div>
       )}
       {billDayBlocked && <BillDayBlockedNotice preview={billDayPreview.data} />}
-      {isPending && canApprove && receiverMismatch && (
+      {isPending && canTakeMoney && receiverMismatch && (
         <div className="alert alert-warning" data-testid="slip-receiver-mismatch">
           <AlertTriangle size={14} />
           <div className="alert-description text-xs">{t('paymentSubmissions.receiverMismatch')}</div>
@@ -642,7 +774,7 @@ export function useSubmissionReview({
       )}
       {/* The slip's merchant number is none of this branch's: a warning only —
           approve stays pressable (owner: assist, not control). */}
-      {isPending && canApprove && receiverNoMatch && (
+      {isPending && canTakeMoney && receiverNoMatch && (
         <div className="alert alert-warning" data-testid="slip-receiver-nomatch">
           <AlertTriangle size={14} />
           <div className="alert-description text-xs">{t('paymentSubmissions.receiverNoMatch')}</div>
@@ -651,7 +783,7 @@ export function useSubmissionReview({
     </>
   );
   // The account's label and what the slip says about it, over the Select.
-  const accountLabelRow = isPending && canApprove ? (
+  const accountLabelRow = isPending && canTakeMoney ? (
     <div className="flex flex-wrap items-center gap-x-3 mb-1">
       <div className="form-label mb-0">{t('paymentSubmissions.bankAccount')}</div>
       {/* Why this account is picked: the slip itself points to it. */}
@@ -666,7 +798,7 @@ export function useSubmissionReview({
     </div>
   ) : null;
   // The slip's own branch only — no "where".
-  const accountSelect = isPending && canApprove ? (
+  const accountSelect = isPending && canTakeMoney ? (
     <BankAccountSelect
       accounts={bankAccounts}
       valueOf={b => String(b.id)}
@@ -691,6 +823,21 @@ export function useSubmissionReview({
       {isPending && canReject && (
         <Button color="danger" size="sm" disabled={!!busy} onClick={() => guardNote(() => setRejectOpen(true))}>
           {t('paymentSubmissions.reject')}
+        </Button>
+      )}
+      {/* OPTIONAL: อนุมัติ stays the main button, split beside it (never opened
+          by itself — most slips with a late fee go in as an installment). */}
+      {isPending && canSplit && (
+        <Button
+          color={splitRequired ? 'success' : 'primary'}
+          variant={splitRequired ? undefined : 'outline'}
+          size="sm"
+          startIcon={<Split size={14} />}
+          disabled={!!busy}
+          data-action="SPLIT"
+          onClick={() => guardNote(() => amountConfirm.guard(row, () => setSplitOpen(true), 'split'))}
+        >
+          {t('slipSplit.button')}
         </Button>
       )}
       {isPending && canApprove && (
@@ -793,18 +940,25 @@ export function useSubmissionReview({
   const panel = (
     <div className="relative flex flex-col h-full min-h-0 min-w-0 overflow-hidden">
       <div className="flex-none flex items-center h-panel-header-h px-4 border-b border-line gap-2 min-w-0">
+        {/* The slip code: in the chat it opens the slip page and its icon copies
+            (CodeLink); on the slip page itself there is nowhere to go, so only copy. */}
         {linkCode ? (
-          <Link
+          <CodeLink
+            code={headerCode}
             to={`/admin/payment-submissions/${row.id}${effectiveStatus === 'PENDING_REVIEW' ? '' : `?status=${effectiveStatus}`}`}
-            className="font-semibold tabular-nums text-primary-fg no-underline hover:underline min-w-0"
             onClick={() => onNavigate?.()}
-          >
-            <IconText endIcon={<ExternalLink />} truncate>{headerCode}</IconText>
-          </Link>
+          />
         ) : (
-          <span className="font-semibold truncate tabular-nums">{headerCode}</span>
+          <IconText
+            className="font-semibold tabular-nums min-w-0"
+            endIcon={codeCopied ? <Check className="text-success-fg" /> : <Copy />}
+            onEndIconClick={copyCode}
+            endIconLabel={codeCopied ? t('common.copied') : t('common.copy')}
+            truncate
+          >
+            {headerCode}
+          </IconText>
         )}
-        <CopyButton value={headerCode} size={14} className="shrink-0" />
         <Badge size="sm" color={submissionStatusColor(effectiveStatus)} className="shrink-0">
           {t(`paymentSubmissions.status_${effectiveStatus}`)}
         </Badge>
@@ -840,6 +994,13 @@ export function useSubmissionReview({
               otherwise whether this slip can pay the contract off. */}
           {payoffSection}
 
+          {isPending && splitRequired && (
+            <div className="alert alert-warning" data-testid="slip-split-required">
+              <AlertTriangle size={16} />
+              <div className="alert-description text-sm">{t('slipSplit.requiredBanner')}</div>
+            </div>
+          )}
+
           {liveCancelled && (
             <div className="alert alert-warning">
               <AlertTriangle size={16} />
@@ -873,168 +1034,214 @@ export function useSubmissionReview({
             </div>
           )}
 
-          <div>
-            <div className="form-label mb-1">{t('paymentSubmissions.slipImage')}</div>
-            {slipsFetching && slipMedia.length === 0 ? (
-              <div className="border border-line rounded-lg h-48 flex items-center justify-center text-subtle text-sm">
-                {t('common.loading')}
+          {/* The slip in cards (Ton 2026-12-14). Each card sizes itself by the
+              panel's width, not the screen's: this panel also sits in the chat
+              drawer. Wide: what the slip says | whose slip it is, then where the
+              money goes across the full width, then sender | receiver. */}
+          <div className="@container space-y-3">
+            <div className="grid gap-3 @min-[40rem]:grid-cols-2">
+              {/* What the slip says, read against its picture. */}
+              <div className={`${CARD} flex gap-3`} data-testid="slip-card-main">
+                <div className="flex-none flex flex-col gap-2">
+                  {slipsFetching && slipMedia.length === 0 ? (
+                    <div className="w-28 h-28 border border-line rounded-md flex items-center justify-center text-subtle text-xs">
+                      {t('common.loading')}
+                    </div>
+                  ) : slipMedia.length === 0 ? (
+                    <div className="w-28 h-28 border border-line rounded-md flex flex-col items-center justify-center gap-1 text-subtle text-xs text-center px-1">
+                      <ImageOff size={20} />
+                      <span>{t('paymentSubmissions.noSlip')}</span>
+                    </div>
+                  ) : (
+                    slipMedia.map((m) => {
+                      const v = m.variants_json ?? {};
+                      const thumbKey = v.sm || v.thumb || v.md || v.medium || v.original || m.storage_path;
+                      const fullKey = v.original || v.lg || v.md || v.medium || m.storage_path;
+                      return (
+                        <MediaThumbButton
+                          key={m.entity_media_id}
+                          mediaKey={normalizeKey(thumbKey)}
+                          alt="slip"
+                          className="w-28 h-28 border border-line rounded-md overflow-hidden bg-surface cursor-zoom-in p-0"
+                          onClick={() => setZoomedKey(normalizeKey(fullKey))}
+                        />
+                      );
+                    })
+                  )}
+                </div>
+                {/* Wide card: the amount on its own line, when and the reference side
+                    by side under it, so the card does not leave its right half empty. */}
+                <div className="@container min-w-0 flex-1 text-sm">
+                  <div className="grid gap-x-4 gap-y-2.5 @min-[18rem]:grid-cols-2">
+                    <div className="col-span-full">
+                      <div className="text-xs text-subtle">{t('paymentSubmissions.amount')}</div>
+                      <div className="flex items-center gap-x-2 gap-y-1 flex-wrap">
+                        <span className="text-2xl font-semibold tabular-nums leading-8" data-testid="slip-amount">{fmtCurrency(row.amount)}</span>
+                        {row.ocr_amount_match === true && <OcrMatchMark row={row} />}
+                        {row.ocr_amount_match === false && (
+                          <OcrMismatchMark row={row} testId="slip-ocr-amount-mismatch">
+                            {row.ocr_amount != null ? <span className="tabular-nums">{fmtCurrency(row.ocr_amount)}</span> : '—'}
+                          </OcrMismatchMark>
+                        )}
+                      </div>
+                      {/* A reviewer changed the amount: whoever presses อนุมัติ must see that
+                          (178 §7), with what the customer typed beside it. */}
+                      {row.amount_adjusted && row.customer_amount != null && (
+                        <div className="text-xs text-warning-fg tabular-nums" data-testid="slip-amount-adjusted">
+                          {t('slipAdjust.adjustedFrom', { amount: fmtCurrency(row.customer_amount) })}
+                        </div>
+                      )}
+                      {canAdjust && (
+                        <Button
+                          className="mt-1.5"
+                          variant="outline" size="sm" startIcon={<PencilLine size={14} />}
+                          disabled={!!busy}
+                          onClick={() => guardNote(() => setAdjustOpen(true))}
+                          data-testid="slip-adjust-button"
+                        >
+                          {t('slipAdjust.button')}
+                        </Button>
+                      )}
+                    </div>
+                    <div>
+                      <div className="text-xs text-subtle">{t('paymentSubmissions.transferAt')}</div>
+                      <div className="flex items-center gap-2 flex-wrap font-medium">
+                        {row.transfer_at ? <DateTime value={row.transfer_at} /> : <span>—</span>}
+                        {row.ocr_date_match === true && <OcrMatchMark row={row} />}
+                        {row.ocr_date_match === false && (
+                          <OcrMismatchMark row={row} testId="slip-ocr-date-mismatch">
+                            {row.ocr_transfer_at ? <DateTime value={row.ocr_transfer_at} /> : '—'}
+                          </OcrMismatchMark>
+                        )}
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-xs text-subtle">{t('paymentSubmissions.transactionRef')}</div>
+                      <div className="font-medium tabular-nums break-all">{row.transaction_ref ?? '—'}</div>
+                    </div>
+                  </div>
+                </div>
               </div>
-            ) : slipMedia.length === 0 ? (
-              <div className="border border-line rounded-lg h-48 flex flex-col items-center justify-center gap-2 text-subtle text-sm">
-                <ImageOff size={24} />
-                <span>{t('paymentSubmissions.noSlip')}</span>
-              </div>
-            ) : (
-              <div className="flex gap-2 flex-wrap">
-                {slipMedia.map((m) => {
-                  const v = m.variants_json ?? {};
-                  const thumbKey = v.sm || v.thumb || v.md || v.medium || v.original || m.storage_path;
-                  const fullKey = v.original || v.lg || v.md || v.medium || m.storage_path;
-                  return (
-                    <MediaThumbButton
-                      key={m.entity_media_id}
-                      mediaKey={normalizeKey(thumbKey)}
-                      alt="slip"
-                      className="w-32 h-32 border border-line rounded-md overflow-hidden bg-surface cursor-zoom-in p-0"
-                      onClick={() => setZoomedKey(normalizeKey(fullKey))}
-                    />
-                  );
-                })}
-              </div>
-            )}
-          </div>
 
-          <div className="space-y-2 text-sm">
-            <DetailRow label={t('paymentSubmissions.contract')}>
-              <Link
-                to={`/admin/contracts/search/${row.contract_id}`}
-                className="text-primary-fg no-underline hover:underline"
-                onClick={() => onNavigate?.()}
-              >
-                <IconText endIcon={<ExternalLink />}>{row.contract_code_display}</IconText>
-              </Link>
-            </DetailRow>
-            <DetailRow label={t('paymentSubmissions.customer')}>
-              <span className="text-right inline-flex items-center gap-1.5 flex-wrap justify-end">
-                <span>{row.customer_name ?? '—'}</span>
-                {row.submitter_role === 'CO_LESSEE' && (
-                  <Badge size="xs" color={submitterRoleColor('CO_LESSEE')}>
-                    {t('paymentSubmissions.submitterRole_CO_LESSEE')}
-                  </Badge>
-                )}
-              </span>
-            </DetailRow>
-            <SubmissionContractInfoLine row={row} variant="card" className="text-xs text-subtle text-right" />
-            <DetailRow label={t('paymentSubmissions.customerTel')} value={row.customer_tel ?? '—'} />
-            <DetailRow label={t('paymentSubmissions.branch')} value={row.branch_name ?? '—'} />
-            <hr className="border-line my-2" />
-            <DetailRow label={t('paymentSubmissions.amount')}>
-              <span className="text-right inline-flex items-center gap-2 flex-wrap justify-end">
-                {row.ocr_amount_match === true && <OcrMatchMark row={row} />}
-                {row.ocr_amount_match === false && (
-                  <OcrMismatchMark row={row} testId="slip-ocr-amount-mismatch">
-                    {row.ocr_amount != null ? <span className="tabular-nums">{fmtCurrency(row.ocr_amount)}</span> : '—'}
-                  </OcrMismatchMark>
-                )}
-                <span className="tabular-nums font-medium" data-testid="slip-amount">{fmtCurrency(row.amount)}</span>
-              </span>
-            </DetailRow>
-            {/* A reviewer changed the amount: whoever presses อนุมัติ must see that
-                (178 §7), with what the customer typed beside it. */}
-            {row.amount_adjusted && row.customer_amount != null && (
-              <div className="text-xs text-warning-fg text-right tabular-nums" data-testid="slip-amount-adjusted">
-                {t('slipAdjust.adjustedFrom', { amount: fmtCurrency(row.customer_amount) })}
-              </div>
-            )}
-            {canAdjust && (
-              <div className="flex justify-end">
-                <Button
-                  variant="outline" size="sm" startIcon={<PencilLine />}
-                  disabled={!!busy}
-                  onClick={() => guardNote(() => setAdjustOpen(true))}
-                  data-testid="slip-adjust-button"
-                >
-                  {t('slipAdjust.button')}
-                </Button>
-              </div>
-            )}
-            {/* Right under the amount: where that money goes, read before
-                pressing อนุมัติ (work order 2026-12-12 §5). */}
-            <InstallmentTargetBox key={row.id} target={row.installment_target} isVoided={row.is_voided} />
-            <DetailRow label={t('paymentSubmissions.transferAt')}>
-              <span className="text-right inline-flex items-center gap-2 flex-wrap justify-end">
-                {row.ocr_date_match === true && <OcrMatchMark row={row} />}
-                {row.ocr_date_match === false && (
-                  <OcrMismatchMark row={row} testId="slip-ocr-date-mismatch">
-                    {row.ocr_transfer_at ? <DateTime value={row.ocr_transfer_at} /> : '—'}
-                  </OcrMismatchMark>
-                )}
-                {row.transfer_at ? <DateTime value={row.transfer_at} /> : <span>—</span>}
-              </span>
-            </DetailRow>
-            <DetailRow label={t('paymentSubmissions.transactionRef')} value={row.transaction_ref ?? '—'} />
-            {/* Which bill this slip's payment landed in. bill_id is null for slips
-                with no payment yet (pending/rejected/cancelled) — render a dash then. */}
-            <DetailRow label={t('paymentSubmissions.bill')}>
-              {row.bill_id != null && row.bill_code_display ? (
-                <span className="text-right inline-flex items-center gap-1.5 flex-wrap justify-end">
+              {/* Whose slip it is. */}
+              <div className={`${CARD} space-y-2 text-sm`} data-testid="slip-card-contract">
+                <DetailRow label={t('paymentSubmissions.contract')}>
                   <Link
-                    to={`/admin/accounting/bills/${row.bill_id}`}
-                    className="text-primary-fg no-underline hover:underline tabular-nums"
+                    to={`/admin/contracts/search/${row.contract_id}`}
+                    className="text-primary-fg no-underline hover:underline"
                     onClick={() => onNavigate?.()}
                   >
-                    <IconText endIcon={<ExternalLink />}>{row.bill_code_display}</IconText>
+                    <IconText endIcon={<ExternalLink />}>{row.contract_code_display}</IconText>
                   </Link>
-                  {row.bill_status && (
-                    <Badge size="xs" color={row.is_voided ? 'danger' : 'default'}>
-                      {t(`paymentSubmissions.billStatus_${row.bill_status}`, { defaultValue: row.bill_status })}
-                    </Badge>
-                  )}
-                </span>
-              ) : (
-                <span className="text-right">—</span>
-              )}
-            </DetailRow>
-            <hr className="border-line my-2" />
-            <div className="text-xs uppercase text-subtle tracking-wide mt-2">
-              {t('paymentSubmissions.sender')}
+                </DetailRow>
+                <DetailRow label={t('paymentSubmissions.customer')}>
+                  <span className="text-right inline-flex items-center gap-1.5 flex-wrap justify-end">
+                    <span>{row.customer_name ?? '—'}</span>
+                    {row.submitter_role === 'CO_LESSEE' && (
+                      <Badge size="xs" color={submitterRoleColor('CO_LESSEE')}>
+                        {t('paymentSubmissions.submitterRole_CO_LESSEE')}
+                      </Badge>
+                    )}
+                  </span>
+                </DetailRow>
+                <SubmissionContractInfoLine row={row} variant="card" className="text-xs text-subtle text-right" />
+                <DetailRow label={t('paymentSubmissions.customerTel')} value={row.customer_tel ?? '—'} />
+                <DetailRow label={t('paymentSubmissions.branch')} value={row.branch_name ?? '—'} />
+              </div>
             </div>
-            <DetailRow label={t('paymentSubmissions.accountName')} value={row.sender_account_name ?? '—'} />
-            {/* Read off the picture (mig 1867): its own line, never merged into
-                the typed name and never flagged when the two differ. */}
-            {row.ocr_sender_name && (
-              <DetailRow label={t('paymentSubmissions.ocrSenderName')}>
-                <span className="text-right" data-testid="slip-ocr-sender-name">{row.ocr_sender_name}</span>
-              </DetailRow>
+
+            {/* Where the money goes, read before pressing อนุมัติ (work order
+                2026-12-12 §5). A REQUIRED slip cannot go in as an installment, so its
+                installment preview would mislead (§A2); a split slip lists its parts instead. */}
+            {row.allocation_mode !== 'REQUIRED' && !(row.split_parts && row.split_parts.length > 0) && (
+              <InstallmentTargetBox key={row.id} target={row.installment_target} isVoided={row.is_voided} />
             )}
-            <DetailRow label={t('paymentSubmissions.bank')} value={row.sender_bank ?? '—'} />
-            <DetailRow label={t('paymentSubmissions.accountNumber')} value={row.sender_account_no ?? '—'} />
-            <div className="text-xs uppercase text-subtle tracking-wide mt-2">
-              {t('paymentSubmissions.receiver')}
-            </div>
-            <DetailRow label={t('paymentSubmissions.accountName')} value={row.receiver_account_name ?? '—'} />
-            <DetailRow label={t('paymentSubmissions.bank')} value={row.receiver_bank ?? '—'} />
-            <DetailRow label={t('paymentSubmissions.accountNumber')} value={row.receiver_account_no ?? '—'} />
+            {/* Which bill this slip's payment landed in. bill_id is null for slips
+                with no payment yet (pending/rejected/cancelled): no card then. */}
+            {row.split_parts && row.split_parts.length > 0 ? (
+              // A split slip has a bill per part; bill_id is only one of them (§A8).
+              <div className={`${CARD} text-sm`} data-testid="slip-split-parts">
+                <div className="text-xs text-subtle mb-1.5">{t('slipSplit.partsLead')}</div>
+                <div className="space-y-1.5">
+                  {row.split_parts.map(p => (
+                    <div key={p.bill_id} className="flex items-center gap-x-2 gap-y-1 flex-wrap">
+                      <span>{splitPartLabel(p.kind, t)}</span>
+                      <span className="tabular-nums font-medium">{fmtCurrency(p.amount)}</span>
+                      <Link
+                        to={`/admin/accounting/bills/${p.bill_id}`}
+                        className="text-primary-fg no-underline hover:underline tabular-nums"
+                        onClick={() => onNavigate?.()}
+                      >
+                        <IconText endIcon={<ExternalLink />}>{p.bill_code}</IconText>
+                      </Link>
+                      <Badge size="xs" color={p.bill_status === 'CANCELLED' ? 'danger' : p.bill_status === 'PAID' ? 'success' : 'default'}>
+                        {t(`paymentSubmissions.billStatus_${p.bill_status}`, { defaultValue: p.bill_status })}
+                      </Badge>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : row.bill_id != null && row.bill_code_display ? (
+              <div className={`${CARD} text-sm`}>
+                <DetailRow label={t('paymentSubmissions.bill')}>
+                  <span className="text-right inline-flex items-center gap-1.5 flex-wrap justify-end">
+                    <Link
+                      to={`/admin/accounting/bills/${row.bill_id}`}
+                      className="text-primary-fg no-underline hover:underline tabular-nums"
+                      onClick={() => onNavigate?.()}
+                    >
+                      <IconText endIcon={<ExternalLink />}>{row.bill_code_display}</IconText>
+                    </Link>
+                    {row.bill_status && (
+                      <Badge size="xs" color={row.is_voided ? 'danger' : 'default'}>
+                        {t(`paymentSubmissions.billStatus_${row.bill_status}`, { defaultValue: row.bill_status })}
+                      </Badge>
+                    )}
+                  </span>
+                </DetailRow>
+              </div>
+            ) : null}
+
+            {/* Sender | receiver, side by side even in the chat drawer: up to three
+                short lines each, only the lines the slip has (no rows of dashes).
+                Neither known (a staff MANUAL slip): one line says so. */}
+            {hasSender || hasReceiver ? (
+              <div className={`grid gap-3 ${hasSender && hasReceiver ? 'grid-cols-2' : ''}`}>
+                {hasSender && (
+                  <div className={`${CARD} min-w-0 text-sm space-y-0.5`} data-testid="slip-card-sender">
+                    <div className="text-xs text-subtle">{t('paymentSubmissions.sender')}</div>
+                    {row.sender_account_name && <div className="font-medium break-words">{row.sender_account_name}</div>}
+                    {/* Read off the picture (mig 1867): its own line, never merged into
+                        the typed name and never flagged when the two differ. */}
+                    {row.ocr_sender_name && (
+                      <div className="break-words" data-testid="slip-ocr-sender-name">
+                        <span className="text-xs text-subtle">{t('paymentSubmissions.ocrSenderName')}</span>{' '}
+                        <span className="font-medium">{row.ocr_sender_name}</span>
+                      </div>
+                    )}
+                    {senderAccount && <div className="text-xs text-subtle tabular-nums break-words">{senderAccount}</div>}
+                  </div>
+                )}
+                {hasReceiver && (
+                  <div className={`${CARD} min-w-0 text-sm space-y-0.5`} data-testid="slip-card-receiver">
+                    <div className="text-xs text-subtle">{t('paymentSubmissions.receiver')}</div>
+                    {row.receiver_account_name && <div className="font-medium break-words">{row.receiver_account_name}</div>}
+                    {receiverAccount && <div className="text-xs text-subtle tabular-nums break-words">{receiverAccount}</div>}
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="text-xs text-subtle" data-testid="slip-no-account-info">{t('paymentSubmissions.noAccountInfo')}</div>
+            )}
 
             {row.note && (
-              <>
-                <hr className="border-line my-2" />
+              <div className={`${CARD} text-sm`}>
                 <DetailRow label={t('paymentSubmissions.customerNote')} value={row.note} />
-              </>
-            )}
-
-            {!isDealPartner && row.recon_checked_at && (
-              <>
-                <hr className="border-line my-2" />
-                <IconText className="text-xs text-success-fg" startIcon={<CheckCircle />} data-testid="slip-recon-checked">
-                  {t('slipRecon.checkedBy', { name: row.recon_checked_by_name ?? '—' })} · <DateTime value={row.recon_checked_at} showTime />
-                </IconText>
-              </>
+              </div>
             )}
 
             {(row.reviewer_name || row.reviewed_at || row.reviewed_by === 0) && (
-              <>
-                <hr className="border-line my-2" />
+              <div className={`${CARD} space-y-2 text-sm`} data-testid="slip-card-review">
                 <DetailRow label={t('paymentSubmissions.reviewedBy')} value={slipReviewerName(row, t)} />
                 <DetailRow label={t('paymentSubmissions.reviewedAt')}>
                   {row.reviewed_at ? <DateTime value={row.reviewed_at} /> : <span>—</span>}
@@ -1042,11 +1249,18 @@ export function useSubmissionReview({
                 {row.reject_reason && (
                   <DetailRow label={t('paymentSubmissions.rejectReason')} value={row.reject_reason} />
                 )}
-              </>
+              </div>
             )}
+
+            {!isDealPartner && row.recon_checked_at && (
+              <IconText className="text-xs text-success-fg" startIcon={<CheckCircle />} data-testid="slip-recon-checked">
+                {t('slipRecon.checkedBy', { name: row.recon_checked_by_name ?? '—' })} · <DateTime value={row.recon_checked_at} showTime />
+              </IconText>
+            )}
+
             {/* Every slip, whatever its status: asked only when opened (178 §7). */}
-            <div className="pt-1">
-              <Button variant="ghost" size="sm" startIcon={<History />} onClick={() => setHistoryOpen(true)} data-testid="slip-history-button">
+            <div>
+              <Button variant="ghost" size="sm" startIcon={<History size={14} />} onClick={() => setHistoryOpen(true)} data-testid="slip-history-button">
                 {t('slipHistory.open')}
               </Button>
             </div>
@@ -1056,7 +1270,7 @@ export function useSubmissionReview({
 
       {/* Only with something to decide here: a slip tied to a payoff bill has no
           อนุมัติ/ปฏิเสธ — its buttons are in the payoff box above. */}
-      {((isPending && (canApprove || canReject)) || (isRejected && canReopen) || !!errorMessage) && (
+      {((isPending && (canTakeMoney || canReject)) || (isRejected && canReopen) || !!errorMessage) && (
         <div className="flex-none border-t border-line px-4 py-3 bg-bg">
           <div className="space-y-2 w-full">
             {footerAlerts}
@@ -1138,9 +1352,12 @@ function OcrMismatchMark({ row, testId, children }: { row: SubmissionRow; testId
   const { t } = useTranslation();
   if (row.ocr_status !== 'DONE') return null;
   return (
-    <IconText className="text-xs text-warning-fg" startIcon={<AlertTriangle />} data-testid={testId}>
-      {t('paymentSubmissions.ocrMismatch')} · {t('paymentSubmissions.ocrOnSlip')} {children}
-    </IconText>
+    // Two pieces so a narrow card (the chat drawer) wraps "on the slip …" to its own
+    // line instead of pushing out of the card: IconText itself never wraps.
+    <span className="inline-flex flex-wrap items-center gap-x-1.5 min-w-0 text-xs text-warning-fg" data-testid={testId}>
+      <IconText startIcon={<AlertTriangle />}>{t('paymentSubmissions.ocrMismatch')}</IconText>
+      <span>{t('paymentSubmissions.ocrOnSlip')} {children}</span>
+    </span>
   );
 }
 
@@ -1206,6 +1423,9 @@ function DuplicateAdvisory({ row, onCompare }: { row: SubmissionRow; onCompare?:
     </div>
   );
 }
+
+/** One card of the slip panel: the same box as the slip-vs-bank page's cards. */
+const CARD = 'rounded-lg border border-line bg-surface p-3';
 
 function DetailRow({ label, value, mono, children }: {
   label: string;

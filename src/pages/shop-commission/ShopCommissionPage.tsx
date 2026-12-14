@@ -25,7 +25,7 @@ import { OverflowTabs } from '../../components/OverflowTabs';
 import { FilterBar } from '../../components/FilterBar';
 import { SearchInput } from '../../components/SearchInput';
 import { DateTime } from '../../components/DateTime';
-import { CopyButton } from '../../components/CopyButton';
+import { CodeLink } from '../../components/CodeLink';
 import { fmtCurrency, formatEntityCode, makeDateRangePickerFormat, parseLocalDate, toLocalDateStr } from '../../lib/format';
 import {
   CONTRACT_COMMISSION_STATUSES, CONTRACT_STATUS_COLOR, payNoLabel,
@@ -509,16 +509,7 @@ function ContractCommissionDetail({ scope, contractId, row: rowFromList, isMobil
     <>
       {!isMobile && (
         <div className="flex-none flex items-center h-panel-header-h px-4 border-b border-line gap-2">
-          {row && (
-            <Link
-              to={`/admin/contracts/search/${row.contract_id}`}
-              className="font-medium text-primary-fg hover:underline inline-flex items-center gap-1 min-w-0"
-            >
-              <span className="truncate">{formatEntityCode(row.contract_code)}</span>
-              <ExternalLink size={12} className="shrink-0" />
-            </Link>
-          )}
-          {row && <CopyButton value={formatEntityCode(row.contract_code)} size={14} className="shrink-0" />}
+          {row && <CodeLink code={formatEntityCode(row.contract_code)} to={`/admin/contracts/search/${row.contract_id}`} className="font-medium" />}
           {row && (
             <Badge size="sm" color={CONTRACT_STATUS_COLOR[row.commission_status] ?? 'default'}>
               {t(`shopCommission.contractStatus_${row.commission_status}`, { defaultValue: row.commission_status })}

@@ -414,7 +414,7 @@ function useLast<T>(value: T | null | undefined): T | null {
 }
 
 export function SlipPayoffConfirmModal({
-  open, row: rowProp, preview: previewProp, onClose, onFinished,
+  open, row: rowProp, preview: previewProp, onClose, onFinished, onMustSplit,
 }: {
   open: boolean;
   row: SubmissionRow | null;
@@ -422,6 +422,9 @@ export function SlipPayoffConfirmModal({
   onClose: () => void;
   /** The done view was dismissed after a successful press — the slip changed. */
   onFinished: () => void;
+  /** SALE.STATE.SLIP_MUST_SPLIT (mig 2002): a damage bill is open, the slip can only
+   *  be split — the host reads the slip again and opens the split box. */
+  onMustSplit?: () => void;
 }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
@@ -510,6 +513,7 @@ export function SlipPayoffConfirmModal({
       setResult(res);
       setView('done');
     } catch (err) {
+      if (err instanceof ApiError && err.code === 'SALE.STATE.SLIP_MUST_SPLIT' && onMustSplit) { onMustSplit(); return; }
       setError(translateApiError(err, t));
       // Someone else got there first: refresh the list when this window closes.
       if (err instanceof ApiError && err.code === 'CORE.CONFLICT.ALREADY_REVIEWED') setStale(true);

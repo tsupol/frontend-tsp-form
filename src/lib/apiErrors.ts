@@ -230,6 +230,18 @@ export function translateApiError(err: unknown, t: TranslateFn): string {
 }
 
 /**
+ * `translateApiError` that never shows the backend's own `message` (English or
+ * mixed system text): when no translation key matches, the general error line
+ * stands in. For screens whose work order forbids the raw message (2026-12-14
+ * slip split / fund damage close §8).
+ */
+export function translateApiErrorNoRaw(err: unknown, t: TranslateFn): string {
+  const text = translateApiError(err, t);
+  if (err instanceof ApiError && err.message && text === err.message) return t('common.error');
+  return text || t('common.error');
+}
+
+/**
  * `SALE.VALIDATION.BIND_DENIED` is a catch-all: the rules that actually failed
  * travel only inside `params.detail`, as text —
  *   `SALE.VALIDATION.BIND_DENIED [mode=BIND, errors=[{"code": …, "detail": {…}}, …]]`

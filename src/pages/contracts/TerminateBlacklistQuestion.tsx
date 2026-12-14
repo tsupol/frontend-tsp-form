@@ -38,6 +38,10 @@ export interface TerminateOptions {
   }[];
   blacklist_decisions: string[];
   blacklist_note_min_length: number;
+  /** Top-level copies of the one reason's answer — sent by the damage-settled
+   *  close preview's `blacklist_options` (mig 2005); the reason row is the source. */
+  asks_blacklist?: boolean;
+  default_blacklist_reason?: string | null;
   reasons: {
     code: string;
     requires_note: boolean;

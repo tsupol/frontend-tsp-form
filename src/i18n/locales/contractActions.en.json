@@ -76,5 +76,6 @@
   "UPDATE_IDENTITY": "Update identity",
   "ADD_NOTE": "Add note",
   "DAMAGE_BILL_OPEN": "Open damage compensation bill",
+  "CLOSE_DAMAGE_SETTLED": "Close by damage compensation",
   "RECOVERY_FEE_BILL_OPEN": "Open asset recovery cost bill"
 }

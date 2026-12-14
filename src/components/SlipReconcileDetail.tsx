@@ -14,7 +14,7 @@ import { translateApiError } from '../lib/apiErrors';
 import { fmtCurrency } from '../lib/format';
 import { normalizeKey } from '../lib/mediaPath';
 import type { ReconRow } from '../pages/SlipReconcilePage';
-import { CopyButton } from './CopyButton';
+import { CodeLink } from './CodeLink';
 import { DateTime } from './DateTime';
 import { MediaLightboxKeyGallery, MediaThumbButton } from './MediaLightbox';
 import { submissionStatusColor } from './SubmissionReviewPanel';
@@ -46,16 +46,13 @@ export function SlipReconcileDetail({ row, readOnly, ticking, onTick, onPictureC
   return (
     <div className="flex-1 min-h-0 flex flex-col @container" data-testid="slip-recon-detail" data-id={row.id}>
       <div className="flex-none px-4 py-2 min-h-12 border-b border-line flex items-center flex-wrap gap-2">
-        <div className="flex items-center gap-1 min-w-0">
-          <Link
+        {row.code_display ? (
+          <CodeLink
+            code={row.code_display}
             to={`/admin/payment-submissions/${row.id}${row.status === 'PENDING_REVIEW' ? '' : `?status=${row.status}`}`}
-            className="font-semibold tabular-nums text-primary-fg no-underline hover:underline min-w-0"
-            data-testid="slip-recon-code"
-          >
-            <IconText endIcon={<ExternalLink />} truncate>{row.code_display ?? '—'}</IconText>
-          </Link>
-          {row.code_display && <CopyButton value={row.code_display} size={14} className="shrink-0" />}
-        </div>
+            testId="slip-recon-code"
+          />
+        ) : <span className="text-subtle">—</span>}
         <Badge size="sm" color={submissionStatusColor(row.status)}>{t(`paymentSubmissions.status_${row.status}`)}</Badge>
         {row.is_staff_submitted && <Badge size="sm" color="info">{t('slipRecon.staffSubmitted')}</Badge>}
       </div>

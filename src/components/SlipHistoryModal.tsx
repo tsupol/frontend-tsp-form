@@ -12,6 +12,7 @@ import { translateApiError } from '../lib/apiErrors';
 import { fmtCurrency } from '../lib/format';
 import { DateTime } from './DateTime';
 import type { SubmissionRow } from './SubmissionReviewPanel';
+import { splitPartLabel } from './SlipSplitModal';
 
 interface LogEntry {
   id: number | null;
@@ -47,10 +48,12 @@ const KNOWN_ACTIONS = new Set([
   'SUBMIT', 'AMOUNT_ADJUST', 'APPROVE', 'REJECT', 'AUTO_REJECT_DUP_SHA256', 'TXREF_TYPED_REPLACED',
   'CANCEL', 'REOPEN', 'RECON_CHECK', 'RECON_UNCHECK', 'PAYOFF_START', 'PAYOFF_DONE', 'PAYOFF_WITHDRAW',
   'PAYMENT_RELINK', 'BILL_CANCELLED_CLOSED_DAY', 'DATA_CORRECTION', 'APPROVE_NOT_PAYOFF',
+  // mig 2002: รับแบบแบ่งยอด (PENDING_REVIEW → APPROVED).
+  'SPLIT',
 ]);
 
 const actionColor = (a: string): 'success' | 'danger' | 'warning' | 'info' | 'default' => {
-  if (a === 'APPROVE' || a === 'PAYOFF_DONE') return 'success';
+  if (a === 'APPROVE' || a === 'PAYOFF_DONE' || a === 'SPLIT') return 'success';
   if (a === 'REJECT' || a === 'AUTO_REJECT_DUP_SHA256' || a === 'CANCEL') return 'danger';
   if (a === 'AMOUNT_ADJUST' || a === 'APPROVE_NOT_PAYOFF') return 'warning';
   if (a === 'SUBMIT') return 'info';
@@ -97,6 +100,25 @@ export function SlipHistoryModal({ open, row: rowProp, onClose }: {
             </span>
           </div>
         );
+      // The SPLIT row's note is the database's own summary (codes mixed in) — never
+      // shown; the parts come from the slip's split_parts instead (§A8).
+      case 'SPLIT': {
+        const parts = row?.split_parts ?? [];
+        return (
+          <div className="flex flex-col gap-0.5" data-testid="slip-history-split">
+            {e.amount != null && <span className="tabular-nums">{fmtCurrency(e.amount)}</span>}
+            {parts.map(p => (
+              <span key={p.bill_id} className="text-xs tabular-nums">
+                {splitPartLabel(p.kind, t)} {fmtCurrency(p.amount)}
+                <span className="text-subtle"> · {p.bill_code}</span>
+                {p.bill_status !== 'PAID' && (
+                  <span className="text-subtle"> · {t(`paymentSubmissions.billStatus_${p.bill_status}`, { defaultValue: p.bill_status })}</span>
+                )}
+              </span>
+            ))}
+          </div>
+        );
+      }
       case 'APPROVE':
         return (
           <span className="tabular-nums">
@@ -162,7 +184,7 @@ export function SlipHistoryModal({ open, row: rowProp, onClose }: {
                       {e.note && e.action === 'APPROVE_NOT_PAYOFF' && (
                         <div className="text-xs break-words">{e.note}</div>
                       )}
-                      {e.note && e.action !== 'APPROVE_NOT_PAYOFF' && (
+                      {e.note && e.action !== 'APPROVE_NOT_PAYOFF' && e.action !== 'SPLIT' && (
                         <div className="text-xs">
                           <span className="text-subtle">{e.action === 'REJECT' ? t('paymentSubmissions.rejectReason') : t('slipHistory.reason')}: </span>
                           <span className="break-words">{e.note}</span>

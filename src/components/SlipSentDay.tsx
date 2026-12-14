@@ -9,18 +9,20 @@ import { useTranslation } from 'react-i18next';
 import { Badge } from 'tsp-form';
 import { bangkokDaysAgo, bangkokTime, formatDateTime } from '../lib/format';
 
-const TONE = {
-  today: 'bg-success-soft text-success-fg border-success-border',
-  yesterday: 'bg-warning-soft text-warning-fg border-warning-border',
-  overdue: 'bg-surface text-subtle border-line',
-  reviewed: 'bg-surface text-subtle border-line',
+// The band keeps a plain fill; its border and the word carry the colour, the
+// same way for every day (Ton 2026-12-14: a whole green band for "today" but
+// only a red word for "23 days ago" read as two different things; then: colour
+// the border too, so the state reads at a glance). One size for every word: lg.
+const BORDER = {
+  today: 'border-success-border',
+  yesterday: 'border-warning-border',
+  overdue: 'border-danger-border',
+  reviewed: 'border-line',
 } as const;
 
-// The word in the band. Overdue reddens the word only: a red band on top would
-// read as "something is wrong with this slip" over the real warnings below it.
 const WORD = {
-  today: 'text-2xl',
-  yesterday: 'text-2xl',
+  today: 'text-lg text-success-fg',
+  yesterday: 'text-lg text-warning-fg',
   overdue: 'text-lg text-danger-fg',
   reviewed: 'text-lg',
 } as const;
@@ -76,7 +78,7 @@ export function SlipSentDayBand({ submittedAt, waiting, byStaff, end }: SentDayP
   if (!day || !submittedAt) return end ? <div className="flex justify-end">{end}</div> : null;
   return (
     <div
-      className={`flex items-center gap-x-3 gap-y-1 flex-wrap px-3 py-2 rounded-md border ${TONE[day.tone]}`}
+      className={`flex items-baseline gap-x-3 gap-y-1 flex-wrap px-3 py-2 rounded-md border bg-surface text-subtle ${BORDER[day.tone]}`}
       data-testid="slip-sent-day-band"
       data-sent-day={day.tone}
     >
@@ -85,7 +87,7 @@ export function SlipSentDayBand({ submittedAt, waiting, byStaff, end }: SentDayP
       <span className="text-sm tabular-nums">
         {bangkokTime(submittedAt)} · {formatDateTime(submittedAt, i18n.language, false)}
       </span>
-      {end && <span className="ml-auto">{end}</span>}
+      {end && <span className="ml-auto self-center">{end}</span>}
     </div>
   );
 }

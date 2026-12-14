@@ -55,6 +55,7 @@ import { billDayDoneRow, type BillDay } from '../../lib/billDay';
 import { ContractFeeModal } from './ContractFeeModal';
 import { LateFeeCollectModal } from './LateFeeCollectModal';
 import { FundChargeBillModal } from './FundChargeBillModal';
+import { CloseDamageSettledModal, FundPendingBillsLine, type PendingBillRef } from './CloseDamageSettledModal';
 import { PartnerSlipSubmitModal } from './PartnerSlipSubmitModal';
 import { RescheduleDueDayModal } from './RescheduleDueDayModal';
 import { productName } from './contractUtils';
@@ -150,6 +151,7 @@ type ContractAction =
   | 'late_fee_collect'
   | 'damage_bill_open'
   | 'recovery_fee_bill_open'
+  | 'close_damage_settled'
   | 'reschedule_due_day'
   | 'amend_signed_terms'
   | 'expire_draft'
@@ -412,6 +414,20 @@ const ACTION_CONFIGS: Partial<Record<ContractAction, ActionConfig>> = {
     needsNewOwner: false,
     successKey: 'lateFee.done',
   },
+  // mig 2004a/2005: close a fund contract by damage compensation — own 2-step window.
+  close_damage_settled: {
+    rpc: '', // handled by CloseDamageSettledModal (preview → blacklist → fn_contract_close_damage_settled)
+    color: 'danger',
+    needsPin: false,
+    needsNote: false,
+    needsReason: false,
+    needsBranch: false,
+    needsDevice: false,
+    needsAmount: false,
+    needsCloseReason: false,
+    needsNewOwner: false,
+    successKey: 'closeDamage.doneHeadline',
+  },
   partner_slip_submit: {
     rpc: '', // handled by PartnerSlipSubmitModal (upload → fn_media_attach → fn_partner_slip_submit)
     color: 'primary',
@@ -650,6 +666,8 @@ const FE_TO_BACKEND_ACTION: Record<ContractAction, string> = {
   // mig 1997/1998: fund contract charge bills — one window, the button fixes the charge type
   damage_bill_open: 'DAMAGE_BILL_OPEN',
   recovery_fee_bill_open: 'RECOVERY_FEE_BILL_OPEN',
+  // mig 2004a: close a fund contract by damage compensation
+  close_damage_settled: 'CLOSE_DAMAGE_SETTLED',
   reschedule_due_day: 'RESCHEDULE_DUE_DAY',
   amend_signed_terms: 'AMEND_SIGNED_TERMS',
   expire_draft: 'EXPIRE_DRAFT',
@@ -698,6 +716,8 @@ const FOOTER_ACTION_ALLOWLIST: ReadonlySet<string> = new Set([
   'LATE_FEE_COLLECT', 'SERVICE_CHARGE', 'SAVING_DEDUCT',
   // mig 1997/1998: fund contracts only (the evaluator hides them elsewhere)
   'DAMAGE_BILL_OPEN', 'RECOVERY_FEE_BILL_OPEN',
+  // mig 2004a: LIFECYCLE, fund contracts only (hidden_actions elsewhere)
+  'CLOSE_DAMAGE_SETTLED',
   // DEVICE
   'BIND_DEVICE', 'UNBIND_DEVICE', 'SWAP_DEVICE', 'SWAP_DEVICE_COMPANY',
   'CUSTOMER_DEPOSIT_DEVICE', 'RETURN_DEPOSIT',
@@ -1032,6 +1052,7 @@ export function ContractActionButtons({ contract, onRefresh, requestedAction, on
   const fundChargeType = activeAction === 'damage_bill_open' ? 'DAMAGE_COMPENSATION' as const
     : activeAction === 'recovery_fee_bill_open' ? 'ASSET_RECOVERY_FEE' as const
     : null;
+  const isCloseDamage = activeAction === 'close_damage_settled';
   const isReschedule = activeAction === 'reschedule_due_day';
   const isAmendTerms = activeAction === 'amend_signed_terms';
   const isDepositDevice = activeAction === 'deposit_device';
@@ -1125,6 +1146,31 @@ export function ContractActionButtons({ contract, onRefresh, requestedAction, on
         (a.blocking_params as { code?: unknown } | null | undefined)?.code as string))
     .slice()
     .sort((a, b) => a.sort_order - b.sort_order);
+
+  // §C1/§C2: the grey fund buttons only have a tooltip, which cannot be clicked —
+  // the bills they wait on are listed under the action row as links.
+  const pendingFundBills: PendingBillRef[] = (() => {
+    const out = new Map<number, PendingBillRef>();
+    const add = (b: unknown, kind: PendingBillRef['kind']) => {
+      const r = b as { bill_id?: unknown; bill_code_display?: unknown; code?: unknown; remaining?: unknown } | null;
+      if (!r || typeof r.bill_id !== 'number') return;
+      const code = typeof r.bill_code_display === 'string' ? r.bill_code_display : typeof r.code === 'string' ? r.code : null;
+      if (!code) return;
+      if (out.get(r.bill_id)?.kind === 'DAMAGE') return;
+      out.set(r.bill_id, { bill_id: r.bill_id, code, remaining: typeof r.remaining === 'number' ? r.remaining : null, kind });
+    };
+    for (const a of allowedActions) {
+      const p = a.blocking_params ?? {};
+      if (a.action_code === 'CLOSE_DAMAGE_SETTLED') {
+        if (a.blocking_reason === 'damage_not_paid' && Array.isArray(p.open_damage_bills)) p.open_damage_bills.forEach(b => add(b, 'DAMAGE'));
+        if (a.blocking_reason === 'open_bills_pending' && Array.isArray(p.open_bills)) p.open_bills.forEach(b => add(b, 'OPEN'));
+      }
+      if ((a.action_code === 'DAMAGE_BILL_OPEN' || a.action_code === 'RECOVERY_FEE_BILL_OPEN') && a.blocking_reason === 'charge_bill_already_open') {
+        add(p, p.charge_type === 'DAMAGE_COMPENSATION' || a.action_code === 'DAMAGE_BILL_OPEN' ? 'DAMAGE' : 'OPEN');
+      }
+    }
+    return [...out.values()];
+  })();
 
   const primaryCodes = getPrimaryActionCodes(contract);
   // Preserve primaryCodes order so RESUME/PAY_INSTALLMENT etc. appear left-to-right consistently
@@ -1417,6 +1463,7 @@ export function ContractActionButtons({ contract, onRefresh, requestedAction, on
             )}
           </div>
         )}
+        {showActionGrid && <FundPendingBillsLine bills={pendingFundBills} />}
 
         {showActionGrid && (
           <PopOver
@@ -1612,6 +1659,16 @@ export function ContractActionButtons({ contract, onRefresh, requestedAction, on
           queryClient.invalidateQueries({ queryKey: ['contract-bills-count', contract.id] });
         }}
       />
+      <CloseDamageSettledModal
+        open={isCloseDamage}
+        contract={contract}
+        onClose={() => setActiveAction(null)}
+        onSuccess={() => {
+          onRefresh();
+          queryClient.invalidateQueries({ queryKey: ['contract-actions', contract.id] });
+        }}
+        onGoDeviceTab={() => onNavigateTab?.('device')}
+      />
       <RescheduleDueDayModal
         open={isReschedule}
         contract={contract}
@@ -1669,7 +1726,7 @@ export function ContractActionButtons({ contract, onRefresh, requestedAction, on
         onNavigateMoney={() => onNavigateTab?.('money')}
       />
       <ContractActionModal
-        open={!!activeAction && !isSavingDeposit && !isCancelSaving && !isEarlyPayoff && !isContinuePay && !isVoidBill && !isPayInstallment && !isComplete && !isTerminate && !isLoanAssign && !isLoanReturn && !isRepairRequest && !isAppointmentCreate && !isAppointmentCancel && !isAppointmentSetKind && !isAppointmentSetReminder && !isTransferBranch && !isServiceCharge && !isLateFeeCollect && !fundChargeType && !isReschedule && !isAmendTerms && !isDepositDevice && !isReturnDeposit && !isPause && !isResume && !isPartnerSlip}
+        open={!!activeAction && !isSavingDeposit && !isCancelSaving && !isEarlyPayoff && !isContinuePay && !isVoidBill && !isPayInstallment && !isComplete && !isTerminate && !isLoanAssign && !isLoanReturn && !isRepairRequest && !isAppointmentCreate && !isAppointmentCancel && !isAppointmentSetKind && !isAppointmentSetReminder && !isTransferBranch && !isServiceCharge && !isLateFeeCollect && !fundChargeType && !isCloseDamage && !isReschedule && !isAmendTerms && !isDepositDevice && !isReturnDeposit && !isPause && !isResume && !isPartnerSlip}
         action={activeAction}
         contract={contract}
         onClose={() => setActiveAction(null)}

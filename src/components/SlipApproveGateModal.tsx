@@ -77,7 +77,7 @@ export function PayoffChoiceLines({ preview }: { preview: PayoffPreview }) {
 }
 
 export function SlipApproveGateModal({
-  open, row: rowProp, preview: previewProp, onClose, onGoPayoff, approve, guardDay, onStale, onFinished,
+  open, row: rowProp, preview: previewProp, onClose, onGoPayoff, approve, guardDay, onStale, onFinished, onMustSplit,
 }: {
   open: boolean;
   row: SubmissionRow | null;
@@ -95,6 +95,9 @@ export function SlipApproveGateModal({
   onStale: (message: string) => void;
   /** The done step was closed — the slip changed. */
   onFinished: () => void;
+  /** SALE.STATE.SLIP_MUST_SPLIT (mig 2002): a damage bill must be paid first — the
+   *  host reads the slip again and opens the split box. */
+  onMustSplit: () => void;
 }) {
   const { t } = useTranslation();
   const lastRow = useRef<SubmissionRow | null>(rowProp);
@@ -166,6 +169,7 @@ export function SlipApproveGateModal({
         onStale(translated || err.message);
         return;
       }
+      if (err instanceof ApiError && err.code === 'SALE.STATE.SLIP_MUST_SPLIT') { onMustSplit(); return; }
       if (err instanceof ApiError && err.code === 'SALE.STATE.PAYOFF_BILL_OPEN') setBillOpenSeen(true);
       if (err instanceof ApiError && err.code === 'SALE.STATE.SLIP_COVERS_PAYOFF') {
         setReasonMissing(true);

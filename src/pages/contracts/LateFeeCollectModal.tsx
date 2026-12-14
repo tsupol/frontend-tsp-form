@@ -3,15 +3,17 @@ import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router-dom';
 import { Modal, Button, FormErrorMessage, MaskedInput, TextArea } from 'tsp-form';
 import { AlertCircle, ArrowRight, ExternalLink, Loader2, ReceiptText, Split, X } from 'lucide-react';
-import { apiClient, ApiError } from '../../lib/api';
+import { apiClient } from '../../lib/api';
 import { fmtCurrency } from '../../lib/format';
 import { useAuth } from '../../contexts/AuthContext';
 import { ActionDoneView, type ActionDoneDetailRow } from './ActionDoneView';
 import { BillDayBlockedNotice } from '../../components/BillDayPreview';
 import { useBillDatePreview, useBillDayConfirm } from '../../hooks/useBillDay';
 import { billDayDoneRow, type BillDay } from '../../lib/billDay';
-import { translateApiError } from '../../lib/apiErrors';
+import { translateApiErrorNoRaw } from '../../lib/apiErrors';
 import { ModalErrorBand } from '../../components/ModalErrorBand';
+import { useMyPermissions } from '../../hooks/useMyPermissions';
+import { useBranchIsPartner } from '../../hooks/useAllowedPaymentMethods';
 
 /* ─────────────────────────────────────────────────────────────────────────────
    Late Fee (LATE_FEE_COLLECT) — issues the fee bill for a contract with accrued
@@ -90,6 +92,15 @@ export function LateFeeCollectModal({ open, contract, onClose, onSuccess }: {
 
   const balance = contract?.late_fee_balance ?? 0;
 
+  // mig 2003a: the collection team may bill a late fee but never waive it. The
+  // waive field shows only to someone holding the waive right of this contract's
+  // kind — FUND.LATE_FEE_WAIVE on a fund contract, PAYMENT.LATE_FEE_WAIVE
+  // otherwise (the per-user list, never role_code). Hidden while either is unknown.
+  const { hasPermission, isLoading: permsLoading } = useMyPermissions();
+  const { isFundBranch } = useBranchIsPartner(contract?.branch_id ?? null);
+  const canWaive = !permsLoading && isFundBranch !== undefined
+    && hasPermission(isFundBranch ? 'FUND.LATE_FEE_WAIVE' : 'PAYMENT.LATE_FEE_WAIVE');
+
   const resetForm = () => {
     setView('form');
     setAmount('');
@@ -110,7 +121,7 @@ export function LateFeeCollectModal({ open, contract, onClose, onSuccess }: {
     if (open) resetForm();
   }, [open]);
 
-  const waive = Math.min(parseFloat(waiveAmount) || 0, balance);
+  const waive = canWaive ? Math.min(parseFloat(waiveAmount) || 0, balance) : 0;
   const payable = Math.max(0, balance - waive);
   const billNow = partialOn ? Math.min(parseFloat(amount) || 0, payable) : payable;
   const net = billNow;
@@ -170,12 +181,7 @@ export function LateFeeCollectModal({ open, contract, onClose, onSuccess }: {
       setView('done');
       onSuccess();
     } catch (err) {
-      if (err instanceof ApiError) {
-        const translated = translateApiError(err, t);
-        setError(translated || err.message);
-      } else {
-        setError(err instanceof Error ? err.message : String(err));
-      }
+      setError(translateApiErrorNoRaw(err, t));
     } finally {
       setSubmitting(false);
     }
@@ -271,7 +277,7 @@ export function LateFeeCollectModal({ open, contract, onClose, onSuccess }: {
                           field — the common case when a contract ends with a fee
                           owed (REQUEST 2026-11-09). It sends p_amount = p_waive = balance;
                           the reason is still required below. */}
-                      <div className={FEE_ROW}>
+                      {canWaive && <div className={FEE_ROW} data-testid="late-fee-waive-row">
                         <span className="inline-flex items-center gap-2 min-w-0 flex-wrap">
                           <label className="text-sm text-success-fg">{t('lateFee.waiveAmount')}</label>
                           <Button type="button" size="xs" variant="outline" data-action="LATE_FEE_WAIVE_ALL"
@@ -291,7 +297,7 @@ export function LateFeeCollectModal({ open, contract, onClose, onSuccess }: {
                             reserveIconSlots
                           />
                         </div>
-                      </div>
+                      </div>}
 
                       {partialOn ? (
                         <>
