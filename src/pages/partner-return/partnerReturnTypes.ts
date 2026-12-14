@@ -63,6 +63,35 @@ export interface PartnerReturn {
   updated_at: string | null;
   /** The contract's standard product name (mig 1422) — on the list views only, not the detail view. */
   product_display_name?: string | null;
+  /** Where the document stands for the shop (mig 2018–2019) — `v_partner_my_returns` only. */
+  shop_stage?: ShopStage | null;
+  device_in_hand_at?: string | null;
+  signing_status?: string | null;
+  buyback_issued_at?: string | null;
+  shop_paid_at?: string | null;
+}
+
+/**
+ * The shop's step on a return, decided by the backend (146 "ใบที่ลูกค้าเซ็นแล้ว…").
+ * The tabs, the row badge and the panel banner all read this, never `status`.
+ */
+export type ShopStage =
+  | 'AWAITING_SIGNATURE'
+  | 'DEVICE_WITH_FUND'
+  | 'BUYBACK_WAITING_PAY'
+  | 'BUYBACK_SUBMITTED'
+  | 'BUYBACK_CONFIRMED'
+  | 'DONE';
+
+export function shopStageColor(stage: ShopStage): 'default' | 'info' | 'success' | 'warning' | 'danger' {
+  switch (stage) {
+    case 'AWAITING_SIGNATURE':  return 'warning';
+    case 'DEVICE_WITH_FUND':    return 'info';
+    case 'BUYBACK_WAITING_PAY': return 'warning';
+    case 'BUYBACK_SUBMITTED':   return 'info';
+    case 'BUYBACK_CONFIRMED':   return 'success';
+    default:                    return 'default';
+  }
 }
 
 /** One entry of `return_photos[]` on the detail view — a RETURN_* slot's count. */
@@ -114,6 +143,12 @@ export interface PartnerReturnActionsResponse {
   buyback_bill_id: number | null;
   transfer_shipped_at: string | null;
   warehouse_received_at: string | null;
+  /** The receipt the customer signs: COLLECTING / SEALED / VOIDED / EXPIRED (mig 2010). */
+  signing_status?: string | null;
+  device_in_hand_at?: string | null;
+  device_in_hand_source?: 'CUSTOMER_SIGNED' | 'STAFF_MARKED' | null;
+  device_in_hand_by_name?: string | null;
+  device_in_hand_note?: string | null;
   actions: PartnerReturnAction[];
 }
 

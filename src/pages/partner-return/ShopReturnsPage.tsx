@@ -1,8 +1,9 @@
 // The shop's "device return" menu — UI_SUMMARY/146 §2, work order §2 step 5.
 //
-// Three tabs on one view, told apart by the document's own status:
-//   waiting for the customer's signature  (OPEN)
-//   device received, waiting on the fund  (RECEIVED)
+// Three tabs on one view, told apart by `shop_stage` (mig 2018–2019), never by
+// `status` — a return the company received stays OPEN after the customer signs:
+//   waiting for the customer's signature  (AWAITING_SIGNATURE)
+//   device back, the money still moving   (DEVICE_WITH_FUND … BUYBACK_CONFIRMED)
 //   everything                            (no filter)
 //
 // Picking a row opens that document in the right panel. Nothing here decides
@@ -21,11 +22,11 @@ import { useAuth } from '../../contexts/AuthContext';
 import { ContractDetailSlot } from '../contracts/ContractDetailSlot';
 import { OverflowTabs } from '../../components/OverflowTabs';
 import { ReturnDetailPanel } from './ReturnDetailPanel';
-import { usePartnerMyReturns, useReturnStatuses } from './usePartnerReturn';
-import { returnBadgeColor, type PartnerReturn, type ReturnStatusRef } from './partnerReturnTypes';
+import { menuForStage, menuFromParam, usePartnerMyReturns, useReturnStatuses } from './usePartnerReturn';
+import { returnBadgeColor, shopStageColor, type PartnerReturn, type ReturnStatusRef } from './partnerReturnTypes';
 import type { ReturnMenu } from './usePartnerReturn';
 
-const TABS: ReturnMenu[] = ['OPEN', 'RECEIVED', 'ALL'];
+const TABS: ReturnMenu[] = ['SIGN', 'IN_PROGRESS', 'ALL'];
 
 const BASE_PATH = '/admin/contracts/returns';
 
@@ -41,11 +42,10 @@ export function ShopReturnsPage() {
   // names a document but no tab (from the contract page, a notification) opens
   // on "all", the one tab that always holds it, instead of a blank panel.
   const [searchParams] = useSearchParams();
-  const tabParam = searchParams.get('tab') as ReturnMenu | null;
-  const tab: ReturnMenu = tabParam && TABS.includes(tabParam) ? tabParam : (selectedId ? 'ALL' : 'OPEN');
+  const tab: ReturnMenu = menuFromParam(searchParams.get('tab')) ?? (selectedId ? 'ALL' : 'SIGN');
   // Switching tab keeps the open document only if the new tab lists it too.
   const setTab = (next: ReturnMenu) => {
-    const keep = selectedId != null && (next === 'ALL' || next === selectedStatus);
+    const keep = selectedId != null && (next === 'ALL' || next === selectedMenu);
     navigate(`${keep ? `${BASE_PATH}/${selectedId}` : BASE_PATH}?tab=${next}`);
   };
   const [search, setSearch] = useState('');
@@ -59,7 +59,7 @@ export function ShopReturnsPage() {
     menu: tab, search: debouncedSearch, pageIndex, pageSize,
   });
   const statuses: ReturnStatusRef[] = useReturnStatuses();
-  const selectedStatus = rows.find(r => r.return_id === selectedId)?.status ?? null;
+  const selectedMenu = menuForStage(rows.find(r => r.return_id === selectedId)?.shop_stage);
   useDropMissingPick(selectedId, rows.map(r => r.return_id), isSuccess && !isFetching, () => navigate(`${BASE_PATH}?tab=${tab}`, { replace: true }));
 
   // Shop-only: these views answer 403 for a staff session, which reads its own
@@ -167,9 +167,17 @@ export function ShopReturnsPage() {
                         <div className="flex items-center gap-2">
                           <span className="font-medium text-sm truncate">{r.return_code}</span>
                           <span className="flex-1" />
-                          <Badge color={returnBadgeColor(r.status)} size="sm">
-                            {statusLabel(r.status)}
-                          </Badge>
+                          {/* The shop's step, not the document status: OPEN reads
+                              "waiting for the device" even after the company has it. */}
+                          {r.shop_stage && r.shop_stage !== 'DONE' ? (
+                            <Badge color={shopStageColor(r.shop_stage)} size="sm">
+                              {t(`partnerReturn.shopStage_${r.shop_stage}`)}
+                            </Badge>
+                          ) : (
+                            <Badge color={returnBadgeColor(r.status)} size="sm">
+                              {statusLabel(r.status)}
+                            </Badge>
+                          )}
                         </div>
                         <div className="flex items-center gap-2 mt-0.5">
                           <span className="text-sm truncate flex-1 min-w-0">

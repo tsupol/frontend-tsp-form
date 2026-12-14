@@ -188,7 +188,7 @@ interface ContractDetail extends ContractDevicePriceFields, PaySignalFields {
   grace_period_days: number | null;
   grace_days_left: number | null;
   late_fee_accruing: boolean | null;
-  late_fee_skip_reason: 'NO_OVERDUE' | 'GRACE_PERIOD' | 'PAUSED' | 'DEVICE_DEPOSITED' | 'HOLIDAY' | 'CAP_REACHED' | null;
+  late_fee_skip_reason: 'NO_OVERDUE' | 'GRACE_PERIOD' | 'PAUSED' | 'DEVICE_DEPOSITED' | 'DEVICE_RETURNED' | 'HOLIDAY' | 'CAP_REACHED' | null;
   late_fee_days: number | null;
   late_fee_cap: number | null;
   pause_reason_code: 'DEVICE_REPAIR' | 'OTHER' | null;

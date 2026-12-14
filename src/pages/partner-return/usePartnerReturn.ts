@@ -19,16 +19,42 @@ import type {
   ReturnReasonRef,
   ReturnReceivePointRef,
   ReturnStatusRef,
+  ShopStage,
 } from './partnerReturnTypes';
 
-/** The shop's three tabs, told apart by the document's own status. */
-export type ReturnMenu = 'OPEN' | 'RECEIVED' | 'ALL';
+/**
+ * The shop's three tabs, told apart by `shop_stage` — the step the backend says
+ * the document is at for the shop (mig 2018–2019). Never by `status`: a return
+ * the company received stays OPEN after the customer signed, until the fund
+ * confirms the buyback money, so OPEN does not mean "waiting to sign".
+ */
+export type ReturnMenu = 'SIGN' | 'IN_PROGRESS' | 'ALL';
+
+/** Stages that mean the device is back and the rest is money, in order. */
+export const IN_PROGRESS_STAGES: ShopStage[] = [
+  'DEVICE_WITH_FUND', 'BUYBACK_WAITING_PAY', 'BUYBACK_SUBMITTED', 'BUYBACK_CONFIRMED',
+];
 
 const MENU_FILTER: Record<ReturnMenu, string[]> = {
-  OPEN:     ['status=eq.OPEN'],
-  RECEIVED: ['status=eq.RECEIVED'],
-  ALL:      [],
+  SIGN:        ['shop_stage=eq.AWAITING_SIGNATURE'],
+  IN_PROGRESS: [`shop_stage=in.(${IN_PROGRESS_STAGES.join(',')})`],
+  ALL:         [],
 };
+
+/** Which tab lists a row of this stage, besides "all". */
+export function menuForStage(stage: ShopStage | null | undefined): ReturnMenu | null {
+  if (stage === 'AWAITING_SIGNATURE') return 'SIGN';
+  if (stage && IN_PROGRESS_STAGES.includes(stage)) return 'IN_PROGRESS';
+  return null;
+}
+
+/** Links made before mig 2019 name the old status tabs. */
+export function menuFromParam(raw: string | null): ReturnMenu | null {
+  if (raw === 'SIGN' || raw === 'IN_PROGRESS' || raw === 'ALL') return raw;
+  if (raw === 'OPEN') return 'SIGN';
+  if (raw === 'RECEIVED') return 'IN_PROGRESS';
+  return null;
+}
 
 export interface ReturnListOptions {
   menu: ReturnMenu;
@@ -56,6 +82,23 @@ export function usePartnerMyReturns({ menu, search, pageIndex, pageSize }: Retur
   });
 
   return { ...query, rows: query.data?.data ?? [], totalCount: query.data?.totalCount ?? 0 };
+}
+
+/**
+ * The shop's list row of one document — the only place `shop_stage` lives (the
+ * detail view does not carry it). Shop sessions only.
+ */
+export function usePartnerMyReturnRow(returnId: number | null) {
+  const { isDealPartner } = useAuth();
+  const query = useQuery({
+    queryKey: ['partner-returns', 'mine-row', returnId],
+    queryFn: () => apiClient
+      .get<PartnerReturn[]>(`/v_partner_my_returns?return_id=eq.${returnId}`)
+      .then(rows => rows[0] ?? null),
+    enabled: isDealPartner && returnId != null,
+    staleTime: 15 * 1000,
+  });
+  return { ...query, row: query.data ?? null };
 }
 
 /** One return document, with the count in each of its two photo slots. */

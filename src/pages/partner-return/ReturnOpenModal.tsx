@@ -8,9 +8,10 @@
 //   - The shop always returns at the shop (`BRANCH`): the backend refuses
 //     COMPANY_DIRECT from a shop session (403 COMPANY_SIDE_ONLY), so the shop
 //     never sees a picker offering a choice it cannot make.
-//   - The finance team picks a receive point from the ref view, and picking
-//     "shipped to the company" reveals the date the device arrived — required,
-//     never in the future.
+//   - The finance team picks a receive point from the ref view. Since mig 2009
+//     COMPANY_DIRECT also gets a receipt for the customer to sign (the company
+//     staff collect the signature by QR/link), so there is no arrival date to
+//     type any more.
 //
 // The reason list comes from the ref view, including which reason makes the
 // note mandatory (`requires_note`, today only OTHER). Nothing is hardcoded, so
@@ -18,11 +19,10 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Modal, Button, Select, TextArea, InputDatePicker } from 'tsp-form';
-import { Info, Keyboard, PenLine } from 'lucide-react';
+import { Modal, Button, Select, TextArea } from 'tsp-form';
+import { Info, PenLine } from 'lucide-react';
 import { apiClient, ApiError } from '../../lib/api';
 import { translateApiError } from '../../lib/apiErrors';
-import { makeDatePickerFormat, parseLocalDate, toLocalDateStr } from '../../lib/format';
 import { ModalErrorBand } from '../../components/ModalErrorBand';
 import { ActionDoneView } from '../contracts/ActionDoneView';
 import { useAuth } from '../../contexts/AuthContext';
@@ -32,19 +32,6 @@ import {
 import type { PartnerReturnOpenResult } from './partnerReturnTypes';
 
 const NOTE_MIN = 3;
-
-/** Turn a typed `DD/MM/YYYY` (Buddhist years included) into a Date. */
-function parseTypedDate(raw: string): Date | null {
-  if (raw.length !== 8) return null;
-  const day = parseInt(raw.slice(0, 2), 10);
-  const month = parseInt(raw.slice(2, 4), 10);
-  let year = parseInt(raw.slice(4, 8), 10);
-  if (year > 2400) year -= 543;
-  if (month < 1 || month > 12 || day < 1 || day > 31) return null;
-  const d = new Date(year, month - 1, day);
-  if (d.getFullYear() !== year || d.getMonth() !== month - 1 || d.getDate() !== day) return null;
-  return d;
-}
 
 interface ReturnOpenModalProps {
   open: boolean;
@@ -68,8 +55,6 @@ export function ReturnOpenModal({
   const [view, setView] = useState<'form' | 'done'>('form');
   const [reasonCode, setReasonCode] = useState('');
   const [receivePoint, setReceivePoint] = useState('BRANCH');
-  const [receivedDate, setReceivedDate] = useState(() => toLocalDateStr(new Date()));
-  const [dateTyping, setDateTyping] = useState(false);
   const [note, setNote] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -81,8 +66,6 @@ export function ReturnOpenModal({
     setView('form');
     setReasonCode('');
     setReceivePoint('BRANCH');
-    setReceivedDate(toLocalDateStr(new Date()));
-    setDateTyping(false);
     setNote('');
     setSaving(false);
     setError(null);
@@ -102,20 +85,20 @@ export function ReturnOpenModal({
   const pointOptions = useMemo(
     () => receivePoints.filter(p => !p.company_side_only).concat(
       receivePoints.filter(p => p.company_side_only),
-    ).map(p => ({ value: p.code, label: label(p) })),
+    // Same wording as the document panels (`receivePoint_*`); the ref name is
+    // the fallback for a point added later. The ref's own COMPANY_DIRECT name
+    // still reads "the customer ships it" (BE asked for the new one, mig 2009).
+    ).map(p => ({ value: p.code, label: t(`partnerReturn.receivePoint_${p.code}`, { defaultValue: label(p) }) })),
     [receivePoints, isThai],
   );
 
   const chosenReason = reasons.find(r => r.code === reasonCode) ?? null;
   const noteRequired = chosenReason?.requires_note === true;
-  const isCompanyDirect = receivePoint === 'COMPANY_DIRECT';
-  const dateInFuture = isCompanyDirect && receivedDate > toLocalDateStr(new Date());
 
   const dirty = reasonCode !== '' || note.trim() !== '';
   const canSubmit = contractId != null
     && reasonCode !== ''
-    && (!noteRequired || note.trim().length >= NOTE_MIN)
-    && (!isCompanyDirect || (receivedDate !== '' && !dateInFuture));
+    && (!noteRequired || note.trim().length >= NOTE_MIN);
 
   const forceClose = () => { setConfirmClose(false); onClose(); };
 
@@ -135,7 +118,6 @@ export function ReturnOpenModal({
         p_reason_code: reasonCode,
         p_receive_point: isDealPartner ? 'BRANCH' : receivePoint,
         p_note: note.trim() || null,
-        ...(isCompanyDirect && !isDealPartner ? { p_received_date: receivedDate } : {}),
       });
       setResult(res);
       setView('done');
@@ -194,32 +176,6 @@ export function ReturnOpenModal({
                       onChange={v => setReceivePoint((v as string) ?? 'BRANCH')}
                       placeholder={t('partnerReturn.receivePointPlaceholder')}
                     />
-                  </div>
-                )}
-
-                {!isDealPartner && isCompanyDirect && (
-                  <div className="flex flex-col">
-                    <label className="form-label">{t('partnerReturn.receivedDate')}</label>
-                    <InputDatePicker
-                      value={parseLocalDate(receivedDate)}
-                      onChange={v => setReceivedDate(toLocalDateStr(v))}
-                      dateFormat={makeDatePickerFormat(i18n.language)}
-                      locale={i18n.language}
-                      calendar="gregorian"
-                      typingMode={dateTyping}
-                      onTypingModeChange={setDateTyping}
-                      typingMask="##/##/####"
-                      typingPlaceholder="DD/MM/YYYY"
-                      parseTypedDate={parseTypedDate}
-                      endIcon={<Keyboard size={16} />}
-                      onEndIconClick={() => setDateTyping(v => !v)}
-                      error={dateInFuture}
-                    />
-                    {dateInFuture && (
-                      <span className="text-xs text-danger-fg mt-1">
-                        {t('partnerReturn.receivedDateFuture')}
-                      </span>
-                    )}
                   </div>
                 )}
 

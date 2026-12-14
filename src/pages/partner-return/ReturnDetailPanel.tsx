@@ -32,9 +32,9 @@ import { ContractPhotoGroups } from '../contracts/ContractPhotoGroups';
 import { blockingReasonText } from '../../lib/apiErrors';
 import {
   usePartnerReturnDetail, usePartnerReturnActions, usePartnerReturnTimeline,
-  useReturnStatuses, useReturnReasons, useReturnReceivePoints,
+  useReturnStatuses, useReturnReasons, useReturnReceivePoints, usePartnerMyReturnRow,
 } from './usePartnerReturn';
-import { returnBadgeColor, type PartnerReturnAction } from './partnerReturnTypes';
+import { returnBadgeColor, shopStageColor, type PartnerReturnAction } from './partnerReturnTypes';
 import { ReturnActionModal, type ReturnActionCode } from './ReturnActionModal';
 
 type ReturnTab = 'detail' | 'history';
@@ -77,6 +77,9 @@ export function ReturnDetailPanel({ returnId, isMobile, onBack }: {
 
   const { detail, isLoading } = usePartnerReturnDetail(returnId);
   const { caps } = usePartnerReturnActions(returnId);
+  // `shop_stage` is on the list row only; it says whose move it is (mig 2019).
+  const { row: myRow } = usePartnerMyReturnRow(returnId);
+  const stage = myRow?.shop_stage ?? null;
   const timeline = usePartnerReturnTimeline(returnId, tab === 'history');
   const statuses = useReturnStatuses();
   const reasons = useReturnReasons();
@@ -113,8 +116,12 @@ export function ReturnDetailPanel({ returnId, isMobile, onBack }: {
   // "Let the customer sign" is not one of the RPC's actions — it is a jump to
   // the contract's signing tab, and it exists exactly while the backend still
   // names a receipt to sign on an open document.
+  // Once the receipt is SEALED (or the company marked the device in hand) there
+  // is nothing left to sign, even though the document is still OPEN (mig 2010).
   const signingId = caps?.signing_id ?? detail.signing_id;
-  const canSign = detail.is_open && !detail.device_received && signingId != null;
+  const signed = caps?.signing_status === 'SEALED' || caps?.device_in_hand_at != null
+    || (stage != null && stage !== 'AWAITING_SIGNATURE');
+  const canSign = detail.is_open && !detail.device_received && signingId != null && !signed;
 
   const openAction = (code: ReturnActionCode) => { setLastAction(code); setAction(code); };
 
@@ -133,7 +140,11 @@ export function ReturnDetailPanel({ returnId, isMobile, onBack }: {
         )}
         <span className="font-medium text-sm truncate">{detail.return_code}</span>
         <CopyButton value={detail.return_code} size={14} className="shrink-0" />
-        <Badge color={returnBadgeColor(detail.status)} size="sm">{statusLabel}</Badge>
+        {stage && stage !== 'DONE' ? (
+          <Badge color={shopStageColor(stage)} size="sm">{t(`partnerReturn.shopStage_${stage}`)}</Badge>
+        ) : (
+          <Badge color={returnBadgeColor(detail.status)} size="sm">{statusLabel}</Badge>
+        )}
       </div>
 
       <OverflowTabs
@@ -150,16 +161,16 @@ export function ReturnDetailPanel({ returnId, isMobile, onBack }: {
         {tab === 'detail' ? (
           <div className="flex flex-col gap-4">
             {/* The one line that tells the shop whose move it is. */}
-            {detail.status === 'RECEIVED' && (
-              <div className="alert alert-success">
-                <CheckCircle2 size={16} className="shrink-0" />
-                <span>{t('partnerReturn.receivedWaitingFund')}</span>
-              </div>
-            )}
-            {detail.status === 'OPEN' && detail.requires_customer_signing && (
+            {stage === 'AWAITING_SIGNATURE' && detail.requires_customer_signing && !signed && (
               <div className="alert alert-info">
                 <PenLine size={16} className="shrink-0" />
                 <span>{t('partnerReturn.waitingCustomerSignature')}</span>
+              </div>
+            )}
+            {stage != null && stage !== 'AWAITING_SIGNATURE' && stage !== 'DONE' && (
+              <div className={`alert ${stage === 'BUYBACK_WAITING_PAY' ? 'alert-warning' : 'alert-success'}`}>
+                <CheckCircle2 size={16} className="shrink-0" />
+                <span>{t(`partnerReturn.shopStageHint_${stage}`)}</span>
               </div>
             )}
 
@@ -177,7 +188,9 @@ export function ReturnDetailPanel({ returnId, isMobile, onBack }: {
                 {detail.note && <span className="text-subtle"> · {detail.note}</span>}
               </Row>
               <Row label={t('partnerReturn.receivePoint')}>
-                {refLabel(receivePoints, detail.receive_point)}
+                {t(`partnerReturn.receivePoint_${detail.receive_point}`, {
+                  defaultValue: refLabel(receivePoints, detail.receive_point),
+                })}
               </Row>
               <Row label={t('partnerReturn.contract')}>
                 <EntityCodeLink
