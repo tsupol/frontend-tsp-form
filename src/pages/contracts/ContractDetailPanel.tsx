@@ -3132,6 +3132,16 @@ function PaymentProgressBlock({ contract, t }: { contract: ContractDetail; t: (k
     staleTime: 30_000,
   });
   const stripTime = openAppt?.appointment_time ?? null;
+  // The company's repo threshold, so the warning can say what it counts from
+  // ("overdue more than 15 days") beside the card's own "overdue 117 days".
+  const { data: repoThreshold } = useQuery({
+    queryKey: ['company-repo-threshold', contract.company_id],
+    queryFn: async () => (await apiClient.get<{ repo_threshold_days: number | null }[]>(
+      `/v_company_config?company_id=eq.${contract.company_id}&select=repo_threshold_days`,
+    ))[0]?.repo_threshold_days ?? null,
+    enabled: contract.days_to_repo_threshold != null && contract.days_to_repo_threshold <= 3,
+    staleTime: 5 * 60_000,
+  });
   if (contract.paid_installment_count == null || contract.total_installments == null) return null;
 
   const paid = contract.paid_installment_count;
@@ -3147,7 +3157,7 @@ function PaymentProgressBlock({ contract, t }: { contract: ContractDetail; t: (k
   const showRepoWarning = isOverdue && repo != null && repo <= 3;
 
   return (
-    <div className="border border-line rounded-md px-4 py-3">
+    <div className="@container border border-line rounded-md px-4 py-3">
       <div className="flex items-center justify-between gap-2 mb-3">
         <h3 className="text-xs font-semibold text-subtle uppercase tracking-wider">{t('contract.paymentProgress')}</h3>
         <div className="flex items-center gap-2">
@@ -3171,6 +3181,20 @@ function PaymentProgressBlock({ contract, t }: { contract: ContractDetail; t: (k
         </div>
         <span className="text-sm font-medium tabular-nums shrink-0">{paid}/{total}</span>
       </div>
+
+      {/* Near / past the contractual repossession threshold — the heaviest thing on
+          the card, so it comes first, right under the bar (Ton 2026-12-14: at the
+          bottom it was read last, after next due and last payment). */}
+      {showRepoWarning && (
+        <div className={`alert ${repo! < 0 ? 'alert-danger' : 'alert-warning'} mt-3 py-2 text-sm`} data-testid="repo-warning">
+          <AlertTriangle />
+          <span className="font-medium">
+            {repo! < 0
+              ? t(repoThreshold ? 'contract.repoPastOver' : 'contract.repoPast', { days: Math.abs(repo!), threshold: repoThreshold })
+              : t(repoThreshold ? 'contract.repoNearOver' : 'contract.repoNear', { days: repo, threshold: repoThreshold })}
+          </span>
+        </div>
+      )}
 
       {/* Arrears sub-group — only when overdue. Kept visually distinct from the
           normal fields below so the three money figures never read as one list. */}
@@ -3214,15 +3238,22 @@ function PaymentProgressBlock({ contract, t }: { contract: ContractDetail; t: (k
           {/* The one number staff quote to clear arrears — stands alone, not summed. */}
           {contract.amount_to_clear_arrears != null && contract.amount_to_clear_arrears > 0 && (
             <div className="flex items-center justify-between gap-2 pt-2 border-t border-line">
-              <div className="text-xs font-medium">{t('contract.clearArrears')}</div>
+              <div>
+                <div className="text-xs font-medium">{t('contract.clearArrears')}</div>
+                {/* The figure is the overdue installments only (BE sets it to
+                    overdue_amount); with a fee on the card, say so. */}
+                {lateFee > 0 && <div className="text-xs text-subtle">{t('contract.clearArrearsNoFee')}</div>}
+              </div>
               <div className="text-sm font-semibold tabular-nums">{fmtCurrency(contract.amount_to_clear_arrears)}</div>
             </div>
           )}
         </div>
       )}
 
-      {/* Normal fields — next FUTURE due + last payment. Always shown. */}
-      <div className="grid grid-cols-2 gap-3 mt-3">
+      {/* Normal fields — next FUTURE due + last payment. Always shown. One row of
+          three once the card has room for it (Ton 2026-12-14: two columns left the
+          last payment alone on a second row with half the card empty). */}
+      <div className="grid grid-cols-2 @min-[22rem]:grid-cols-3 gap-3 mt-3">
         <InfoCell
           label={t('contract.nextDueDate')}
           value={contract.next_future_due_date ? <DateTime value={contract.next_future_due_date} showTime={false} /> : '—'}
@@ -3262,17 +3293,6 @@ function PaymentProgressBlock({ contract, t }: { contract: ContractDetail; t: (k
         </div>
       )}
 
-      {/* Near / past the contractual repossession threshold. */}
-      {showRepoWarning && (
-        <div className="mt-3 rounded-md bg-danger-soft px-3 py-2.5 flex items-start gap-2">
-          <AlertTriangle size={15} className="text-danger shrink-0 mt-0.5" />
-          <div className="text-xs font-medium text-danger">
-            {repo! < 0
-              ? t('contract.repoPast', { days: Math.abs(repo!) })
-              : t('contract.repoNear', { days: repo })}
-          </div>
-        </div>
-      )}
     </div>
   );
 }
