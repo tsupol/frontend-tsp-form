@@ -235,7 +235,7 @@ function NetRow({ line, lang }: { line: NetLine; lang: string }) {
   const amount = fmtCurrency(line.amount);
   return (
     // A hairline per row keeps the eye on its row across the gap to the amounts.
-    <tr className={`border-t border-line-subtle${pending ? ' text-subtle' : ''}`} data-code={line.code} data-status={line.status}>
+    <tr className={`border-t border-line-subtle${pending ? ' text-subtle' : line.direction === 'OUT' ? ' fund-net-out' : ''}`} data-code={line.code} data-status={line.status} data-direction={line.direction}>
       <td className="py-1.5 pr-2 align-top text-xs text-subtler">{line.seq}</td>
       <td className="py-1.5 pr-2 align-top">
         <div className="flex items-center gap-1.5 flex-wrap">

@@ -1433,3 +1433,7 @@ div:has(> .checkbox-hidden) {
   .login-map-hub-dot,
   .login-map-core-ripple { display: none; }
 }
+
+/* Fund NET table (ContractFundNetModal): a row of money going out leans red; money in
+   stays the normal text colour. Never faded, so it never reads like a pending line. */
+.fund-net-out { color: color-mix(in oklch, var(--color-fg) 60%, var(--color-danger-fg)); }
