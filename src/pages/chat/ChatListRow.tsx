@@ -8,6 +8,18 @@ import { chatStatusBadgeColor, contractStateBadgeColor, contractStateLabel } fro
 import type { ChatInboxRow } from './chatTypes';
 import { DunningZoneMark } from '../../components/dunningZone/DunningZoneMark';
 
+// An emoji, with its skin tone, variation selector and ZWJ joins.
+const EMOJI_RUN = /(\p{Extended_Pictographic}(?:️|[\u{1F3FB}-\u{1F3FF}]|‍\p{Extended_Pictographic})*)/u;
+
+/** The message preview with each emoji a size down: at the line's own size an
+ *  emoji glyph is taller than the Thai words and reached the line above
+ *  (Ton 2026-12-14, iPad). */
+function withSmallEmoji(text: string) {
+  const parts = text.split(EMOJI_RUN);
+  if (parts.length === 1) return text;
+  return parts.map((p, i) => (i % 2 === 1 ? <span key={i} className="emoji-inline">{p}</span> : p));
+}
+
 interface Props {
   row: ChatInboxRow;
   selected: boolean;
@@ -124,7 +136,7 @@ export function ChatListRow({ row, selected, onSelect, showBranch, lang, t, comp
             <ImageIcon size={12} /> {t('chat.imageMessage')}
           </span>
         ) : (
-          row.last_message_text ?? ''
+          withSmallEmoji(row.last_message_text ?? '')
         )}
       </div>
 

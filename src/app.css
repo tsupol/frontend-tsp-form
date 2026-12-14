@@ -1271,3 +1271,11 @@ div:has(> .checkbox-hidden) {
 [data-theme="light"] .thai-address-hit {
   color: color-mix(in srgb, var(--color-success) 70%, var(--color-fg));
 }
+
+/* An emoji inside a line of small text (the chat list's message preview): a size
+   down, and no taller line box, so the glyph stays the height of the words beside it
+   instead of reaching the line above (Ton 2026-12-14, iPad). */
+.emoji-inline {
+  font-size: 0.85em;
+  line-height: 1;
+}

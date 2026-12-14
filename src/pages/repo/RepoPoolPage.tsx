@@ -363,99 +363,111 @@ export function RepoPoolPage() {
                   return (
                     <div
                       key={r.contract_id}
-                      className="w-full text-left px-4 py-3 flex flex-col gap-1 transition-colors cursor-pointer"
+                      className="w-full text-left px-4 py-3 flex items-start gap-3 transition-colors cursor-pointer"
                       onClick={() => selectRow(r.contract_id, isMobile ? goTo : undefined)}
                     >
-                      <div className="flex items-center gap-2 min-w-0">
-                        {/* Ticking a row must not also open it. */}
-                        <span onClick={(e) => e.stopPropagation()} className="shrink-0 flex items-center">
-                          <Checkbox
-                            checked={picked.has(r.contract_id)}
-                            onChange={() => togglePick(r.contract_id)}
-                            aria-label={t('repo.focus.select')}
-                          />
-                        </span>
-                        {/* A real link, not a button: ctrl/cmd-click and
-                            middle-click then open the contract in a new tab, and
-                            the address is visible on hover. stopPropagation keeps
-                            a plain click from also opening the row here. */}
-                        <Tooltip content={t('repo.pool.openContract')} placement="top">
-                          <Link
-                            to={`/admin/contracts/search/${r.contract_id}`}
-                            onClick={(e) => e.stopPropagation()}
-                            className="font-mono text-sm font-medium text-primary-fg no-underline hover:underline"
-                          >
-                            <IconText endIcon={<ExternalLink />}>{r.contract_code_display}</IconText>
-                          </Link>
-                        </Tooltip>
-                        <Tooltip content={r.on_focus ? t('repo.focus.remove') : t('repo.focus.add')} placement="top">
-                          <button
-                            type="button"
-                            className="shrink-0 bg-transparent border-none p-0 cursor-pointer inline-flex items-center text-current disabled:cursor-not-allowed"
-                            disabled={focusBusy}
-                            aria-label={r.on_focus ? t('repo.focus.remove') : t('repo.focus.add')}
-                            onClick={(e) => { e.stopPropagation(); toggleOne(r.contract_id, !r.on_focus); }}
-                          >
-                            {/* Filled = picked up, plain outline = not yet. A crossed-out
-                                star here read as "you may not pick this up", which is wrong —
-                                anyone may, and several people can hold the same job. */}
-                            <Star
-                              size={14}
-                              className={r.on_focus ? 'text-primary-fg' : 'text-subtler'}
-                              fill={r.on_focus ? 'currentColor' : 'none'}
-                            />
-                          </button>
-                        </Tooltip>
-                        <span className="ml-auto text-sm font-medium tabular-nums shrink-0">{fmtCurrency(r.outstanding)}</span>
-                      </div>
-                      <div className="flex items-center gap-1.5 text-xs text-subtle min-w-0">
-                        {/* The branch the contract came from — the repo team works
-                            for several companies and asked to see it (IMPLEMENT
-                            2026-10-19). Never shrinks; the customer line gives way. */}
-                        {r.branch_name && (
-                          <>
-                            <IconText startIcon={<Store />} className="shrink-0">{t('repo.pool.branch', { name: r.branch_name })}</IconText>
-                            <span className="shrink-0">·</span>
-                          </>
-                        )}
-                        <span className="truncate min-w-0">{r.customer_name ?? '—'}</span>
-                      </div>
-                      {/* Each piece is IconText (nowrap), and the line wraps
-                          between pieces: a narrow pane moves a whole piece down,
-                          never splits "299d waiting" in two. No "·" separators —
-                          one would start the wrapped line; the icons separate. */}
-                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-subtler">
-                        {/* The badges are the job's state, like the rest of this
-                            line. On the code line, two of them pushed the amount
-                            out of a narrow pane ("16,80"). */}
-                        {r.never_actioned && <Badge color="danger" size="xs">{t('repo.pool.neverBadge')}</Badge>}
-                        {r.is_unclaimed && <Badge color="warning" size="xs">{t('repo.pool.unclaimedBadge')}</Badge>}
-                        <IconText startIcon={<Clock />}>{t('repo.pool.daysWaiting', { days: r.days_waiting })}</IconText>
-                        {r.attempt_count > 0 && (
-                          <IconText startIcon={<Footprints />}>{t('repo.pool.attempts', { count: r.attempt_count })}</IconText>
-                        )}
-                        {/* The area lives here, not beside the name: on line 2,
-                            branch + name + area cut both name and area with "…"
-                            in 16 of 25 rows. Here it wraps whole; it is cut only
-                            if it is wider than the whole line. */}
-                        {area && <IconText startIcon={<MapIcon />} truncate className="text-subtle">{area}</IconText>}
-                        {r.geo_precision === 'CENTROID' && (
-                          <Tooltip content={t('repo.geo.CENTROID')} placement="top">
-                            <IconText startIcon={<MapPin />} className="text-warning-fg">{t('repo.pool.approxArea')}</IconText>
+                      {/* The checkbox is a column of its own, centred on the first
+                          line, so every line of the row starts where the code does.
+                          It used to sit inside line 1 while lines 2-3 started under
+                          it, so the row had two left edges (Ton 2026-12-14, iPad). */}
+                      {/* Ticking a row must not also open it. */}
+                      <span onClick={(e) => e.stopPropagation()} className="shrink-0 flex items-center h-5">
+                        <Checkbox
+                          checked={picked.has(r.contract_id)}
+                          onChange={() => togglePick(r.contract_id)}
+                          aria-label={t('repo.focus.select')}
+                        />
+                      </span>
+                      <div className="flex-1 min-w-0 flex flex-col gap-1">
+                        {/* Code, star (both inside Tooltip wrappers) and amount share one
+                            baseline, so the star sits level with the code's icon. */}
+                        <div className="flex items-center gap-2 min-w-0 [&>.tooltip-trigger]:self-baseline">
+                          {/* A real link, not a button: ctrl/cmd-click and
+                              middle-click then open the contract in a new tab, and
+                              the address is visible on hover. stopPropagation keeps
+                              a plain click from also opening the row here. */}
+                          <Tooltip content={t('repo.pool.openContract')} placement="top">
+                            <Link
+                              to={`/admin/contracts/search/${r.contract_id}`}
+                              onClick={(e) => e.stopPropagation()}
+                              className="font-mono text-sm font-medium text-primary-fg no-underline hover:underline"
+                            >
+                              {/* align-baseline: IconText is vertical-align: middle, which inside
+                                  the Link left its words 1.4px under the amount. */}
+                              <IconText endIcon={<ExternalLink />} className="align-baseline">{r.contract_code_display}</IconText>
+                            </Link>
                           </Tooltip>
-                        )}
-                        {r.geo_precision === 'NONE' && (
-                          <Tooltip content={t('repo.geo.NONE')} placement="top">
-                            <IconText startIcon={<AlertTriangle />}>{t('repo.pool.noGeo')}</IconText>
+                          <Tooltip content={r.on_focus ? t('repo.focus.remove') : t('repo.focus.add')} placement="top">
+                            <button
+                              type="button"
+                              // The star is placed like the code's own icon: an IconText in the
+                              // code's font, on the code's baseline (the Tooltip wrapper is
+                              // self-baseline above). Centred on the row it sat 2.2px high.
+                              className="shrink-0 bg-transparent border-none p-0 cursor-pointer font-mono text-sm text-current disabled:cursor-not-allowed"
+                              disabled={focusBusy}
+                              aria-label={r.on_focus ? t('repo.focus.remove') : t('repo.focus.add')}
+                              onClick={(e) => { e.stopPropagation(); toggleOne(r.contract_id, !r.on_focus); }}
+                            >
+                              {/* Filled = picked up, plain outline = not yet. A crossed-out
+                                  star here read as "you may not pick this up", which is wrong —
+                                  anyone may, and several people can hold the same job. */}
+                              <IconText startIcon={<Star
+                                className={r.on_focus ? 'text-primary-fg' : 'text-subtler'}
+                                fill={r.on_focus ? 'currentColor' : 'none'}
+                              />} className="align-baseline">{'\u200B'}</IconText>
+                            </button>
                           </Tooltip>
-                        )}
-                        {/* Set by every logged attempt (ops_repo_log_attempt, which
-                            also counts the attempts), so "last visit" is honest. */}
-                        {r.last_action_at && (
-                          <IconText startIcon={<History />}>
-                            {t('repo.pool.lastVisit')} <DateTime value={r.last_action_at} showTime={false} />
-                          </IconText>
-                        )}
+                          <span className="self-baseline ml-auto text-sm font-medium tabular-nums shrink-0">{fmtCurrency(r.outstanding)}</span>
+                        </div>
+                        <div className="flex items-center gap-1.5 text-xs text-subtle min-w-0">
+                          {/* The branch the contract came from — the repo team works
+                              for several companies and asked to see it (IMPLEMENT
+                              2026-10-19). Never shrinks; the customer line gives way. */}
+                          {r.branch_name && (
+                            <>
+                              <IconText startIcon={<Store />} className="shrink-0">{t('repo.pool.branch', { name: r.branch_name })}</IconText>
+                              <span className="shrink-0">·</span>
+                            </>
+                          )}
+                          <span className="truncate min-w-0">{r.customer_name ?? '—'}</span>
+                        </div>
+                        {/* Each piece is IconText (nowrap), and the line wraps
+                            between pieces: a narrow pane moves a whole piece down,
+                            never splits "299d waiting" in two. No "·" separators —
+                            one would start the wrapped line; the icons separate. */}
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-subtler">
+                          {/* The badges are the job's state, like the rest of this
+                              line. On the code line, two of them pushed the amount
+                              out of a narrow pane ("16,80"). */}
+                          {r.never_actioned && <Badge color="danger" size="xs">{t('repo.pool.neverBadge')}</Badge>}
+                          {r.is_unclaimed && <Badge color="warning" size="xs">{t('repo.pool.unclaimedBadge')}</Badge>}
+                          <IconText startIcon={<Clock />}>{t('repo.pool.daysWaiting', { days: r.days_waiting })}</IconText>
+                          {r.attempt_count > 0 && (
+                            <IconText startIcon={<Footprints />}>{t('repo.pool.attempts', { count: r.attempt_count })}</IconText>
+                          )}
+                          {/* The area lives here, not beside the name: on line 2,
+                              branch + name + area cut both name and area with "…"
+                              in 16 of 25 rows. Here it wraps whole; it is cut only
+                              if it is wider than the whole line. */}
+                          {area && <IconText startIcon={<MapIcon />} truncate className="text-subtle">{area}</IconText>}
+                          {r.geo_precision === 'CENTROID' && (
+                            <Tooltip content={t('repo.geo.CENTROID')} placement="top">
+                              <IconText startIcon={<MapPin />} className="text-warning-fg">{t('repo.pool.approxArea')}</IconText>
+                            </Tooltip>
+                          )}
+                          {r.geo_precision === 'NONE' && (
+                            <Tooltip content={t('repo.geo.NONE')} placement="top">
+                              <IconText startIcon={<AlertTriangle />}>{t('repo.pool.noGeo')}</IconText>
+                            </Tooltip>
+                          )}
+                          {/* Set by every logged attempt (ops_repo_log_attempt, which
+                              also counts the attempts), so "last visit" is honest. */}
+                          {r.last_action_at && (
+                            <IconText startIcon={<History />}>
+                              {t('repo.pool.lastVisit')} <DateTime value={r.last_action_at} showTime={false} />
+                            </IconText>
+                          )}
+                        </div>
                       </div>
                     </div>
                   );

@@ -77,17 +77,23 @@ export function SlipSentDayBand({ submittedAt, waiting, byStaff, end }: SentDayP
   const day = useSentDay(submittedAt, waiting);
   if (!day || !submittedAt) return end ? <div className="flex justify-end">{end}</div> : null;
   return (
+    // The words wrap inside their own column; `end` keeps the right edge of the
+    // first line, centred on it (h-7 = the text-lg line): it is a box, like a badge.
+    // As one more wrapping item, a narrow pane (iPad portrait) dropped it under the
+    // time, beside empty space (Ton 2026-12-14).
     <div
-      className={`flex items-baseline gap-x-3 gap-y-1 flex-wrap px-3 py-2 rounded-md border bg-surface text-subtle ${BORDER[day.tone]}`}
+      className={`flex items-start gap-3 px-3 py-2 rounded-md border bg-surface text-subtle ${BORDER[day.tone]}`}
       data-testid="slip-sent-day-band"
       data-sent-day={day.tone}
     >
-      <span className="text-sm">{t(byStaff ? 'paymentSubmissions.sentByStaff' : 'paymentSubmissions.sentBy')}</span>
-      <span className={`font-bold ${WORD[day.tone]}`}>{day.word}</span>
-      <span className="text-sm tabular-nums">
-        {bangkokTime(submittedAt)} · {formatDateTime(submittedAt, i18n.language, false)}
-      </span>
-      {end && <span className="ml-auto self-center">{end}</span>}
+      <div className="flex-1 min-w-0 flex items-baseline gap-x-3 gap-y-1 flex-wrap">
+        <span className="text-sm">{t(byStaff ? 'paymentSubmissions.sentByStaff' : 'paymentSubmissions.sentBy')}</span>
+        <span className={`font-bold ${WORD[day.tone]}`}>{day.word}</span>
+        <span className="text-sm tabular-nums">
+          {bangkokTime(submittedAt)} · {formatDateTime(submittedAt, i18n.language, false)}
+        </span>
+      </div>
+      {end && <div className="shrink-0 h-7 flex items-center">{end}</div>}
     </div>
   );
 }

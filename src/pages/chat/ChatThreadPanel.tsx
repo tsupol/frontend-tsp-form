@@ -1164,8 +1164,11 @@ export function ChatThreadPanel({
   return (
     <div className="flex-1 min-h-0 flex flex-col h-full relative">
       {!hideDesktopHeader && (
-        <div className="flex-none hidden md:flex flex-col gap-1 px-4 py-3 border-b border-line">
-          <div className="flex items-center justify-between gap-3 min-w-0">
+        // Below 40rem (an iPad held upright: 514px) the buttons took 305px of line 1, so
+        // the name was cut and the flag wrapped onto a line of its own (Ton 2026-12-14).
+        // There line 1 dissolves and the buttons become the header's last line.
+        <div className="@container flex-none hidden md:flex flex-col gap-1 px-4 py-3 border-b border-line">
+          <div className="flex items-center justify-between gap-3 min-w-0 @max-[40rem]:contents">
             <div className="flex items-center gap-2 min-w-0 flex-1 flex-wrap">
               {headerFlag}
               <span className="text-sm font-medium truncate">{title}</span>
@@ -1173,7 +1176,7 @@ export function ChatThreadPanel({
               {inboxRow && <ContractStateBadge row={inboxRow} />}
               {inboxRow && <ChatCollectorName row={inboxRow} className="text-xs" />}
             </div>
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex items-center gap-2 shrink-0 @max-[40rem]:order-last @max-[40rem]:flex-wrap @max-[40rem]:mt-1">
               {/* The customer's phone, at a glance: its MDM status as the button's
                   label; pressing it opens the full story (nnf-mdm 523). One request,
                   for this open chat only — never for the chat list. */}
