@@ -1,7 +1,9 @@
 import { useTranslation } from 'react-i18next';
 import { Button } from 'tsp-form';
 
-export function LanguageSwitcher() {
+// variant/color default to the plain ghost button every page uses; the login page
+// passes its own (green outline).
+export function LanguageSwitcher({ variant = 'ghost', color }: { variant?: string; color?: string }) {
   const { i18n } = useTranslation();
 
   const toggleLanguage = () => {
@@ -11,7 +13,8 @@ export function LanguageSwitcher() {
 
   return (
     <Button
-      variant="ghost"
+      variant={variant}
+      color={color}
       size="sm"
       onClick={toggleLanguage}
     >

@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { useForm } from 'react-hook-form';
+import clsx from 'clsx';
 import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Button, Input, FormErrorMessage, Tooltip } from 'tsp-form';
@@ -112,45 +113,50 @@ export function LoginPage() {
   };
 
   const nextTheme = resolvedTheme === 'dark' ? 'light' : 'dark';
+  const hasNotice = reasonRef.current === 'password_changed' || reasonRef.current === 'session_expired';
 
   return (
-    <div className="h-dvh flex flex-col lg:flex-row bg-bg overflow-hidden">
-      {/* Branch map: a band on top up to tablet, the left half on desktop */}
-      <section className="relative shrink-0 overflow-hidden bg-surface border-b border-line h-44 md:h-80 lg:h-auto lg:w-[55%] lg:border-b-0 lg:border-r">
-        {/* Band: the map fills it behind the name. Desktop: the whole map sits between name and headline. */}
-        <BranchMapArt className="absolute inset-0 w-full h-full lg:hidden" />
-        <div className="relative h-full flex flex-col justify-between gap-6 p-5 md:p-10 lg:p-14 pointer-events-none">
-          <div className="flex items-center gap-3">
-            <img src="/nnf-favicon.svg" alt="" className="w-8 h-8 md:w-9 md:h-9 rounded-md" />
-            <span className="heading-3">{t('public.title')}</span>
-          </div>
-          <BranchMapArt fit="contain" className="hidden lg:block flex-1 min-h-0 w-full" />
-          <p className="hidden lg:block text-3xl leading-snug font-normal whitespace-pre-line max-w-xl">
-            {t('public.headline')}
-          </p>
+    <div className="login-page h-dvh flex flex-col lg:flex-row bg-bg overflow-hidden">
+      {/* Branch map: a band on top up to tablet, the left half on desktop. The map
+          is laid out for whatever box it gets, so it is never cropped. */}
+      <section className="shrink-0 flex flex-col gap-3 md:gap-6 bg-surface border-b border-line h-[26dvh] min-h-48 md:h-[30dvh] p-5 md:p-10 lg:h-auto lg:w-[55%] lg:border-b-0 lg:border-r lg:p-14">
+        <div className="flex items-center gap-3">
+          <img src="/nnf-favicon.svg" alt="" className="w-8 h-8 md:w-9 md:h-9 rounded-md" />
+          <span className="login-display text-lg md:text-xl font-semibold">{t('public.title')}</span>
         </div>
+        <BranchMapArt className="flex-1 min-h-0" />
+        <p className="hidden lg:block text-base font-normal leading-relaxed text-subtle whitespace-pre-line max-w-md">
+          {t('public.headline')}
+        </p>
       </section>
 
-      <main className="flex-1 min-h-0 overflow-y-auto better-scroll flex items-start md:items-center justify-center px-5 py-8 md:px-10 md:py-12">
+      <main className="flex-1 min-h-0 overflow-y-auto better-scroll flex items-start lg:items-center justify-center px-5 py-8 md:px-10 md:py-14">
         <div className="w-full max-w-md">
-          <div className="flex justify-between items-center gap-3 mb-8">
-            <h1 className="heading-1">{t('auth.login')}</h1>
-            <div className="flex items-center gap-1">
+          {/* A line under the header when the form follows it; a notice takes its place */}
+          <div
+            className={clsx(
+              'flex justify-between items-center gap-3 mb-6',
+              !hasNotice && 'pb-6 border-b border-line',
+            )}
+          >
+            <h1 className="login-display text-4xl font-light leading-tight">{t('auth.login')}</h1>
+            <div className="flex items-center gap-2">
               <Tooltip content={t(`theme.${nextTheme}`)}>
                 <Button
                   variant="ghost"
+                  color="success"
                   size="sm"
                   aria-label={t(`theme.${nextTheme}`)}
                   startIcon={resolvedTheme === 'dark' ? <Sun /> : <Moon />}
                   onClick={() => setTheme(nextTheme)}
                 />
               </Tooltip>
-              <LanguageSwitcher />
+              <LanguageSwitcher color="success" />
             </div>
           </div>
 
         {reasonRef.current === 'password_changed' && (
-          <div className="alert alert-success mb-8">
+          <div className="alert alert-success mb-6">
             <CheckCircle size={18} />
             <div>
               <div className="alert-title">{t('auth.passwordChangedTitle')}</div>
@@ -160,7 +166,7 @@ export function LoginPage() {
         )}
 
         {reasonRef.current === 'session_expired' && (
-          <div className="alert alert-warning mb-8">
+          <div className="alert alert-warning mb-6">
             <AlertTriangle size={18} />
             <div>
               <div className="alert-title">
@@ -228,7 +234,8 @@ export function LoginPage() {
             )}
           </div>
 
-          <Button type="submit" color="primary" size="lg" disabled={isPending} className="w-full">
+          <Button type="submit" color="success" size="lg" disabled={isPending} className="login-display w-full font-semibold">
+
             {isPending ? t('auth.loggingIn') : t('auth.login')}
           </Button>
         </form>

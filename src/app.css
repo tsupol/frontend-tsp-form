@@ -1280,16 +1280,156 @@ div:has(> .checkbox-hidden) {
   line-height: 1;
 }
 
-/* Login page branch map (BranchMapArt). The ink follows the text colour; the
-   accent is the NNF logo green, lifted a step in dark so it holds on the dark panel. */
+/* ---------- Login page (LoginPage + BranchMapArt) ----------
+   The page's own green is the NNF logo green, lifted a step in dark so it holds on
+   the dark panel. It stands in for "success" inside the page so tsp-form's
+   success Buttons come out in it, and every Button on the page is a pill. */
+.login-page {
+  --login-accent: #049e6b;
+  --color-success: #049e6b;
+  --color-success-hover: #038a5d;
+  --color-success-contrast: #ffffff;
+  --radius-button: 9999px;
+}
+/* Dark: the form keeps the logo green (the brighter one glared beside the inputs);
+   only the map's lines take the lifted green, so they hold on the dark panel. */
+[data-theme="dark"] .login-page {
+  --login-accent: #14c784;
+  --color-success-hover: #05b07a;
+}
+.login-display {
+  font-family: 'IBM Plex Sans Thai', 'Noto Sans Thai', system-ui, sans-serif;
+}
+
+/* Branch map. Drawn in once, then a pulse runs centre -> hub -> branches, one hub
+   after another (delays come from the component as --d, the round as --cycle). */
 .login-map {
-  --login-map-accent: #049e6b;
+  --login-map-accent: var(--login-accent, #049e6b);
 }
-[data-theme="dark"] .login-map {
-  --login-map-accent: #14c784;
+.login-map-orbit {
+  fill: none;
+  stroke: var(--color-line);
+  stroke-width: 1;
+  stroke-dasharray: 2 7;
+  animation: login-orbit 40s linear infinite;
 }
-.login-map-trunk { stroke: var(--login-map-accent); stroke-width: 2; }
-.login-map-twig { stroke: var(--color-subtler); stroke-width: 1; }
-.login-map-branch { fill: var(--color-fg); }
-.login-map-hub { fill: var(--color-surface); stroke: var(--color-fg); stroke-width: 1.6; }
-.login-map-core { fill: var(--login-map-accent); }
+.login-map-trunk,
+.login-map-twig {
+  fill: none;
+  stroke-dasharray: 1;
+  animation: login-draw 0.9s cubic-bezier(0.3, 0.7, 0.4, 1) both;
+}
+.login-map-trunk {
+  stroke: var(--login-map-accent);
+  stroke-width: 2;
+  stroke-opacity: 0.55;
+  animation-delay: calc(var(--i) * 0.08s);
+}
+.login-map-twig {
+  stroke: var(--color-subtler);
+  stroke-width: 1;
+  stroke-opacity: 0.6;
+  animation-delay: calc(0.55s + var(--i) * 0.08s);
+}
+.login-map-pulse,
+.login-map-pulse-twig {
+  fill: none;
+  stroke: var(--login-map-accent);
+  stroke-linecap: round;
+  opacity: 0;
+}
+.login-map-pulse {
+  stroke-width: 3.5;
+  stroke-dasharray: 0.14 2;
+  animation: login-pulse var(--cycle) linear var(--d) infinite both;
+}
+.login-map-pulse-twig {
+  stroke-width: 2;
+  stroke-dasharray: 0.3 2;
+  animation: login-pulse-twig var(--cycle) linear var(--d) infinite both;
+}
+.login-map-branch,
+.login-map-hub,
+.login-map-ripple,
+.login-map-hub-dot,
+.login-map-core-ripple {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.login-map-branch {
+  fill: var(--color-fg);
+  animation:
+    login-fade 0.4s ease-out calc(0.9s + var(--i) * 0.08s) both,
+    login-branch var(--cycle) ease-out var(--d) infinite;
+}
+.login-map-hub {
+  fill: var(--color-surface);
+  stroke: var(--color-fg);
+  stroke-width: 1.6;
+  animation: login-pop 0.45s cubic-bezier(0.3, 1.6, 0.5, 1) calc(0.35s + var(--i) * 0.08s) both;
+}
+.login-map-hub-dot {
+  fill: var(--login-map-accent);
+  opacity: 0;
+  animation: login-hub-dot var(--cycle) ease-out var(--d) infinite both;
+}
+.login-map-ripple {
+  fill: none;
+  stroke: var(--login-map-accent);
+  stroke-width: 1.5;
+  opacity: 0;
+  animation: login-ripple var(--cycle) ease-out var(--d) infinite both;
+}
+.login-map-core {
+  fill: var(--login-map-accent);
+}
+.login-map-core-ripple {
+  fill: var(--login-map-accent);
+  opacity: 0;
+  animation: login-core 3s ease-out 0.8s infinite;
+}
+
+@keyframes login-orbit { to { stroke-dashoffset: -180; } }
+@keyframes login-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes login-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes login-pop { from { transform: scale(0); } to { transform: scale(1); } }
+@keyframes login-pulse {
+  0% { opacity: 0; stroke-dashoffset: 0.14; }
+  1% { opacity: 1; }
+  12% { opacity: 1; stroke-dashoffset: -1; }
+  13%, 100% { opacity: 0; stroke-dashoffset: -1; }
+}
+@keyframes login-pulse-twig {
+  0%, 12% { opacity: 0; stroke-dashoffset: 0.3; }
+  12.5% { opacity: 1; }
+  21% { opacity: 1; stroke-dashoffset: -1; }
+  22%, 100% { opacity: 0; stroke-dashoffset: -1; }
+}
+@keyframes login-ripple {
+  0%, 11% { opacity: 0; transform: scale(1); }
+  12% { opacity: 0.8; transform: scale(1); }
+  30%, 100% { opacity: 0; transform: scale(3.4); }
+}
+@keyframes login-hub-dot {
+  0%, 11% { opacity: 0; }
+  13%, 30% { opacity: 1; }
+  40%, 100% { opacity: 0; }
+}
+@keyframes login-branch {
+  0%, 19% { transform: scale(1); fill: var(--color-fg); }
+  22% { transform: scale(1.9); fill: var(--login-map-accent); }
+  36%, 100% { transform: scale(1); fill: var(--color-fg); }
+}
+@keyframes login-core {
+  0% { opacity: 0.45; transform: scale(1); }
+  100% { opacity: 0; transform: scale(2.6); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .login-map * { animation: none !important; }
+  .login-map-pulse,
+  .login-map-pulse-twig,
+  .login-map-ripple,
+  .login-map-hub-dot,
+  .login-map-core-ripple { display: none; }
+}
