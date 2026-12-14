@@ -152,12 +152,12 @@ function ContractFundNetModal({ open, contractId, onClose, onRefused }: {
                   <th className="text-right font-medium py-1.5 pl-2 w-24">{t('fundNet.colOut')}</th>
                 </tr>
               </thead>
-              {SECTIONS.map(section => {
+              {SECTIONS.filter(section => data.lines.some(l => l.section === section)).map((section, i) => {
                 const lines = data.lines.filter(l => l.section === section);
-                if (lines.length === 0) return null;
                 return (
                   <tbody key={section}>
-                    <tr>
+                    {/* A full line above each group after the first, so the three stages read as blocks. */}
+                    <tr className={i > 0 ? 'border-t border-line' : undefined}>
                       <td colSpan={4} className="pt-3 pb-1 text-xs font-medium text-subtle">
                         {t(`fundNet.section_${section}`)}
                       </td>
@@ -175,7 +175,8 @@ function ContractFundNetModal({ open, contractId, onClose, onRefused }: {
                   <td className="py-1.5 pl-2 text-right font-medium">{fmtCurrency(data.totals.in)}</td>
                   <td className="py-1.5 pl-2 text-right font-medium">{fmtCurrency(data.totals.out)}</td>
                 </tr>
-                <tr>
+                {/* The accounts' double rule under the final figure. */}
+                <tr className="border-b-[3px] border-double border-line">
                   <td />
                   <td className="py-1.5 pr-2 font-semibold">{t('fundNet.net')}</td>
                   <td colSpan={2} className={`py-1.5 pl-2 text-right text-base font-semibold ${signClass(data.totals.net)}`}>
@@ -233,17 +234,18 @@ function NetRow({ line, lang }: { line: NetLine; lang: string }) {
   const { label, sub } = lineText(line, t, lang);
   const amount = fmtCurrency(line.amount);
   return (
-    <tr className={pending ? 'text-subtle' : undefined} data-code={line.code} data-status={line.status}>
-      <td className="py-1 pr-2 align-top text-xs text-subtler">{line.seq}</td>
-      <td className="py-1 pr-2 align-top">
+    // A hairline per row keeps the eye on its row across the gap to the amounts.
+    <tr className={`border-t border-line-subtle${pending ? ' text-subtle' : ''}`} data-code={line.code} data-status={line.status}>
+      <td className="py-1.5 pr-2 align-top text-xs text-subtler">{line.seq}</td>
+      <td className="py-1.5 pr-2 align-top">
         <div className="flex items-center gap-1.5 flex-wrap">
           <span>{label}</span>
           {pending && <Badge size="sm" color="warning">{t('fundNet.pending')}</Badge>}
         </div>
         {sub && <div className="text-xs text-subtler">{sub}</div>}
       </td>
-      <td className="py-1 pl-2 align-top text-right">{line.direction === 'IN' ? amount : ''}</td>
-      <td className="py-1 pl-2 align-top text-right">{line.direction === 'OUT' ? amount : ''}</td>
+      <td className="py-1.5 pl-2 align-top text-right">{line.direction === 'IN' ? amount : ''}</td>
+      <td className="py-1.5 pl-2 align-top text-right">{line.direction === 'OUT' ? amount : ''}</td>
     </tr>
   );
 }
