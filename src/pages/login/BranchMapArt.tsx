@@ -76,8 +76,11 @@ function wheelLayout(w: number, h: number): MapLayout {
   const s = clamp(m / 520, 0.55, 1);
   const reach = m * 0.17;
   const c: Pt = { x: w / 2, y: h / 2 };
-  const ry = Math.max(h / 2 - reach - 10 * s, m * 0.12);
-  const rx = Math.min(Math.max(w / 2 - reach * 1.1 - 10 * s, ry), ry * 2.6);
+  // A true circle whatever the panel's shape: a wide panel leaves room at the
+  // sides rather than stretching the orbit into an oval.
+  const r = Math.max(Math.min(w / 2, h / 2) - reach - 10 * s, m * 0.12);
+  const rx = r;
+  const ry = r;
   const hubs = SHAPE.map((branches, k) => {
     const a = -Math.PI / 2 + (k * 2 * Math.PI) / HUBS + 0.3;
     const at: Pt = { x: c.x + rx * Math.cos(a), y: c.y + ry * Math.sin(a) };
