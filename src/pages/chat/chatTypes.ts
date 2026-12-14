@@ -177,6 +177,72 @@ export interface ChatMessage {
   branch_id?: number | null;
   branch_code?: string | null;
   branch_name?: string | null;
+
+  // Edit / unsend / reply-with-quote (mig 1983–1986, WO 2026-12-12 _1983).
+  // can_edit / can_unsend are the ONLY gate for the Edit / Unsend menu items:
+  // the backend decides from owner, role, time window and the company switch.
+  // Never recomputed from time, role or sender on the screen.
+  is_edited?: boolean;
+  edited_at?: string | null;
+  /** null in the view = never edited (the RPCs say 0) — treat both alike. */
+  edit_count?: number | null;
+  /** The view still returns message_text / media_url of an unsent row, so staff
+   *  can look; the screen hides them behind the "unsent" bubble until pressed. */
+  is_unsent?: boolean;
+  unsent_at?: string | null;
+  unsent_by?: number | null;
+  unsent_by_name?: string | null;
+  changed_at?: string | null;
+  reply_to_id?: number | null;
+  reply_to?: ChatReplyTo | null;
+  can_edit?: boolean;
+  can_unsend?: boolean;
+}
+
+/** v_branch_chat_messages.reply_to (mig 1985a): the quoted message as it is now. */
+export interface ChatReplyTo {
+  id: number;
+  sender_type: ChatSenderType;
+  /** Staff user id or customer id; null = the system's automatic message. */
+  sender_id: number | null;
+  sender_name: string | null;
+  message_type: ChatMessageType;
+  /** First 120 characters, cut without a flag (image: its caption, or null). */
+  preview: string | null;
+  media_url: string | null;
+  media_url_sm: string | null;
+  is_unsent: boolean;
+}
+
+/** fn_chat_message_history → data (mig 1983). Revisions oldest first. */
+export interface ChatMessageRevision {
+  rev_no: number;
+  kind: 'EDIT' | 'UNSEND';
+  old_text: string | null;
+  new_text: string | null;
+  actor_user_id: number | null;
+  actor_name: string | null;
+  created_at: string;
+}
+
+export interface ChatMessageHistory {
+  message_id: number;
+  contract_id: number;
+  sender_type: ChatSenderType;
+  sender_id: number | null;
+  sender_name: string | null;
+  message_type: ChatMessageType;
+  /** For an unsent message: what it said (= old_text of the UNSEND revision). */
+  current_text: string | null;
+  created_at: string;
+  is_edited: boolean;
+  edited_at: string | null;
+  edit_count: number | null;
+  is_unsent: boolean;
+  unsent_at: string | null;
+  unsent_by: number | null;
+  unsent_by_name: string | null;
+  revisions: ChatMessageRevision[];
 }
 
 export interface ChatThreadStatusLogRow {

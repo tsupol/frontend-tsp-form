@@ -5,12 +5,15 @@ import {
   useQuery, useInfiniteQuery, useMutation, useQueryClient, type InfiniteData,
 } from '@tanstack/react-query';
 import {
-  Badge, Button, PopOver, Skeleton, Tooltip, useSnackbarContext, resizeToVariants,
+  Badge, Button, IconText, MenuItem, PopOver, Skeleton, Tooltip, useSnackbarContext, resizeToVariants,
 } from 'tsp-form';
 import {
   ChevronRight, ChevronDown, CheckCircle, ExternalLink, FileText, Image as ImageIcon, Send, Smile,
   XCircle, AlertTriangle, Check, CheckCheck, Loader2, Lock, X,
+  Ban, History, MoreHorizontal, Pencil, Reply,
 } from 'lucide-react';
+import { ConfirmDialog } from '../../components/ConfirmDialog';
+import { ChatMessageHistoryModal, chatMessageHistoryKey } from './ChatMessageHistoryModal';
 import { apiClient, ApiError } from '../../lib/api';
 import { wsClient } from '../../lib/api/ws';
 import { useAuth } from '../../contexts/AuthContext';
@@ -21,11 +24,11 @@ import { useMediaUrl } from '../../hooks/useMediaUrl';
 import { normalizeKey, toStoragePath } from '../../lib/mediaPath';
 import { mimeFromKey } from '../../lib/upload';
 import { beMediaUpload } from '../../lib/beMedia';
-import { SubmissionReviewDrawer } from '../../components/SubmissionReviewDrawer';
-import { submissionStatusColor, type SubmissionRow } from '../../components/SubmissionReviewPanel';
+import { SubmissionReviewModal } from '../../components/SubmissionReviewModal';
+import { submissionStatusColor, slipShortLabel, type SubmissionRow } from '../../components/SubmissionReviewPanel';
 import { SlipPayoffBadge } from '../../components/SlipPayoff';
 import { buildChatTimeline, type ChatTimelineItem } from './chatTimeline';
-import type { ChatInboxRow, ChatMessage, ChatRoomAccess } from './chatTypes';
+import type { ChatInboxRow, ChatMessage, ChatReplyTo, ChatRoomAccess } from './chatTypes';
 import { DunningZoneMark } from '../../components/dunningZone/DunningZoneMark';
 import {
   ChatStatusBadge, ChatStatusSetterLine, ChatThreadActionsMenu, ChatPinnedNoteRow,
@@ -38,8 +41,7 @@ import { ChatCollectorName, ChatOverdueLine, ChatSituationFlag } from './ChatSit
 import { contractStateBadgeColor, contractStateLabel, lesseeRoleLabel } from './chatStatus';
 import { EmojiPicker } from './EmojiPicker';
 import { pushRecentEmoji } from './emojiData';
-import { translateApiError } from '../../lib/apiErrors';
-import { shortLabel } from '../../lib/installmentTarget';
+import { translateApiError, translateErrorCode } from '../../lib/apiErrors';
 
 const MAX_TEXTAREA_LINES = 6;
 const TEXTAREA_LINE_HEIGHT_PX = 20;
@@ -57,6 +59,12 @@ const LOAD_OLDER_THRESHOLD_PX = 120;
 const FOLLOW_BOTTOM_FRACTION = 0.5;
 /** Distance from the bottom past which the scroll-to-bottom button appears. */
 const SHOW_JUMP_BUTTON_PX = 200;
+
+/** staff_chat_edit errors after which this edit can never succeed (WO _1983 §3.6). */
+const EDIT_DEAD_CODES = new Set([
+  'CHAT.WINDOW_PASSED', 'CHAT.ALREADY_UNSENT', 'CHAT.NOT_MESSAGE_OWNER',
+  'CHAT.EDIT_NOT_ALLOWED', 'CHAT.FEATURE_DISABLED', 'CHAT.MESSAGE_NOT_FOUND',
+]);
 
 /** An image staged in the composer while its upload runs. */
 interface PendingImage {
@@ -125,6 +133,21 @@ export function ChatThreadPanel({
    * for rendering.
    */
   const [awayFromBottom, setAwayFromBottom] = useState(false);
+
+  // Edit / unsend / reply-with-quote (WO 2026-12-12 _1983). Reply and edit are
+  // one composer mode at a time — opening one closes the other.
+  /** The message being quoted; its bar sits above the composer until sent. */
+  const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
+  /** The own message being edited; its text is in the composer, send = staff_chat_edit. */
+  const [editing, setEditing] = useState<ChatMessage | null>(null);
+  /** What the composer held before Edit was pressed — given back when edit mode ends. */
+  const draftBeforeEdit = useRef('');
+  /** Asks once before staff_chat_unsend (it can't be undone). */
+  const [unsendTarget, setUnsendTarget] = useState<ChatMessage | null>(null);
+  const lastUnsendTarget = useRef<ChatMessage | null>(null);
+  if (unsendTarget) lastUnsendTarget.current = unsendTarget;
+  /** The message whose history modal is open. */
+  const [historyTarget, setHistoryTarget] = useState<ChatMessage | null>(null);
 
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -292,12 +315,40 @@ export function ChatThreadPanel({
     );
   }, [contractId, queryClient]);
 
+  // A message was edited or unsent (our own action, or `chat_message_changed`
+  // from the socket). refreshNewestMessages only replaces page 0 and keeps an
+  // older page's copy of any row both hold, so a change to a row in an older
+  // loaded page would stay stale on screen — an admin can unsend with no time
+  // limit, so that row can be anywhere. Then (only then) reload every loaded
+  // page; otherwise one request for the newest page (WO _1983 §3.7 + §Φ2).
+  const refreshChangedMessage = useCallback((messageId: number | null) => {
+    if (contractId === null) return;
+    const key = ['chat-messages', contractId];
+    const data = queryClient.getQueryData<InfiniteData<ChatMessage[]>>(key);
+    const inOlderPage = messageId !== null
+      && !!data?.pages.slice(1).some(page => page.some(m => m.id === messageId));
+    if (inOlderPage) {
+      queryClient.invalidateQueries({ queryKey: key });
+    } else {
+      refreshNewestMessages().catch(err => console.warn('[chat] refresh failed', err));
+    }
+    if (messageId !== null) {
+      queryClient.invalidateQueries({ queryKey: chatMessageHistoryKey(messageId) });
+    }
+  }, [contractId, queryClient, refreshNewestMessages]);
+
   // Reset composer state when switching threads
   useEffect(() => {
     setComposer('');
     setSendError('');
     setSendDenied(null);
     setEmojiOpen(false);
+    // Changing rooms leaves edit / reply mode (the composer is cleared above).
+    setReplyTo(null);
+    setEditing(null);
+    draftBeforeEdit.current = '';
+    setUnsendTarget(null);
+    setHistoryTarget(null);
     // A freshly opened thread starts pinned to its newest message.
     stickToBottom.current = true;
     wasAtBottom.current = 0;
@@ -372,7 +423,31 @@ export function ChatThreadPanel({
         reader_side?: string;
         read_at?: string | null;
         last_read_message_id?: number;
+        message_id?: number;
+        change?: string;
       };
+
+      // An edit / unsend (mig 1983) carries no text — read the row again. Not a
+      // new message: nothing to mark read, no slip or status change behind it;
+      // the room list's own listener refreshes its preview.
+      if (p?.type === 'chat_message_changed') {
+        const changedId = typeof p.message_id === 'number' ? p.message_id : null;
+        // The reply bar, the edit bar and the new-message bar hold copies of a
+        // message: one that was just unsent must not keep showing its text there.
+        if (p.change === 'UNSEND' && changedId !== null) {
+          setReplyTo(prev => (prev?.id === changedId ? null : prev));
+          setPendingBelow(prev => (prev?.id === changedId ? null : prev));
+          setEditing((prev) => {
+            if (prev?.id !== changedId) return prev;
+            // Keep what was typed (it can go as a new message), like ALREADY_UNSENT.
+            draftBeforeEdit.current = '';
+            return null;
+          });
+        }
+        refreshChangedMessage(changedId);
+        queryClient.invalidateQueries({ queryKey: ['chat-inbox'] });
+        return;
+      }
 
       // Read receipts update the cache in place and fetch nothing — this must
       // stay ABOVE the refresh/reload calls below.
@@ -423,7 +498,7 @@ export function ChatThreadPanel({
       unsubChat(); unsubSlip(); unsubHello();
       document.removeEventListener('visibilitychange', onVisible);
     };
-  }, [contractId, enabled, queryClient, refreshNewestMessages, markRead, applyCustomerRead]);
+  }, [contractId, enabled, queryClient, refreshNewestMessages, refreshChangedMessage, markRead, applyCustomerRead]);
 
   // Snapshot the first unread CUSTOMER message ID on initial load — this
   // pins the "unread below" divider so it stays put as the user reads, just
@@ -603,17 +678,46 @@ export function ChatThreadPanel({
     el.style.overflowY = el.scrollHeight > max ? 'auto' : 'hidden';
   }, [composer]);
 
+  /**
+   * CHAT.ACCESS_DENIED turns the room into the out-of-scope notice — except
+   * READ_ONLY_ROLE: a viewer may still read the room (WO _1983 §3.6), so that
+   * one is only a message. Returns true when the room was closed.
+   */
+  const closeRoomIfDenied = (err: unknown): boolean => {
+    if (!(err instanceof ApiError) || err.code !== 'CHAT.ACCESS_DENIED') return false;
+    const reason = err.messageParams?.reason;
+    if (reason === 'READ_ONLY_ROLE') return false;
+    setSendDenied(typeof reason === 'string' ? reason : 'UNKNOWN');
+    return true;
+  };
+
+  /** CHAT.WINDOW_PASSED has one sentence per action (EDIT / UNSEND) and names the
+   *  backend's own minutes — never a number written into the screen. */
+  const chatErrorText = (err: unknown): string => {
+    if (err instanceof ApiError && err.code === 'CHAT.WINDOW_PASSED') {
+      const action = err.messageParams?.action;
+      const text = typeof action === 'string'
+        ? translateErrorCode(`CHAT.WINDOW_PASSED_${action}`, err.messageParams ?? {}, t)
+        : '';
+      if (text) return text;
+    }
+    return translateApiError(err, t);
+  };
+
   const sendMutation = useMutation({
-    mutationFn: async (payload: { text: string; mediaId: number | null }) => {
+    mutationFn: async (payload: { text: string; mediaId: number | null; replyToId: number | null }) => {
       return apiClient.rpc('staff_chat_send', {
         p_contract_id: contractId,
         p_message_text: payload.text || null,
         p_media_id: payload.mediaId,
+        // Optional (mig 1983): left out entirely for a plain message.
+        ...(payload.replyToId !== null ? { p_reply_to_id: payload.replyToId } : {}),
       });
     },
     onSuccess: () => {
       setComposer('');
       setSendError('');
+      setReplyTo(null);
       setPendingImage(prev => {
         if (prev) URL.revokeObjectURL(prev.preview);
         return null;
@@ -631,13 +735,16 @@ export function ChatThreadPanel({
       refreshNewestMessages().catch(err => console.warn('[chat] refresh failed', err));
       queryClient.invalidateQueries({ queryKey: ['chat-inbox'] });
     },
-    onError: (err) => {
-      if (err instanceof ApiError && err.code === 'CHAT.ACCESS_DENIED') {
-        const reason = err.messageParams?.reason;
-        setSendDenied(typeof reason === 'string' ? reason : 'UNKNOWN');
-        return;
+    onError: (err, vars) => {
+      if (closeRoomIfDenied(err)) return;
+      // The quoted message was unsent meanwhile: drop the quote bar, keep the
+      // text so it can be sent again without it, and redraw the source bubble
+      // (it may sit in an older page).
+      if (err instanceof ApiError && err.code === 'CHAT.REPLY_TARGET_INVALID') {
+        setReplyTo(null);
+        refreshChangedMessage(vars.replyToId);
       }
-      setSendError(translateApiError(err, t));
+      setSendError(chatErrorText(err));
     },
     // The textarea is disabled while the send is in flight, which drops focus to
     // <body>. Re-focus once it is interactive again so the caret never leaves
@@ -647,21 +754,133 @@ export function ChatThreadPanel({
     },
   });
 
+  /** Leave edit mode; `restoreDraft` gives back what the composer held before. */
+  const exitEdit = (restoreDraft: boolean) => {
+    setEditing(null);
+    if (restoreDraft) setComposer(draftBeforeEdit.current);
+    draftBeforeEdit.current = '';
+  };
+
+  const focusComposerEnd = () => {
+    requestAnimationFrame(() => {
+      const el = textareaRef.current;
+      if (!el) return;
+      el.focus();
+      const end = el.value.length;
+      el.setSelectionRange(end, end);
+    });
+  };
+
+  const startEdit = (m: ChatMessage) => {
+    // No image while editing (an image can't be edited, and a staged one would
+    // be sent with nothing to go on) — drop it, like switching rooms does.
+    if (pendingImage) clearPendingImage();
+    setReplyTo(null);
+    if (!editing) draftBeforeEdit.current = composer;
+    setEditing(m);
+    setComposer(m.message_text ?? '');
+    setSendError('');
+    focusComposerEnd();
+  };
+
+  const startReply = (m: ChatMessage) => {
+    if (editing) exitEdit(true);
+    setReplyTo(m);
+    setSendError('');
+    focusComposerEnd();
+  };
+
+  const cancelComposerMode = () => {
+    if (editing) exitEdit(true);
+    setReplyTo(null);
+    focusComposerEnd();
+  };
+
+  const editMutation = useMutation({
+    mutationFn: (payload: { messageId: number; text: string }) =>
+      apiClient.rpc<{ message_id: number; changed: boolean }>('staff_chat_edit', {
+        p_message_id: payload.messageId,
+        p_text: payload.text,
+      }),
+    // changed: false (same text) leaves quietly — no label, nothing to reload.
+    onSuccess: (data, vars) => {
+      exitEdit(true);
+      setSendError('');
+      if (data?.changed !== false) {
+        refreshChangedMessage(vars.messageId);
+        queryClient.invalidateQueries({ queryKey: ['chat-inbox'] });
+      }
+    },
+    onError: (err, vars) => {
+      if (closeRoomIfDenied(err)) return;
+      const code = err instanceof ApiError ? err.code : undefined;
+      // The edit can no longer go through: leave edit mode but KEEP the typed
+      // text in the composer, so it can be sent as a new message (WO §3.2).
+      // Any other failure (network, empty, …) stays in edit mode, so the next
+      // Enter retries the edit rather than sending the text as a new message.
+      if (code && EDIT_DEAD_CODES.has(code)) {
+        setEditing(null);
+        draftBeforeEdit.current = '';
+        refreshChangedMessage(vars.messageId);
+      }
+      setSendError(chatErrorText(err));
+    },
+    onSettled: () => {
+      requestAnimationFrame(() => textareaRef.current?.focus());
+    },
+  });
+
+  const unsendMutation = useMutation({
+    mutationFn: (messageId: number) =>
+      apiClient.rpc('staff_chat_unsend', { p_message_id: messageId }),
+    onSuccess: (_data, messageId) => {
+      setUnsendTarget(null);
+      setSendError('');
+      if (editing?.id === messageId) exitEdit(true);
+      if (replyTo?.id === messageId) setReplyTo(null);
+      refreshChangedMessage(messageId);
+      queryClient.invalidateQueries({ queryKey: ['chat-inbox'] });
+    },
+    onError: (err, messageId) => {
+      setUnsendTarget(null);
+      if (closeRoomIfDenied(err)) return;
+      // Already unsent by someone else, gone, or past the window: show the
+      // reason and read the row again so the screen matches.
+      refreshChangedMessage(messageId);
+      setSendError(chatErrorText(err));
+    },
+  });
+
+  const composerBusy = sendMutation.isPending || editMutation.isPending;
+
   const handleSend = () => {
     const text = composer.trim();
-    if (sendMutation.isPending) return;
+    if (composerBusy) return;
+    if (editing) {
+      // Empty = nothing to send (the backend also refuses: CHAT.EMPTY_MESSAGE).
+      if (!text) return;
+      editMutation.mutate({ messageId: editing.id, text });
+      return;
+    }
+    const replyToId = replyTo?.id ?? null;
     // With an image staged, the text rides along as its caption; the backend
     // stores both on one row. Wait for the upload so media_id is real.
     if (pendingImage) {
       if (pendingImage.mediaId === null) return;
-      sendMutation.mutate({ text, mediaId: pendingImage.mediaId });
+      sendMutation.mutate({ text, mediaId: pendingImage.mediaId, replyToId });
       return;
     }
     if (!text) return;
-    sendMutation.mutate({ text, mediaId: null });
+    sendMutation.mutate({ text, mediaId: null, replyToId });
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    // Esc leaves edit / reply mode.
+    if (e.key === 'Escape' && (editing || replyTo)) {
+      e.preventDefault();
+      cancelComposerMode();
+      return;
+    }
     // Backspace on an empty composer removes the staged image. Requiring the
     // whole field to be empty (not just "caret at 0") keeps Home+Backspace
     // while writing a caption from silently throwing the image away.
@@ -813,7 +1032,8 @@ export function ChatThreadPanel({
    * so they fall through to the default textarea behaviour untouched.
    */
   const handlePaste = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
-    if (sendMutation.isPending) return;
+    // No image while editing — a text paste still goes through as normal.
+    if (composerBusy || editing) return;
     const item = Array.from(e.clipboardData.items).find(
       i => i.kind === 'file' && i.type.startsWith('image/'),
     );
@@ -835,6 +1055,33 @@ export function ChatThreadPanel({
     wasAtBottom.current = 0;
     setPendingBelow(null);
     setAwayFromBottom(false);
+  };
+
+  /** Pressing a quote: bring its source message into view when it is loaded
+   *  (nothing is fetched back for one that isn't — WO _1983 §4) and flash it. */
+  const jumpToMessage = (messageId: number) => {
+    const row = scrollRef.current?.querySelector<HTMLElement>(`[data-chat-message-id="${messageId}"]`);
+    if (!row) return;
+    // Reading back on purpose — the bottom pin must not drag the view away.
+    stickToBottom.current = false;
+    row.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    // Flash the bubble itself, not the row (the row also holds the time and the
+    // ⋯ slot). The offset keeps the ring visible around a primary staff bubble.
+    const target = row.querySelector<HTMLElement>('[data-chat-bubble]') ?? row;
+    const flash = ['ring-2', 'ring-primary', 'ring-offset-2', 'ring-offset-bg'];
+    target.classList.add(...flash);
+    window.setTimeout(() => target.classList.remove(...flash), 1600);
+  };
+
+  const messageActions: MessageActions = {
+    // Reply rides on the same flag as the composer (fn_chat_room_access.can_send):
+    // a view-only account has neither.
+    canReply: canSend,
+    onReply: startReply,
+    onEdit: startEdit,
+    onUnsend: setUnsendTarget,
+    onHistory: setHistoryTarget,
+    onJumpTo: jumpToMessage,
   };
 
   const timeline = useMemo(
@@ -1058,6 +1305,7 @@ export function ChatThreadPanel({
                   lang={i18n.language}
                   onOpenImage={onOpenImage}
                   onOpenSlip={setSelectedSlip}
+                  messageActions={messageActions}
                 />
               );
             })}
@@ -1095,9 +1343,11 @@ export function ChatThreadPanel({
               || (pendingBelow.sender_type === 'CUSTOMER' ? t('chat.customer') : t('chat.staff'))}
           </span>
           <span className="min-w-0 flex-1 truncate text-xs text-subtle">
-            {pendingBelow.message_type === 'IMAGE'
-              ? (pendingBelow.message_text?.trim() || t('chat.imageMessage'))
-              : (pendingBelow.message_text ?? '')}
+            {pendingBelow.is_unsent
+              ? t('chat.msg.unsent')
+              : pendingBelow.message_type === 'IMAGE'
+                ? (pendingBelow.message_text?.trim() || t('chat.imageMessage'))
+                : (pendingBelow.message_text ?? '')}
           </span>
           <ChevronDown size={14} className="shrink-0 text-subtle" />
         </button>
@@ -1119,6 +1369,39 @@ export function ChatThreadPanel({
           </div>
         )}
         <div className="rounded-lg md:rounded-2xl border border-line bg-bg shadow-sm flex flex-col">
+          {/* Edit / reply mode bar — what is being edited or quoted, and a way out. */}
+          {(editing || replyTo) && (
+            <div className="flex items-center gap-2 px-3 pt-2.5 animate-pop-in" data-testid="chat-composer-mode">
+              <div className="shrink-0 text-primary-fg">
+                {editing ? <Pencil size={14} /> : <Reply size={14} />}
+              </div>
+              <div className="min-w-0 flex-1">
+                {editing ? (
+                  <div className="border-l-[3px] border-primary rounded-lg bg-surface px-2 py-1 min-w-0">
+                    <div className="text-[11px] font-medium text-primary-fg truncate">{t('chat.msg.editing')}</div>
+                    <div className="text-xs text-subtle truncate">{editing.message_text ?? ''}</div>
+                  </div>
+                ) : replyTo && (
+                  <ReplyQuote
+                    quote={quoteOf(replyTo)}
+                    currentUserId={user?.user_id ?? null}
+                    title={(name) => t('chat.msg.replyingTo', { name })}
+                    onBg
+                  />
+                )}
+              </div>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="btn-icon-sm shrink-0"
+                startIcon={<X size={14} />}
+                onMouseDown={e => e.preventDefault()}
+                onClick={cancelComposerMode}
+                aria-label={t('chat.msg.cancelMode')}
+                title={t('chat.msg.cancelMode')}
+              />
+            </div>
+          )}
           {pendingImage && (
             <div className="flex items-start gap-2 px-3 pt-3 animate-pop-in">
               <div className="relative">
@@ -1151,8 +1434,11 @@ export function ChatThreadPanel({
             onChange={e => setComposer(e.target.value)}
             onKeyDown={handleKeyDown}
             onPaste={handlePaste}
-            placeholder={pendingImage ? t('chat.captionPlaceholder') : t('chat.composerPlaceholder')}
-            disabled={sendMutation.isPending || !canSend}
+            placeholder={
+              editing ? t('chat.msg.editPlaceholder')
+                : pendingImage ? t('chat.captionPlaceholder') : t('chat.composerPlaceholder')
+            }
+            disabled={composerBusy || !canSend}
             className="w-full resize-none bg-transparent border-0 outline-0 px-3 pt-3 pb-1 text-xs md:text-sm leading-5 placeholder:text-subtle"
             style={{ minHeight: TEXTAREA_LINE_HEIGHT_PX }}
           />
@@ -1165,7 +1451,8 @@ export function ChatThreadPanel({
                 startIcon={<ImageIcon size={18} />}
                 onMouseDown={e => e.preventDefault()}
                 onClick={() => fileInputRef.current?.click()}
-                disabled={sendMutation.isPending || !canSend}
+                // No image while editing a message (WO _1983 §3.2).
+                disabled={composerBusy || !canSend || editing !== null}
                 aria-label={t('chat.attachImage')}
                 title={t('chat.attachImage')}
               />
@@ -1182,7 +1469,7 @@ export function ChatThreadPanel({
                     className="btn-icon-sm"
                     startIcon={<Smile size={18} />}
                     onClick={() => setEmojiOpen(o => !o)}
-                    disabled={sendMutation.isPending || !canSend}
+                    disabled={composerBusy || !canSend}
                     aria-label={t('chat.emoji.button')}
                     title={t('chat.emoji.button')}
                   />
@@ -1203,9 +1490,9 @@ export function ChatThreadPanel({
                 // A staged image is sendable on its own; the caption is optional.
                 // Still blocked until its upload resolves into a media_id.
                 disabled={
-                  sendMutation.isPending
+                  composerBusy
                   || !canSend
-                  || (pendingImage ? pendingImage.mediaId === null : !composer.trim())
+                  || (pendingImage && !editing ? pendingImage.mediaId === null : !composer.trim())
                 }
                 // Keep the caret in the composer: without this the button takes
                 // focus, then goes disabled as the text clears, stranding focus
@@ -1228,7 +1515,39 @@ export function ChatThreadPanel({
       </div>
       )}
 
-      <SubmissionReviewDrawer
+      {/* Unsend asks once — it can't be undone (WO _1983 §2). Errors land in the
+          composer's alert after the dialog closes. */}
+      <ConfirmDialog
+        open={unsendTarget !== null}
+        onClose={() => { if (!unsendMutation.isPending) setUnsendTarget(null); }}
+        onConfirm={() => { if (unsendTarget) unsendMutation.mutate(unsendTarget.id); }}
+        title={t('chat.msg.unsendTitle')}
+        titleIcon={<Ban size={16} />}
+        message={(
+          <>
+            {lastUnsendTarget.current && (
+              <span className="block mb-2 bg-surface border border-line rounded-lg px-3 py-2 whitespace-pre-wrap break-words line-clamp-4">
+                {lastUnsendTarget.current.message_type === 'IMAGE'
+                  ? (lastUnsendTarget.current.message_text?.trim() || t('chat.msg.image'))
+                  : (lastUnsendTarget.current.message_text ?? '')}
+              </span>
+            )}
+            <span className="block">{t('chat.msg.unsendBody')}</span>
+          </>
+        )}
+        confirmLabel={t('chat.msg.unsendConfirm')}
+        confirmIcon={<Ban size={14} />}
+        color="danger"
+        pending={unsendMutation.isPending}
+      />
+
+      <ChatMessageHistoryModal
+        message={historyTarget}
+        onClose={() => setHistoryTarget(null)}
+        onOpenImage={onOpenImage}
+      />
+
+      <SubmissionReviewModal
         row={selectedSlip}
         open={!!selectedSlip}
         onClose={() => setSelectedSlip(null)}
@@ -1276,13 +1595,142 @@ export function ChatThreadPanel({
   );
 }
 
-function TimelineRow({ item, showSender, currentUserId, lang, onOpenImage, onOpenSlip }: {
+/** What a message bubble can do (WO _1983). Each item's gate is the backend's:
+ *  reply = can_send of the room, edit = can_edit, unsend = can_unsend of the row. */
+interface MessageActions {
+  canReply: boolean;
+  onReply: (m: ChatMessage) => void;
+  onEdit: (m: ChatMessage) => void;
+  onUnsend: (m: ChatMessage) => void;
+  onHistory: (m: ChatMessage) => void;
+  onJumpTo: (messageId: number) => void;
+}
+
+/** The quote shape for a message we hold in full (the reply bar above the composer). */
+function quoteOf(m: ChatMessage): ChatReplyTo {
+  return {
+    id: m.id,
+    sender_type: m.sender_type,
+    sender_id: m.sender_id,
+    sender_name: m.sender_name,
+    message_type: m.message_type,
+    preview: m.message_text ? m.message_text.slice(0, 120) : null,
+    media_url: m.media_url,
+    media_url_sm: m.media_url_sm ?? null,
+    is_unsent: m.is_unsent === true,
+  };
+}
+
+/** Per-message menu: Reply · Edit · Unsend · View history, each shown only when
+ *  allowed. Hidden until hover on a mouse; always shown on touch (iPad). */
+function MessageMenu({ message, isStaff, actions }: {
+  message: ChatMessage;
+  isStaff: boolean;
+  actions: MessageActions;
+}) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  const showReply = actions.canReply && !message.is_unsent;
+  const showEdit = message.can_edit === true;
+  const showUnsend = message.can_unsend === true;
+  const showHistory = message.is_edited === true || message.is_unsent === true;
+  if (!showReply && !showEdit && !showUnsend && !showHistory) return null;
+  const pick = (fn: (m: ChatMessage) => void) => () => { setOpen(false); fn(message); };
+  return (
+    <PopOver
+      isOpen={open}
+      onClose={() => setOpen(false)}
+      placement="bottom"
+      align={isStaff ? 'end' : 'start'}
+      offset={4}
+      openDelay={0}
+      triggerClassName="shrink-0 self-center"
+      trigger={
+        <Button
+          variant="ghost"
+          size="xs"
+          className={`text-subtle transition-opacity ${open ? '' : '[@media(hover:hover)]:opacity-0 group-hover:opacity-100 focus-visible:opacity-100'}`}
+          startIcon={<MoreHorizontal size={14} />}
+          onClick={() => setOpen(o => !o)}
+          aria-label={t('chat.msg.menu')}
+          title={t('chat.msg.menu')}
+          data-testid="chat-message-menu"
+        />
+      }
+    >
+      <div className="py-1 min-w-[180px]">
+        {showReply && <MenuItem icon={<Reply size={14} />} label={t('chat.msg.reply')} onClick={pick(actions.onReply)} />}
+        {showEdit && <MenuItem icon={<Pencil size={14} />} label={t('chat.msg.edit')} onClick={pick(actions.onEdit)} />}
+        {showHistory && <MenuItem icon={<History size={14} />} label={t('chat.msg.history')} onClick={pick(actions.onHistory)} />}
+        {showUnsend && <MenuItem icon={<Ban size={14} />} label={t('chat.msg.unsend')} danger onClick={pick(actions.onUnsend)} />}
+      </div>
+    </PopOver>
+  );
+}
+
+/** The quoted message, LINE-style: who said it, then a short line of it.
+ *  Unsent source → "Message unsent", no text and no photo (WO _1983 §3.1). */
+function ReplyQuote({ quote, currentUserId, title, onClick, onBg, onPrimary }: {
+  quote: ChatReplyTo;
+  currentUserId: number | null;
+  /** Heading override (the composer bar says "Replying to {name}"). */
+  title?: (name: string) => string;
+  onClick?: () => void;
+  /** Sits on the page background (the composer), not in a bubble: tint the box. */
+  onBg?: boolean;
+  /** Sits in a staff bubble (bg-primary): a primary bar would vanish into it
+   *  (measured: bar and bubble both rgb(35,51,214), dark and light) — use a
+   *  neutral bar that shows against both the bubble and the box. */
+  onPrimary?: boolean;
+}) {
+  const { t } = useTranslation();
+  const isMine = quote.sender_type === 'STAFF' && quote.sender_id !== null && quote.sender_id === currentUserId;
+  const name = isMine
+    ? t('chat.msg.quoteYou')
+    : (quote.sender_name ?? (quote.sender_type === 'CUSTOMER' ? t('chat.customer') : t('chat.staff')));
+  const unsent = quote.is_unsent;
+  const thumbKey = !unsent && quote.message_type === 'IMAGE' && quote.media_url_sm
+    ? normalizeKey(quote.media_url_sm) : null;
+  const { url: thumbUrl } = useMediaUrl(thumbKey);
+  // The backend cuts at 120 characters with no flag — a full 120 means cut.
+  const preview = quote.preview
+    ? (quote.preview.length >= 120 ? `${quote.preview}…` : quote.preview)
+    : null;
+  const body = unsent
+    ? t('chat.msg.unsent')
+    : quote.message_type === 'IMAGE'
+      ? (preview ? `${t('chat.msg.image')} · ${preview}` : t('chat.msg.image'))
+      : (preview ?? '');
+
+  const inner = (
+    <>
+      {thumbKey && (
+        thumbUrl
+          ? <img src={thumbUrl} alt="" className="shrink-0 h-9 w-9 rounded object-cover" />
+          : <Skeleton variant="rectangular" width={36} height={36} />
+      )}
+      <span className="min-w-0 flex-1 flex flex-col">
+        <span className="text-[11px] font-medium text-primary-fg truncate">{title ? title(name) : name}</span>
+        <span className={`text-xs text-subtle line-clamp-2 break-words ${unsent ? 'italic' : ''}`}>{body}</span>
+      </span>
+    </>
+  );
+  const boxClass = `flex items-center gap-2 min-w-0 w-full rounded-lg border-l-[3px] ${onPrimary ? 'border-subtle' : 'border-primary'} ${onBg ? 'bg-surface' : 'bg-bg'} text-fg px-2 py-1 text-left`;
+  return onClick ? (
+    <button type="button" onClick={onClick} className={`${boxClass} cursor-pointer`}>{inner}</button>
+  ) : (
+    <div className={boxClass}>{inner}</div>
+  );
+}
+
+function TimelineRow({ item, showSender, currentUserId, lang, onOpenImage, onOpenSlip, messageActions }: {
   item: ChatTimelineItem;
   showSender: boolean;
   currentUserId: number | null;
   lang: string;
   onOpenImage: (key: string) => void;
   onOpenSlip: (row: SubmissionRow) => void;
+  messageActions: MessageActions;
 }) {
   const { t } = useTranslation();
 
@@ -1334,6 +1782,19 @@ function TimelineRow({ item, showSender, currentUserId, lang, onOpenImage, onOpe
   // all, so both directions produce false readings.
   const timeNode = (
     <span className="flex flex-col items-end gap-0.5 shrink-0 self-end pb-1">
+      {/* "Edited" beside the time — pressing it shows the old text. An unsent
+          message shows only "unsent" (its history is in the same modal). */}
+      {m.is_edited && !m.is_unsent && (
+        <button
+          type="button"
+          onClick={() => messageActions.onHistory(m)}
+          className="text-[10px] text-subtle hover:underline bg-transparent border-none p-0 cursor-pointer"
+          title={t('chat.msg.history')}
+          data-testid="chat-message-edited"
+        >
+          <IconText startIcon={<Pencil />}>{t('chat.msg.edited')}</IconText>
+        </button>
+      )}
       <span className="text-[10px] text-subtle tabular-nums">{clock}</span>
       {isStaff && <ReadReceipt isRead={m.is_read} readAt={m.read_at} lang={lang} />}
     </span>
@@ -1352,10 +1813,29 @@ function TimelineRow({ item, showSender, currentUserId, lang, onOpenImage, onOpe
           )}
         </div>
       )}
-      <div className={`flex items-end gap-1.5 max-w-[80%] ${isStaff ? 'flex-row' : 'flex-row-reverse'}`}>
+      {/* The menu sits on the outer side of the time: left of a staff bubble,
+          right of a customer's. data-chat-message-id lets a quote jump here. */}
+      <div
+        data-chat-message-id={m.id}
+        className={`group flex items-end gap-1.5 max-w-[80%] ${isStaff ? 'flex-row' : 'flex-row-reverse'}`}
+      >
+        <MessageMenu message={m} isStaff={isStaff} actions={messageActions} />
         {timeNode}
-        <Bubble message={m} isStaff={isStaff} onOpenImage={onOpenImage} />
+        <Bubble
+          message={m}
+          isStaff={isStaff}
+          currentUserId={currentUserId}
+          onOpenImage={onOpenImage}
+          onOpenHistory={() => messageActions.onHistory(m)}
+          onJumpTo={messageActions.onJumpTo}
+        />
       </div>
+      {/* Always the same words, whether the sender or an admin unsent it. */}
+      {m.is_unsent && (
+        <div className="text-[10px] text-subtle px-1">
+          {t('chat.msg.unsentBy', { name: m.unsent_by_name ?? '—' })}
+        </div>
+      )}
     </div>
   );
 }
@@ -1445,7 +1925,8 @@ function SlipEventCard({ submission, lang, onOpen }: {
   onOpen: () => void;
 }) {
   const { t } = useTranslation();
-  const target = shortLabel(t, submission.installment_target, submission.total_installments, submission.is_voided);
+  // mig 2002: a split slip names its parts; a REQUIRED one says it must be split.
+  const target = slipShortLabel(t, submission);
   return (
     <div className="flex justify-center">
       <button
@@ -1508,28 +1989,62 @@ function SlipEventCard({ submission, lang, onOpen }: {
   );
 }
 
-function Bubble({ message, isStaff, onOpenImage }: {
+function Bubble({ message, isStaff, currentUserId, onOpenImage, onOpenHistory, onJumpTo }: {
   message: ChatMessage;
   isStaff: boolean;
+  currentUserId: number | null;
   onOpenImage: (key: string) => void;
+  onOpenHistory: () => void;
+  onJumpTo: (messageId: number) => void;
 }) {
   const { t, i18n } = useTranslation();
   const bubbleClass = isStaff
     ? 'bg-primary text-primary-contrast'
     : 'bg-surface';
 
-  const storageKey = message.media_url ? normalizeKey(message.media_url) : null;
+  // The view still sends an unsent message's text and photo (so staff can look
+  // on purpose): nothing of it is drawn — not even the thumbnail is fetched.
+  const unsent = message.is_unsent === true;
+  const storageKey = !unsent && message.media_url ? normalizeKey(message.media_url) : null;
   // Bubble preview uses the sm thumbnail; lightbox opens the full lg image.
-  const thumbKey = message.media_url_sm ? normalizeKey(message.media_url_sm) : null;
+  const thumbKey = !unsent && message.media_url_sm ? normalizeKey(message.media_url_sm) : null;
   const { url: displayUrl } = useMediaUrl(thumbKey);
+
+  if (unsent) {
+    // "Message unsent" first; pressing it opens the history with what it said,
+    // who unsent it and when (owner 12-12). No quote, no "edited" on it.
+    return (
+      <button
+        type="button"
+        onClick={onOpenHistory}
+        className="rounded-2xl px-3 py-2 text-sm italic text-subtle bg-bg border border-dashed border-line cursor-pointer hover:bg-surface-hover transition-colors"
+        title={t('chat.msg.history')}
+        data-testid="chat-message-unsent"
+        data-chat-bubble
+      >
+        <IconText startIcon={<Ban />}>{t('chat.msg.unsent')}</IconText>
+      </button>
+    );
+  }
+
+  const quote = message.reply_to ? (
+    <ReplyQuote
+      quote={message.reply_to}
+      currentUserId={currentUserId}
+      onClick={() => onJumpTo(message.reply_to!.id)}
+      onPrimary={isStaff}
+    />
+  ) : null;
 
   if (message.message_type === 'IMAGE' && storageKey) {
     // An image may carry a caption — same row, message_text alongside media_id.
     const caption = message.message_text?.trim();
     return (
       <div
-        className={`rounded-2xl overflow-hidden ${isStaff ? 'self-end' : 'self-start'} border border-line ${caption ? bubbleClass : ''}`}
+        className={`rounded-2xl overflow-hidden ${isStaff ? 'self-end' : 'self-start'} border border-line ${caption || quote ? bubbleClass : ''}`}
+        data-chat-bubble
       >
+        {quote && <div className="px-2 pt-2 pb-1">{quote}</div>}
         <button
           type="button"
           onClick={() => onOpenImage(storageKey)}
@@ -1555,9 +2070,13 @@ function Bubble({ message, isStaff, onOpenImage }: {
 
   return (
     <div
-      className={`rounded-2xl px-3 py-2 text-sm whitespace-pre-wrap break-words ${bubbleClass}`}
+      // min-w-0: a long unbroken word (a URL, a quoted file name) must wrap inside
+      // the row's 80% instead of pushing the bubble past the panel edge (dock).
+      className={`min-w-0 rounded-2xl px-3 py-2 text-sm whitespace-pre-wrap break-words ${bubbleClass}`}
       title={formatDateTime(message.created_at, i18n.language, true)}
+      data-chat-bubble
     >
+      {quote && <div className="mb-1.5 whitespace-normal">{quote}</div>}
       {message.message_text ?? (
         <span className="text-subtle italic">
           <DateTime value={message.created_at} />
