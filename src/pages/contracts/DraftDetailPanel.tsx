@@ -6,6 +6,7 @@ import { useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-quer
 import { Badge } from 'tsp-form';
 import { Copy, Check, Star } from 'lucide-react';
 import { ContractDevicePriceBlock, type ContractDevicePriceFields } from './ContractDevicePrice';
+import { ContractDeviceName } from './ContractDeviceName';
 import { apiClient } from '../../lib/api';
 import { DateTime } from '../../components/DateTime';
 import { fmtCurrency } from '../../lib/format';
@@ -216,7 +217,12 @@ function DraftOverviewTab({ contract, t }: { contract: ContractDetail; t: Return
               <div className="text-xs text-subtle">{t('contract.device')}</div>
               {/* Full product name when we have it; the variant sub-line is
                   redundant then, since it's already part of that string. */}
-              <div className="text-sm font-medium">{product ?? contract.model_name}</div>
+              <ContractDeviceName
+                deviceId={contract.device_id}
+                variantId={contract.variant_id}
+                name={product ?? contract.model_name ?? '—'}
+                className="text-sm font-medium"
+              />
               {!product && contract.variant_name && (
                 <div className="text-xs text-subtle">{contract.variant_name}</div>
               )}

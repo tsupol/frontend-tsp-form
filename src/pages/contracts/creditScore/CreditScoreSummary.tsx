@@ -67,13 +67,38 @@ function useMissing() {
 /** Under the headline's text, past its icon (IconText: 1em icon + .3em gap). */
 const STRIP_INDENT = 'pl-[1.3em]';
 
-export function CreditScoreStrip({ contractId, onOpen }: { contractId: number; onOpen: () => void }) {
+export function CreditScoreStrip({ contractId, onOpen, hideProduct = false }: {
+  contractId: number;
+  onOpen: () => void;
+  /** On the overview tab the device sits in the card right below. */
+  hideProduct?: boolean;
+}) {
   const { t } = useTranslation();
   const { data } = useCreditScore(contractId);
   const headline = useHeadline();
   const missing = useMissing();
   if (!data) return null;
   const empty = missing(data);
+  // Can't score (another role, or already decided): the score stays on every tab
+  // as one borderless line. The card is for the credit team while it can score.
+  if (!data.can_edit) {
+    return (
+      <div className="px-4 pt-4">
+        <button
+          type="button"
+          onClick={onOpen}
+          className="group flex items-baseline gap-2 text-sm text-left bg-transparent border-none p-0 cursor-pointer"
+        >
+          <IconText startIcon={<ClipboardCheck />} className="font-medium">
+            {headline(data)}
+          </IconText>
+          <IconText endIcon={<ChevronRight />} className="text-xs text-primary-fg group-hover:underline">
+            {t('creditScore.viewAll', { count: data.dimension_count })}
+          </IconText>
+        </button>
+      </div>
+    );
+  }
   return (
     <div className="px-4 pt-4">
       {/* The whole strip opens the full panel, like a list row. The device and the
@@ -88,7 +113,7 @@ export function CreditScoreStrip({ contractId, onOpen }: { contractId: number; o
             {headline(data)}
           </IconText>
           {/* Empty categories matter only while they can still be filled. */}
-          {data.can_edit && data.scored_count > 0 && empty.length > 0 && (
+          {data.scored_count > 0 && empty.length > 0 && (
             <span className="text-xs text-warning-fg truncate min-w-0">
               {t('creditScore.missing', { list: empty.join(' · ') })}
             </span>
@@ -97,7 +122,7 @@ export function CreditScoreStrip({ contractId, onOpen }: { contractId: number; o
             {t('creditScore.viewAll', { count: data.dimension_count })}
           </IconText>
         </span>
-        {data.product && (
+        {data.product && !hideProduct && (
           <CreditScoreProductLine product={data.product} dScore={false} className={STRIP_INDENT} />
         )}
       </button>

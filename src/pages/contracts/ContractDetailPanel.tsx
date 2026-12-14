@@ -22,7 +22,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useChatDock } from '../../contexts/ChatDockContext';
 import { apiClient } from '../../lib/api';
 import { DateTime } from '../../components/DateTime';
-import { ColorSwatch } from '../../components/ColorAutocomplete';
+import { ContractDeviceName } from './ContractDeviceName';
 import { fmtCurrency, formatDateTime } from '../../lib/format';
 import { getStateColor, getStateLabel, productName, formatInstallment } from './contractUtils';
 import { ContractActionButtons } from './ContractActions';
@@ -581,7 +581,11 @@ export function ContractDetailPanel({ contractId, isMobile }: { contractId: numb
         {/* The credit team's score (#7): on top of every tab, in every state;
             press = the full panel in a window. Inside the scrolling pane so its
             edges match the cards under it. Renders nothing for a shop. */}
-        <CreditScoreStrip contractId={contract.id} onOpen={() => setCreditScoreOpen(true)} />
+        <CreditScoreStrip
+          contractId={contract.id}
+          onOpen={() => setCreditScoreOpen(true)}
+          hideProduct={activeTab === 'overview'}
+        />
         {activeTab === 'overview' && (
           <OverviewTab
             contract={contract}
@@ -1040,13 +1044,12 @@ function OverviewTab({ contract, t, queryClient, onRequestBindDevice, onNavigate
   // cache, and this slim projection would blank out the code on the Device tab.
   const { data: deviceAsset } = useQuery({
     queryKey: ['asset-overview-device', contract.device_id],
-    queryFn: () => apiClient.get<{ imei: string | null; serial_no: string | null; physical_color: string | null; master_color_hex: string | null; master_color_name_en: string | null }[]>(
-      `/v_assets?asset_id=eq.${contract.device_id}&select=imei,serial_no,physical_color,master_color_hex,master_color_name_en&limit=1`,
+    queryFn: () => apiClient.get<{ imei: string | null; serial_no: string | null }[]>(
+      `/v_assets?asset_id=eq.${contract.device_id}&select=imei,serial_no&limit=1`,
     ).then(rows => rows[0] ?? null),
     enabled: contract.device_id != null,
     staleTime: 30 * 1000,
   });
-
   // Commission owner is editable in EVERY state (BE 2026-08-06, migs 1015/1016) —
   // branches routinely discover the wrong name after activation and need to move
   // the credit. The only rule is who: branch staff of the contract's own branch
@@ -1218,18 +1221,14 @@ function OverviewTab({ contract, t, queryClient, onRequestBindDevice, onNavigate
         </div>
         {(contract.model_name || contract.device_identifier) && (
           <div className="grid grid-cols-2 gap-3 mt-3 pt-3 border-t border-line">
-            <div>
+            {/* Full row: the product name is long and must not be cut. */}
+            <div className="col-span-2">
               <div className="text-xs text-subtle">{t('contract.device')}</div>
-              <div className="text-sm flex items-center gap-1.5 min-w-0">
-                {contract.device_id != null && (
-                  <span className="w-3 h-3 shrink-0 inline-flex">
-                    {deviceAsset?.physical_color && (deviceAsset.master_color_hex || deviceAsset.master_color_name_en) && (
-                      <ColorSwatch size="sm" hex={deviceAsset.master_color_hex} title={`${deviceAsset.physical_color}${deviceAsset.master_color_name_en ? ` · ${deviceAsset.master_color_name_en}` : ''}`} />
-                    )}
-                  </span>
-                )}
-                <span className="truncate">{productName(contract.product_display_name) ?? contract.variant_name ?? contract.model_name ?? '—'}</span>
-              </div>
+              <ContractDeviceName
+                deviceId={contract.device_id}
+                variantId={contract.variant_id}
+                name={productName(contract.product_display_name) ?? contract.variant_name ?? contract.model_name ?? '—'}
+              />
             </div>
             {/* Honest identifiers: IMEI and Serial are separate on the asset. Only
                 fall back to the ambiguous view field (labeled "IMEI / SN") before
