@@ -1138,10 +1138,9 @@ div:has(> .checkbox-hidden) {
 .d-score-star-on { fill: var(--d-score-on); color: var(--d-score-on-line); }
 .d-score-star-off { fill: var(--d-score-off); color: var(--d-score-off-line); }
 
-/* Credit score 0–5 (#7, ScoreStars + the history numbers): the work order's level colours
+/* Credit score 1–5 (#7, ScoreStars + the history numbers): the work order's level colours
    (ฉบับ 6 §5b) — one colour per level for the stars, and in light a darker one for the number
-   so it reads on white. 0 has no colour of its own: unlit stars with a red edge and a red 0,
-   so it never looks like "not scored" (plain unlit stars, no number) — Ton 2026-12-14.
+   so it reads on white. Old test history on DEV may still hold a 0: it shows as a red 0.
    Light first: [data-theme="dark"] also matches :root, so the later rule wins. */
 :root {
   --cs-off: #e7e5e4; --cs-off-line: #d6d3d1;
@@ -1159,15 +1158,14 @@ div:has(> .checkbox-hidden) {
   --cs-4: #a3e635; --cs-4-fg: #a3e635;
   --cs-5: #4ade80; --cs-5-fg: #4ade80;
 }
-[data-score="0"] { --sc: var(--cs-off); --sc-edge: var(--cs-1); --sc-fg: var(--cs-1-fg); }
-[data-score="1"] { --sc: var(--cs-1); --sc-edge: var(--cs-1); --sc-fg: var(--cs-1-fg); }
-[data-score="2"] { --sc: var(--cs-2); --sc-edge: var(--cs-2); --sc-fg: var(--cs-2-fg); }
-[data-score="3"] { --sc: var(--cs-3); --sc-edge: var(--cs-3); --sc-fg: var(--cs-3-fg); }
-[data-score="4"] { --sc: var(--cs-4); --sc-edge: var(--cs-4); --sc-fg: var(--cs-4-fg); }
-[data-score="5"] { --sc: var(--cs-5); --sc-edge: var(--cs-5); --sc-fg: var(--cs-5-fg); }
+[data-score="0"] { --sc-fg: var(--cs-1-fg); }
+[data-score="1"] { --sc: var(--cs-1); --sc-fg: var(--cs-1-fg); }
+[data-score="2"] { --sc: var(--cs-2); --sc-fg: var(--cs-2-fg); }
+[data-score="3"] { --sc: var(--cs-3); --sc-fg: var(--cs-3-fg); }
+[data-score="4"] { --sc: var(--cs-4); --sc-fg: var(--cs-4-fg); }
+[data-score="5"] { --sc: var(--cs-5); --sc-fg: var(--cs-5-fg); }
 
 .score-star { width: 20px; height: 20px; fill: var(--cs-off); stroke: var(--cs-off-line); stroke-width: 1.75; }
-.score-stars[data-score="0"] .score-star { stroke: var(--sc-edge); }
 .score-star[data-lit] { fill: var(--sc); stroke: var(--sc); }
 /* Pressable stars: tsp-form's ghost icon Button (28px) with a 20px star in it. Read-only stars
    keep the same pitch so a locked panel lines up with an open one. */
@@ -1176,7 +1174,7 @@ div:has(> .checkbox-hidden) {
 .score-number { font-size: 1.25rem; font-weight: 700; line-height: 1; color: var(--sc-fg); margin-right: 2px; }
 .score-text { color: var(--sc-fg); }
 /* Credit score categories: one hue each, all kept out of the red → amber → green the
-   0–5 scores use, so a category's colour never reads as a score. */
+   1–5 scores use, so a category's colour never reads as a score. */
 .dim-icon { color: var(--color-subtle); }
 .dim-icon[data-dim="PRODUCT_FIT"] { color: color-mix(in oklch, var(--color-primary-fg) 50%, var(--color-secondary-fg)); }
 .dim-icon[data-dim="OCCUPATION"] { color: var(--color-primary-fg); }

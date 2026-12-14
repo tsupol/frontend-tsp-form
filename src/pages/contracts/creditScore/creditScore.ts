@@ -1,6 +1,6 @@
 // Credit team's assessment score (work order 2026-12-12 #7, migs 1975a–1978a).
 //
-// Five categories, 0–5 each, one shared score per category (whoever touched it
+// Six categories, 1–5 each (mig 2001; was 0–5), one shared score per category (whoever touched it
 // last is shown). Everything comes from one RPC: fn_credit_score_get returns the
 // categories with their names, the scores, who/when, the total, whether the
 // caller may edit and why not, the history, the frozen scores at each decision
@@ -9,7 +9,8 @@
 //
 // Rules the screen must keep:
 // - Categories, names and hints come from the RPC; never list them here.
-// - 0 is a real score; "not scored" is score === null. Never test by truthiness.
+// - "Not scored" is score === null. Test with == null, never by truthiness
+//   (old DEV history may still hold a 0).
 // - Use the RPC's total / scored_count; never add the scores up here.
 // - p_score is always sent (number or null) — leaving the key out is a 404.
 // - Shown only to holders of CREDIT.SCORE_VIEW who are not a deal-partner shop

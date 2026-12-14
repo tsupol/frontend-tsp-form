@@ -1,5 +1,5 @@
 // The credit team's "คะแนนประเมิน" panel (#7, migs 1975a–1978a): one row per
-// category with 0–5 stars in the level's colour (ฉบับ 6, design A), a reason and who
+// category with 1–5 stars in the level's colour (ฉบับ 6, design A), a reason and who
 // scored it; the total; history, which a row's "ประวัติ" link narrows to that one
 // category; the scores frozen at each decision; the customer's earlier contracts.
 //
@@ -367,7 +367,7 @@ function DimIcon({ code }: { code: string }) {
 
 const scoreText = (s: number | null) => (s == null ? '—' : String(s));
 
-/** A score in its 0–5 colour (red → green); — for none. */
+/** A score in its 1–5 colour (red → green); — for none. */
 function ScoreText({ score }: { score: number | null }) {
   if (score == null) return <span className="text-subtle">—</span>;
   return <span data-score={score} className="score-text">{score}</span>;
@@ -408,10 +408,12 @@ function HistoryList({ data, filter }: { data: CreditScore; filter: string | nul
       {rows.map(h => {
         const noteOnly = h.old_score === h.new_score;
         return (
-          <div key={h.id} className="px-3 py-2 text-sm">
-            {/* What changed, then who and when: the same two lines in a narrow column. */}
+          <div key={h.id} className="pl-2 pr-3 py-2 text-sm">
+            {/* What changed, then who and when: the same two lines in a narrow column.
+                The icon sits centred between the box edge and the text (8px each side,
+                Ton 2026-12-14), so the row starts at 8px, not 12. */}
             <div className="flex items-baseline gap-2 flex-wrap">
-              <IconText startIcon={<DimIcon code={h.code} />} className="font-medium [--icon-text-icon-size:12px]">{dimText(h).name}</IconText>
+              <IconText startIcon={<DimIcon code={h.code} />} className="font-medium [--icon-text-icon-size:12px] [--icon-text-gap:8px]">{dimText(h).name}</IconText>
               {noteOnly ? (
                 <span className="text-subtle">{t('creditScore.historyNoteOnly')}</span>
               ) : (
@@ -420,11 +422,11 @@ function HistoryList({ data, filter }: { data: CreditScore; filter: string | nul
                 </span>
               )}
             </div>
-            <div className={`text-xs text-subtle ${INDENT}`}>
+            <div className="text-xs text-subtle pl-[20px]">
               {h.actor_name ?? '—'} · <DateTime value={h.created_at} showTime />
             </div>
             {h.new_note && h.new_note !== h.old_note && (
-              <div className={`text-xs text-subtle mt-0.5 ${INDENT}`}>{h.new_note}</div>
+              <div className="text-xs text-subtle mt-0.5 pl-[20px]">{h.new_note}</div>
             )}
           </div>
         );

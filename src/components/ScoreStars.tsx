@@ -6,13 +6,9 @@
 // same pages.
 //
 // Editable: press star k = k (1–5); pressing the current value does nothing.
-// Hovering previews the level's colour before the press. No way to give 0 (Ton
-// 2026-12-14: star ratings start at 1, a 0 below "bad" only confuses; BE asked to
-// drop it).
-//
-// A 0 already saved still shows, unlike "not scored" (no dashed stars, Ton):
-// - 0    → five unlit stars with a red edge + a red 0;
-// - null → five plain unlit stars + "ยังไม่ให้".
+// Hovering previews the level's colour before the press. Scores are 1–5 (mig 2001:
+// the backend refuses 0 and cleared the 0s it had); "not scored" (null) = five
+// plain unlit stars + "ยังไม่ให้".
 
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -23,7 +19,7 @@ const STARS = [1, 2, 3, 4, 5];
 
 interface ScoreStarsProps {
   value: number | null;
-  /** Given = the stars and the 0 button can be pressed. */
+  /** Given = the stars can be pressed. */
   onChange?: (value: number) => void;
   /** Greys the control while a save is in flight. */
   busy?: boolean;
