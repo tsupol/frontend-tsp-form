@@ -60,7 +60,10 @@ import {
 
 /** Reasons that mean the button has no business being on screen at all.
  *  `already_in_hand`: the device-in-hand fact shows in the body instead (mig 2010). */
-const HIDDEN_REASONS = new Set(['status_not_allowed', 'permission_denied', 'already_in_hand']);
+// already_signed (mig 2022) and receive_point_mismatch can never turn into a live button on this return.
+const HIDDEN_REASONS = new Set([
+  'status_not_allowed', 'permission_denied', 'already_in_hand', 'already_signed', 'receive_point_mismatch',
+]);
 
 /** Actions with a modal here. Anything else the backend adds shows as not-wired. */
 const WIRED_ACTIONS = new Set([

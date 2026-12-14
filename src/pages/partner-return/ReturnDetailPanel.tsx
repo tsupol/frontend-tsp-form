@@ -51,7 +51,8 @@ const ACTION_ICON: Record<ReturnActionCode, typeof Send> = {
 };
 
 /** A reason that means "this is not yours / not now" — the button just goes away. */
-const HIDE_REASONS = new Set(['permission_denied', 'status_not_allowed', 'not_in_pool']);
+// already_signed (mig 2022): re-issuing a signing the customer has sealed can never come back.
+const HIDE_REASONS = new Set(['permission_denied', 'status_not_allowed', 'not_in_pool', 'already_signed']);
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
