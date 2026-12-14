@@ -2,9 +2,11 @@ import { useState, useEffect, useRef } from 'react';
 import { useForm } from 'react-hook-form';
 import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Button, Input, FormErrorMessage } from 'tsp-form';
-import { Eye, EyeOff, AlertTriangle, CheckCircle } from 'lucide-react';
+import { Button, Input, FormErrorMessage, Tooltip } from 'tsp-form';
+import { Eye, EyeOff, AlertTriangle, CheckCircle, Sun, Moon } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
+import { useTheme } from '../contexts/ThemeContext';
+import { BranchMapArt } from './login/BranchMapArt';
 import { ApiError } from '../lib/api';
 import { LanguageSwitcher } from '../components/LanguageSwitcher';
 import { QuickLogin } from '../components/QuickLogin';
@@ -19,6 +21,7 @@ interface LoginFormData {
 export function LoginPage() {
   const { t } = useTranslation();
   const { login } = useAuth();
+  const { resolvedTheme, setTheme } = useTheme();
   const [searchParams, setSearchParams] = useSearchParams();
   const [showPassword, setShowPassword] = useState(false);
   const [isPending, setIsPending] = useState(false);
@@ -108,20 +111,42 @@ export function LoginPage() {
     }
   };
 
-  return (
-    <div className="h-dvh flex flex-col bg-bg sm:bg-surface overflow-hidden">
-      <header className="px-4 sm:px-8 pt-6 sm:pt-8 pb-2 flex justify-center sm:justify-start">
-        <div className="flex items-center gap-3">
-          <img src="/nnf-favicon.svg" alt="" className="w-8 h-8 rounded-md" />
-          <h1 className="heading-2" style={{ transform: 'translateY(var(--text-shift-y, 0px))' }}>{t('public.title')}</h1>
-        </div>
-      </header>
+  const nextTheme = resolvedTheme === 'dark' ? 'light' : 'dark';
 
-      <div className="flex-1 flex items-center justify-center px-4 py-6 sm:py-10">
-        <div className="w-full max-w-md p-6 sm:p-10 md:p-12 sm:border sm:border-line sm:bg-bg sm:rounded-xl sm:shadow-sm">
-          <div className="flex justify-between items-center mb-10">
-            <h2 className="heading-1">{t('auth.login')}</h2>
-            <LanguageSwitcher />
+  return (
+    <div className="h-dvh flex flex-col lg:flex-row bg-bg overflow-hidden">
+      {/* Branch map: a band on top up to tablet, the left half on desktop */}
+      <section className="relative shrink-0 overflow-hidden bg-surface border-b border-line h-44 md:h-80 lg:h-auto lg:w-[55%] lg:border-b-0 lg:border-r">
+        {/* Band: the map fills it behind the name. Desktop: the whole map sits between name and headline. */}
+        <BranchMapArt className="absolute inset-0 w-full h-full lg:hidden" />
+        <div className="relative h-full flex flex-col justify-between gap-6 p-5 md:p-10 lg:p-14 pointer-events-none">
+          <div className="flex items-center gap-3">
+            <img src="/nnf-favicon.svg" alt="" className="w-8 h-8 md:w-9 md:h-9 rounded-md" />
+            <span className="heading-3">{t('public.title')}</span>
+          </div>
+          <BranchMapArt fit="contain" className="hidden lg:block flex-1 min-h-0 w-full" />
+          <p className="hidden lg:block text-3xl leading-snug font-normal whitespace-pre-line max-w-xl">
+            {t('public.headline')}
+          </p>
+        </div>
+      </section>
+
+      <main className="flex-1 min-h-0 overflow-y-auto better-scroll flex items-start md:items-center justify-center px-5 py-8 md:px-10 md:py-12">
+        <div className="w-full max-w-md">
+          <div className="flex justify-between items-center gap-3 mb-8">
+            <h1 className="heading-1">{t('auth.login')}</h1>
+            <div className="flex items-center gap-1">
+              <Tooltip content={t(`theme.${nextTheme}`)}>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  aria-label={t(`theme.${nextTheme}`)}
+                  startIcon={resolvedTheme === 'dark' ? <Sun /> : <Moon />}
+                  onClick={() => setTheme(nextTheme)}
+                />
+              </Tooltip>
+              <LanguageSwitcher />
+            </div>
           </div>
 
         {reasonRef.current === 'password_changed' && (
@@ -159,14 +184,17 @@ export function LoginPage() {
           />
         )}
 
-        <form onSubmit={handleSubmit(onSubmit)} className="mt-8">
-          <div className="grid gap-7 pb-10">
+        <form onSubmit={handleSubmit(onSubmit)}>
+          <div className="grid gap-6 pb-8">
             <div className="flex flex-col">
               <label className="form-label" htmlFor="username">
                 {t('auth.username')}
               </label>
               <Input
                 id="username"
+                size="lg"
+                className="w-full"
+                autoComplete="username"
                 placeholder={t('auth.enterUsername')}
                 error={!!errors.username}
                 {...register('username', { required: t('auth.usernameRequired') })}
@@ -180,6 +208,9 @@ export function LoginPage() {
               </label>
               <Input
                 id="password"
+                size="lg"
+                className="w-full"
+                autoComplete="current-password"
                 type={showPassword ? 'text' : 'password'}
                 placeholder={t('auth.enterPassword')}
                 error={!!errors.password}
@@ -197,14 +228,12 @@ export function LoginPage() {
             )}
           </div>
 
-          <div className="flex justify-center">
-            <Button type="submit" color="primary" size="lg" disabled={isPending} className="px-14">
-              {isPending ? t('auth.loggingIn') : t('auth.login')}
-            </Button>
-          </div>
+          <Button type="submit" color="primary" size="lg" disabled={isPending} className="w-full">
+            {isPending ? t('auth.loggingIn') : t('auth.login')}
+          </Button>
         </form>
         </div>
-      </div>
+      </main>
 
       <button
         type="button"

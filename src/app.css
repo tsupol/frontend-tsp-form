@@ -1279,3 +1279,17 @@ div:has(> .checkbox-hidden) {
   font-size: 0.85em;
   line-height: 1;
 }
+
+/* Login page branch map (BranchMapArt). The ink follows the text colour; the
+   accent is the NNF logo green, lifted a step in dark so it holds on the dark panel. */
+.login-map {
+  --login-map-accent: #049e6b;
+}
+[data-theme="dark"] .login-map {
+  --login-map-accent: #14c784;
+}
+.login-map-trunk { stroke: var(--login-map-accent); stroke-width: 2; }
+.login-map-twig { stroke: var(--color-subtler); stroke-width: 1; }
+.login-map-branch { fill: var(--color-fg); }
+.login-map-hub { fill: var(--color-surface); stroke: var(--color-fg); stroke-width: 1.6; }
+.login-map-core { fill: var(--login-map-accent); }

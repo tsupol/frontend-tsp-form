@@ -9,6 +9,7 @@ import { wsClient } from './lib/api/ws';
 import { setupStaffPush } from './lib/api/push';
 import { useChatRealtimeSnackbars } from './hooks/useChatRealtimeSnackbars';
 import { LoginPage } from './pages/LoginPage';
+import { LoginPageLegacy } from './pages/LoginPageLegacy';
 import { HomePage } from './pages/HomePage';
 import { DashboardPage } from './pages/DashboardPage';
 import { PartnerDashboardPage } from './pages/PartnerDashboardPage';
@@ -347,6 +348,7 @@ function App() {
       <Route path="/login" element={<LoginPage />} />
       {/* One-URL login for automation — localhost only, unauthenticated by design */}
       {isLocalDev() && <Route path="/dev-login" element={<DevLoginPage />} />}
+      {isLocalDev() && <Route path="/login-legacy" element={<LoginPageLegacy />} />}
       {/* /mdm-enroll is deliberately NOT a route here. Delegated enrollment is
           its own Vite entry (enroll.html → src/enroll/), because it is opened
           cold by someone outside the company on a phone, and this bundle is
