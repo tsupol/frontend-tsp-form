@@ -268,8 +268,12 @@ export function deeplinkFor(row: NotificationRow): string | null {
   if (evt === 'partner_settlement_returned_staff' && pcid) return `/admin/contracts/settlement-close/${pcid}`;
   // Device buyback (mig 2020): the shop lands on its buyback menu tab; the
   // fund lands on the return, where the confirm button is.
-  if (evt === 'partner_buyback_issued_staff') return '/admin/contracts/buybacks?tab=WAITING';
-  if (evt === 'partner_buyback_confirmed_staff') return '/admin/contracts/buybacks?tab=PAID';
+  // Shop: the Device buyback menu, opened on that return when the payload names it.
+  if (evt === 'partner_buyback_issued_staff' || evt === 'partner_buyback_confirmed_staff') {
+    const tab = evt === 'partner_buyback_issued_staff' ? 'WAITING' : 'PAID';
+    const rid = row.payload?.return_id;
+    return rid ? `/admin/contracts/buybacks/${rid}?tab=${tab}` : `/admin/contracts/buybacks?tab=${tab}`;
+  }
   if (evt === 'partner_buyback_shop_paid_staff' && row.payload?.return_id) {
     return `/admin/partner-returns/${row.payload.return_id}`;
   }

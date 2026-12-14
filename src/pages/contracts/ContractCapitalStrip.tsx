@@ -74,7 +74,7 @@ export function ContractCapitalStrip({ contractId }: ContractCapitalStripProps) 
         <span className="flex-1" />
         {row.is_capital_recovered && <Badge />}
         {/* Fund contracts only: the full in/out list with the fund's NET (2014). */}
-        <ContractFundNetButton contractId={contractId} />
+        <ContractFundNetButton key={contractId} contractId={contractId} />
       </div>
 
       <div className="px-3 py-2.5 grid gap-3 sm:grid-cols-3">
