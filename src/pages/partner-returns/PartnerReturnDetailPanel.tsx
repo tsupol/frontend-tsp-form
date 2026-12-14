@@ -51,6 +51,12 @@ import { ReturnVoidModal } from './ReturnVoidModal';
 import { ReturnReissueModal } from './ReturnReissueModal';
 import { ReturnDeviceInHandModal } from './ReturnDeviceInHandModal';
 import { ReturnBuybackIssueModal, fmtAdjustment, fmtPayTo } from './ReturnBuybackIssueModal';
+import { ReturnSteps, type ReturnStep } from './ReturnSteps';
+import { getStateColor } from '../contracts/contractUtils';
+import {
+  settlementStatusColor,
+  type PartnerSettlementStatus,
+} from '../partner-settlements/partnerSettlementTypes';
 
 /** Reasons that mean the button has no business being on screen at all.
  *  `already_in_hand`: the device-in-hand fact shows in the body instead (mig 2010). */
@@ -186,6 +192,110 @@ export function PartnerReturnDetailPanel({ returnId, isMobile, onBack, queueRow 
     );
   };
 
+  // The progress list (see ReturnSteps for which steps a document has).
+  const steps: ReturnStep[] = [];
+  if (detail) {
+    const res = detail.resolution;
+    const sealed = actions?.signing_status === 'SEALED';
+    const received = !!(detail.received_at || inHandAt);
+    const byStaff = actions?.device_in_hand_source === 'STAFF_MARKED';
+    // The fund's own buyback flow: the request is issued, or it is next (same test as the queue label).
+    const buybackNew = issued || (!res && detail.status === 'OPEN' && inHandAt != null);
+
+    steps.push({
+      key: 'opened', label: t('partnerReturn.step_opened'), done: true,
+      at: detail.created_at, by: detail.created_by_name,
+    });
+    // A receipt to sign, unless the device came back without it.
+    if (signingId != null && (sealed || !received)) {
+      steps.push({
+        key: 'signed', label: t('partnerReturn.step_signed'), done: sealed,
+        extra: (
+          <EntityCodeLink
+            to={`/admin/contracts/search/${detail.contract_id}?tab=signing`}
+            code={t('partnerReturn.signedReceiptLink')}
+          />
+        ),
+      });
+    }
+    steps.push({
+      key: 'received', label: t('partnerReturn.step_deviceReceived'), done: received,
+      at: inHandAt ?? detail.received_at,
+      by: inHandAt ? (byStaff ? actions?.device_in_hand_by_name ?? null : null) : detail.received_by_name,
+      extra: inHandAt
+        ? [byStaff ? null : t('partnerReturn.inHandBySigning'), actions?.device_in_hand_note]
+            .filter(Boolean).join(' · ') || undefined
+        : undefined,
+    });
+
+    if (res === 'TO_WAREHOUSE') {
+      steps.push({
+        key: 'resolution', label: t('partnerReturn.step_resolution', { name: resolutionLabel(res) }), done: true,
+        extra: warehouseName ? `${t('partnerReturn.warehouse')}: ${warehouseName}` : undefined,
+      });
+      steps.push({
+        key: 'shipped', label: t('partnerReturn.step_shipped'),
+        done: !!extras?.transfer_shipped_at, at: extras?.transfer_shipped_at,
+      });
+      steps.push({
+        key: 'warehouse', label: t('partnerReturn.step_warehouseReceived'),
+        done: !!detail.warehouse_received_at, at: detail.warehouse_received_at,
+      });
+    } else if (buybackNew) {
+      steps.push({
+        key: 'issued', label: t('partnerReturn.step_buybackIssued'),
+        done: issued, at: actions?.buyback_issued_at,
+      });
+      steps.push({
+        key: 'shopPaid', label: t('partnerReturn.step_shopPaid'),
+        done: !!actions?.shop_paid_at, at: actions?.shop_paid_at, by: actions?.shop_paid_by_name,
+      });
+      steps.push({
+        key: 'confirmed', label: t('partnerReturn.step_fundConfirmed'), done: detail.buyback_bill_id != null,
+      });
+    } else if (res === 'BUYBACK') {
+      // Documents from before mig 2011 priced the buyback the old way. The backend's
+      // own figures, side by side — never added up here.
+      steps.push({
+        key: 'resolution', label: t('partnerReturn.step_resolution', { name: resolutionLabel(res) }), done: true,
+      });
+      steps.push({
+        key: 'recorded', label: t('partnerReturn.step_buybackRecorded'), done: detail.buyback_bill_id != null,
+        extra: detail.buyback_amount != null
+          ? [
+              `${t('partnerReturn.buybackAmount')} ${fmtCurrency(detail.buyback_amount)}`,
+              detail.buyback_fee ? `${t('partnerReturn.buybackFee')} ${fmtCurrency(detail.buyback_fee)}` : null,
+            ].filter(Boolean).join(' · ')
+          : undefined,
+      });
+    } else if (res) {
+      steps.push({
+        key: 'resolution', label: t('partnerReturn.step_resolution', { name: resolutionLabel(res) }), done: true,
+      });
+    } else {
+      steps.push({ key: 'resolution', label: t('partnerReturn.step_resolutionPending'), done: false });
+    }
+
+    if (detail.status === 'VOID') {
+      steps.push({
+        key: 'voided', label: t('partnerReturn.step_voided'), done: false, void: true,
+        extra: detail.void_reason ?? undefined,
+      });
+    } else {
+      steps.push({
+        key: 'closed', label: t('partnerReturn.step_closed'), done: !!detail.closed_at, at: detail.closed_at,
+        extra: extras?.contract_close_reason
+          ? t(`partnerReturn.closeReason_${extras.contract_close_reason}`, {
+              defaultValue: extras.contract_close_reason,
+            })
+          : undefined,
+      });
+    }
+    // A closed document went through every step, even one whose fact an older
+    // flow never wrote (a pre-2011 buyback closed without a buyback bill).
+    if (detail.closed_at) for (const st of steps) st.done = true;
+  }
+
   if (returnId == null) {
     return (
       <div className="flex-1 flex flex-col items-center justify-center gap-3 text-subtler p-8">
@@ -240,7 +350,8 @@ export function PartnerReturnDetailPanel({ returnId, isMobile, onBack, queueRow 
 
         {detail && tab === 'detail' && (
           <div className="max-w-3xl mx-auto flex flex-col gap-4">
-            {/* Who and what — the shop, the contract, the customer, the device. */}
+            {/* Who and what — the shop, the contract, the customer, the device.
+             *  Anything picked from a fixed list is a badge; free text stays text. */}
             <div className="rounded-md border border-line overflow-hidden">
               <div className="px-3 py-2.5 bg-surface flex items-center gap-2 flex-wrap">
                 <span className="font-medium">{detail.branch_name}</span>
@@ -249,39 +360,41 @@ export function PartnerReturnDetailPanel({ returnId, isMobile, onBack, queueRow 
                     defaultValue: detail.opened_by_side ?? '—',
                   })}
                 </Badge>
-                <span className="flex-1" />
-                <span className="text-xs text-subtle">
-                  {detail.created_by_name} · <DateTime value={detail.created_at} showTime />
-                </span>
               </div>
 
-              <div className="px-3 py-2.5 border-t border-line grid gap-2 sm:grid-cols-2 text-sm">
+              <div className="px-3 py-2.5 border-t border-line grid gap-x-4 gap-y-3 sm:grid-cols-2 text-sm">
                 <Fact label={t('partnerReturn.contract')}>
-                  <EntityCodeLink
-                    to={`/admin/contracts/${detail.contract_id}`}
-                    code={detail.contract_code}
-                  />
-                  {detail.contract_state && (
-                    <span className="text-xs text-subtle ml-1">
-                      {t(`contract.state_${detail.contract_state}`, { defaultValue: detail.contract_state })}
-                    </span>
-                  )}
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <EntityCodeLink
+                      to={`/admin/contracts/${detail.contract_id}`}
+                      code={detail.contract_code}
+                    />
+                    {detail.contract_state && (
+                      <Badge color={getStateColor(detail.contract_state)} size="sm">
+                        {t(`contract.state_${detail.contract_state}`, { defaultValue: detail.contract_state })}
+                      </Badge>
+                    )}
+                  </div>
                 </Fact>
                 <Fact label={t('partnerReturn.customer')}>{detail.customer_name ?? '—'}</Fact>
                 <Fact label={t('partnerReturn.device')}>
                   {productName && <span className="block">{productName}</span>}
-                  {detail.device_code ?? '—'}
-                  {detail.device_bucket && (
-                    <span className="text-xs text-subtle ml-1">
-                      {t(`partnerReturn.bucket_${detail.device_bucket}`, { defaultValue: detail.device_bucket })}
-                    </span>
-                  )}
-                  {detail.device_owner_type && (
-                    <span className="text-xs text-subtle ml-1">
-                      · {t(`partnerReturn.owner_${detail.device_owner_type}`, {
-                        defaultValue: detail.device_owner_type,
-                      })}
-                    </span>
+                  <span className="block text-subtle">{detail.device_code ?? '—'}</span>
+                  {(detail.device_bucket || detail.device_owner_type) && (
+                    <div className="flex items-center gap-1 flex-wrap mt-1">
+                      {detail.device_bucket && (
+                        <Badge color={bucketColor(detail.device_bucket)} size="sm">
+                          {t(`partnerReturn.bucket_${detail.device_bucket}`, { defaultValue: detail.device_bucket })}
+                        </Badge>
+                      )}
+                      {detail.device_owner_type && (
+                        <Badge color="default" size="sm">
+                          {t(`partnerReturn.owner_${detail.device_owner_type}`, {
+                            defaultValue: detail.device_owner_type,
+                          })}
+                        </Badge>
+                      )}
+                    </div>
                   )}
                 </Fact>
                 <Fact label={t('partnerReturn.receivePoint')}>
@@ -290,10 +403,18 @@ export function PartnerReturnDetailPanel({ returnId, isMobile, onBack, queueRow 
                   })}
                 </Fact>
                 <Fact label={t('partnerReturn.reason')}>
-                  {t(`partnerReturn.reason_${detail.reason_code}`, { defaultValue: detail.reason_code })}
+                  <Badge color="default" size="sm">
+                    {t(`partnerReturn.reason_${detail.reason_code}`, { defaultValue: detail.reason_code })}
+                  </Badge>
                 </Fact>
-                {detail.note && <Fact label={t('partnerReturn.note')}>{detail.note}</Fact>}
               </div>
+
+              {/* Free text someone typed: its own full-width row, not squeezed into the grid. */}
+              {detail.note && (
+                <div className="px-3 py-2.5 border-t border-line text-sm">
+                  <Fact label={t('partnerReturn.note')}>{detail.note}</Fact>
+                </div>
+              )}
             </div>
 
             {/* The money it hangs off — settlement and the payout that paid it. */}
@@ -301,24 +422,31 @@ export function PartnerReturnDetailPanel({ returnId, isMobile, onBack, queueRow 
               <div className="px-3 py-2 bg-surface text-sm font-medium">
                 {t('partnerReturn.moneySection')}
               </div>
-              <div className="px-3 py-2.5 border-t border-line grid gap-2 sm:grid-cols-2 text-sm">
+              <div className="px-3 py-2.5 border-t border-line grid gap-x-4 gap-y-3 sm:grid-cols-2 text-sm">
                 <Fact label={t('partnerReturn.settlement')}>
-                  {detail.settlement_code ? (
-                    <EntityCodeLink
-                      to={`/admin/partner-settlements/${detail.settlement_id}`}
-                      code={detail.settlement_code}
-                    />
-                  ) : '—'}
-                  {detail.settlement_status && (
-                    <span className="text-xs text-subtle ml-1">
-                      {t(`partnerSettlement.status.${detail.settlement_status}`, {
-                        defaultValue: detail.settlement_status,
-                      })}
-                    </span>
-                  )}
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    {detail.settlement_code ? (
+                      <EntityCodeLink
+                        to={`/admin/partner-settlements/${detail.settlement_id}`}
+                        code={detail.settlement_code}
+                      />
+                    ) : '—'}
+                    {detail.settlement_status && (
+                      <Badge
+                        color={settlementStatusColor(detail.settlement_status as PartnerSettlementStatus)}
+                        size="sm"
+                      >
+                        {t(`partnerSettlement.status.${detail.settlement_status}`, {
+                          defaultValue: detail.settlement_status,
+                        })}
+                      </Badge>
+                    )}
+                  </div>
                 </Fact>
                 <Fact label={t('partnerReturn.settlementNetAmount')}>
-                  {detail.settlement_net_amount != null ? fmtCurrency(detail.settlement_net_amount) : '—'}
+                  <span className="font-medium tabular-nums">
+                    {detail.settlement_net_amount != null ? fmtCurrency(detail.settlement_net_amount) : '—'}
+                  </span>
                 </Fact>
                 <Fact label={t('partnerReturn.paidPayout')}>
                   {detail.paid_bill_code ? (
@@ -330,103 +458,28 @@ export function PartnerReturnDetailPanel({ returnId, isMobile, onBack, queueRow 
                 </Fact>
                 <Fact label={t('partnerReturn.guarantee')}>
                   {detail.guarantee_until
-                    ? <><DateTime value={detail.guarantee_until} showTime={false} />{' '}
+                    ? (
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <DateTime value={detail.guarantee_until} showTime={false} />
                         <Badge color={detail.in_guarantee_at_open ? 'success' : 'default'} size="sm">
                           {detail.in_guarantee_at_open
                             ? t('partnerReturn.inGuarantee')
                             : t('partnerReturn.outOfGuarantee')}
                         </Badge>
-                      </>
+                      </div>
+                    )
                     : '—'}
                 </Fact>
               </div>
             </div>
 
-            {/* How it ends, and where the device is on the way there. */}
-            <div className="rounded-md border border-line overflow-hidden">
+            {/* Where the document is: done steps with when and who, the one it waits on, what is ahead. */}
+            <div className="rounded-md border border-line overflow-hidden" data-box="progress">
               <div className="px-3 py-2 bg-surface text-sm font-medium">
                 {t('partnerReturn.progressSection')}
               </div>
-              <div className="px-3 py-2.5 border-t border-line grid gap-2 sm:grid-cols-2 text-sm">
-                {/* The old receive step; a "—" beside the device-in-hand line reads as a contradiction. */}
-                {(detail.received_at || !inHandAt) && (
-                  <Fact label={t('partnerReturn.receivedAt')}>
-                    {detail.received_at
-                      ? <><DateTime value={detail.received_at} showTime />
-                          {detail.received_by_name && <span className="text-xs text-subtle ml-1">· {detail.received_by_name}</span>}
-                        </>
-                      : '—'}
-                  </Fact>
-                )}
-                {inHandAt && (
-                  <Fact label={t('partnerReturn.deviceInHandAt')}>
-                    <DateTime value={inHandAt} showTime />
-                    <span className="text-xs text-subtle ml-1">
-                      · {actions?.device_in_hand_source === 'STAFF_MARKED'
-                        ? t('partnerReturn.inHandByStaff', { name: actions.device_in_hand_by_name ?? '—' })
-                        : t('partnerReturn.inHandBySigning')}
-                    </span>
-                    {actions?.device_in_hand_note && (
-                      <span className="block text-xs text-subtle">{actions.device_in_hand_note}</span>
-                    )}
-                  </Fact>
-                )}
-                {actions?.signing_status === 'SEALED' && signingId != null && (
-                  <Fact label={t('partnerReturn.signedReceipt')}>
-                    <EntityCodeLink
-                      to={`/admin/contracts/search/${detail.contract_id}?tab=signing`}
-                      code={t('partnerReturn.signedReceiptLink')}
-                    />
-                  </Fact>
-                )}
-                <Fact label={t('partnerReturn.resolutionLabel')}>
-                  {detail.resolution ? resolutionLabel(detail.resolution) : t('partnerReturn.resolutionNotSet')}
-                </Fact>
-                {/* Documents from before mig 2011 priced the buyback the old way. */}
-                {detail.resolution === 'BUYBACK' && !issued && (
-                  <>
-                    {/* The backend's own figures, side by side — never added up here. */}
-                    <Fact label={t('partnerReturn.buybackAmount')}>
-                      <b className="tabular-nums">{detail.buyback_amount != null ? fmtCurrency(detail.buyback_amount) : '—'}</b>
-                      {detail.buyback_bill_id != null && (
-                        <Badge color="success" size="sm" className="ml-1">{t('partnerReturn.buybackPaidBadge')}</Badge>
-                      )}
-                    </Fact>
-                    {!!detail.buyback_fee && (
-                      <Fact label={t('partnerReturn.buybackFee')}>{fmtCurrency(detail.buyback_fee)}</Fact>
-                    )}
-                  </>
-                )}
-                {detail.resolution === 'TO_WAREHOUSE' && (
-                  <>
-                    <Fact label={t('partnerReturn.warehouse')}>{warehouseName ?? '—'}</Fact>
-                    <Fact label={t('partnerReturn.shippedAt')}>
-                      {extras?.transfer_shipped_at
-                        ? <DateTime value={extras.transfer_shipped_at} showTime />
-                        : '—'}
-                    </Fact>
-                    <Fact label={t('partnerReturn.warehouseReceivedAt')}>
-                      {detail.warehouse_received_at
-                        ? <DateTime value={detail.warehouse_received_at} showTime />
-                        : '—'}
-                    </Fact>
-                  </>
-                )}
-                {detail.closed_at && (
-                  <Fact label={t('partnerReturn.closedAt')}>
-                    <DateTime value={detail.closed_at} showTime />
-                    {extras?.contract_close_reason && (
-                      <span className="text-xs text-subtle ml-1">
-                        · {t(`partnerReturn.closeReason_${extras.contract_close_reason}`, {
-                          defaultValue: extras.contract_close_reason,
-                        })}
-                      </span>
-                    )}
-                  </Fact>
-                )}
-                {detail.void_reason && (
-                  <Fact label={t('partnerReturn.voidReason')}>{detail.void_reason}</Fact>
-                )}
+              <div className="px-3 py-3 border-t border-line text-sm">
+                <ReturnSteps steps={steps} isOpen={detail.is_open} />
               </div>
 
               {closeBlock?.reason && detail.is_open && (
@@ -635,4 +688,14 @@ function Fact({ label, children }: { label: string; children: React.ReactNode })
       <div className="mt-0.5 break-words">{children}</div>
     </div>
   );
+}
+
+/** Where the device sits now, by what it asks of finance. */
+function bucketColor(bucket: string): 'default' | 'info' | 'success' | 'warning' {
+  switch (bucket) {
+    case 'IN_TRANSIT_OUTBOUND': return 'info';
+    case 'ON_HAND_AVAILABLE': return 'success';
+    case 'QUARANTINED': return 'warning';
+    default: return 'default';
+  }
 }
