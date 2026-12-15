@@ -1821,6 +1821,10 @@
         "revealButton": "Activation Lock codes",
         "eraseInRepair": "Phone of contract {{contract}} · in repair {{repair}} — erasing removes the customer's data for good",
         "erasePaidOff": "Phone of contract {{contract}} · fully paid — erasing removes the customer's data for good",
+        "eraseReturnSigned": "Phone of contract {{contract}} · return {{ret}} signed by the customer — erasing removes the customer's data for good",
+        "eraseContractBound": "The device is still bound to contract {{contract_code}} — it can be erased once it is unbound, once the shop has taken it in for repair, once the contract is fully paid, or once the customer has signed the return document",
+        "eraseAtLifeEnd": "This device is at life-end. It is erased from the \"Release / erase MDM\" tab only",
+        "openLifeEnd": "Go to Release / erase MDM",
         "warning": {
           "CONTRACT_PHONE_NOT_IN_ABM": "This phone is not in ABM — after the erase it will not come back into MDM by itself. Enroll it again (add it to ABM with Apple Configurator, then enroll) before returning it to the customer."
         }
@@ -2071,7 +2075,6 @@
           "ERASED_SEEN": "Erase seen"
         },
         "err": {
-          "contractBound": "The device is still bound to contract {{contract_code}} — it can be erased once it is unbound, once the shop has taken it in for repair, or once the contract is fully paid",
           "wouldBrick": "The device reports Activation Lock is on and the system holds no unlock code for its current set — erasing may leave it unusable · have the customer sign out of iCloud first, or tell the office"
         }
       }

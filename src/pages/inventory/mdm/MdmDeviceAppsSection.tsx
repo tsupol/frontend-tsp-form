@@ -31,7 +31,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from 'tsp-form';
-import { ShieldCheck, Lock, Trash2, CheckCircle2 } from 'lucide-react';
+import { ShieldCheck, Lock, Trash2, CheckCircle2, XCircle } from 'lucide-react';
 import { useAuth } from '../../../contexts/AuthContext';
 import { MdmSectionHeader } from './MdmSectionHeader';
 import { newestObserved, usePullPoll } from './mdmSectionBits';
@@ -153,7 +153,7 @@ export function MdmDeviceAppsSection({
       {open && (
         <div className="px-3 pb-3 flex flex-col gap-2">
           {cmd.error && <MdmErrorAlert error={cmd.error} onGoToEnroll={onNotEnrolled} />}
-          {pageError && <div className="alert alert-danger"><span>{pageError}</span></div>}
+          {pageError && <div className="alert alert-danger"><XCircle size={16} /><span>{pageError}</span></div>}
           {notice && (
             <div className="alert alert-success">
               <CheckCircle2 size={16} className="shrink-0" />

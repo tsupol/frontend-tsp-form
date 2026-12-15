@@ -44,7 +44,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from 'tsp-form';
-import { Unlock, Lock, Loader2 } from 'lucide-react';
+import { Unlock, Lock, Loader2, XCircle } from 'lucide-react';
 import { useAuth } from '../../../contexts/AuthContext';
 import { ApiError } from '../../../lib/api';
 import { DateTime } from '../../../components/DateTime';
@@ -226,7 +226,7 @@ function GatePanelBody({
 
   return (
     <div className="flex flex-col gap-2">
-      {pageError && <div className="alert alert-danger"><span>{pageError}</span></div>}
+      {pageError && <div className="alert alert-danger"><XCircle size={16} /><span>{pageError}</span></div>}
 
       {isOpen ? (
         /* Live state — full-width, loud, and carrying what staff must tell the

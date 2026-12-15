@@ -285,7 +285,13 @@ export function AssetMdmTab({ assetId, onRefresh, onAddSerial }: {
         )}
 
         {effectiveActive === 'danger' && (
-          <MdmDangerZone status={status} onChanged={() => refetch()} />
+          <MdmDangerZone
+            status={status}
+            onChanged={() => refetch()}
+            atLifeEnd={hasLifeEnd}
+            lifeEndLoading={lifeEndQuery.isPending}
+            onOpenLifeEnd={() => setActive('lifeEnd')}
+          />
         )}
       </div>
     </div>

@@ -21,10 +21,9 @@ import { useTranslation } from 'react-i18next';
 import { Badge, Button } from 'tsp-form';
 import {
   CheckCircle2, Hourglass, Hand, PauseCircle, MinusCircle, Ban,
-  Trash2, KeyRound, ArrowRight, CloudUpload,
+  Trash2, KeyRound, ArrowRight, CloudUpload, XCircle,
 } from 'lucide-react';
 import { useAuth } from '../../../contexts/AuthContext';
-import { ApiError } from '../../../lib/api';
 import { formatDateTime } from '../../../lib/format';
 import { DateTime } from '../../../components/DateTime';
 import { ActivationLockRevealModal } from '../../nnf-extra/ActivationLockRevealModal';
@@ -71,14 +70,12 @@ export function SubTabLifeEnd({ data, loadFailed, onChanged }: {
   const actorId = user?.user_id ?? null;
   const isRelease = data.direction === 'RELEASE_TO_CUSTOMER';
 
-  /** The two 409s the erase RPC can raise get the WO's own wording. */
+  /** The brick 409 gets the WO's own wording. No contract-bound case: a device
+   *  still bound to a contract never reaches life-end (mig 1761), so that 409
+   *  only happens in the danger zone. */
   const eraseErrorMessage = (e: unknown): string => {
     const parsed = parseMdmError(e, t);
     const upper = parsed.code.toUpperCase();
-    if (upper === 'MDM.STATE.ERASE_CONTRACT_BOUND') {
-      const p = e instanceof ApiError ? (e.messageParams as Record<string, unknown> | undefined) : undefined;
-      return t('asset.mdm.lifeEnd.err.contractBound', { contract_code: String(p?.contract_code ?? '—') });
-    }
     if (upper === 'MDM.STATE.ERASE_WOULD_BRICK') return t('asset.mdm.lifeEnd.err.wouldBrick');
     return parsed.message;
   };
@@ -217,7 +214,7 @@ export function SubTabLifeEnd({ data, loadFailed, onChanged }: {
       )}
 
       {loadFailed && <p className="text-xs text-danger-fg">{t('asset.mdm.lifeEnd.loadFailed')}</p>}
-      {pageError && <div className="alert alert-danger"><span>{pageError}</span></div>}
+      {pageError && <div className="alert alert-danger"><XCircle size={16} /><span>{pageError}</span></div>}
       {notice && (
         <div className="alert alert-success">
           <CheckCircle2 size={16} className="shrink-0" />

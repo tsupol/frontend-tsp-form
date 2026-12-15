@@ -78,19 +78,23 @@ function secondsUntil(iso: string | undefined): number {
  *  CONTRACT_PHONE_NOT_IN_ABM; shown only when the preview sends one, never
  *  worked out from in_abm here, and it does not block the confirm.
  *  `paidOff` (nnf-mdm 569): on a contract but allowed because that contract is
- *  fully paid — the preview's paid_off, never true together with `repair`. */
-export interface EraseNotes { contract: string | null; repair: string | null; warning: string | null; paidOff: boolean }
-export const NO_ERASE_NOTES: EraseNotes = { contract: null, repair: null, warning: null, paidOff: false };
+ *  fully paid — the preview's paid_off, never true together with `repair`.
+ *  `returnSigned` (nnf-mdm 572): on a contract but allowed because the customer
+ *  signed its device return — the preview's return_signed (the return's code).
+ *  The backend checks repair → paid off → return, so at most one of the three is set. */
+export interface EraseNotes { contract: string | null; repair: string | null; warning: string | null; paidOff: boolean; returnSigned: string | null }
+export const NO_ERASE_NOTES: EraseNotes = { contract: null, repair: null, warning: null, paidOff: false, returnSigned: null };
 
 /** True when the erase window has a line to show. */
-export const hasEraseNotes = (n: EraseNotes) => !!(n.repair || n.warning || n.paidOff);
+export const hasEraseNotes = (n: EraseNotes) => !!(n.repair || n.warning || n.paidOff || n.returnSigned);
 
 /** The erase preview's fields, as the window's notes. */
-export const eraseNotesFrom = (res: { contract_code?: string | null; repair_code?: string | null; warning_code?: string | null; paid_off?: boolean }): EraseNotes => ({
+export const eraseNotesFrom = (res: { contract_code?: string | null; repair_code?: string | null; warning_code?: string | null; paid_off?: boolean; return_signed?: string | null }): EraseNotes => ({
   contract: res.contract_code ?? null,
   repair: res.repair_code ?? null,
   warning: res.warning_code ?? null,
   paidOff: res.paid_off === true,
+  returnSigned: res.return_signed ?? null,
 });
 
 const KNOWN_ERASE_WARNINGS = new Set(['CONTRACT_PHONE_NOT_IN_ABM']);
@@ -106,6 +110,12 @@ export function EraseNotesLines({ notes }: { notes: EraseNotes }) {
         <div className="alert alert-warning" data-testid="erase-paid-off">
           <AlertTriangle size={16} className="shrink-0" />
           <span>{t('asset.mdm.danger.erasePaidOff', { contract: notes.contract ?? '—' })}</span>
+        </div>
+      )}
+      {notes.returnSigned && (
+        <div className="alert alert-warning" data-testid="erase-return-signed">
+          <AlertTriangle size={16} className="shrink-0" />
+          <span>{t('asset.mdm.danger.eraseReturnSigned', { contract: notes.contract ?? '—', ret: notes.returnSigned })}</span>
         </div>
       )}
       {notes.repair && (

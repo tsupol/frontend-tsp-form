@@ -22,13 +22,20 @@
 // guarded against (a sender that ignored dry_run) was fixed at the source. The
 // remaining rails are unchanged: MDM.ERASE, the Activation-Lock brick check at
 // preview, and the 4-digit challenge.
+//
+// One erase button per stage (Ton 2026-12-15). A device at life-end (direction
+// not null) is erased from the life-end sub-tab only, which gates on its own
+// may_act; here the button gives way to a line that points there. Two buttons
+// for the same wipe, gated by different rights, let one user press it in one
+// place and be refused in the other.
 // ============================================================================
 
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from 'tsp-form';
-import { ShieldOff, Trash2, KeyRound, CheckCircle2 } from 'lucide-react';
+import { ShieldOff, Trash2, KeyRound, CheckCircle2, XCircle, ArrowRight } from 'lucide-react';
 import { useAuth } from '../../../contexts/AuthContext';
+import { ApiError } from '../../../lib/api';
 import { useMyPermissions } from '../../../hooks/useMyPermissions';
 import { ActivationLockRevealModal } from '../../nnf-extra/ActivationLockRevealModal';
 import { EraseNotesLines, MdmChallengeDialog, NO_ERASE_NOTES, eraseNotesFrom, hasEraseNotes, type EraseNotes } from './MdmChallengeDialog';
@@ -41,9 +48,14 @@ import {
 /** Which flow the one challenge dialog is currently serving. */
 type Flow = 'remove' | 'erase';
 
-export function MdmDangerZone({ status, onChanged }: {
+export function MdmDangerZone({ status, onChanged, atLifeEnd, lifeEndLoading, onOpenLifeEnd }: {
   status: AssetMdmStatus;
   onChanged: () => void;
+  /** fn_asset_mdm_life_end direction is set: erase lives on that sub-tab. */
+  atLifeEnd: boolean;
+  /** Not answered yet: neither the button nor the pointer, so it can't flip. */
+  lifeEndLoading: boolean;
+  onOpenLifeEnd: () => void;
 }) {
   const { t } = useTranslation();
   const { user } = useAuth();
@@ -57,6 +69,7 @@ export function MdmDangerZone({ status, onChanged }: {
   const mayRemove = status.in_mdm && hasPermission('MDM.PROFILE_REMOVE');
   const mayErase = status.in_mdm && hasPermission('MDM.ERASE');
   const mayReveal = hasPermission('MDM.ACTIVATION_LOCK_REVEAL');
+  const showErase = mayErase && !atLifeEnd && !lifeEndLoading;
 
   const [flow, setFlow] = useState<Flow | null>(null);
   const [challenge, setChallenge] = useState<MdmChallenge | null>(null);
@@ -84,6 +97,16 @@ export function MdmDangerZone({ status, onChanged }: {
   if (!mayRemove && !mayErase && !mayReveal) return null;
 
   const closeDialog = () => { setFlow(null); setChallenge(null); setError(null); };
+
+  /** The contract-bound 409 names the contract (params.contract_code). */
+  const errorText = (e: unknown): string => {
+    const parsed = parseMdmError(e, t);
+    if (parsed.code.toUpperCase() === 'MDM.STATE.ERASE_CONTRACT_BOUND') {
+      const p = e instanceof ApiError ? (e.messageParams as Record<string, unknown> | undefined) : undefined;
+      if (typeof p?.contract_code === 'string') return t('asset.mdm.danger.eraseContractBound', { contract_code: p.contract_code });
+    }
+    return parsed.message;
+  };
 
   /** preview → open the dialog with the server's challenge. */
   const startFlow = async (next: Flow) => {
@@ -118,7 +141,7 @@ export function MdmDangerZone({ status, onChanged }: {
       }
       setFlow(next);
     } catch (e) {
-      setPageError(parseMdmError(e, t).message);
+      setPageError(errorText(e));
     } finally {
       setBusy(false);
     }
@@ -147,7 +170,7 @@ export function MdmDangerZone({ status, onChanged }: {
     } catch (e) {
       // Stay in the dialog: CHALLENGE_INVALID / _TOO_SOON are recoverable by
       // retyping or waiting, and closing would throw away the challenge.
-      setError(parseMdmError(e, t).message);
+      setError(errorText(e));
     } finally {
       setBusy(false);
     }
@@ -178,7 +201,7 @@ export function MdmDangerZone({ status, onChanged }: {
         {/* Only the codes to offer (off the MDM, or no remove/erase right):
             the remove/erase heading and its "every button asks for the serial
             and a code" line would describe buttons that aren't there. */}
-        {mayRemove || mayErase ? (
+        {mayRemove || showErase ? (
           <>
             <h3 className="text-sm font-semibold text-danger-fg">{t('asset.mdm.danger.heading')}</h3>
             <p className="text-xs text-subtle mt-0.5">{t('asset.mdm.danger.intro')}</p>
@@ -191,7 +214,7 @@ export function MdmDangerZone({ status, onChanged }: {
         )}
       </div>
 
-      {pageError && <div className="alert alert-danger"><span>{pageError}</span></div>}
+      {pageError && <div className="alert alert-danger"><XCircle size={16} /><span>{pageError}</span></div>}
       {notice && (
         <div className="alert alert-success">
           <CheckCircle2 size={16} className="shrink-0" />
@@ -216,7 +239,7 @@ export function MdmDangerZone({ status, onChanged }: {
           </Button>
         )}
 
-        {mayErase && (
+        {showErase && (
           <Button
             color="danger" size="sm"
             startIcon={<Trash2 size={15} />}
@@ -239,7 +262,15 @@ export function MdmDangerZone({ status, onChanged }: {
         )}
       </div>
 
-      {mayErase && <p className="text-xs text-subtler">{t('asset.mdm.danger.eraseHint')}</p>}
+      {showErase && <p className="text-xs text-subtler">{t('asset.mdm.danger.eraseHint')}</p>}
+      {mayErase && atLifeEnd && (
+        <div className="flex flex-wrap items-center gap-2 text-xs text-subtle" data-testid="erase-at-life-end">
+          <span>{t('asset.mdm.danger.eraseAtLifeEnd')}</span>
+          <Button variant="outline" size="xs" endIcon={<ArrowRight />} onClick={onOpenLifeEnd}>
+            {t('asset.mdm.danger.openLifeEnd')}
+          </Button>
+        </div>
+      )}
 
       <MdmChallengeDialog
         challenge={challenge}

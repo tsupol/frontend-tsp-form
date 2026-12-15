@@ -1564,6 +1564,9 @@ export interface MdmErasePreview {
    *  fully paid (COMPLETED, or every installment paid with no fee left).
    *  Never true together with repair_code. */
   paid_off?: boolean;
+  /** nnf-mdm 572: the device return's code when the phone is still bound to a
+   *  contract but erasable because the customer signed that return. null otherwise. */
+  return_signed?: string | null;
 }
 
 export interface MdmEraseResult {
