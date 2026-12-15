@@ -1673,9 +1673,6 @@ function InstallmentsTab({ contractId, contract, t }: {
               <th className="text-right px-3 py-2 font-medium text-subtle">{t('contract.amount')}</th>
               <th className="text-right px-3 py-2 font-medium text-subtle">{t('contract.paid')}</th>
               <th className="text-left px-3 py-2 font-medium text-subtle">{t('common.status')}</th>
-              {installments.some(i => i.pay_signal !== undefined) && (
-                <th className="text-left px-3 py-2 font-medium text-subtle">{t('paySignal.column')}</th>
-              )}
               <th className="px-3 py-2" aria-label={t('installmentPayments.open')} />
             </tr>
           </thead>
@@ -1692,16 +1689,17 @@ function InstallmentsTab({ contractId, contract, t }: {
                 <td className="px-3 py-2 text-right tabular-nums">{fmtCurrency(inst.due_amount)}</td>
                 <td className="px-3 py-2 text-right tabular-nums">{fmtCurrency(inst.paid_amount)}</td>
                 <td className="px-3 py-2">
-                  <Badge size="xs" color={getInstallmentStatusColor(inst.status)}>
-                    {t(`contract.installmentStatus_${inst.status}`, { defaultValue: inst.status })}
-                  </Badge>
+                  {/* Pay signal sits beside the status it explains, not in a column of its own (Ton 2026-12-16). */}
+                  <div className="flex items-center gap-2">
+                    <Badge size="xs" color={getInstallmentStatusColor(inst.status)}>
+                      {t(`contract.installmentStatus_${inst.status}`, { defaultValue: inst.status })}
+                    </Badge>
+                    {inst.pay_signal !== undefined && <InstallmentPaySignal row={inst} />}
+                  </div>
                   {inst.paid_at && (
                     <div className="text-xs text-subtle mt-0.5"><DateTime value={inst.paid_at} /></div>
                   )}
                 </td>
-                {inst.pay_signal !== undefined && (
-                  <td className="px-3 py-2"><InstallmentPaySignal row={inst} /></td>
-                )}
                 <td className="px-3 py-2 text-right">
                   {/* No money in this installment yet → nothing to show (mig 1668 §3.1). */}
                   <Button

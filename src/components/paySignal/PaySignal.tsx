@@ -208,7 +208,9 @@ export function InstallmentPaySignal({ row, size = 16 }: {
   }, t, i18n.language);
   return (
     <Tooltip content={sentence}>
-      <span className="inline-flex" aria-label={sentence} data-testid="installment-pay-signal">
+      {/* flex, not inline-flex: inside the tooltip's inline-block trigger an inline box sits in a
+          line box (21.6px for a 16px icon), which pushed the icon 3px above a badge beside it. */}
+      <span className="flex" aria-label={sentence} data-testid="installment-pay-signal">
         <PaySignalIcon value={value} size={size} />
       </span>
     </Tooltip>
