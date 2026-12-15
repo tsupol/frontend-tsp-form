@@ -9177,6 +9177,12 @@
       "saved": "Signature saved"
     }
   },
+  "notFound": {
+    "title": "Page not found",
+    "body": "This address doesn't exist in the system. If you got here from a button or link in the system, send this address to the team.",
+    "backAdmin": "Back to dashboard",
+    "backHome": "Back to home"
+  },
   "public": {
     "welcome": "Welcome",
     "title": "NNF System",

@@ -204,6 +204,7 @@ import { DevEnergyBarPage } from './pages/dev/DevEnergyBarPage';
 import { DevRemoveButtonsPage } from './pages/dev/DevRemoveButtonsPage';
 import { DevModalBackdropPage } from './pages/dev/DevModalBackdropPage';
 import { DevLoginPage } from './pages/dev/DevLoginPage';
+import { NotFoundPage } from './pages/NotFoundPage';
 import { isLocalDev } from './lib/devEnv';
 
 const CallSettingsPage = lazy(() => import('./voice-call/CallSettingsPage'));
@@ -2272,8 +2273,19 @@ function App() {
         }
       />
 
-      {/* Catch-all redirect */}
-      <Route path="*" element={<Navigate to="/" replace />} />
+      {/* No route matches: say so and show the address (NotFoundPage). A silent
+          redirect to "/" made broken links look like being logged out. */}
+      <Route
+        path="/admin/*"
+        element={
+          <ProtectedRoute>
+            <AdminLayout>
+              <NotFoundPage inAdmin />
+            </AdminLayout>
+          </ProtectedRoute>
+        }
+      />
+      <Route path="*" element={<NotFoundPage inAdmin={false} />} />
     </Routes>
     </CallProvider>
     </ChatDockProvider>
