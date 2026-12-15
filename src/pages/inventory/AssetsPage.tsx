@@ -916,69 +916,60 @@ export function AssetsPage() {
                   return (
                     <button
                       key={asset.asset_id}
-                      className="w-full text-left px-4 py-2.5 flex items-center gap-3 transition-colors cursor-pointer"
+                      className="w-full text-left px-4 py-3 flex items-center gap-3 transition-colors cursor-pointer"
                       onClick={() => { setSelectedId(asset.asset_id); if (isMobile) goTo('detail'); }}
                     >
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-baseline gap-1.5 min-w-0">
-                          <span className="font-medium text-xs truncate">{codeDisplay(asset.asset_code_display, asset.asset_code)}</span>
+                      {/* Two lines, the same build as the Repairs row: the record and its
+                          state chips, then the product and where it is. Figures sit in the
+                          right column on the baseline of their line. */}
+                      <div className="flex-1 min-w-0 grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1 items-baseline">
+                        <div className="flex items-baseline gap-x-2 gap-y-1 flex-wrap min-w-0">
+                          <span className="entity-code text-small shrink-0">{codeDisplay(asset.asset_code_display, asset.asset_code)}</span>
+                          <span className={`text-xs shrink-0 ${getConditionTextColor(asset.condition_grade)}`}>
+                            {getConditionLabel(asset.condition_grade, t)}
+                          </span>
                           {asset.external_ref && (
                             <Badge size="xs" variant="outline" className="font-mono shrink-0">
                               EXT {asset.external_ref}
                             </Badge>
                           )}
-                          <span className={`text-[10px] shrink-0 ${getConditionTextColor(asset.condition_grade)}`}>
-                            {getConditionLabel(asset.condition_grade, t)}
-                          </span>
-                        </div>
-                        <div className="text-xs text-subtle truncate">
-                          {asset.product_display_name ?? `${asset.brand_name} ${asset.family_name} · ${asset.variant_name}`}
-                        </div>
-                        {/* One chip line: bucket, owner, and the MDM state all
-                            wrap together instead of each claiming its own row.
-                            The MDM pill is omitted for devices not under MDM —
-                            it would otherwise appear on every stock item. */}
-                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-1 -ml-0.5">
                           <Badge size="xs" color={getBucketColor(asset.current_bucket)}>
                             {getBucketLabel(asset.current_bucket, t)}
                           </Badge>
                           <OwnerBadge ownerType={asset.owner_type as OwnerType | null} ownerName={asset.owner_name} size="xs" />
                           {(() => {
                             const story = storyByAsset.get(asset.asset_id);
+                            // Not under MDM → no pill; it would otherwise sit on every stock item.
                             if (!story || story.status_code === 'NOT_IN_MDM') return null;
-                            // Pill only here: the customer-facing line would just
-                            // restate it, and the full story is one click away.
                             return <MdmStoryBadge story={story} showCustomerSees={false} />;
                           })()}
                         </div>
-                      </div>
-                      <div className="text-right shrink-0">
-                        <div className="text-sm font-medium tabular-nums">{fmtCurrency(asset.current_cost_basis)}</div>
-                        <div className="text-xs text-subtle"><DateTime value={asset.created_at} /></div>
-                        <div className="flex items-center justify-end gap-2 mt-0.5">
-                          <span className="text-xs text-subtle truncate">{asset.branch_name}</span>
-                          <Tooltip content={printQueue.ids.has(asset.asset_id)
-                            ? t('asset.removeFromQueue', { defaultValue: 'Remove from print queue' })
-                            : t('asset.addToQueue', { defaultValue: 'Add to print queue' })}>
-                            <span
-                              role="button"
-                              tabIndex={0}
-                              aria-label={printQueue.ids.has(asset.asset_id)
-                                ? t('asset.removeFromQueue', { defaultValue: 'Remove from print queue' })
-                                : t('asset.addToQueue', { defaultValue: 'Add to print queue' })}
-                              onClick={(e) => { e.stopPropagation(); printQueue.toggle(asset); }}
-                              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.stopPropagation(); e.preventDefault(); printQueue.toggle(asset); } }}
-                              className={`inline-flex items-center justify-center w-6 h-6 rounded-md border shrink-0 cursor-pointer transition-colors ${
-                                printQueue.ids.has(asset.asset_id)
-                                  ? 'bg-primary-soft text-primary-fg border-primary'
-                                  : 'border-line text-subtle hover:bg-surface-hover'
-                              }`}
-                            >
-                              <Printer size={13} />
-                            </span>
-                          </Tooltip>
+                        <div className="text-sm font-medium tabular-nums text-right">{fmtCurrency(asset.current_cost_basis)}</div>
+                        <div className="text-xs text-subtle truncate">
+                          {[asset.product_display_name ?? `${asset.brand_name} ${asset.family_name} · ${asset.variant_name}`, asset.branch_name].filter(Boolean).join(' · ')}
                         </div>
+                        <div className="text-xs text-subtle text-right"><DateTime value={asset.created_at} showTime={false} /></div>
                       </div>
+                      <Tooltip content={printQueue.ids.has(asset.asset_id)
+                        ? t('asset.removeFromQueue', { defaultValue: 'Remove from print queue' })
+                        : t('asset.addToQueue', { defaultValue: 'Add to print queue' })}>
+                        <span
+                          role="button"
+                          tabIndex={0}
+                          aria-label={printQueue.ids.has(asset.asset_id)
+                            ? t('asset.removeFromQueue', { defaultValue: 'Remove from print queue' })
+                            : t('asset.addToQueue', { defaultValue: 'Add to print queue' })}
+                          onClick={(e) => { e.stopPropagation(); printQueue.toggle(asset); }}
+                          onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.stopPropagation(); e.preventDefault(); printQueue.toggle(asset); } }}
+                          className={`inline-flex items-center justify-center w-6 h-6 rounded-md border shrink-0 cursor-pointer transition-colors ${
+                            printQueue.ids.has(asset.asset_id)
+                              ? 'bg-primary-soft text-primary-fg border-primary'
+                              : 'border-line text-subtle hover:bg-surface-hover'
+                          }`}
+                        >
+                          <Printer size={13} />
+                        </span>
+                      </Tooltip>
                     </button>
                   );
                 }}
@@ -1130,7 +1121,7 @@ function AssetDetailPanel({
       {!isMobile && (
         <div className="flex-none px-4 py-2.5 border-b border-line flex flex-col gap-1.5">
           <div className="flex items-center gap-2 min-w-0">
-            <span className="font-semibold truncate">{codeDisplay(asset.asset_code_display, asset.asset_code)}</span>
+            <span className="entity-code text-[0.9375rem] truncate">{codeDisplay(asset.asset_code_display, asset.asset_code)}</span>
             <CopyButton value={codeDisplay(asset.asset_code_display, asset.asset_code)} />
           </div>
           <div className="flex items-center flex-wrap gap-x-2 gap-y-1">
@@ -1742,7 +1733,7 @@ function CorrectVariantModal({
             <div className="modal-content">
               {/* Target box */}
               <div className="px-3 py-2.5 rounded-md bg-surface border border-line mb-4">
-                <div className="font-medium text-sm">{codeDisplay(asset.asset_code_display, asset.asset_code)}</div>
+                <div className="entity-code text-sm">{codeDisplay(asset.asset_code_display, asset.asset_code)}</div>
                 <div className="text-xs text-subtle">{asset.product_display_name ?? asset.variant_name}</div>
               </div>
 
@@ -2078,7 +2069,7 @@ function CorrectModelModal({
             <div className="modal-content">
               {/* Target box — asset code + current model. */}
               <div className="px-3 py-2.5 rounded-md bg-surface border border-line mb-4">
-                <div className="font-medium text-sm">{codeDisplay(asset.asset_code_display, asset.asset_code)}</div>
+                <div className="entity-code text-sm">{codeDisplay(asset.asset_code_display, asset.asset_code)}</div>
                 <div className="text-xs text-subtle">
                   {t('asset.correctModel.current', { defaultValue: 'Current model' })}: {preflight?.current.product_display_name ?? asset.product_display_name ?? asset.variant_name}
                 </div>
@@ -2673,7 +2664,7 @@ function SetBoxModal({
           </div>
         )}
         <div className="px-3 py-2.5 rounded-md bg-surface border border-line mb-4">
-          <div className="font-medium text-sm">{asset.asset_code_display ?? asset.asset_code}</div>
+          <div className="entity-code text-sm">{asset.asset_code_display ?? asset.asset_code}</div>
           <div className="text-xs text-subtle">{asset.product_display_name ?? asset.variant_name}</div>
         </div>
 
@@ -2833,7 +2824,7 @@ function SetWarrantyModal({
           </div>
         )}
         <div className="px-3 py-2.5 rounded-md bg-surface border border-line mb-4">
-          <div className="font-medium text-sm">{asset.asset_code_display ?? asset.asset_code}</div>
+          <div className="entity-code text-sm">{asset.asset_code_display ?? asset.asset_code}</div>
           <div className="text-xs text-subtle">{asset.product_display_name ?? asset.variant_name}</div>
         </div>
 
@@ -3044,7 +3035,7 @@ function AssetActionBar({
             if (!actions || actions.length === 0) return null;
             return (
               <div key={cat} className="flex flex-col gap-1.5">
-                <div className="text-[11px] font-semibold uppercase tracking-wider text-subtle">
+                <div className="text-xs font-semibold uppercase tracking-wider text-subtle">
                   {t(`category.${cat}`, { ns: 'assetActions', defaultValue: cat })}
                 </div>
                 <div className="flex flex-wrap gap-2">
@@ -3349,7 +3340,7 @@ function AssetActionModal({
         <>
         <div className="modal-content">
           <div className="mb-4 px-3 py-2.5 rounded-md bg-surface border border-line">
-            <div className="font-medium text-sm">{codeDisplay(asset.asset_code_display, asset.asset_code)}</div>
+            <div className="entity-code text-sm">{codeDisplay(asset.asset_code_display, asset.asset_code)}</div>
             <div className="text-xs text-subtle">
               {[asset.brand_name, asset.family_name, asset.model_name].filter(Boolean).join(' > ')}
             </div>
@@ -3913,7 +3904,7 @@ function PrintQueueModal({
             {queue.map((a) => (
               <div key={a.asset_id} className="flex items-center gap-3 px-3 py-2 border-b border-line last:border-b-0">
                 <div className="flex-1 min-w-0">
-                  <div className="font-medium text-xs truncate">{a.asset_code_display ?? a.asset_code}</div>
+                  <div className="entity-code text-xs truncate">{a.asset_code_display ?? a.asset_code}</div>
                   <div className="text-xs text-subtle truncate">
                     {a.product_display_name ?? `${a.brand_name} ${a.family_name} · ${a.variant_name}`}
                   </div>

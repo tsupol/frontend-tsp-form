@@ -390,7 +390,7 @@ export function TransfersPage() {
                                 {t('transfer.scopeAll', { defaultValue: 'All branches' })}
                               </button>
                             </div>
-                            <p className="text-[11px] text-subtle">
+                            <p className="text-xs text-subtle">
                               {filterScope === 'mine'
                                 ? t('transfer.scopeMineHint', { defaultValue: 'Transfers this branch is sending or receiving.' })
                                 : t('transfer.scopeAllHint', { defaultValue: 'Every transfer in the holding.' })}
@@ -451,9 +451,9 @@ export function TransfersPage() {
                     >
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-2 min-w-0">
-                          <span className="font-medium text-xs truncate">{order.code_display}</span>
+                          <span className="entity-code text-small truncate">{order.code_display}</span>
                         </div>
-                        <div className="text-[11px] text-subtle truncate mt-0.5">
+                        <div className="text-xs text-subtle truncate mt-0.5">
                           {order.from_branch_name} → {order.to_branch_name ?? `Branch #${order.to_branch_id}`}
                         </div>
                       </div>
@@ -684,7 +684,7 @@ function TransferDetailPanel({
 
       {!isMobile && (
         <div className="flex-none flex items-center h-panel-header-h px-4 border-b border-line gap-2">
-          <span className="font-semibold">{order.code_display}</span>
+          <span className="entity-code text-[0.9375rem]">{order.code_display}</span>
           <CopyButton value={order.code_display} />
           <Badge size="xs" color={TRANSFER_STATUS_COLOR[order.status] ?? 'default'}>
             {t(`transfer.status_${order.status}`, order.status)}
@@ -1020,14 +1020,14 @@ function AddLineModal({
                     className={`w-full text-left px-3 py-2 rounded-md border transition-colors cursor-pointer ${picked ? 'border-primary bg-primary-soft' : 'border-line hover:bg-surface-hover'}`}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-sm font-medium truncate">{a.asset_code_display ?? a.asset_code ?? `#${a.asset_id}`}</span>
+                      <span className="entity-code text-sm truncate">{a.asset_code_display ?? a.asset_code ?? `#${a.asset_id}`}</span>
                       {a.current_cost_basis != null && (
                         <span className="text-xs tabular-nums text-subtle shrink-0">{fmtCurrency(a.current_cost_basis)}</span>
                       )}
                     </div>
                     <div className="text-xs text-subtle truncate">{a.product_display_name ?? a.variant_name ?? ''}</div>
                     {(a.serial_no || a.imei) && (
-                      <div className="text-[11px] text-fg/50 font-mono truncate">{a.serial_no ?? a.imei}</div>
+                      <div className="text-xs text-subtle font-mono truncate">{a.serial_no ?? a.imei}</div>
                     )}
                   </button>
                 );
@@ -1045,7 +1045,7 @@ function AddLineModal({
                     className={`w-full text-left px-3 py-2 rounded-md border transition-colors cursor-pointer ${picked ? 'border-primary bg-primary-soft' : 'border-line hover:bg-surface-hover'}`}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-sm font-medium truncate">{l.lot_code_display ?? l.lot_code}</span>
+                      <span className="entity-code text-sm truncate">{l.lot_code_display ?? l.lot_code}</span>
                       <span className="text-xs tabular-nums text-subtle shrink-0">{l.qty_on_hand} × {fmtCurrency(l.unit_cost)}</span>
                     </div>
                     <div className="text-xs text-subtle truncate">
@@ -1064,7 +1064,7 @@ function AddLineModal({
           </div>
 
           {lineType === 'LOT' && (
-            <p className="text-[11px] text-subtle mt-2">{t('transfer.lotWholeOnly', { defaultValue: 'Lots transfer as a whole — the full on-hand quantity is moved.' })}</p>
+            <p className="text-xs text-subtle mt-2">{t('transfer.lotWholeOnly', { defaultValue: 'Lots transfer as a whole — the full on-hand quantity is moved.' })}</p>
           )}
         </div>
         <div className="modal-footer">
@@ -1138,7 +1138,7 @@ function ApproveTransferModal({
             </div>
           )}
           <div className="mb-4 px-3 py-2.5 rounded-md bg-surface border border-line">
-            <div className="font-medium text-sm">{order.code_display}</div>
+            <div className="entity-code text-sm">{order.code_display}</div>
             <div className="text-xs text-subtle">{order.from_branch_name} → {order.to_branch_name}</div>
             <div className="text-xs text-subtle">{order.total_lines} {t('transfer.lines')}</div>
           </div>
@@ -1559,7 +1559,7 @@ function CancelTransferModal({
             </div>
           )}
           <div className="mb-4 px-3 py-2.5 rounded-md bg-surface border border-line">
-            <div className="font-medium text-sm">{order.code_display}</div>
+            <div className="entity-code text-sm">{order.code_display}</div>
             <div className="text-xs text-subtle">
               {order.from_branch_name} → {order.to_branch_name ?? '?'}
             </div>

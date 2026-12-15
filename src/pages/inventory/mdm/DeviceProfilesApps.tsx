@@ -184,7 +184,7 @@ function SimCard({ sim }: { sim: MdmAssetCellular }) {
       {/* "using this SIM since" — observed_at is stable, so it tells us whether the
           customer just swapped SIM/number. Only meaningful when a SIM is present. */}
       {hasSim && sim.observed_at && (
-        <div className="text-[11px] text-subtler">
+        <div className="text-xs text-subtler">
           {t('asset.mdm.cellular.simSince')} <RelativeDateTime value={sim.observed_at} />
         </div>
       )}

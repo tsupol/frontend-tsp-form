@@ -274,7 +274,7 @@ export function RepairDetailPanel({
       {/* Header */}
       {!isMobile && (
         <div className="flex-none flex items-center h-panel-header-h px-4 border-b border-line gap-2">
-          <span className="font-semibold">{order.code_display}</span>
+          <span className="entity-code text-[0.9375rem]">{order.code_display}</span>
           <CopyButton value={order.code_display} />
           <div className="ml-auto flex items-center gap-1">
             {order.intake_document_id != null && (

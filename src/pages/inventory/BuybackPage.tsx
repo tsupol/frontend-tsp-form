@@ -477,7 +477,7 @@ export function BuybackPage() {
                     >
                       <div className="flex-1 min-w-0">
                         <div className="flex items-baseline gap-1.5 min-w-0">
-                          <span className="font-medium text-xs truncate">{codeDisplay(order.code_display, order.po_no)}</span>
+                          <span className="entity-code text-small truncate">{codeDisplay(order.code_display, order.po_no)}</span>
                         </div>
                         <div className="text-xs text-subtle truncate">{order.supplier_name}</div>
                         {productLine && (
@@ -508,7 +508,7 @@ export function BuybackPage() {
                           <DateTime value={order.created_at} /> ({order.c_total_lines})
                         </div>
                         {order.branch_name && (
-                          <div className="text-[11px] text-subtle mt-0.5 truncate">{order.branch_name}</div>
+                          <div className="text-xs text-subtle mt-0.5 truncate">{order.branch_name}</div>
                         )}
                       </div>
                     </button>
@@ -650,7 +650,7 @@ export function BuybackDetailPanel({
 
       {!isMobile && (
         <div className="flex-none flex items-center h-panel-header-h px-4 border-b border-line gap-2">
-          <span className="font-semibold">{codeDisplay(detail.code_display, detail.po_no)}</span>
+          <span className="entity-code text-[0.9375rem]">{codeDisplay(detail.code_display, detail.po_no)}</span>
           <CopyButton value={codeDisplay(detail.code_display, detail.po_no)} />
           <Badge size="xs" color={BUYBACK_STATUS_COLOR[detail.status] ?? 'default'}>
             {t(`buyback.status_${detail.status}`, detail.status)}
@@ -883,7 +883,7 @@ export function BuybackDetailPanel({
                     if (!items?.length) return null;
                     return (
                       <div key={cat} className="flex flex-col gap-1.5">
-                        <div className="text-[11px] font-semibold uppercase tracking-wider text-subtle">
+                        <div className="text-xs font-semibold uppercase tracking-wider text-subtle">
                           {t(`buyback.category.${cat}`, { defaultValue: cat })}
                         </div>
                         <div className="flex flex-wrap gap-2">
@@ -1128,7 +1128,7 @@ function BuybackIntakeModal({
             ) : (
               <>
                 <div className="mb-4 px-3 py-2.5 rounded-md bg-surface border border-line">
-                  <div className="font-medium text-sm">{codeDisplay(detail.code_display, detail.po_no)}</div>
+                  <div className="entity-code text-sm">{codeDisplay(detail.code_display, detail.po_no)}</div>
                   <div className="text-xs text-subtle">
                     {line.product_display_name ?? [line.brand_name, line.model_name, line.variant_name].filter(Boolean).join(' · ')}
                   </div>
@@ -1314,7 +1314,7 @@ function BuybackActionModal({
             </div>
           )}
           <div className="mb-4 px-3 py-2.5 rounded-md bg-surface border border-line">
-            <div className="font-medium text-sm">{codeDisplay(detail.code_display, detail.po_no)}</div>
+            <div className="entity-code text-sm">{codeDisplay(detail.code_display, detail.po_no)}</div>
             <div className="text-xs text-subtle">{detail.supplier_name}</div>
             <div className="text-xs text-subtle">{detail.c_total_lines} {t('buyback.items')} · {fmtCurrency(totalPrice)}</div>
           </div>
@@ -1473,7 +1473,7 @@ function BuybackNoteEditModal({
             </div>
           )}
           <div className="mb-4 px-3 py-2.5 rounded-md bg-surface border border-line">
-            <div className="font-medium text-sm">{codeDisplay(detail.code_display, detail.po_no)}</div>
+            <div className="entity-code text-sm">{codeDisplay(detail.code_display, detail.po_no)}</div>
             <div className="text-xs text-subtle">{detail.supplier_name}</div>
             <div className="text-xs text-subtle">{detail.c_total_lines} {t('buyback.items')} · {fmtCurrency(totalPrice)}</div>
           </div>

@@ -1,3 +1,4 @@
+import { formatEntityCode } from '../../lib/format';
 /**
  * Shared inventory constants and helpers.
  * Used across all inventory pages for consistent bucket/condition display.
@@ -100,9 +101,10 @@ export function fmtNum(n: number | null | undefined): string {
 // Prefer the backend-formatted display code (e.g. `AT-2604-000105-4`) and
 // fall back to the raw code (e.g. `AT26040001054`) when the view doesn't
 // yet expose a display column. Once backend fills the gap (PO, transfer),
-// the UI picks it up automatically.
+// the UI picks it up automatically. The raw fallback goes through
+// formatEntityCode so it still reads PO-2609-000131-9, not PO26090001319.
 export const codeDisplay = (display?: string | null, raw?: string | null): string =>
-  display ?? raw ?? '';
+  display ?? (raw ? formatEntityCode(raw) : '');
 
 // ============================================================================
 // Asset search — dash-insensitive matching

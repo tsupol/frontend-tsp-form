@@ -485,36 +485,32 @@ export function PurchaseOrdersPage() {
                   return (
                     <button
                       key={po.po_id}
-                      className="w-full text-left px-4 py-2.5 flex items-start gap-3 cursor-pointer transition-colors"
+                      className="w-full text-left px-4 py-3 flex flex-col gap-1 cursor-pointer transition-colors"
                       onClick={() => {
                         setSelectedPoId(po.po_id);
                         if (isMobile) goTo('detail');
                       }}
                     >
-                      <div className="flex-1 min-w-0 flex flex-col gap-1.5">
-                        <div className="flex items-center gap-2 min-w-0">
-                          <span className="font-medium text-xs truncate">{codeDisplay(po.code_display, po.po_no)}</span>
-                          <span className="text-[11px] text-subtle shrink-0 ml-auto">
-                            <DateTime value={po.created_at} />
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
-                          <Badge size="xs" color={PO_TYPE_COLOR[po.po_type] ?? 'default'}>
-                            {poTypeLabel(po.po_type)}
-                          </Badge>
-                          <Badge size="xs" color={STATUS_COLOR[po.status] ?? 'default'}>
-                            {statusLabel(po.status)}
-                          </Badge>
-                          <OwnerBadge size="xs" ownerType={po.owner_type} ownerName={po.owner_name} />
-                        </div>
-                        <div className="text-[11px] text-subtle truncate">
+                      <div className="flex items-baseline gap-2 min-w-0">
+                        <span className="entity-code text-small truncate">{codeDisplay(po.code_display, po.po_no)}</span>
+                        <Badge size="xs" color={PO_TYPE_COLOR[po.po_type] ?? 'default'}>
+                          {poTypeLabel(po.po_type)}
+                        </Badge>
+                        <Badge size="xs" color={STATUS_COLOR[po.status] ?? 'default'}>
+                          {statusLabel(po.status)}
+                        </Badge>
+                        <OwnerBadge size="xs" ownerType={po.owner_type} ownerName={po.owner_name} />
+                      </div>
+                      <div className="flex items-center gap-1.5 text-xs text-subtle min-w-0">
+                        <span className="truncate">
                           {[
                             po.branch_id != null ? branchNameMap.get(po.branch_id) : null,
                             po.supplier_name,
                           ].filter(Boolean).join(' · ')}
                           {' '}
                           <span className="text-fg">({po.total_lines})</span>
-                        </div>
+                        </span>
+                        <span className="ml-auto shrink-0"><DateTime value={po.created_at} /></span>
                       </div>
                     </button>
                   );
@@ -704,7 +700,7 @@ function PoDetailPanel({
 
       {!isMobile && (
         <div className="flex-none flex items-center h-panel-header-h px-4 border-b border-line gap-2">
-          <span className="font-semibold">{codeDisplay(detail.code_display, detail.po_no)}</span>
+          <span className="entity-code text-[0.9375rem]">{codeDisplay(detail.code_display, detail.po_no)}</span>
           <CopyButton value={codeDisplay(detail.code_display, detail.po_no)} />
           <Badge size="xs" color={STATUS_COLOR[detail.status] ?? 'default'}>
             {statusLabel(detail.status)}
@@ -788,7 +784,7 @@ function PoDetailPanel({
                 <div className="flex items-center gap-2">
                   <Link
                     to={`/admin/inventory/receiving/${r.id}`}
-                    className="inline-flex items-center gap-1 text-primary-fg hover:underline text-xs font-medium tabular-nums"
+                    className="entity-code inline-flex items-center gap-1 text-primary-fg hover:underline text-xs"
                   >
                     {codeDisplay(r.code_display, r.receipt_no)}
                     <ExternalLink size={11} />
@@ -797,7 +793,7 @@ function PoDetailPanel({
                     {t(`receiving.status_${r.status}`, { defaultValue: r.status })}
                   </Badge>
                 </div>
-                <div className="flex items-center gap-1.5 text-[11px] text-subtle">
+                <div className="flex items-center gap-1.5 text-xs text-subtle">
                   <span>{r.branch_name}</span>
                   <span className="tabular-nums ml-auto">
                     {r.line_count} {t('receiving.lines')} · {fmtNum(r.total_qty)} pcs
@@ -1071,7 +1067,7 @@ function PoHeaderEditModal({
           {view === 'form' && <>
             <div className="modal-content">
               <div className="mb-4 px-3 py-2.5 rounded-md bg-surface border border-line">
-                <div className="font-medium text-sm">{poCode}</div>
+                <div className="entity-code text-sm">{poCode}</div>
               </div>
               {/* pb-0: the last field (note) has no inline check, so nothing needs the reserved error room */}
               <div className="form-grid pb-0">
@@ -1177,7 +1173,7 @@ function PoLineRow({
           {line.variant_name}
         </div>
         <div className="text-xs text-subtle tabular-nums text-right mt-1">@ {fmtCurrency(line.unit_cost)}</div>
-        <div className="text-[11px] text-subtler font-mono truncate">
+        <div className="text-xs text-subtle font-mono truncate mt-0.5">
           {line.sku_code}
         </div>
         <div className="text-xs font-medium tabular-nums text-right">{fmtCurrency(line.line_total)}</div>
@@ -1338,7 +1334,7 @@ function EditPoLineModal({
           {view === 'form' && <>
             <div className="modal-content">
               <div className="mb-4 px-3 py-2.5 rounded-md bg-surface border border-line">
-                <div className="font-medium text-sm">{poCode}</div>
+                <div className="entity-code text-sm">{poCode}</div>
                 <div className="text-xs text-subtle truncate">{productName} · {line.variant_name}</div>
               </div>
               <div className="form-grid">
@@ -1518,7 +1514,7 @@ function PoActionModal({
             </div>
           )}
           <div className="mb-4 px-3 py-2.5 rounded-md bg-surface border border-line">
-            <div className="font-medium text-sm">{codeDisplay(po.code_display, po.po_no)}</div>
+            <div className="entity-code text-sm">{codeDisplay(po.code_display, po.po_no)}</div>
             {po.supplier_name && <div className="text-xs text-subtle">{po.supplier_name}</div>}
             <div className="text-xs text-subtle">
               {po.c_total_lines} {t('po.lines')} · {fmtNum(po.c_total_qty)} pcs · {fmtCurrency(po.c_total_amount)}
@@ -2245,8 +2241,8 @@ function CreateReceiptModal({
             </div>
           )}
           <div className="mb-4 px-3 py-2.5 rounded-md bg-surface border border-line">
-            <div className="text-[11px] uppercase tracking-wider text-subtle mb-1">{t('po.receivingFor')}</div>
-            <div className="font-medium text-sm">{codeDisplay(po.code_display, po.po_no)}</div>
+            <div className="text-xs uppercase tracking-wider text-subtle mb-1">{t('po.receivingFor')}</div>
+            <div className="entity-code text-sm">{codeDisplay(po.code_display, po.po_no)}</div>
             {po.supplier_name && <div className="text-xs text-subtle">{po.supplier_name}</div>}
             <div className="text-xs text-subtle">
               {po.c_total_lines} {t('po.lines')} · {fmtNum(po.c_total_qty)} pcs · {fmtCurrency(po.c_total_amount)}

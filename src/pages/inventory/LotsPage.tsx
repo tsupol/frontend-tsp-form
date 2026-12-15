@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { apiClient, ApiError } from '../../lib/api';
 import { DateTime } from '../../components/DateTime';
+import { EntityCodeLink } from '../../components/EntityCodeLink';
 import { CopyButton } from '../../components/CopyButton';
 import { fmtCurrency } from '../../lib/format';
 import { useAuth } from '../../contexts/AuthContext';
@@ -167,6 +168,16 @@ const CATEGORY_ORDER = ['CONVERSION', 'TRANSFER'];
 // ============================================================================
 // Component
 // ============================================================================
+
+/** The lot's product in one line. The variant usually repeats the model
+ *  ("Base" + "Base Clear"), so it is only added on when it doesn't. */
+function lotProductName(lot: Pick<Lot, 'brand_name' | 'family_name' | 'model_name' | 'variant_name'>): string {
+  const head = [lot.brand_name, lot.family_name].filter(Boolean).join(' ');
+  if (lot.variant_name && lot.model_name && lot.variant_name.startsWith(lot.model_name)) {
+    return `${head} ${lot.variant_name}`;
+  }
+  return [[head, lot.model_name].filter(Boolean).join(' '), lot.variant_name].filter(Boolean).join(' · ');
+}
 
 export function LotsPage() {
   const { t, i18n } = useTranslation();
@@ -485,12 +496,15 @@ export function LotsPage() {
                   return (
                     <button
                       key={lot.lot_id}
-                      className={`w-full text-left px-4 py-2.5 flex items-center gap-3 transition-colors cursor-pointer ${lot.is_closed ? 'opacity-60' : ''}`}
+                      className={`w-full text-left px-4 py-3 transition-colors cursor-pointer ${lot.is_closed ? 'opacity-60' : ''}`}
                       onClick={() => { setSelectedId(lot.lot_id); if (isMobile) goTo('detail'); }}
                     >
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-2 min-w-0">
-                          <span className="font-medium text-xs truncate">{codeDisplay(lot.lot_code_display, lot.lot_code)}</span>
+                      {/* Two lines, the same build as the Repairs row; the figures sit in
+                          the right column on the baseline of their line. No SKU line: it
+                          only spells the variant again in capitals. */}
+                      <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1 items-baseline">
+                        <div className="flex items-baseline gap-x-2 gap-y-1 flex-wrap min-w-0">
+                          <span className="entity-code text-small shrink-0">{codeDisplay(lot.lot_code_display, lot.lot_code)}</span>
                           {/* Closed lot: bucket is stale (residual location, not status) —
                               show a neutral "ปิด/หมด" derived from is_closed instead. */}
                           {lot.is_closed ? (
@@ -504,19 +518,13 @@ export function LotsPage() {
                           )}
                           <OwnerBadge ownerType={lot.owner_type as OwnerType | null} ownerName={lot.owner_name} size="xs" />
                         </div>
-                        <div className="text-xs text-subtle truncate mt-0.5">
-                          {[lot.brand_name, lot.family_name, lot.model_name].filter(Boolean).join(' ')}
-                        </div>
-                        <div className="text-xs text-subtle truncate">
-                          {lot.variant_name} · {lot.sku_code}
-                        </div>
-                      </div>
-                      <div className="text-right shrink-0">
-                        <div className="text-sm font-medium tabular-nums">
+                        <div className="text-sm font-medium tabular-nums text-right">
                           {fmtNum(lot.qty_on_hand)}<span className="text-subtle"> / {fmtNum(lot.qty_received)}</span>
                         </div>
-                        <div className="text-xs text-subtle tabular-nums">{fmtCurrency(lot.on_hand_value)}</div>
-                        <div className="text-xs text-subtle truncate">{branchName(lot.branch_id)}</div>
+                        <div className="text-xs text-subtle truncate">
+                          {lotProductName(lot)} · {branchName(lot.branch_id)}
+                        </div>
+                        <div className="text-xs text-subtle tabular-nums text-right">{fmtCurrency(lot.on_hand_value)}</div>
                       </div>
                     </button>
                   );
@@ -737,7 +745,7 @@ function LotDetailPanel({
 
       {!isMobile && (
         <div className="flex-none flex items-center h-panel-header-h px-4 border-b border-line gap-2">
-          <span className="font-semibold">{codeDisplay(lot.lot_code_display, lot.lot_code)}</span>
+          <span className="entity-code text-[0.9375rem]">{codeDisplay(lot.lot_code_display, lot.lot_code)}</span>
           <CopyButton value={codeDisplay(lot.lot_code_display, lot.lot_code)} />
           {lot.is_closed ? (
             <Badge size="xs" color="default">{t('lot.closed')}</Badge>
@@ -757,7 +765,7 @@ function LotDetailPanel({
         <div className="text-xs text-subtle truncate mt-0.5">
           {lot.variant_name}
         </div>
-        <div className="text-[11px] text-subtler font-mono truncate mt-0.5">
+        <div className="text-xs text-subtle font-mono truncate mt-0.5">
           {lot.sku_code}
         </div>
       </div>
@@ -789,27 +797,15 @@ function LotDetailPanel({
       {/* Provenance — PO + Receipt cross-links */}
       {lot.po_no && lot.po_id && (
         <div className="flex-none px-4 py-2.5 border-b border-line flex flex-col gap-1.5 text-sm">
-          <div className="flex items-center gap-x-2 flex-wrap">
+          <div className="flex items-baseline gap-x-2 flex-wrap">
             <span className="text-xs text-subtle shrink-0">{t('lot.source')}</span>
             <span>{lotSource} ·</span>
-            <Link
-              to={`/admin/inventory/po/${lot.po_id}`}
-              className="inline-flex items-center gap-1 text-primary-fg hover:underline font-medium"
-            >
-              {codeDisplay(lot.po_code_display, lot.po_no)}
-              <ExternalLink size={12} />
-            </Link>
+            <EntityCodeLink to={`/admin/inventory/po/${lot.po_id}`} code={codeDisplay(lot.po_code_display, lot.po_no)} className="text-sm" />
           </div>
           {sourceReceipt && (
-            <div className="flex items-center gap-2">
+            <div className="flex items-baseline gap-2">
               <span className="text-xs text-subtle shrink-0">{t('lot.receipt', { defaultValue: 'Receipt' })}</span>
-              <Link
-                to={`/admin/inventory/receiving/${sourceReceipt.receipt_id}`}
-                className="inline-flex items-center gap-1 text-primary-fg hover:underline font-medium"
-              >
-                {sourceReceipt.code_display ?? sourceReceipt.receipt_no}
-                <ExternalLink size={12} />
-              </Link>
+              <EntityCodeLink to={`/admin/inventory/receiving/${sourceReceipt.receipt_id}`} code={sourceReceipt.code_display ?? sourceReceipt.receipt_no} className="text-sm" />
             </div>
           )}
         </div>
@@ -862,7 +858,7 @@ function LotDetailPanel({
                     </Link>
                     <Badge size="xs" color="warning" className="ml-auto">{t(`transfer.lineStatus_${tl.status}`, { defaultValue: tl.status })}</Badge>
                   </div>
-                  <div className="flex items-center gap-1.5 text-[11px] text-subtle">
+                  <div className="flex items-center gap-1.5 text-xs text-subtle">
                     <ArrowRight size={10} className="opacity-60" />
                     <span>{tl.to_branch_name ?? '?'}</span>
                     <span className="tabular-nums ml-auto">{fmtNum(tl.qty_requested ?? 0)} {t('lot.units')}</span>
@@ -1010,7 +1006,7 @@ function LotActionBar({
             if (!actions || actions.length === 0) return null;
             return (
               <div key={cat} className="flex flex-col gap-1.5">
-                <div className="text-[11px] font-semibold uppercase tracking-wider text-subtle">
+                <div className="text-xs font-semibold uppercase tracking-wider text-subtle">
                   {t(`category.${cat}`, { ns: 'lotActions', defaultValue: cat })}
                 </div>
                 <div className="flex flex-wrap gap-2">
@@ -1508,7 +1504,7 @@ function LotActionModal({
           <div className="modal-content">
             <div className="mb-4 px-3 py-2.5 rounded-md bg-surface border border-line">
               <div className="flex items-center gap-1.5">
-                <span className="font-medium text-sm">{codeDisplay(lot.lot_code_display, lot.lot_code)}</span>
+                <span className="entity-code text-sm">{codeDisplay(lot.lot_code_display, lot.lot_code)}</span>
                 <ConditionBadge code={lot.item_condition} />
               </div>
               <div className="text-xs text-subtle truncate">

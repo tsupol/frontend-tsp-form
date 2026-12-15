@@ -30,7 +30,7 @@ function translateErr(err: unknown, t: ReturnType<typeof useTranslation>['t']): 
 function RepairTargetBox({ order, subtitle }: { order: RepairOrder; subtitle?: string }) {
   return (
     <div className="mb-4 px-3 py-2.5 rounded-md bg-surface border border-line">
-      <div className="font-medium text-sm">{order.code_display}</div>
+      <div className="entity-code text-sm">{order.code_display}</div>
       <div className="text-xs text-subtle">
         {[order.product_display_name, order.serial_no].filter(Boolean).join(' · ') || order.customer_name || '—'}
       </div>

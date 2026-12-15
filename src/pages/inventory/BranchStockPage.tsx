@@ -689,14 +689,14 @@ function RetailList({
             <div className="text-xs text-subtle truncate">
               {[row.brand_name, row.model_name, row.variant_name].filter(Boolean).join(' · ')}
             </div>
-            <div className="text-[11px] text-subtler truncate mt-0.5">{branchName(row.branch_id)}</div>
+            <div className="text-xs text-subtler truncate mt-0.5">{branchName(row.branch_id)}</div>
           </div>
           <div className="text-right shrink-0">
             <div className="text-sm font-medium tabular-nums">
               {fmtNum(row.qty)}<span className="text-subtle text-xs"> {t('lot.units', { defaultValue: 'units' })}</span>
             </div>
             <div className="text-xs text-subtle tabular-nums">{fmtCurrency(row.total_value ?? 0)}</div>
-            <div className="text-[11px] text-subtler tabular-nums">{fmtCurrency(row.avg_cost ?? 0)} {t('branchStock.each', { defaultValue: 'each' })}</div>
+            <div className="text-xs text-subtler tabular-nums">{fmtCurrency(row.avg_cost ?? 0)} {t('branchStock.each', { defaultValue: 'each' })}</div>
           </div>
           <RetailRowMenu row={row} onWriteOff={onWriteOff} t={t} />
 
@@ -837,14 +837,14 @@ function LeaseList({
               <div className="text-xs text-subtle truncate">
                 {[row.brand_name, row.family_name, row.model_name, row.variant_name].filter(Boolean).join(' · ')}
               </div>
-              <div className="text-[11px] text-subtler truncate mt-0.5">{branchName(row.branch_id)}</div>
+              <div className="text-xs text-subtler truncate mt-0.5">{branchName(row.branch_id)}</div>
             </div>
             <div className="text-right shrink-0">
               <div className="text-sm font-medium tabular-nums">
                 {fmtNum(row.asset_count)}<span className="text-subtle text-xs"> {t('branchStock.units', { defaultValue: 'units' })}</span>
               </div>
               <div className="text-xs text-subtle tabular-nums">{fmtCurrency(row.total_cost ?? 0)}</div>
-              <div className="text-[11px] text-subtler tabular-nums">{fmtCurrency(row.avg_cost ?? 0)} {t('branchStock.each', { defaultValue: 'each' })}</div>
+              <div className="text-xs text-subtler tabular-nums">{fmtCurrency(row.avg_cost ?? 0)} {t('branchStock.each', { defaultValue: 'each' })}</div>
             </div>
           </div>
         );
@@ -910,14 +910,14 @@ function UnavailableList({
               <div className="text-xs text-subtle truncate">
                 {[row.brand_name, row.family_name, row.model_name, row.variant_name].filter(Boolean).join(' · ')}
               </div>
-              <div className="text-[11px] text-subtler truncate mt-0.5">{branchName(row.branch_id)}</div>
+              <div className="text-xs text-subtler truncate mt-0.5">{branchName(row.branch_id)}</div>
             </div>
             <div className="text-right shrink-0">
               <div className="text-sm font-medium tabular-nums">
                 {fmtNum(row.asset_count)}<span className="text-subtle text-xs"> {t('branchStock.units', { defaultValue: 'units' })}</span>
               </div>
               <div className="text-xs text-subtle tabular-nums">{fmtCurrency(row.total_cost ?? 0)}</div>
-              <div className="text-[11px] text-subtler tabular-nums">{fmtCurrency(row.avg_cost ?? 0)} {t('branchStock.each', { defaultValue: 'each' })}</div>
+              <div className="text-xs text-subtler tabular-nums">{fmtCurrency(row.avg_cost ?? 0)} {t('branchStock.each', { defaultValue: 'each' })}</div>
             </div>
           </div>
         );
@@ -986,7 +986,7 @@ function AssetDetailList({
               {row.serial_no && <> · SN <span className="font-mono">{row.serial_no}</span></>}
               {row.imei && <> · IMEI <span className="font-mono">{row.imei}</span></>}
             </div>
-            <div className="text-[11px] text-subtler truncate mt-0.5">
+            <div className="text-xs text-subtler truncate mt-0.5">
               {branchName(row.branch_id)}
               {row.battery_health != null && <> · {t('branchStock.battery')} {row.battery_health}%</>}
               <> · {t('branchStock.externalRef')} {row.external_ref || '—'}</>
@@ -997,14 +997,14 @@ function AssetDetailList({
           </div>
           <div className="text-right shrink-0 flex flex-col items-end">
             <div className="text-sm font-medium tabular-nums">{fmtCurrency(row.cost_basis ?? 0)}</div>
-            <div className="text-[11px] text-subtler tabular-nums">
+            <div className="text-xs text-subtler tabular-nums">
               {t('branchStock.catalogCost')}{' '}
               <span className="text-subtle font-medium">
                 {row.catalog_cost_price != null ? fmtCurrency(row.catalog_cost_price) : '—'}
               </span>
             </div>
             <div
-              className={`text-[11px] ${
+              className={`text-xs ${
                 row.current_bucket === 'ON_HAND_AVAILABLE' ? 'text-subtle'
                   : row.bucket_scope === 'IN_TRANSIT' ? 'text-info-fg'
                     : 'text-warning-fg'

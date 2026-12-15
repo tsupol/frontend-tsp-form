@@ -717,7 +717,7 @@ function RegisterBarcodeModal({ open, onClose, initialBarcode, onSuccess }: Regi
                           <div className="text-sm font-medium truncate text-item-active-fg">
                             {[model.brand_name, model.family_name, model.model_name].filter(Boolean).join(' ')}
                           </div>
-                          <div className="text-[11px] text-subtler font-mono truncate">{model.model_code}</div>
+                          <div className="text-xs text-subtle font-mono truncate">{model.model_code}</div>
                         </div>
                         <button
                           type="button"
@@ -738,9 +738,9 @@ function RegisterBarcodeModal({ open, onClose, initialBarcode, onSuccess }: Regi
                           <div className="text-sm font-medium truncate">
                             {[model.brand_name, model.family_name, model.model_name].filter(Boolean).join(' ')}
                           </div>
-                          <div className="text-[11px] text-subtler font-mono truncate">{model.model_code}</div>
+                          <div className="text-xs text-subtle font-mono truncate">{model.model_code}</div>
                         </div>
-                        <span className="text-[11px] text-subtler shrink-0">
+                        <span className="text-xs text-subtler shrink-0">
                           {activeCount} {t('barcodes.variantsCount', { defaultValue: 'variants' })}
                         </span>
                       </button>
@@ -751,7 +751,7 @@ function RegisterBarcodeModal({ open, onClose, initialBarcode, onSuccess }: Regi
             </div>
             {selectedModel && (
               <div className="mt-3 pt-3 border-t border-line">
-                <div className="text-[11px] font-semibold uppercase tracking-wider text-subtle mb-2">
+                <div className="text-xs font-semibold uppercase tracking-wider text-subtle mb-2">
                   {t('barcodes.pickVariant', { defaultValue: 'Select variant' })}
                 </div>
                 <div className="flex flex-wrap gap-2">
@@ -771,7 +771,7 @@ function RegisterBarcodeModal({ open, onClose, initialBarcode, onSuccess }: Regi
                   })}
                 </div>
                 {selectedVariant && (
-                  <div className="text-[11px] text-subtler font-mono mt-2 truncate">{selectedVariant.sku_code}</div>
+                  <div className="text-xs text-subtle font-mono mt-2 truncate">{selectedVariant.sku_code}</div>
                 )}
               </div>
             )}

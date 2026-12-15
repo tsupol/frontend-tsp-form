@@ -432,7 +432,7 @@ function ProductPickerModal({
                           <div className="text-sm font-medium truncate text-item-active-fg">
                             {[model.brand_name, model.family_name, model.model_name].filter(Boolean).join(' ')}
                           </div>
-                          <div className="text-[11px] text-subtler font-mono truncate">{model.model_code}</div>
+                          <div className="text-xs text-subtle font-mono truncate">{model.model_code}</div>
                         </div>
                         <Badge size="xs" color="info">{t('po.contractable', { defaultValue: 'Contractable' })}</Badge>
                         <button
@@ -471,7 +471,7 @@ function ProductPickerModal({
                         <div className="text-sm font-medium truncate">
                           {[model.brand_name, model.family_name, model.model_name].filter(Boolean).join(' ')}
                         </div>
-                        <div className="text-[11px] text-subtler font-mono truncate">{model.model_code}</div>
+                        <div className="text-xs text-subtle font-mono truncate">{model.model_code}</div>
                       </div>
                     </button>
                   )}

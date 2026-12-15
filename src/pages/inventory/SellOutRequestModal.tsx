@@ -302,7 +302,7 @@ export function SellOutRequestModal({
               {/* Target asset box */}
               {asset && (
                 <div className="px-3 py-2.5 rounded-md bg-surface border border-line mb-4">
-                  <div className="font-medium text-sm">{codeDisplay(asset.asset_code_display, asset.asset_code)}</div>
+                  <div className="entity-code text-sm">{codeDisplay(asset.asset_code_display, asset.asset_code)}</div>
                   <div className="text-xs text-subtle">{asset.product_display_name ?? asset.variant_name}</div>
                   {(item?.cost_basis != null || item?.catalog_cost != null) && (
                     <div className="text-xs text-subtler mt-0.5 tabular-nums">

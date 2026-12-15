@@ -93,7 +93,7 @@ export function AddIdentifierModal({
         </div>
         <div className="modal-content">
           <div className="mb-4 px-3 py-2.5 rounded-md bg-surface border border-line">
-            <div className="font-medium text-sm font-mono">{codeDisplay(asset.asset_code_display, asset.asset_code)}</div>
+            <div className="entity-code text-sm">{codeDisplay(asset.asset_code_display, asset.asset_code)}</div>
             <div className="text-xs text-subtle truncate">
               {[asset.brand_name, asset.family_name, asset.model_name].filter(Boolean).join(' ')}
             </div>

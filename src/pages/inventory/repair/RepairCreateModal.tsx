@@ -208,7 +208,7 @@ export function RepairCreateModal({
                   <div className="mt-2 flex items-center justify-between gap-2 px-3 py-2 rounded-md border border-line bg-surface">
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
-                        <span className="font-medium text-sm">{pickedContract.code_display ?? pickedContract.code}</span>
+                        <span className="entity-code text-sm">{pickedContract.code_display ?? pickedContract.code}</span>
                         <Badge size="xs" color={getStateColor(pickedContract.state)}>{t(`contract.state_${pickedContract.state}`, pickedContract.state)}</Badge>
                       </div>
                       <div className="text-xs text-subtle truncate">
@@ -246,7 +246,7 @@ export function RepairCreateModal({
                             className={`w-full text-left px-3 py-2 flex flex-col gap-0.5 ${selectable ? 'cursor-pointer hover:bg-surface' : 'opacity-50 cursor-not-allowed'}`}
                           >
                             <div className="flex items-center gap-2">
-                              <span className="font-medium text-sm">{c.code_display ?? c.code}</span>
+                              <span className="entity-code text-sm">{c.code_display ?? c.code}</span>
                               <Badge size="xs" color={getStateColor(c.state)}>{t(`contract.state_${c.state}`, c.state)}</Badge>
                             </div>
                             <div className="text-xs text-subtle truncate">

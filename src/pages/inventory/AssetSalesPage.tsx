@@ -241,8 +241,8 @@ export function AssetSalesPage() {
                         className="w-full text-left px-4 py-3 flex flex-col gap-1 transition-colors cursor-pointer"
                         onClick={() => select(r)}
                       >
-                        <div className="flex items-center gap-2 min-w-0">
-                          <span className="text-sm font-medium truncate">{r.code_display}</span>
+                        <div className="flex items-baseline gap-2 min-w-0">
+                          <span className="entity-code text-small truncate">{r.code_display}</span>
                           <Badge size="xs" color={saleTypeColor(r.sale_type)}>{t(`assetSales.type_${r.sale_type}`)}</Badge>
                           <Badge size="xs" color={saleStatusColor(r.status)}>{t(`assetSales.status_${r.status}`)}</Badge>
                           <span className="ml-auto text-sm font-medium tabular-nums shrink-0">{fmtCurrency(r.proposed_price)}</span>
@@ -368,7 +368,7 @@ function AssetSaleDetailPanel({
     <div className="relative flex flex-col h-full min-w-0 overflow-hidden">
       {!isMobile && (
         <div className="flex-none flex items-center h-panel-header-h px-4 border-b border-line gap-2">
-          <span className="font-semibold">{row.code_display}</span>
+          <span className="entity-code text-[0.9375rem]">{row.code_display}</span>
           <CopyButton value={row.code_display} />
           <Badge size="xs" color={saleTypeColor(row.sale_type)}>{t(`assetSales.type_${row.sale_type}`)}</Badge>
           <Badge size="xs" color={saleStatusColor(row.status)}>{t(`assetSales.status_${row.status}`)}</Badge>

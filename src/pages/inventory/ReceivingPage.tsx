@@ -2,7 +2,7 @@ import { useState, useMemo, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useQuery, useQueryClient, useMutation, keepPreviousData } from '@tanstack/react-query';
-import { PageNav, PageNavPanel, MobileHeader, Badge, Select, Button, Modal, NumberSpinner, DataTable, PopOver, LabeledCheckbox, useSnackbarContext } from 'tsp-form';
+import { PageNav, PageNavPanel, MobileHeader, Badge, Select, Button, Modal, NumberSpinner, DataTable, PopOver, LabeledCheckbox, useSnackbarContext, IconText } from 'tsp-form';
 import { ArrowLeft, ArrowRightFromLine, PackagePlus, CheckCircle, XCircle, Plus, Trash2, ScanBarcode, ExternalLink, SlidersHorizontal, AlertTriangle } from 'lucide-react';
 import { useBarcodeScanner } from '../../components/BarcodeScanner';
 import { CurrencyInput } from '../../components/CurrencyInput';
@@ -11,6 +11,7 @@ import { ConditionBadge } from '../../components/ConditionBadge';
 import { ModalErrorBand } from '../../components/ModalErrorBand';
 import { apiClient, ApiError } from '../../lib/api';
 import { DateTime } from '../../components/DateTime';
+import { EntityCodeLink } from '../../components/EntityCodeLink';
 import { CopyButton } from '../../components/CopyButton';
 import { fmtCurrency } from '../../lib/format';
 import { useAuth } from '../../contexts/AuthContext';
@@ -308,25 +309,23 @@ export function ReceivingPage() {
                   return (
                     <button
                       key={receipt.id}
-                      className="w-full text-left px-4 py-2.5 flex items-start gap-3 transition-colors cursor-pointer"
+                      className="w-full text-left px-4 py-3 flex flex-col gap-1 transition-colors cursor-pointer"
                       onClick={() => { setSelectedId(receipt.id); if (isMobile) goTo('detail'); }}
                     >
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-2 min-w-0">
-                          <span className="font-medium text-xs truncate">{codeDisplay(receipt.code_display, receipt.receipt_no)}</span>
-                          <Badge size="xs" color={RECEIPT_STATUS_COLOR[receipt.status] ?? 'default'}>
-                            {t(`receiving.status_${receipt.status}`, receipt.status)}
-                          </Badge>
-                        </div>
-                        <div className="text-[11px] text-subtle truncate mt-0.5">{codeDisplay(receipt.po_code_display, receipt.po_no)}</div>
-                        <div className="text-[11px] text-subtle truncate mt-0.5">{receipt.supplier_name} · {receipt.branch_name}</div>
+                      <div className="flex items-baseline gap-2 min-w-0">
+                        <span className="entity-code text-small truncate">{codeDisplay(receipt.code_display, receipt.receipt_no)}</span>
+                        <Badge size="xs" color={RECEIPT_STATUS_COLOR[receipt.status] ?? 'default'}>
+                          {t(`receiving.status_${receipt.status}`, receipt.status)}
+                        </Badge>
+                        <span className="ml-auto text-sm font-medium tabular-nums shrink-0">{fmtCurrency(receipt.total_amount)}</span>
                       </div>
-                      <div className="text-right shrink-0">
-                        <div className="text-sm font-medium tabular-nums">{fmtCurrency(receipt.total_amount)}</div>
-                        <div className="text-xs text-subtle mt-0.5"><DateTime value={receipt.created_at} /></div>
-                        <div className="text-[11px] text-subtle mt-0.5">
-                          {receipt.line_count} {t('receiving.lines')} · {fmtNum(receipt.total_qty)} pcs
-                        </div>
+                      <div className="flex items-center gap-1.5 text-xs text-subtle min-w-0">
+                        <span className="truncate">{receipt.supplier_name} · {receipt.branch_name}</span>
+                        <span className="ml-auto shrink-0"><DateTime value={receipt.created_at} /></span>
+                      </div>
+                      <div className="text-xs text-subtle truncate">
+                        <span className="entity-code">{codeDisplay(receipt.po_code_display, receipt.po_no)}</span>
+                        {' · '}{receipt.line_count} {t('receiving.lines')} · {fmtNum(receipt.total_qty)} pcs
                       </div>
                     </button>
                   );
@@ -437,7 +436,7 @@ function ReceiptDetailPanel({
 
       {!isMobile && (
         <div className="flex-none flex items-center h-panel-header-h px-4 border-b border-line gap-2">
-          <span className="font-semibold">{codeDisplay(detail.code_display, detail.receipt_no)}</span>
+          <span className="entity-code text-[0.9375rem]">{codeDisplay(detail.code_display, detail.receipt_no)}</span>
           <CopyButton value={codeDisplay(detail.code_display, detail.receipt_no)} />
           <Badge size="xs" color={RECEIPT_STATUS_COLOR[detail.status] ?? 'default'}>
             {t(`receiving.status_${detail.status}`, detail.status)}
@@ -445,28 +444,22 @@ function ReceiptDetailPanel({
         </div>
       )}
 
-      <div className="flex-none grid grid-cols-3 gap-3 px-4 py-3 border-b border-line bg-surface">
-        <div>
-          <div className="text-xs text-subtle mb-0.5">{t('receiving.poRef')}</div>
-          <Link
+      {/* One grid row per line (label / value / sub), baseline-aligned per row,
+          so the mono PO code sits on the same baseline as the sans values beside it. */}
+      <div className="flex-none grid grid-cols-3 gap-x-3 gap-y-0.5 items-baseline px-4 py-3 border-b border-line bg-surface">
+        <div className="text-xs text-subtle">{t('receiving.poRef')}</div>
+        <div className="text-xs text-subtle">{t('receiving.branch')}</div>
+        <div className="text-xs text-subtle">{t('receiving.totalAmount')}</div>
+        <div className="min-w-0">
+          <EntityCodeLink
             to={`/admin/inventory/po/${detail.po_id}`}
-            className="inline-flex items-center gap-1 h-5 font-semibold text-xs text-primary-fg hover:underline"
-          >
-            {codeDisplay(detail.po_code_display, detail.po_no)}
-            <ExternalLink size={11} className="shrink-0" />
-          </Link>
-          <div className="text-xs text-subtle">{detail.supplier_name}</div>
+            code={codeDisplay(detail.po_code_display, detail.po_no)}
+            className="text-sm"
+          />
         </div>
-        <div>
-          <div className="text-xs text-subtle mb-0.5">{t('receiving.branch')}</div>
-          <div className="font-semibold text-xs leading-5 truncate">{detail.branch_name}</div>
-        </div>
-        <div>
-          <div className="text-xs text-subtle mb-0.5">{t('receiving.totalAmount')}</div>
-          <div className="font-semibold text-xs leading-5 tabular-nums">
-            {fmtCurrency(totals?.total_amount)}
-          </div>
-        </div>
+        <div className="font-semibold text-sm truncate">{detail.branch_name}</div>
+        <div className="font-semibold text-sm tabular-nums">{fmtCurrency(totals?.total_amount)}</div>
+        <div className="text-xs text-subtle truncate">{detail.supplier_name}</div>
       </div>
 
       {/* Timestamps */}
@@ -605,35 +598,35 @@ function ReceiptLineRow({
   });
 
   return (
-    <div className="px-4 py-2.5 border-b border-line flex items-center gap-3">
-      <div className="flex-1 min-w-0">
+    <div className="px-4 py-3 border-b border-line flex items-center gap-3">
+      {/* One grid so each figure shares a row (and baseline) with its left-hand line,
+          the same build as the PO page's line row. */}
+      <div className="flex-1 min-w-0 grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 items-baseline">
         <div className="text-sm font-medium truncate">
           {line.product_display_name ?? [line.brand_name, line.family_name, line.variant_name].filter(Boolean).join(' ')}
         </div>
-        {line.sku_code && (
-          <div className="text-xs text-subtler font-mono truncate">{line.sku_code}</div>
-        )}
-        <div className="flex items-center gap-2 mt-1">
+        <div className="text-sm font-medium tabular-nums text-right">{fmtNum(line.qty_received)} pcs</div>
+        <div className="text-xs text-subtle font-mono truncate mt-1">{line.sku_code ?? ''}</div>
+        <div className="text-xs text-subtle tabular-nums text-right mt-1">@ {fmtCurrency(line.unit_cost)}</div>
+        <div className="flex items-baseline gap-2 min-w-0 mt-1.5">
           <ConditionBadge code={line.item_condition} />
           {line.is_unmatched && (
             <Badge size="xs" color="warning">{t('receiving.unmatched')}</Badge>
           )}
-          {line.stock_lot_id && (
+          {line.stock_lot_id && line.lot_code && (
+            <EntityCodeLink to={`/admin/inventory/lots/${line.stock_lot_id}`} code={line.lot_code} className="text-xs" stopPropagation />
+          )}
+          {line.stock_lot_id && !line.lot_code && (
             <Link
               to={`/admin/inventory/lots/${line.stock_lot_id}`}
-              className="inline-flex items-center gap-1 text-xs text-primary-fg hover:underline tabular-nums"
+              className="text-xs text-primary-fg no-underline hover:underline"
               onClick={(e) => e.stopPropagation()}
             >
-              {line.lot_code ?? t('receiving.viewLot', { id: line.stock_lot_id })}
-              <ExternalLink size={12} />
+              <IconText endIcon={<ExternalLink />}>{t('receiving.viewLot', { id: line.stock_lot_id })}</IconText>
             </Link>
           )}
         </div>
-      </div>
-      <div className="text-right shrink-0">
-        <div className="text-sm font-medium tabular-nums">{fmtNum(line.qty_received)} pcs</div>
-        <div className="text-xs text-subtle tabular-nums">@ {fmtCurrency(line.unit_cost)}</div>
-        <div className="text-xs font-medium tabular-nums">{fmtCurrency(line.line_total)}</div>
+        <div className="text-xs font-medium tabular-nums text-right mt-1.5">{fmtCurrency(line.line_total)}</div>
       </div>
       {canEdit && (
         <Button
@@ -892,7 +885,7 @@ function ConfirmReceiptModal({
             </div>
           )}
           <div className="mb-4 px-3 py-2.5 rounded-md bg-surface border border-line">
-            <div className="font-medium text-sm">{codeDisplay(detail.code_display, detail.receipt_no)}</div>
+            <div className="entity-code text-sm">{codeDisplay(detail.code_display, detail.receipt_no)}</div>
             <div className="text-xs text-subtle">{t('receiving.poRef')}: {codeDisplay(detail.po_code_display, detail.po_no)}</div>
             <div className="text-xs text-subtle">{detail.branch_name} · {detail.supplier_name}</div>
             <div className="text-xs text-subtle mt-1">
@@ -1000,7 +993,7 @@ function CancelReceiptModal({
             </div>
           )}
           <div className="mb-4 px-3 py-2.5 rounded-md bg-surface border border-line">
-            <div className="font-medium text-sm">{codeDisplay(detail.code_display, detail.receipt_no)}</div>
+            <div className="entity-code text-sm">{codeDisplay(detail.code_display, detail.receipt_no)}</div>
             <div className="text-xs text-subtle">{t('receiving.poRef')}: {codeDisplay(detail.po_code_display, detail.po_no)}</div>
             <div className="text-xs text-subtle">{detail.branch_name}</div>
           </div>
@@ -1215,7 +1208,7 @@ function CreateReceiptModal({
                   return (
                     <div className="flex flex-col gap-1 w-full min-w-0 py-0.5">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <span className="font-medium text-sm">{codeDisplay(p.code_display, p.po_no)}</span>
+                        <span className="entity-code text-sm">{codeDisplay(p.code_display, p.po_no)}</span>
                         <Badge
                           size="xs"
                           variant="outline"
@@ -1232,7 +1225,7 @@ function CreateReceiptModal({
                           {fmtNum(p.c_received_qty)}/{fmtNum(p.c_total_qty)}
                         </span>
                       </div>
-                      <div className="flex items-center gap-2 text-[11px] text-subtle min-w-0">
+                      <div className="flex items-center gap-2 text-xs text-subtle min-w-0">
                         <span className="truncate">
                           {[p.company_name, p.supplier_name].filter(Boolean).join(' · ')}
                         </span>

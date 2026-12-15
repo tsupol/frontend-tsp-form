@@ -176,8 +176,8 @@ export function RepairsPage() {
                         className="w-full text-left px-4 py-3 flex flex-col gap-1 transition-colors cursor-pointer"
                         onClick={() => select(r)}
                       >
-                        <div className="flex items-center gap-2 min-w-0">
-                          <span className="text-sm font-medium truncate">{r.code_display}</span>
+                        <div className="flex items-baseline gap-2 min-w-0">
+                          <span className="entity-code text-small truncate">{r.code_display}</span>
                           <Badge size="xs" color={SUB_STATE_COLOR[r.sub_state]}>{t(`repair.subState_${r.sub_state}`)}</Badge>
                           {r.c_charge_balance > 0 && (
                             <span className="ml-auto text-sm font-medium tabular-nums shrink-0 text-warning-fg">{fmtCurrency(r.c_charge_balance)}</span>

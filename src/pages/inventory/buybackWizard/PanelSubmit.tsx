@@ -182,7 +182,7 @@ export function PanelSubmit({
                         <div className="flex-1 min-w-0">
                           <div className="text-fg">{t(`buybackWizard.check.${c.code}`, { defaultValue: c.code })}</div>
                           {!c.passed && c.reason && (
-                            <div className="text-subtle text-[11px]">
+                            <div className="text-subtle text-xs">
                               {t(`buybackWizard.checkReason.${c.reason}`, { defaultValue: c.reason })}
                             </div>
                           )}

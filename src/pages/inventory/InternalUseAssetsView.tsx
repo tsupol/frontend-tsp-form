@@ -168,7 +168,7 @@ function InternalUseList({
                 <User size={13} className="text-subtle shrink-0" />
                 <span className="text-xs font-medium truncate">{custodianDisplayName(row)}</span>
                 {row.custodian_username && (
-                  <span className="text-[11px] text-subtler font-mono truncate">@{row.custodian_username}</span>
+                  <span className="text-xs text-subtler font-mono truncate">@{row.custodian_username}</span>
                 )}
               </div>
             )}
@@ -197,7 +197,7 @@ function InternalUseList({
                   {row.serial_no && <> · SN <span className="font-mono">{row.serial_no}</span></>}
                   {row.imei && <> · IMEI <span className="font-mono">{row.imei}</span></>}
                 </div>
-                <div className="text-[11px] text-subtler truncate mt-0.5">
+                <div className="text-xs text-subtler truncate mt-0.5">
                   {showBranch && row.branch_name && <>{row.branch_name} · </>}
                   {row.battery_health != null && <>{t('branchStock.battery')} {row.battery_health}% · </>}
                   {t('branchStock.externalRef')} {row.external_ref || '—'}
@@ -208,7 +208,7 @@ function InternalUseList({
               </div>
               <div className="text-right shrink-0 flex flex-col items-end">
                 <div className="text-sm font-medium tabular-nums">{fmtCurrency(row.cost_basis ?? 0)}</div>
-                <div className="text-[11px] text-subtler tabular-nums">
+                <div className="text-xs text-subtler tabular-nums">
                   {t('branchStock.catalogCost')}{' '}
                   <span className="text-subtle font-medium">
                     {row.catalog_cost_price != null ? fmtCurrency(row.catalog_cost_price) : '—'}
