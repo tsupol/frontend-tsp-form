@@ -1,0 +1,180 @@
+// "สายในแอป" of one contract (IMPLEMENT 2026-12-15 contract_call_log_2028_2029):
+// every call made through the app on this contract, newest first — the staff's
+// calls (CUSTOMER) and the welcome call the system makes after hand-over (WELCOME).
+// Read only: no call-again button here (owner 12-15).
+//
+// - fn_contract_voice_calls, 20 a page, the next page from the last row's id.
+// - The query sits under RECENT_KEY, so the end of any call made from this screen
+//   (CallProvider's refresh) reads the first page again. Nothing polls.
+// - Talk time is the backend's talk_seconds, the outcome its end_reason: never
+//   worked out from timestamps.
+// - A WELCOME row's caller is "ระบบ NNF · สายต้อนรับ" — its staff is the system
+//   account, whose username must never reach the screen.
+
+import { useMemo } from 'react';
+import { useInfiniteQuery } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
+import { Ban, Loader2, PhoneCall, PhoneOff, PhoneOutgoing, Sparkles, type LucideIcon } from 'lucide-react';
+import { Badge, Button, DataTable } from 'tsp-form';
+import { DateTime } from '../components/DateTime';
+import { formatRelativeAgo } from '../lib/format';
+import { apiClient, ApiError } from '../lib/api';
+import { clock, endText, RECENT_KEY } from './voiceCall';
+import type { CallState, EndReason, LesseeRole, Side } from './types';
+
+export interface ContractCall {
+  id: number;
+  kind: 'CUSTOMER' | 'WELCOME';
+  state: CallState;
+  created_at: string;
+  ended_at: string | null;
+  end_reason: EndReason | null;
+  ended_by: Side | null;
+  /** The backend's fault flag: the trouble was ours, not the customer's. */
+  is_fault: boolean | null;
+  phone_rang: boolean | null;
+  /** Seconds of sound; null = the sound never connected. */
+  talk_seconds: number | null;
+  /** The name the customer's screen showed. */
+  display_name: string | null;
+  customer_role: LesseeRole | null;
+  staff_username: string | null;
+  /** mig 2029; null for the system's own calls. */
+  staff_display_name: string | null;
+}
+
+interface ContractCallsPage { contract_id: number; calls: ContractCall[] }
+
+const PAGE = 20;
+
+export const contractCallsKey = (contractId: number) => [...RECENT_KEY, 'contract', contractId];
+
+export function useContractCalls(contractId: number) {
+  return useInfiniteQuery({
+    queryKey: contractCallsKey(contractId),
+    queryFn: ({ pageParam }) => apiClient.rpc<ContractCallsPage>('fn_contract_voice_calls', {
+      p_contract_id: contractId, p_limit: PAGE, p_before_id: pageParam,
+    }),
+    initialPageParam: null as number | null,
+    getNextPageParam: last => (last.calls.length < PAGE ? undefined : last.calls[last.calls.length - 1].id),
+    // Read again each time the list is shown: a welcome call happens with nobody
+    // pressing anything, and the app-wide 5 minutes would hide it (WO §5).
+    staleTime: 0,
+    // A refusal is final (403 hides the section); a network failure is tried again.
+    retry: (n, e) => !(e instanceof ApiError && e.httpStatus != null && e.httpStatus >= 400 && e.httpStatus < 500) && n < 2,
+  });
+}
+
+/** 403: this person may not read the contract's calls — the section is not shown at all. */
+export const isCallLogRefused = (e: unknown) => e instanceof ApiError && e.httpStatus === 403;
+
+/** What became of a call: colour and shape both say it. */
+type Outcome = 'talked' | 'ongoing' | 'notAnswered' | 'fault';
+const OUTCOME: Record<Outcome, { Icon: LucideIcon; tint: string; text: string }> = {
+  talked: { Icon: PhoneOutgoing, tint: 'bg-success-soft text-success-fg', text: '' },
+  ongoing: { Icon: PhoneCall, tint: 'bg-info-soft text-info-fg', text: 'text-info-fg' },
+  notAnswered: { Icon: Ban, tint: 'bg-surface-hover text-subtle', text: 'text-subtle' },
+  fault: { Icon: PhoneOff, tint: 'bg-warning-soft text-warning-fg', text: 'text-warning-fg' },
+};
+const LEGEND: Outcome[] = ['talked', 'notAnswered', 'fault'];
+const outcomeOf = (c: ContractCall): Outcome =>
+  c.ended_at == null ? 'ongoing'
+  : c.is_fault ? 'fault'
+  : c.talk_seconds != null ? 'talked'
+  : 'notAnswered';
+
+const STATE_KEY: Record<CallState, string> = {
+  DIALING: 'calling', RINGING: 'ringing', CONNECTING: 'connecting', IN_CALL: 'talking', ENDED: 'talking',
+};
+
+export function ContractCallLog({ contractId }: { contractId: number }) {
+  const { t, i18n } = useTranslation();
+  const q = useContractCalls(contractId);
+  const calls = useMemo(() => q.data?.pages.flatMap(p => p.calls) ?? [], [q.data]);
+
+  if (q.isError && isCallLogRefused(q.error)) return null;
+
+  const row = (c: ContractCall) => {
+    const outcome = outcomeOf(c);
+    const { Icon, tint, text } = OUTCOME[outcome];
+    const welcome = c.kind === 'WELCOME';
+    const who = welcome ? t('voiceCall.contractLog.welcomeCaller') : (c.staff_display_name?.trim() || c.staff_username || '—');
+    const sub = [
+      c.customer_role === 'CO_LESSEE' ? t('voiceCall.contractLog.toCoLessee') : null,
+      c.ended_by ? t(`voiceCall.contractLog.endedBy.${c.ended_by}`, { defaultValue: '' }) || null : null,
+    ].filter(Boolean);
+    return (
+      <div className="flex items-center gap-3 px-3 py-2" data-testid="contract-call" data-kind={c.kind} data-outcome={outcome}>
+        <span className={`shrink-0 w-8 h-8 rounded-full flex items-center justify-center ${tint}`} role="img"
+          aria-label={t(`voiceCall.contractLog.outcome.${outcome}`)}>
+          {welcome ? <Sparkles size={16} aria-hidden /> : <Icon size={16} aria-hidden />}
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className="text-sm font-medium truncate">{who}</div>
+          <div className="text-xs text-subtle">
+            <DateTime value={c.created_at} /> · {formatRelativeAgo(c.created_at, i18n.language, { thSuffix: true }).rel}
+            {sub.length > 0 && <> · {sub.join(' · ')}</>}
+          </div>
+        </div>
+        <div className={`text-xs text-right max-w-[50%] flex flex-col items-end gap-0.5 ${text}`}>
+          {outcome === 'ongoing' ? (
+            <span>{t('voiceCall.contractLog.ongoing')} · {t(`voiceCall.status.${STATE_KEY[c.state]}`)}</span>
+          ) : (
+            <>
+              <span>{endText(t, 'caller', c.end_reason, c.ended_by)}</span>
+              {c.talk_seconds != null && (
+                <span className="tabular-nums text-fg">{t('voiceCall.contractLog.talk', { time: clock(c.talk_seconds) })}</span>
+              )}
+              {c.is_fault && <Badge size="xs" color="warning">{t('voiceCall.contractLog.fault')}</Badge>}
+            </>
+          )}
+        </div>
+      </div>
+    );
+  };
+
+  return (
+    <div className="flex flex-col gap-2 min-w-0" data-testid="contract-call-log">
+      <div className="text-xs text-subtle flex flex-wrap gap-x-3">
+        {LEGEND.map(k => {
+          const { Icon, tint } = OUTCOME[k];
+          return (
+            <span key={k} className="inline-flex items-center gap-1">
+              <Icon size={12} className={tint.split(' ').find(c => c.startsWith('text-'))} aria-hidden />
+              {t(`voiceCall.contractLog.outcome.${k}`)}
+            </span>
+          );
+        })}
+        <span className="inline-flex items-center gap-1">
+          <Sparkles size={12} aria-hidden />{t('voiceCall.contractLog.welcomeLegend')}
+        </span>
+      </div>
+      {q.isError && (
+        <div className="alert alert-danger" role="alert">
+          <div className="flex-1">{t('voiceCall.error.network')}</div>
+          <Button size="sm" variant="outline" onClick={() => { void q.refetch(); }}>{t('common.retry')}</Button>
+        </div>
+      )}
+      {q.isLoading && (
+        <div className="p-8 flex items-center justify-center text-subtler text-sm">
+          <Loader2 size={16} className="animate-spin mr-2" />{t('common.loading')}
+        </div>
+      )}
+      {q.data && (
+        <DataTable<ContractCall>
+          outlined
+          className="h-auto"
+          data={calls}
+          renderRow={r => row(r.original)}
+          noResults={<div className="p-8 text-center text-sm text-subtler">{t('voiceCall.contractLog.empty')}</div>}
+        />
+      )}
+      {q.hasNextPage && (
+        <Button size="sm" variant="outline" className="self-center shrink-0" disabled={q.isFetchingNextPage}
+          onClick={() => { void q.fetchNextPage(); }}>
+          {t('voiceCall.team.more')}
+        </Button>
+      )}
+    </div>
+  );
+}
