@@ -13,6 +13,7 @@ import { ApiError } from '../../lib/api';
 import { fmtCurrency } from '../../lib/format';
 import { normalizeKey } from '../../lib/mediaPath';
 import { DateTime } from '../DateTime';
+import { EntityCodeLink } from '../EntityCodeLink';
 import { MediaLightboxKeyGallery, MediaThumbButton } from '../MediaLightbox';
 import { useInstallmentPayments, type InstallmentPayment, type PaymentPart } from './installmentPaymentsApi';
 
@@ -72,8 +73,8 @@ export function InstallmentPaymentsModal({ installmentId, onClose }: {
               <Receipt size={16} />{t('installmentPayments.title', { n: inst?.pay_no ?? '' })}
             </h2>
             {inst && (
-              <div className="text-xs text-subtle font-normal flex flex-wrap gap-x-3">
-                <span>{inst.contract_code_display}</span>
+              <div className="text-xs text-subtle font-normal flex flex-wrap items-baseline gap-x-3">
+                <EntityCodeLink to={`/admin/contracts/search/${inst.contract_id}`} code={inst.contract_code_display} className="text-sm" />
                 <span>{t('installmentPayments.due')} <DateTime value={inst.due_date} showTime={false} /></span>
               </div>
             )}

@@ -22,11 +22,13 @@
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
-import { Badge, Button, Tooltip } from 'tsp-form';
+import { Link } from 'react-router-dom';
+import { Badge, Button, IconText, Tooltip } from 'tsp-form';
 import {
   ArrowLeft, Clock, FileText, Smartphone, User, Wallet, MapPin, Phone, Users,
   History, AlertTriangle, ImageOff, Star, ChevronRight,
   CheckCircle2, XCircle, Info, MessageCircle, Percent, Camera,
+  ExternalLink,
 } from 'lucide-react';
 import { apiClient } from '../../lib/api';
 import { DateTime } from '../../components/DateTime';
@@ -648,13 +650,23 @@ export function PartnerCaseDetailPanel({
             <Badge color="primary" size="sm">{t('partnerCase.role_LESSEE')}</Badge>
             {/* The customer page has the rest (all addresses, edit history,
                 every contract) — a link, so ctrl-click opens it beside. */}
-            <EntityCodeLink
-              to={customerId ? `/admin/customers/${customerId}` : null}
-              code={lessee
+            {/* A name, not a record code: a plain link, so it doesn't take the
+                code look (mono) that EntityCodeLink gives. */}
+            {(() => {
+              const name = (lessee
                 ? [lessee.prefix, lessee.first_name, lessee.last_name].filter(Boolean).join(' ')
-                : detail.customer_name}
-              className="text-sm font-medium min-w-0 truncate"
-            />
+                : detail.customer_name) || '—';
+              return customerId ? (
+                <Link
+                  to={`/admin/customers/${customerId}`}
+                  className="text-sm font-medium min-w-0 truncate text-primary-fg no-underline hover:underline"
+                >
+                  <IconText endIcon={<ExternalLink />} className="align-baseline">{name}</IconText>
+                </Link>
+              ) : (
+                <span className="text-sm font-medium min-w-0 truncate">{name}</span>
+              );
+            })()}
             {minor && (
               <Badge color="warning" size="sm" className="shrink-0">{t('partnerCase.minorBadge')}</Badge>
             )}

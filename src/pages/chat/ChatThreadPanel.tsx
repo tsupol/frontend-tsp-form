@@ -1142,7 +1142,7 @@ export function ChatThreadPanel({
       <Link
         to={`/admin/contracts/search/${contractId}`}
         onClick={handleContractLinkClick}
-        className="text-primary-fg hover:underline tabular-nums"
+        className="entity-code text-primary-fg hover:underline"
       >
         <IconText endIcon={<ExternalLink />}>{inboxRow.contract_code_display}</IconText>
       </Link>

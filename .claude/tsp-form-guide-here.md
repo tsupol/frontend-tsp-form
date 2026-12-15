@@ -35,6 +35,26 @@ For **read-only display** of phone numbers and citizen IDs, use the global forma
 - `formatTel(tel)` → `0xx-xxx-xxxx` or `0x-xxx-xxxx`
 - `formatCid(cid)` → `X-XXXX-XXXXX-XX-X`
 
+## Record IDs (CT-…, BL-…, AT-…, SS-…) — `entity-code`
+
+Every record ID on screen takes the class `entity-code` (`src/app.css`): monospace, weight 400,
+letter-spacing 0.01em (Ton 2026-12-16). It is unlayered on purpose, so a caller's
+`font-medium`/`font-semibold` can't make an ID bold. `EntityCodeLink` and `CodeLink` apply it
+themselves. Never pass a name or a label to them: they'd render it as an ID (use a plain `<Link>`).
+
+Size depends on where the ID sits (approved one by one with screenshots, 2026-12-16):
+
+| Where | Size |
+|---|---|
+| Panel header (the code is the panel's title) | `text-[0.9375rem]` (15px; the theme has no 15px token, rem so phones scale it) |
+| List row, first line | `text-small` (13px) |
+| Record box in a modal (`px-3 py-2.5 rounded-md bg-surface border` box) | `text-sm` (14px) |
+| Field value in a panel/page body | `text-sm` (14px), same as the values beside it |
+| Modal header sub line (the record sits under the title, not in a body box) | `EntityCodeLink` `text-sm` (14px, link colour); the rest of the line stays `text-xs text-subtle`; the row is `items-baseline`. Reference: `InstallmentPaymentsModal` |
+
+Not settled yet (still `font-mono` or plain text in places): list-row sub line, IDs inside sentences / cards / alerts, mobile header, table cells,
+`ActionDoneView` subtitle.
+
 ## MaskedInput for numeric fields
 
 - **Price/amount fields (THB):** `mask="number" decimalScale={2}` — no prefix, no placeholder

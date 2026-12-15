@@ -471,7 +471,7 @@ export function ContractDetailPanel({ contractId, isMobile }: { contractId: numb
               beside it give way — whole, from the end: they wrap onto a second
               line that the fixed height hides, so nothing shows half-cut. */}
           <IconText
-            className="font-semibold shrink-0"
+            className="entity-code text-[0.9375rem] shrink-0"
             endIcon={copied ? <Check className="text-success" /> : <Copy />}
             onEndIconClick={() => handleCopyCode(contract.code_display ?? contract.code)}
             endIconLabel={copied ? t('common.copied') : t('common.copy')}

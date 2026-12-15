@@ -30,7 +30,7 @@ export function CodeLink({
   };
   return (
     <IconText
-      className={`font-semibold tabular-nums min-w-0 ${className ?? ''}`}
+      className={`entity-code min-w-0 ${className ?? ''}`}
       endIcon={copied ? <Check className="text-success-fg" /> : <Copy />}
       onEndIconClick={copy}
       endIconLabel={copied ? t('common.copied') : t('common.copy')}

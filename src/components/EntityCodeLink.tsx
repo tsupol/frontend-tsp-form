@@ -42,7 +42,7 @@ export function EntityCodeLink({
   const end = icon === undefined ? <ExternalLink /> : icon;
 
   if (!to || !code) {
-    return <span className={className}>{label}</span>;
+    return <span className={`entity-code ${className ?? ''}`}>{label}</span>;
   }
 
   // IconText, not a hand-made inline-flex: it centres the icon on the words and
@@ -52,7 +52,7 @@ export function EntityCodeLink({
     <Link
       to={to}
       onClick={stopPropagation ? (e: MouseEvent) => e.stopPropagation() : undefined}
-      className={`text-primary-fg no-underline hover:underline ${className ?? ''}`}
+      className={`entity-code text-primary-fg no-underline hover:underline ${className ?? ''}`}
     >
       {end ? <IconText endIcon={end} className="align-baseline">{label}</IconText> : label}
     </Link>

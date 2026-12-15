@@ -4,6 +4,15 @@
     30%, 70% { transform: translateX(4px); }
 }
 
+/* A record ID (CT-…, BL-…, AT-…) — Ton 2026-12-16: monospace, never bold.
+   Unlayered on purpose: it beats a caller's font-medium/font-semibold, so every ID
+   looks the same wherever it sits. */
+.entity-code {
+    font-family: var(--font-mono);
+    font-weight: 400;
+    letter-spacing: 0.01em;
+}
+
 .animate-shake {
     animation: shake 0.5s ease-in-out;
     border-color: var(--color-danger) !important;

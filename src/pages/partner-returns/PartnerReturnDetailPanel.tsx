@@ -15,9 +15,10 @@ import { OverflowTabs } from '../../components/OverflowTabs';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { Badge, Button, Tooltip } from 'tsp-form';
+import { Badge, Button, IconText, Tooltip } from 'tsp-form';
 import {
   ArrowLeft, FileQuestion, Image as ImageIcon, PackageSearch, PenLine, Wrench,
+  ExternalLink,
 } from 'lucide-react';
 import { DateTime } from '../../components/DateTime';
 import { EntityCodeLink } from '../../components/EntityCodeLink';
@@ -214,10 +215,13 @@ export function PartnerReturnDetailPanel({ returnId, isMobile, onBack, queueRow 
       steps.push({
         key: 'signed', label: t('partnerReturn.step_signed'), done: sealed,
         extra: (
-          <EntityCodeLink
+          // A label, not a record code: a plain link, without the code look.
+          <Link
             to={`/admin/contracts/search/${detail.contract_id}?tab=signing`}
-            code={t('partnerReturn.signedReceiptLink')}
-          />
+            className="text-primary-fg no-underline hover:underline"
+          >
+            <IconText endIcon={<ExternalLink />} className="align-baseline">{t('partnerReturn.signedReceiptLink')}</IconText>
+          </Link>
         ),
       });
     }
