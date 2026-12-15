@@ -48,7 +48,7 @@ export function ChatListRow({ row, selected, onSelect, showBranch, lang, t, comp
     <div
       role="button"
       tabIndex={0}
-      className={`text-left px-3 py-2.5 border-b border-line cursor-pointer transition-colors ${
+      className={`text-left px-3 pt-1.5 pb-2.5 border-b border-line cursor-pointer transition-colors ${
         selected ? 'bg-primary-soft' : 'hover:bg-surface-hover'
       }`}
       onClick={onSelect}
@@ -57,7 +57,7 @@ export function ChatListRow({ row, selected, onSelect, showBranch, lang, t, comp
         if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onSelect(); }
       }}
     >
-      <div className="flex items-start justify-between gap-2 min-w-0">
+      <div className="flex items-baseline justify-between gap-2 min-w-0">
         <div className="flex items-center gap-1 min-w-0">
           {/* Customer situation flag — every row, green included (owner 11-11).
               A never-chatted search hit has no view row, so no situation to show. */}
@@ -68,14 +68,15 @@ export function ChatListRow({ row, selected, onSelect, showBranch, lang, t, comp
         </div>
         {/* Timestamp and unread count sit on ONE line — stacking them cost the
             row an extra line, so unread threads were taller than read ones and
-            the list jumped as counts cleared. */}
-        <div className="flex items-center gap-1.5 shrink-0">
+            the list jumped as counts cleared. The count goes before the time, so every
+            row's time stays on the right edge (Ton 2026-12-16). */}
+        <div className="flex items-baseline gap-1.5 shrink-0">
+          {row.unread_count > 0 && (
+            <Badge size="xs" color="warning">{row.unread_count}</Badge>
+          )}
           <span className="text-[11px] text-subtle tabular-nums">
             {formatSmart(row.last_message_at, lang)}
           </span>
-          {row.unread_count > 0 && (
-            <Badge size="sm" color="primary">{row.unread_count}</Badge>
-          )}
         </div>
       </div>
       {/* No "ยังไม่ได้ตอบ" badge here: it repeated the room's own status "รอตอบ" and
@@ -83,17 +84,19 @@ export function ChatListRow({ row, selected, onSelect, showBranch, lang, t, comp
           The room's status badge is the one answer to "is someone waiting".
           One flex-wrap cluster: code + all badges flow to a second line when the
           rail is too narrow to fit them on one row, instead of overlapping. */}
-      <div className="flex items-center flex-wrap gap-x-2 gap-y-1 mt-0.5">
+      <div className="flex items-baseline flex-wrap gap-x-2 gap-y-1 mt-0.5">
         <div className="flex items-center gap-1 min-w-0 max-w-full">
-          <div className="text-[11px] text-subtle truncate font-mono min-w-0">
+          <div className="entity-code text-xs text-subtle truncate min-w-0">
             {row.contract_code_display}
           </div>
           {/* With the repo / legal team (WO 1988): the mark tells whoever answers that the
               collectors no longer follow this contract. The room stays open. */}
           <DunningZoneMark row={row} size={16} />
         </div>
+        {/* Branch as coloured text, not a badge: it's a name, not a status, and the
+            colour keeps it apart from the grey contract code beside it (Ton 2026-12-16). */}
         {!compact && showBranch && row.branch_name && (
-          <Badge size="xs" color="secondary">{row.branch_name}</Badge>
+          <span className="text-xs text-info-fg truncate min-w-0">{row.branch_name}</span>
         )}
         {/* Contract-state badge — only when not ACTIVE, so normal rooms stay
             uncluttered (BE §3). */}
@@ -129,7 +132,9 @@ export function ChatListRow({ row, selected, onSelect, showBranch, lang, t, comp
         </div>
       )}
 
-      <div className="text-xs text-subtle truncate mt-0.5">
+      {/* 4px taken from the row's top padding and given to the gap above the
+          message preview (Ton 2026-12-16): the top looked empty, the preview cramped. */}
+      <div className="text-xs text-subtle truncate mt-1.5">
         {row.is_stub ? (
           <span className="text-subtler">{t('chat.startConversation')}</span>
         ) : isImage ? (

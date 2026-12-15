@@ -1138,17 +1138,20 @@ export function ChatThreadPanel({
   // · who set the status). The branch sits with the code it belongs to, and one
   // divider splits the two groups. Every icon beside words is an IconText.
   const codeLine = inboxRow ? (
-    <div className="text-xs flex items-center flex-wrap gap-x-2 gap-y-1 min-w-0" data-header-line="code">
+    // items-baseline + a flex Link: the mono code, the branch and the counts share one
+    // text baseline. As a block, the Link put the mono code 1.8px low (Ton 2026-12-16).
+    <div className="text-xs flex items-baseline flex-wrap gap-x-2 gap-y-1 min-w-0" data-header-line="code">
       <Link
         to={`/admin/contracts/search/${contractId}`}
         onClick={handleContractLinkClick}
-        className="entity-code text-primary-fg hover:underline"
+        className="entity-code text-primary-fg hover:underline flex"
       >
         <IconText endIcon={<ExternalLink />}>{inboxRow.contract_code_display}</IconText>
       </Link>
       <DunningZoneMark row={inboxRow} size={16} />
       {showBranch && inboxRow.branch_name && (
-        <Badge size="xs" color="secondary">{inboxRow.branch_name}</Badge>
+        // Cyan text, not a badge: same look as the list row's branch (Ton 2026-12-16).
+        <span className="text-info-fg truncate min-w-0">{inboxRow.branch_name}</span>
       )}
       <HeaderDivider />
       <IconText startIcon={<MessagesSquare />} className="text-subtle tabular-nums">
@@ -1991,10 +1994,10 @@ function SlipEventCard({ submission, lang, onOpen }: {
               <Badge size="xs" color="info">{t('chat.slipStaffSubmitted')}</Badge>
             )}
           </div>
-          <div className="text-[11px] text-subtle mt-0.5 flex items-center gap-2 flex-wrap">
+          <div className="text-[11px] text-subtle mt-0.5 flex items-baseline gap-2 flex-wrap">
             {submission.code_display && (
               <>
-                <span className="tabular-nums">{submission.code_display}</span>
+                <span className="entity-code">{submission.code_display}</span>
                 <span>·</span>
               </>
             )}
@@ -2191,6 +2194,6 @@ function ChatCustomerRoster({ row }: { row: ChatInboxRow }) {
 
 /** The one divider between groups in the chat header's lines. */
 function HeaderDivider() {
-  return <span aria-hidden className="shrink-0 h-3 border-l border-line" />;
+  return <span aria-hidden className="shrink-0 self-center h-3 border-l border-line" />;
 }
 

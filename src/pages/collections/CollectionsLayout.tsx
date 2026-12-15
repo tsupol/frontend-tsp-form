@@ -8,7 +8,8 @@ import { useTranslation } from 'react-i18next';
 import { CalendarDays, Headset, Calendar as CalendarIcon, Settings, LayoutDashboard, Users, UserX, AlertTriangle, Users2, Hourglass } from 'lucide-react';
 import { useNavGuard } from '../../contexts/NavGuardContext';
 import { useAuth } from '../../contexts/AuthContext';
-import { useNavCounts } from '../../hooks/useNavCounts';
+import { Badge } from 'tsp-form';
+import { useNavCounts, NAV_COUNT_CAP } from '../../hooks/useNavCounts';
 
 const ADMIN_ROLES = ['COMPANY_ADMIN', 'HOLDING_ADMIN', 'SYSTEM_DEV'];
 
@@ -82,9 +83,7 @@ export function CollectionsLayout({ children }: { children: ReactNode }) {
               <Icon size={15} />
               <span className="flex-1">{t(labelKey)}</span>
               {count != null && count > 0 && (
-                <span className="text-[10px] bg-primary text-white rounded-full px-1.5 py-0.5 leading-none min-w-[1.25rem] text-center">
-                  {count}
-                </span>
+                <Badge color="warning" size="xs">{count > NAV_COUNT_CAP ? `${NAV_COUNT_CAP}+` : count}</Badge>
               )}
             </a>
           );
