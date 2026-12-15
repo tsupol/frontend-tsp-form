@@ -1280,6 +1280,20 @@ div:has(> .checkbox-hidden) {
   line-height: 1;
 }
 
+/* Chat bubble meta (time, ✓, "Unsent by"): a step quieter than text-subtle but
+   not text-subtler, which reads as too dark to read in dark mode (#5a5d66 on
+   #111113). Halfway between the two tokens in both themes (owner 12-15). */
+.chat-meta-fg {
+  color: color-mix(in srgb, var(--color-subtle) 50%, var(--color-subtler));
+}
+
+/* Quoted text inside a staff bubble's quote box (bg-primary-active): white a
+   touch dimmer than the bubble's own text, so the quote reads as secondary
+   (owner 12-15). The sender name above it stays full white. */
+.chat-quote-fg-on-primary {
+  color: color-mix(in srgb, var(--color-primary-contrast) 78%, var(--color-primary-active));
+}
+
 /* ---------- Login page (LoginPage + BranchMapArt) ----------
    The page's own green is the NNF logo green, lifted a step in dark so it holds on
    the dark panel. It stands in for "success" inside the page so tsp-form's

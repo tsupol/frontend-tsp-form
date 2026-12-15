@@ -57,7 +57,8 @@ export function ChatStatusSetterLine({ row, lang }: { row: ChatInboxRow; lang: s
   return (
     // An icon so "who set the status" reads apart from the grey message count
     // beside it in the header (Ton 12-01).
-    <IconText startIcon={<UserPen />} className="text-[11px] text-subtle min-w-0">
+    // 12px like the rest of the header line it sits in (was 11px, Ton 12-16).
+    <IconText startIcon={<UserPen />} className="text-xs text-subtle min-w-0">
       {/* A set-by user whose username didn't come back leaves nothing to put
           before the separator — show the date alone rather than "· 27 มิ.ย.". */}
       {user
