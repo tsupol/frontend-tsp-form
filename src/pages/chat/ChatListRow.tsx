@@ -7,6 +7,7 @@ import { ChatPromiseLine, promiseText } from './ChatAppointment';
 import { chatStatusBadgeColor, contractStateBadgeColor, contractStateLabel } from './chatStatus';
 import type { ChatInboxRow } from './chatTypes';
 import { DunningZoneMark } from '../../components/dunningZone/DunningZoneMark';
+import { HomePin } from '../../components/homePin/HomePin';
 
 // An emoji, with its skin tone, variation selector and ZWJ joins.
 const EMOJI_RUN = /(\p{Extended_Pictographic}(?:️|[\u{1F3FB}-\u{1F3FF}]|‍\p{Extended_Pictographic})*)/u;
@@ -61,9 +62,9 @@ export function ChatListRow({ row, selected, onSelect, showBranch, lang, t, comp
           {/* Customer situation flag — every row, green included (owner 11-11).
               A never-chatted search hit has no view row, so no situation to show. */}
           {!row.is_stub && <ChatSituationFlag row={row} t={t} />}
-          <div className="text-sm font-medium truncate min-w-0">
+          <HomePin contractId={row.contract_id} known={row.home_known} className="text-sm font-medium min-w-0">
             {row.customer_name ?? '—'}
-          </div>
+          </HomePin>
         </div>
         {/* Timestamp and unread count sit on ONE line — stacking them cost the
             row an extra line, so unread threads were taller than read ones and

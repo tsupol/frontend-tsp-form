@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import {
@@ -10,7 +10,7 @@ import {
 import {
   ChevronRight, ChevronDown, CheckCircle, ExternalLink, FileText, Image as ImageIcon, Send, Smile,
   XCircle, AlertTriangle, Check, CheckCheck, Loader2, Lock, X,
-  Ban, History, MoreHorizontal, Pencil, Reply,
+  Ban, History, MessagesSquare, MoreHorizontal, Pencil, Reply, Users,
 } from 'lucide-react';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { ChatMessageHistoryModal, chatMessageHistoryKey } from './ChatMessageHistoryModal';
@@ -30,6 +30,7 @@ import { SlipPayoffBadge } from '../../components/SlipPayoff';
 import { buildChatTimeline, type ChatTimelineItem } from './chatTimeline';
 import type { ChatInboxRow, ChatMessage, ChatReplyTo, ChatRoomAccess } from './chatTypes';
 import { DunningZoneMark } from '../../components/dunningZone/DunningZoneMark';
+import { HomePin } from '../../components/homePin/HomePin';
 import {
   ChatStatusBadge, ChatStatusSetterLine, ChatThreadActionsMenu, ChatPinnedNoteRow,
 } from './ChatStatusHeader';
@@ -1133,30 +1134,35 @@ export function ChatThreadPanel({
   // Same v_branch_chat_list row the panel already reads (owner 11-15, mig 1853).
   const headerFlag = inboxRow && !inboxRow.is_stub ? <ChatSituationFlag row={inboxRow} t={t} /> : null;
   const hasSetter = !!inboxRow?.chat_status && !!inboxRow?.chat_status_set_at;
+  // Line 2 (Ton 12-16): the contract (code · zone · branch) | the room (messages
+  // · who set the status). The branch sits with the code it belongs to, and one
+  // divider splits the two groups. Every icon beside words is an IconText.
   const codeLine = inboxRow ? (
-    <div className="text-xs flex items-center flex-wrap gap-x-3 gap-y-1 min-w-0">
+    <div className="text-xs flex items-center flex-wrap gap-x-2 gap-y-1 min-w-0" data-header-line="code">
       <Link
         to={`/admin/contracts/search/${contractId}`}
         onClick={handleContractLinkClick}
-        className="inline-flex items-center gap-1 text-primary-fg hover:underline tabular-nums"
+        className="text-primary-fg hover:underline tabular-nums"
       >
-        {inboxRow.contract_code_display}
-        <ExternalLink size={12} />
+        <IconText endIcon={<ExternalLink />}>{inboxRow.contract_code_display}</IconText>
       </Link>
       <DunningZoneMark row={inboxRow} size={16} />
-      <span className="text-subtle">{t('chat.messageCount', { count: inboxRow.total_messages })}</span>
-      {hasSetter && <span aria-hidden className="h-3 border-l border-line" />}
-      <ChatStatusSetterLine row={inboxRow} lang={i18n.language} />
       {showBranch && inboxRow.branch_name && (
         <Badge size="xs" color="secondary">{inboxRow.branch_name}</Badge>
       )}
+      <HeaderDivider />
+      <IconText startIcon={<MessagesSquare />} className="text-subtle tabular-nums">
+        {t('chat.messageCount', { count: inboxRow.total_messages })}
+      </IconText>
+      {hasSetter && <HeaderDivider />}
+      <ChatStatusSetterLine row={inboxRow} lang={i18n.language} />
     </div>
   ) : null;
   const moneyLine = inboxRow && (inboxRow.is_overdue === true || promiseText(inboxRow, t)) ? (
-    <div className="text-xs flex items-center flex-wrap gap-x-3 gap-y-1 min-w-0" data-testid="chat-header-situation">
+    <div className="text-xs flex items-center flex-wrap gap-x-2 gap-y-1 min-w-0" data-testid="chat-header-situation" data-header-line="money">
       <ChatOverdueLine row={inboxRow} t={t} />
-      {/* Same divider as the setter's on line 2: what is owed | the promise. */}
-      {inboxRow.is_overdue === true && promiseText(inboxRow, t) && <span aria-hidden className="h-3 border-l border-line" />}
+      {/* Same divider as line 2's: what is owed | the promise. */}
+      {inboxRow.is_overdue === true && promiseText(inboxRow, t) && <HeaderDivider />}
       <ChatPromiseLine row={inboxRow} t={t} withNote />
     </div>
   ) : null;
@@ -1164,39 +1170,48 @@ export function ChatThreadPanel({
   return (
     <div className="flex-1 min-h-0 flex flex-col h-full relative">
       {!hideDesktopHeader && (
-        // Below 40rem (an iPad held upright: 514px) the buttons took 305px of line 1, so
-        // the name was cut and the flag wrapped onto a line of its own (Ton 2026-12-14).
-        // There line 1 dissolves and the buttons become the header's last line.
-        <div className="@container flex-none hidden md:flex flex-col gap-1 px-4 py-3 border-b border-line">
-          <div className="flex items-center justify-between gap-3 min-w-0 @max-[40rem]:contents">
-            <div className="flex items-center gap-2 min-w-0 flex-1 flex-wrap">
-              {headerFlag}
-              <span className="text-sm font-medium truncate">{title}</span>
-              {inboxRow && <ChatStatusBadge row={inboxRow} />}
-              {inboxRow && <ContractStateBadge row={inboxRow} />}
-              {inboxRow && <ChatCollectorName row={inboxRow} className="text-xs" />}
-            </div>
-            <div className="flex items-center gap-2 shrink-0 @max-[40rem]:order-last @max-[40rem]:flex-wrap @max-[40rem]:mt-1">
-              {/* The customer's phone, at a glance: its MDM status as the button's
-                  label; pressing it opens the full story (nnf-mdm 523). One request,
-                  for this open chat only — never for the chat list. */}
-              {inboxRow && <ChatMdmStatusButton contractId={contractId} />}
-              {/* Book / move / cancel the payment appointment from the chat; the
-                  history (UI 173) moved inside its window. Nothing is fetched until
-                  pressed — the label comes from this row. A room with no chat row
-                  yet still gets it, labelled "นัดชำระ" until pressed. */}
-              <ChatAppointmentButton contractId={contractId} row={inboxRow} />
-              {/* Contact history + log a contact (WO 1967) — read when pressed. */}
-              <ChatContactLogButton contractId={contractId} row={inboxRow} />
-              {contractId !== null && <CallCustomerButton contractId={contractId} />}
-              {inboxRow && (
-                <ChatThreadActionsMenu contractId={contractId} inboxRow={inboxRow} />
-              )}
-            </div>
+        // A grid (Ton 12-16): the flag is a column of its own, so every line starts
+        // where the name starts — before, lines 2-4 started under the flag. Line 1:
+        // flag · name · buttons · ⋯. Below 40rem (an iPad held upright: 514px) the
+        // buttons took 305px of line 1, so the name was cut and the flag wrapped onto
+        // a line of its own (Ton 2026-12-14): there they become the last line, and
+        // the ⋯ stays at line 1's end instead of wrapping onto a line by itself.
+        <div
+          className="@container flex-none hidden md:grid grid-cols-[auto_minmax(0,1fr)_auto_auto] gap-y-1 px-4 py-3 border-b border-line"
+          data-testid="chat-header"
+        >
+          {headerFlag && <div className="row-start-1 col-start-1 self-center flex mr-1.5">{headerFlag}</div>}
+          <div
+            className="row-start-1 col-start-2 @max-[40rem]:col-span-2 self-center flex items-center gap-2 min-w-0 flex-wrap"
+            data-header-line="name"
+          >
+            <HomePin contractId={contractId} known={inboxRow?.home_known} className="text-sm font-medium">{title}</HomePin>
+            {inboxRow && <ChatStatusBadge row={inboxRow} />}
+            {inboxRow && <ContractStateBadge row={inboxRow} />}
+            {inboxRow && <ChatCollectorName row={inboxRow} className="text-xs" />}
           </div>
-          {codeLine}
-          {moneyLine}
-          {inboxRow && <ChatCustomerRoster row={inboxRow} />}
+          <div className="row-start-1 col-start-3 self-center flex items-center gap-2 ml-3 @max-[40rem]:row-start-auto @max-[40rem]:col-start-2 @max-[40rem]:col-span-3 @max-[40rem]:order-last @max-[40rem]:flex-wrap @max-[40rem]:ml-0 @max-[40rem]:mt-1">
+            {/* The customer's phone, at a glance: its MDM status as the button's
+                label; pressing it opens the full story (nnf-mdm 523). One request,
+                for this open chat only — never for the chat list. */}
+            {inboxRow && <ChatMdmStatusButton contractId={contractId} />}
+            {/* Book / move / cancel the payment appointment from the chat; the
+                history (UI 173) moved inside its window. Nothing is fetched until
+                pressed — the label comes from this row. A room with no chat row
+                yet still gets it, labelled "นัดชำระ" until pressed. */}
+            <ChatAppointmentButton contractId={contractId} row={inboxRow} />
+            {/* Contact history + log a contact (WO 1967) — read when pressed. */}
+            <ChatContactLogButton contractId={contractId} row={inboxRow} />
+            {contractId !== null && <CallCustomerButton contractId={contractId} />}
+          </div>
+          {inboxRow && (
+            <div className="row-start-1 col-start-4 self-center flex ml-2">
+              <ChatThreadActionsMenu contractId={contractId} inboxRow={inboxRow} />
+            </div>
+          )}
+          {codeLine && <div className="col-start-2 col-span-3 min-w-0">{codeLine}</div>}
+          {moneyLine && <div className="col-start-2 col-span-3 min-w-0">{moneyLine}</div>}
+          {inboxRow && <div className="col-start-2 col-span-3 min-w-0 empty:hidden"><ChatCustomerRoster row={inboxRow} /></div>}
         </div>
       )}
 
@@ -1209,7 +1224,9 @@ export function ChatThreadPanel({
             <div className="min-w-0 flex-1 flex flex-col gap-1">
               <div className="flex items-center gap-2 min-w-0 flex-wrap">
                 {headerFlag}
-                <span className="text-sm font-medium truncate">{inboxRow.customer_name ?? t('chat.title')}</span>
+                <HomePin contractId={contractId} known={inboxRow.home_known} className="text-sm font-medium">
+                  {inboxRow.customer_name ?? t('chat.title')}
+                </HomePin>
                 <ChatStatusBadge row={inboxRow} />
                 <ContractStateBadge row={inboxRow} />
                 <ChatCollectorName row={inboxRow} className="text-xs" />
@@ -1288,12 +1305,15 @@ export function ChatThreadPanel({
             {timeline.map((item, i) => {
               // Suppress the sender label when this message continues a run
               // from the same sender within 5 minutes — LINE/iMessage style.
+              // Same sender = same type AND same person: another staffer (or the
+              // co-lessee after the lessee) starts a group with their own name.
               let showSender = true;
               if (item.kind === 'message') {
                 const prev = timeline[i - 1];
                 if (
                   prev?.kind === 'message'
                   && prev.data.sender_type === item.data.sender_type
+                  && prev.data.sender_id === item.data.sender_id
                   && (item.timestamp.getTime() - prev.timestamp.getTime()) < 5 * 60_000
                 ) {
                   showSender = false;
@@ -1682,8 +1702,8 @@ function ReplyQuote({ quote, currentUserId, title, onClick, onBg, onPrimary }: {
   /** Sits on the page background (the composer), not in a bubble: tint the box. */
   onBg?: boolean;
   /** Sits in a staff bubble (bg-primary): a primary bar would vanish into it
-   *  (measured: bar and bubble both rgb(35,51,214), dark and light) — use a
-   *  neutral bar that shows against both the bubble and the box. */
+   *  (measured: bar and bubble both rgb(35,51,214), dark and light) — white
+   *  bar and text on a darker blue box. */
   onPrimary?: boolean;
 }) {
   const { t } = useTranslation();
@@ -1713,12 +1733,20 @@ function ReplyQuote({ quote, currentUserId, title, onClick, onBg, onPrimary }: {
           : <Skeleton variant="rectangular" width={36} height={36} />
       )}
       <span className="min-w-0 flex-1 flex flex-col">
-        <span className="text-[11px] font-medium text-primary-fg truncate">{title ? title(name) : name}</span>
-        <span className={`text-xs text-subtle line-clamp-2 break-words ${unsent ? 'italic' : ''}`}>{body}</span>
+        <span className={`text-[11px] font-semibold truncate ${onPrimary ? 'text-primary-contrast' : 'text-primary-fg'}`}>{title ? title(name) : name}</span>
+        <span className={`text-xs line-clamp-2 break-words ${onPrimary ? 'chat-quote-fg-on-primary' : 'text-subtle'} ${unsent ? 'italic' : ''}`}>{body}</span>
       </span>
     </>
   );
-  const boxClass = `flex items-center gap-2 min-w-0 w-full rounded-lg border-l-[3px] ${onPrimary ? 'border-subtle' : 'border-primary'} ${onBg ? 'bg-surface' : 'bg-bg'} text-fg px-2 py-1 text-left`;
+  // A shade of the bubble it sits in, never the page colour (black in dark,
+  // white in light — owner 12-15): a darker blue in a staff bubble with a white
+  // bar, a blue tint in a customer bubble. The composer keeps the surface box.
+  const tone = onPrimary
+    ? 'bg-primary-active border-primary-contrast'
+    : onBg
+      ? 'bg-surface border-primary'
+      : 'bg-primary-soft border-primary';
+  const boxClass = `flex items-center gap-2 min-w-0 w-full rounded-lg border-l-[3px] ${tone} text-fg px-2 py-1 text-left`;
   return onClick ? (
     <button type="button" onClick={onClick} className={`${boxClass} cursor-pointer`}>{inner}</button>
   ) : (
@@ -1783,23 +1811,34 @@ function TimelineRow({ item, showSender, currentUserId, lang, onOpenImage, onOpe
   // message at". And never write "customer hasn't read it": the app can
   // auto-mark a room left open, and a lock-screen banner leaves no record at
   // all, so both directions produce false readings.
+  // LINE layout: status on top, the time on the bottom line, the stack's bottom
+  // on the bubble's bottom. Two lines at most (14px each), so it never rises
+  // above a one-line bubble (36px). An unsent bubble carries
+  // the time alone — whether the customer opened a message nobody can see any
+  // more tells staff nothing.
+  const showEdited = m.is_edited === true && !m.is_unsent;
+  const showReceipt = isStaff && !m.is_unsent;
   const timeNode = (
-    <span className="flex flex-col items-end gap-0.5 shrink-0 self-end pb-1">
-      {/* "Edited" beside the time — pressing it shows the old text. An unsent
-          message shows only "unsent" (its history is in the same modal). */}
-      {m.is_edited && !m.is_unsent && (
-        <button
-          type="button"
-          onClick={() => messageActions.onHistory(m)}
-          className="text-[10px] text-subtle hover:underline bg-transparent border-none p-0 cursor-pointer"
-          title={t('chat.msg.history')}
-          data-testid="chat-message-edited"
-        >
-          <IconText startIcon={<Pencil />}>{t('chat.msg.edited')}</IconText>
-        </button>
+    <span className={`flex flex-col ${isStaff ? 'items-end' : 'items-start'} gap-0.5 shrink-0 self-end text-[10px] leading-[14px]`}>
+      {(showEdited || showReceipt) && (
+        <span className={`flex items-center gap-1.5 ${isStaff ? '' : 'flex-row-reverse'}`}>
+          {/* "Edited" — pressing it shows the old text. An unsent message shows
+              only "unsent" (its history is in the same modal). */}
+          {showEdited && (
+            <button
+              type="button"
+              onClick={() => messageActions.onHistory(m)}
+              className="text-subtle hover:underline bg-transparent border-none p-0 cursor-pointer"
+              title={t('chat.msg.history')}
+              data-testid="chat-message-edited"
+            >
+              <IconText startIcon={<Pencil />}>{t('chat.msg.edited')}</IconText>
+            </button>
+          )}
+          {showReceipt && <ReadReceipt isRead={m.is_read} readAt={m.read_at} lang={lang} />}
+        </span>
       )}
-      <span className="text-[10px] text-subtle tabular-nums">{clock}</span>
-      {isStaff && <ReadReceipt isRead={m.is_read} readAt={m.read_at} lang={lang} />}
+      <span className="chat-meta-fg tabular-nums">{clock}</span>
     </span>
   );
   // Co-lessee tag beside the sender name (mig 843). Only for CO_LESSEE
@@ -1807,9 +1846,13 @@ function TimelineRow({ item, showSender, currentUserId, lang, onOpenImage, onOpe
   // to avoid clutter. Unknown roles fall back to the raw code.
   const showCoLesseeTag = !isStaff && m.sender_role === 'CO_LESSEE';
   return (
-    <div className={`flex flex-col ${align} ${showSender && senderLabel ? 'gap-1 mt-1' : 'gap-0.5 -mt-2'}`}>
+    // Spacing (the list's gap is 12px): 6px between bubbles of one group, 20px
+    // above a group's name, 4px from the name to its first bubble (owner 12-15:
+    // 4px between bubbles read as crowded). An unsent row is spaced like any
+    // other message.
+    <div className={`flex flex-col gap-0.5 ${align} ${showSender && senderLabel ? 'mt-2' : '-mt-1.5'}`}>
       {showSender && senderLabel && (
-        <div className="text-[11px] text-subtle px-1 flex items-center gap-1">
+        <div className="text-[11px] text-subtle px-1 mb-0.5 flex items-center gap-1">
           <span>{senderLabel}</span>
           {showCoLesseeTag && (
             <Badge size="xs" color="info">{lesseeRoleLabel(m.sender_role, t)}</Badge>
@@ -1833,12 +1876,6 @@ function TimelineRow({ item, showSender, currentUserId, lang, onOpenImage, onOpe
           onJumpTo={messageActions.onJumpTo}
         />
       </div>
-      {/* Always the same words, whether the sender or an admin unsent it. */}
-      {m.is_unsent && (
-        <div className="text-[10px] text-subtle px-1">
-          {t('chat.msg.unsentBy', { name: m.unsent_by_name ?? '—' })}
-        </div>
-      )}
     </div>
   );
 }
@@ -1856,9 +1893,7 @@ function ReadReceipt({ isRead, readAt, lang }: {
     // "no record of it being opened" — NOT "the customer hasn't read it".
     return (
       <Tooltip content={t('chat.readReceipt.noRecord')}>
-        <span className="inline-flex items-center text-subtler">
-          <Check size={12} />
-        </span>
+        <IconText className="chat-meta-fg [--icon-text-icon-size:12px]" startIcon={<Check />} />
       </Tooltip>
     );
   }
@@ -1872,10 +1907,7 @@ function ReadReceipt({ isRead, readAt, lang }: {
 
   return (
     <Tooltip content={t('chat.readReceipt.openedHint')}>
-      <span className="inline-flex items-center gap-0.5 text-info-fg">
-        <CheckCheck size={12} />
-        {clock && <span className="text-[10px] tabular-nums">{clock}</span>}
-      </span>
+      <IconText className="text-info-fg tabular-nums [--icon-text-icon-size:12px]" startIcon={<CheckCheck />}>{clock}</IconText>
     </Tooltip>
   );
 }
@@ -2020,12 +2052,21 @@ function Bubble({ message, isStaff, currentUserId, onOpenImage, onOpenHistory, o
       <button
         type="button"
         onClick={onOpenHistory}
-        className="rounded-2xl px-3 py-2 text-sm italic text-subtle bg-bg border border-dashed border-line cursor-pointer hover:bg-surface-hover transition-colors"
+        // A message a size down (owner 12-15): 13px beside the 14px ones, and
+        // who unsent it on a second line inside the same bubble, so the two read
+        // as one piece. Filled, not an outline, with a fill that stays quiet:
+        // surface-hover is one step off the page in both themes.
+        className="flex flex-col items-start rounded-2xl px-3 py-1.5 text-left text-subtle bg-surface-hover border-0 cursor-pointer hover:text-fg transition-colors"
         title={t('chat.msg.history')}
         data-testid="chat-message-unsent"
         data-chat-bubble
       >
-        <IconText startIcon={<Ban />}>{t('chat.msg.unsent')}</IconText>
+        <IconText className="text-[13px] leading-5 italic" startIcon={<Ban />}>{t('chat.msg.unsent')}</IconText>
+        {/* Same words whether the sender or an admin unsent it. Starts under
+            the words, not the icon: icon 1em + gap .3em of 13px. */}
+        <span className="text-[11px] leading-4 chat-meta-fg pl-[17px]">
+          {t('chat.msg.unsentBy', { name: message.unsent_by_name ?? '—' })}
+        </span>
       </button>
     );
   }
@@ -2127,17 +2168,29 @@ function ChatCustomerRoster({ row }: { row: ChatInboxRow }) {
   const people = row.customers ?? [];
   // With 0–1 customers there's nothing the header doesn't already say.
   if (people.length <= 1) return null;
+  // Same 12px as the lines above it (was 11px), led by a people icon so it reads
+  // as "who is in this room"; a divider between people, as between groups above.
   return (
-    <div className="flex items-center gap-1.5 flex-wrap text-[11px] text-subtle">
-      {people.map(c => (
-        <span key={c.customer_id} className="inline-flex items-center gap-1">
-          <span className="truncate max-w-[10rem]">{c.name ?? '—'}</span>
-          <Badge size="xs" color={c.role === 'PRIMARY' ? 'default' : 'info'}>
-            {lesseeRoleLabel(c.role, t)}
-          </Badge>
-        </span>
+    <div className="flex items-center gap-x-2 gap-y-1 flex-wrap text-xs text-subtle min-w-0" data-header-line="roster">
+      {people.map((c, i) => (
+        <Fragment key={c.customer_id}>
+          {i > 0 && <HeaderDivider />}
+          <span className="inline-flex items-center gap-1.5 min-w-0">
+            <IconText truncate className="max-w-[12rem]" startIcon={i === 0 ? <Users /> : undefined}>
+              {c.name ?? '—'}
+            </IconText>
+            <Badge size="xs" color={c.role === 'PRIMARY' ? 'default' : 'info'}>
+              {lesseeRoleLabel(c.role, t)}
+            </Badge>
+          </span>
+        </Fragment>
       ))}
     </div>
   );
+}
+
+/** The one divider between groups in the chat header's lines. */
+function HeaderDivider() {
+  return <span aria-hidden className="shrink-0 h-3 border-l border-line" />;
 }
 

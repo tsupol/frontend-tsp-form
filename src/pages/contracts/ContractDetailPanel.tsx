@@ -66,6 +66,7 @@ import { BankAccountInline } from '../../components/BankAccountLine';
 import { ContractDevicePriceBlock, type ContractDevicePriceFields } from './ContractDevicePrice';
 import { DownPaymentHistoryButton } from './DownPaymentHistory';
 import { InstallmentPaySignal, PaySignal, type PaySignalFields } from '../../components/paySignal/PaySignal';
+import { HomePin } from '../../components/homePin/HomePin';
 import { useMyPermissions } from '../../hooks/useMyPermissions';
 import { OccupationRows } from '../../components/occupation/OccupationRows';
 import { CreditScoreModal } from './creditScore/CreditScoreModal';
@@ -87,6 +88,8 @@ interface BlacklistHit {
 
 interface ContractDetail extends ContractDevicePriceFields, PaySignalFields {
   id: number;
+  /** UI 185 — the home pin after the pay signal. */
+  home_known?: boolean | null;
   code: string;
   code_display: string | null;
   target_asset_id?: number | null;
@@ -475,7 +478,12 @@ export function ContractDetailPanel({ contractId, isMobile }: { contractId: numb
           >
             {contract.code_display ?? contract.code}
           </IconText>
-          <PaySignal row={contract} contractId={contract.id} size={20} />
+          {/* The two marks as one group: each is a ghost button with 4px padding, so the
+              header's gap-2 between them left 18px of air against 13 on either side. */}
+          <div className="flex items-center shrink-0">
+            <PaySignal row={contract} contractId={contract.id} size={20} />
+            <HomePin contractId={contract.id} known={contract.home_known} size={20} />
+          </div>
           <div className="flex flex-wrap items-center gap-x-2 gap-y-4 max-h-5 min-w-0 overflow-hidden">
             <Badge size="xs" color={approvalExpired ? 'danger' : getStateColor(contract.state)}>
               {approvalExpired ? t('partnerCase.outcome_EXPIRED') : getStateLabel(contract.state, t)}

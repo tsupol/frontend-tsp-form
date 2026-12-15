@@ -15,7 +15,7 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Badge, Button, CollapsiblePanel, DataTable, IconText, Modal, Tooltip } from 'tsp-form';
+import { Badge, Button, CollapsiblePanel, DataTable, IconText, Modal, Skeleton, Tooltip } from 'tsp-form';
 import { AlertTriangle, ExternalLink, Home, Loader2, MapPin, MapPinOff, PenLine, RefreshCw, Smartphone, Sunrise, Wrench } from 'lucide-react';
 import { ApiError } from '../../lib/api';
 import { translateApiError } from '../../lib/apiErrors';
@@ -28,6 +28,7 @@ import {
 import { useLocationWhen } from './locationWhen';
 import { AWAY_COLOR, SIGN_COLOR, clusterColor } from './mapColors';
 import type { MapFocus } from './LocationMap';
+import { HomePinIcon } from '../homePin/HomePinIcon';
 
 const LocationMap = lazy(() => import('./LocationMap'));
 
@@ -180,11 +181,10 @@ export function DeviceLocationDialog({ open, target, lastFixAt, onClose }: {
     <Modal open={open} onClose={onClose} maxWidth="72rem" width="100%" ariaLabel={t('deviceLocation.title')}>
       {/* A fixed height on wider screens, so each half scrolls on its own. */}
       <div className={`flex flex-col overflow-hidden ${showSplit ? 'md:h-[88dvh]' : ''}`} style={{ maxHeight: '92dvh' }}>
-        <div className="modal-header items-start">
-          <div className="min-w-0 flex flex-col gap-0.5">
-            <h2 className="modal-title inline-flex items-center gap-2"><MapPin size={16} />{t('deviceLocation.title')}</h2>
-            {data && <DeviceLine data={data} />}
-          </div>
+        {/* The action as the title; the phone and its contract in a box at the top of the body
+            (UBI "A modal about one record"). They used to be a grey line under the title. */}
+        <div className="modal-header">
+          <h2 className="modal-title min-w-0"><IconText startIcon={<MapPin />}>{t('deviceLocation.title')}</IconText></h2>
           <div className="flex items-center gap-1 shrink-0">
             <Tooltip content={t('deviceLocation.refresh')} placement="bottom">
               <Button
@@ -199,6 +199,12 @@ export function DeviceLocationDialog({ open, target, lastFixAt, onClose }: {
             <button type="button" className="modal-close-btn" onClick={onClose} aria-label={t('common.close')}>×</button>
           </div>
         </div>
+
+        {(data || !error) && (
+          <div className="shrink-0 px-4 py-3 border-b border-line">
+            {data ? <DeviceBox data={data} /> : <DeviceBoxSkeleton />}
+          </div>
+        )}
 
         {!showSplit ? (
           <div className="modal-content min-w-0 flex flex-col gap-3">
@@ -566,26 +572,41 @@ function PhoneList({ phones, pickedId, onPick }: {
   );
 }
 
-/** The phone and its contract, as one line under the window's title. */
-function DeviceLine({ data }: { data: DeviceLocations }) {
+/** The phone and its contract: the record box at the top of the window's body.
+ *  Line 1 = the phone (its code links to the device page), line 2 = the facts beside it. */
+function DeviceBox({ data }: { data: DeviceLocations }) {
   const { t } = useTranslation();
   const { device, contract } = data;
   // An unbound phone answers no serial on `device`; the phone list still has it.
   const serial = device?.serial_number ?? data.phones?.find((p) => p.asset_id === device?.asset_id)?.serial_number ?? null;
   const unbound = !!device && !device.is_bound && data.phones != null && data.total > 0;
   return (
-    <div className="text-xs text-subtle flex items-baseline gap-x-3 gap-y-0.5 flex-wrap font-normal" data-testid="location-device-line">
-      {device && (
-        // A new tab: this window sits on a page the person is working on.
-        <Link to={`/admin/inventory/assets/${device.asset_id}`} target="_blank" className="text-primary-fg no-underline hover:underline">
-          <IconText endIcon={<ExternalLink />}>{device.asset_code}</IconText>
-        </Link>
-      )}
-      {device?.product_display_name && <span className="text-fg">{device.product_display_name}</span>}
-      {serial && <span className="font-mono">SN {serial}</span>}
-      {contract && <span>{t('deviceLocation.contract')} {contract.code}</span>}
-      {unbound && <Badge size="xs" color="default" data-testid="location-unbound">{t('deviceLocation.unbound')}</Badge>}
-      {device?.last_seen_at && <span>{t('deviceLocation.lastSeen')} <DateTime value={device.last_seen_at} /></span>}
+    <div className="px-3 py-2.5 rounded-md bg-surface border border-line flex flex-col gap-0.5 min-w-0" data-testid="location-device-line">
+      <div className="flex items-baseline gap-x-2 flex-wrap text-sm min-w-0">
+        {device && (
+          // A new tab: this window sits on a page the person is working on.
+          <Link to={`/admin/inventory/assets/${device.asset_id}`} target="_blank" className="font-semibold text-primary-fg no-underline hover:underline">
+            <IconText endIcon={<ExternalLink />}>{device.asset_code}</IconText>
+          </Link>
+        )}
+        {device?.product_display_name && <span>{device.product_display_name}</span>}
+        {unbound && <Badge size="xs" color="default" data-testid="location-unbound">{t('deviceLocation.unbound')}</Badge>}
+      </div>
+      <div className="text-xs text-subtle flex items-baseline gap-x-3 gap-y-0.5 flex-wrap">
+        {serial && <span className="font-mono">SN {serial}</span>}
+        {contract && <span>{t('deviceLocation.contract')} {contract.code}</span>}
+        {device?.last_seen_at && <span>{t('deviceLocation.lastSeen')} <DateTime value={device.last_seen_at} /></span>}
+      </div>
+    </div>
+  );
+}
+
+/** Same box, same height, while the window reads. */
+function DeviceBoxSkeleton() {
+  return (
+    <div className="px-3 py-2.5 rounded-md bg-surface border border-line flex flex-col gap-1.5">
+      <Skeleton className="h-4 w-64 max-w-full" />
+      <Skeleton className="h-3 w-80 max-w-full" />
     </div>
   );
 }
@@ -598,31 +619,41 @@ function ResidenceBand({ residence, canFocus, onFocus }: {
   const { t } = useTranslation();
   const { status, mornings, mornings_in_cluster: inCluster } = residence;
   const isResident = status === 'RESIDENT';
+  // The app's notice (alert), not a hand-made tinted box: the old one was its own green
+  // (8% tint + 35% border + green words) and stood apart from every other notice
+  // (Ton 2026-12-16). Resident = the home pin, the same mark the contract and chat show.
+  // Every piece is an IconText, the pin inside the verdict's, so all words get the theme's
+  // --text-shift-y and the pin centres on the words (Ton 2026-12-16). Measured before: the
+  // pin as the alert's own icon sat 1.6px below the words; the Google Maps link (IconText)
+  // sat 1 device px below the plain-text pieces beside it. The <a> / <button> are inline-flex:
+  // as plain inline boxes they put their IconText on a line of their own, 0.8px lower again.
   return (
-    <div className={`px-3 py-2 rounded-md border flex items-center gap-x-3 gap-y-1 flex-wrap text-sm ${
-      isResident ? 'bg-success-soft border-success-border' : 'bg-surface border-line'
-    }`}>
-      <span className={`inline-flex items-center gap-2 font-medium ${isResident ? 'text-success-fg' : 'text-subtle'}`}>
-        <Home size={15} className="shrink-0" />
-        {t(`deviceLocation.residence.${status}`, { inCluster, mornings })}
-      </span>
-      {isResident && residence.radius_m != null && (
-        <span className="text-xs text-subtle">{t('deviceLocation.residence.radius', { m: residence.radius_m })}</span>
-      )}
-      {isResident && (
-        <span className="ml-auto inline-flex items-center gap-3 shrink-0">
-          {canFocus && (
-            <button type="button" className="text-xs text-primary-fg hover:underline bg-transparent border-none p-0 cursor-pointer" onClick={onFocus}>
-              {t('deviceLocation.residence.showOnMap')}
-            </button>
-          )}
-          {residence.map_url && (
-            <a href={residence.map_url} target="_blank" rel="noreferrer" className="text-xs text-primary-fg no-underline hover:underline">
-              <IconText endIcon={<ExternalLink />}>{t('deviceLocation.openGoogleMaps')}</IconText>
-            </a>
-          )}
-        </span>
-      )}
+    <div className={`alert ${isResident ? 'alert-success' : ''}`} data-testid="location-residence">
+      <div className="flex-1 min-w-0 flex items-baseline flex-wrap gap-x-3 gap-y-1">
+        <IconText
+          startIcon={isResident ? <HomePinIcon size={20} className="text-success-fg" /> : <Home className="text-subtle" />}
+          className={`font-medium [--icon-text-icon-size:20px] [--icon-text-gap:0.5rem] ${isResident ? '' : 'text-subtle'}`}
+        >
+          {t(`deviceLocation.residence.${status}`, { inCluster, mornings })}
+        </IconText>
+        {isResident && residence.radius_m != null && (
+          <IconText className="text-xs text-subtle">{t('deviceLocation.residence.radius', { m: residence.radius_m })}</IconText>
+        )}
+        {isResident && (
+          <span className="ml-auto inline-flex items-baseline gap-3 shrink-0">
+            {canFocus && (
+              <button type="button" className="inline-flex text-xs text-primary-fg hover:underline bg-transparent border-none p-0 cursor-pointer" onClick={onFocus}>
+                <IconText>{t('deviceLocation.residence.showOnMap')}</IconText>
+              </button>
+            )}
+            {residence.map_url && (
+              <a href={residence.map_url} target="_blank" rel="noreferrer" className="inline-flex text-xs text-primary-fg no-underline hover:underline">
+                <IconText endIcon={<ExternalLink />}>{t('deviceLocation.openGoogleMaps')}</IconText>
+              </a>
+            )}
+          </span>
+        )}
+      </div>
     </div>
   );
 }

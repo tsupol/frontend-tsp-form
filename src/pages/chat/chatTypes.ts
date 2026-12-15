@@ -53,6 +53,8 @@ export interface ChatInboxRow {
   dunning_status?: string | null;
   dunning_status_at?: string | null;
   dunning_status_reason?: string | null;
+  /** UI 185 — the system knows where the customer lives: the home pin beside the name. */
+  home_known?: boolean | null;
   contract_code: string;
   contract_code_display: string;
   customer_id: number;

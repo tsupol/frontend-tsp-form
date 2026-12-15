@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import type { TFunction } from 'i18next';
-import { Button, PopOver } from 'tsp-form';
+import { Button, IconText, PopOver } from 'tsp-form';
 import { Flag, UserRound } from 'lucide-react';
 import { DateTime } from '../../components/DateTime';
 import { fmtCurrency } from '../../lib/format';
@@ -36,7 +36,10 @@ export function ChatSituationFlag({ row, t }: { row: ChatInboxRow; t: TFunction 
           variant="ghost"
           size="xs"
           className="shrink-0 -ml-1"
-          startIcon={<Flag color={color} fill={color} />}
+          // 1px down: unshifted, the flag's ink sat above the home pin's beside the name (header
+          // 1.2px, list 0.4px); 1.6px overshot to 0.9px below (measured, Ton 2026-12-16: "ธงมันอยู่
+          // สูงไป"). --text-shift-y gave only 0.6px here: its em is the 12px icon's, not the name's.
+          startIcon={<Flag color={color} fill={color} className="translate-y-px" />}
           aria-label={label}
           aria-expanded={open}
           data-situation={code ?? 'NONE'}
@@ -63,9 +66,9 @@ export function ChatSituationFlag({ row, t }: { row: ChatInboxRow; t: TFunction 
           )}
           {row.collector_name && (
             <Fact label={t('situation.fact.collector')}>
-              <span className="inline-flex items-center gap-1" style={{ color: collectorColor(code) }}>
-                <UserRound size={12} className="shrink-0" />{row.collector_name}
-              </span>
+              <IconText startIcon={<UserRound />} style={{ color: collectorColor(code) }}>
+                {row.collector_name}
+              </IconText>
             </Fact>
           )}
         </dl>
@@ -95,12 +98,17 @@ export function ChatOverdueLine({ row, t, className = '' }: { row: ChatInboxRow;
  *  where the job is just still with them after payment (owner 11-11). Chat row + room header. */
 export function ChatCollectorName({ row, className = '' }: { row: ChatInboxRow; className?: string }) {
   if (!row.collector_name) return null;
+  // IconText: the icon follows the font size and sits centred on the words.
   return (
-    <span className={`inline-flex items-center gap-0.5 min-w-0 max-w-full ${className}`} style={{ color: collectorColor(row.situation_code) }}
-      data-testid="chat-collector">
-      <UserRound size={11} className="shrink-0" />
-      <span className="truncate">{row.collector_name}</span>
-    </span>
+    <IconText
+      truncate
+      startIcon={<UserRound />}
+      className={`min-w-0 max-w-full ${className}`}
+      style={{ color: collectorColor(row.situation_code) }}
+      data-testid="chat-collector"
+    >
+      {row.collector_name}
+    </IconText>
   );
 }
 

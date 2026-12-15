@@ -16,6 +16,7 @@ import { ChatAppointmentButton } from '../pages/chat/ChatAppointment';
 import { ChatContactLogButton } from '../pages/chat/ChatContactLog';
 import { CallCustomerButton } from '../voice-call/CustomerCall';
 import type { ChatInboxRow } from '../pages/chat/chatTypes';
+import { HomePin } from './homePin/HomePin';
 
 /** Pointer travel (px) past which a press counts as a drag, not a click. A few
  *  px of jitter during a click must still open the panel. */
@@ -191,8 +192,10 @@ export function ChatDock() {
                 />
               )}
               <div className="min-w-0 flex-1">
-                <div className="text-sm font-medium truncate">
-                  {listView ? t('chat.title') : title}
+                <div className="flex min-w-0">
+                  <HomePin contractId={contractId} known={listView ? false : inboxRow?.home_known} className="text-sm font-medium">
+                    {listView ? t('chat.title') : title}
+                  </HomePin>
                 </div>
                 {!listView && threadCode && contractId !== null && (
                   // Jump to the contract this thread belongs to. Sits inside the

@@ -9177,6 +9177,9 @@
       "saved": "Signature saved"
     }
   },
+  "homePin": {
+    "viewLocation": "View location"
+  },
   "notFound": {
     "title": "Page not found",
     "body": "This address doesn't exist in the system. If you got here from a button or link in the system, send this address to the team.",
