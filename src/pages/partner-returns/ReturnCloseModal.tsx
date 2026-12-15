@@ -37,7 +37,7 @@ function fixScreenFor(hintCode: string | undefined, contractId: number): string 
     case 'USE_WALLET_CASHOUT':
     case 'USE_LATE_FEE_COLLECT':
     case 'USE_HOLDING_REFUND':
-      return `/admin/contracts/${contractId}`;
+      return `/admin/contracts/search/${contractId}`;
     default:
       return null;
   }

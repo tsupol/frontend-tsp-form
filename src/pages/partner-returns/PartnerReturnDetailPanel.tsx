@@ -369,7 +369,7 @@ export function PartnerReturnDetailPanel({ returnId, isMobile, onBack, queueRow 
                 <Fact label={t('partnerReturn.contract')}>
                   <div className="flex items-center gap-1.5 flex-wrap">
                     <EntityCodeLink
-                      to={`/admin/contracts/${detail.contract_id}`}
+                      to={`/admin/contracts/search/${detail.contract_id}`}
                       code={detail.contract_code}
                     />
                     {detail.contract_state && (
