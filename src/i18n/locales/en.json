@@ -1035,7 +1035,7 @@
     "method": {
       "CASH": "Cash",
       "TRANSFER": "Transfer",
-      "HOLDING_BUDGET": "Company budget",
+      "HOLDING_BUDGET": "Company budget",
       "PARTNER_COLLECT": "Collected at store"
     }
   },
@@ -7453,6 +7453,10 @@
       "partner_settlement_paid_staff": "Shop received {{amount}} net",
       "partner_settlement_void_staff": "Its contract has ended",
       "partner_settlement_void_staff_state": "Contract: {{state}}",
+      "partner_buyback_issued_staff": "To pay {{amount}} THB",
+      "partner_buyback_issued_staff_to": "To pay {{amount}} THB · transfer to {{to}}",
+      "partner_buyback_shop_paid_staff": "{{amount}} THB · transferred {{date}} · awaiting fund confirmation",
+      "partner_buyback_confirmed_staff": "{{amount}} THB received",
       "negotiation_submitted_staff": "Discount {{pct}}% (ceiling {{max}}%)"
     },
     "title": "Notifications",
@@ -7499,6 +7503,9 @@
       "partner_settlement_in_payout_staff": "Close-out is in the payout run",
       "partner_settlement_paid_staff": "Fund paid the shop",
       "partner_settlement_void_staff": "Close-out cancelled",
+      "partner_buyback_issued_staff": "The fund asks the shop to buy a device back",
+      "partner_buyback_shop_paid_staff": "Shop reported its buyback payment",
+      "partner_buyback_confirmed_staff": "Fund confirmed the buyback payment",
       "silent_device_task_staff": "Device silent {{days}} days · {{code}}",
       "lost_mode_stuck_staff": "Device stuck in Lost Mode {{elapsed}} · {{code}}",
       "voice_call_missed_staff": "Missed call",
@@ -8284,7 +8291,7 @@
     "statusLabel": "Status",
     "status_AWAITING_WAREHOUSE": "Awaiting the warehouse",
     "status_CLOSED": "Closed (contract ended)",
-    "status_OPEN": "Open, awaiting the device",
+    "status_OPEN": "Open",
     "status_RECEIVED": "Device received",
     "status_VOID": "Cancelled",
     "suggested": "suggested",
@@ -14783,6 +14790,26 @@
       "mic": "Cannot open the microphone — close other programs that use it, then call again (test it in Settings → Calling)"
     },
     "forAccount": "To account {{name}} · {{company}}",
+    "contractLog": {
+      "welcomeCaller": "NNF system · welcome call",
+      "welcomeLegend": "Welcome call (system)",
+      "toCoLessee": "to the co-lessee",
+      "ongoing": "Calling…",
+      "talk": "Talked {{time}}",
+      "fault": "System problem",
+      "empty": "No in-app calls yet",
+      "outcome": {
+        "talked": "Talked",
+        "ongoing": "In progress",
+        "notAnswered": "Not answered",
+        "fault": "System problem"
+      },
+      "endedBy": {
+        "STAFF": "staff hung up",
+        "CUSTOMER": "customer hung up",
+        "SYSTEM": "system hung up"
+      }
+    },
     "forOtherAccount": "To another account of yours",
     "customer": {
       "button": "Call customer",
@@ -14990,6 +15017,8 @@
     "doneLateFee": "Late fee still owed",
     "doneResidue": "Left after this slip",
     "partsLead": "Split into",
+    "cancelledBy": "Cancelled by {{code}}",
+    "cancelled": "Cancelled",
     "requiredBanner": "Damage compensation bill open — cannot be taken as installment",
     "requiredShort": "Must be split (damage bill open)",
     "shortLabel": "Split: {{parts}}"
@@ -15429,6 +15458,7 @@
     "button": "Contact",
     "title": "Contact",
     "historyTitle": "Contact history",
+    "appCalls": "In-app calls",
     "add": "Add entry",
     "empty": "No contact logged yet",
     "showSystem": "Show system events (assigned · handed over · notifications)",

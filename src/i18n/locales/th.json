@@ -592,9 +592,9 @@
         "REVIEW_APPROVAL": "อนุมัติ/ปฏิเสธ",
         "CANCEL_APPROVAL": "ยกเลิกการขออนุมัติ",
         "CANCEL_BILL": "ยกเลิกบิล",
-        "VOID_BILL": "Void บิล (PAID)",
+        "VOID_BILL": "ยกเลิกบิลที่ชำระแล้ว",
         "CANCEL_CLOSED_DAY": "ยกเลิกบิล (วันปิดแล้ว)",
-        "REVERSE_BILL": "ทำใบลดหนี้ (Reverse)",
+        "REVERSE_BILL": "ทำใบลดหนี้",
         "REVERSE_CREDIT_NOTE": "กลับรายการคืนเงิน",
         "WAIVE_LATE_FEE": "ยกเว้นค่าปรับ",
         "PRINT": "พิมพ์ใบเสร็จ",
@@ -1035,7 +1035,8 @@
     "method": {
       "CASH": "เงินสด",
       "TRANSFER": "เงินโอน",
-      "HOLDING_BUDGET": "งบบริษัท",
+      "HOLDING_BUDGET": "งบบริษัท"
+,
       "PARTNER_COLLECT": "หน้าร้าน"
     }
   },
@@ -7441,6 +7442,10 @@
       "partner_settlement_paid_staff": "ร้านได้รับสุทธิ {{amount}} บาท",
       "partner_settlement_void_staff": "สัญญานี้สิ้นสุดแล้ว",
       "partner_settlement_void_staff_state": "สัญญา: {{state}}",
+      "partner_buyback_issued_staff": "ยอดที่ต้องจ่าย {{amount}} บาท",
+      "partner_buyback_issued_staff_to": "ยอดที่ต้องจ่าย {{amount}} บาท · โอนเข้า {{to}}",
+      "partner_buyback_shop_paid_staff": "{{amount}} บาท · โอนวันที่ {{date}} · รอกองทุนยืนยันรับเงิน",
+      "partner_buyback_confirmed_staff": "รับเงิน {{amount}} บาทแล้ว",
       "negotiation_submitted_staff": "ส่วนลด {{pct}}% (เพดาน {{max}}%)"
     },
     "title": "การแจ้งเตือน",
@@ -7487,6 +7492,9 @@
       "partner_settlement_in_payout_staff": "ใบปิดงานเข้ารอบจ่ายแล้ว",
       "partner_settlement_paid_staff": "กองทุนจ่ายเงินให้ร้านแล้ว",
       "partner_settlement_void_staff": "ใบปิดงานถูกยกเลิก",
+      "partner_buyback_issued_staff": "กองทุนขอให้ร้านซื้อเครื่องคืน",
+      "partner_buyback_shop_paid_staff": "ร้านแจ้งจ่ายเงินซื้อเครื่องคืนแล้ว",
+      "partner_buyback_confirmed_staff": "กองทุนยืนยันรับเงินซื้อเครื่องคืนแล้ว",
       "silent_device_task_staff": "เครื่องเงียบ {{days}} วัน · {{code}}",
       "lost_mode_stuck_staff": "เครื่องค้าง Lost Mode {{elapsed}} · {{code}}",
       "voice_call_missed_staff": "สายที่ไม่ได้รับ",
@@ -8269,7 +8277,7 @@
     "statusLabel": "สถานะ",
     "status_AWAITING_WAREHOUSE": "รอคลังรับเครื่อง",
     "status_CLOSED": "ปิดใบ (สัญญาจบ)",
-    "status_OPEN": "เปิดใบ รอรับเครื่อง",
+    "status_OPEN": "เปิดใบ",
     "status_RECEIVED": "รับเครื่องแล้ว",
     "status_VOID": "ยกเลิกใบ",
     "suggested": "แนะนำ",
@@ -14712,6 +14720,26 @@
       "mic": "เปิดไมค์ไม่ได้ — ปิดโปรแกรมอื่นที่ใช้ไมค์อยู่ แล้วโทรใหม่ (ทดสอบได้ที่ ตั้งค่า → การโทร)"
     },
     "forAccount": "ถึงบัญชี {{name}} · {{company}}",
+    "contractLog": {
+      "welcomeCaller": "ระบบ NNF · สายต้อนรับ",
+      "welcomeLegend": "สายต้อนรับ (ระบบ)",
+      "toCoLessee": "โทรหาผู้เช่าร่วม",
+      "ongoing": "กำลังโทร…",
+      "talk": "คุย {{time}}",
+      "fault": "ระบบมีปัญหา",
+      "empty": "ยังไม่มีสายโทรในแอป",
+      "outcome": {
+        "talked": "ได้คุย",
+        "ongoing": "กำลังโทร",
+        "notAnswered": "ไม่ได้คุย",
+        "fault": "ระบบมีปัญหา"
+      },
+      "endedBy": {
+        "STAFF": "พนักงานวาง",
+        "CUSTOMER": "ลูกค้าวาง",
+        "SYSTEM": "ระบบวาง"
+      }
+    },
     "forOtherAccount": "ถึงบัญชีอื่นของคุณ",
     "customer": {
       "button": "โทรหาลูกค้า",
@@ -14917,6 +14945,8 @@
     "doneLateFee": "ค่าปรับยังค้าง",
     "doneResidue": "เหลือหลังรับสลิปนี้",
     "partsLead": "แบ่งเป็น",
+    "cancelledBy": "ยกเลิกโดย {{code}}",
+    "cancelled": "ยกเลิกแล้ว",
     "requiredBanner": "มีบิลค่าชดใช้ความเสียหายรอชำระ — ลงเป็นค่างวดไม่ได้",
     "requiredShort": "ต้องแบ่งยอด (มีบิลค่าชดใช้)",
     "shortLabel": "แบ่งยอด: {{parts}}"
@@ -15351,6 +15381,7 @@
     "button": "การติดต่อ",
     "title": "การติดต่อ",
     "historyTitle": "ประวัติการติดต่อ",
+    "appCalls": "สายในแอป",
     "add": "เพิ่มบันทึก",
     "empty": "ยังไม่มีบันทึกการติดต่อ",
     "showSystem": "แสดงเหตุการณ์ของระบบ (มอบหมายใบงาน · ย้ายมือ · ส่งแจ้งเตือน)",

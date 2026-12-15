@@ -1918,5 +1918,7 @@
   "blockingReason.partner_settlement_not_paid": "The shop hasn't been paid for this contract yet ({{settlement_code}}) — pay the shop first",
   "blockingReason.partner_settlement_not_paid_basic": "The shop hasn't been paid for this contract yet — pay the shop first",
   "blockingReason.charge_bill_already_open": "A bill of this kind is still unpaid",
-  "blockingReason.fund_contract_only": "Fund contracts only"
+  "blockingReason.fund_contract_only": "Fund contracts only",
+  "sale.state.damage_settled_bill_locked": "The contract was closed with damage compensation — ask the system admin to fix this",
+  "blockingReason.damage_settled_locked": "The contract was closed with damage compensation — ask the system admin to fix this"
 }

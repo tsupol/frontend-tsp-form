@@ -114,6 +114,9 @@ export function SlipHistoryModal({ open, row: rowProp, onClose }: {
                 {p.bill_status !== 'PAID' && (
                   <span className="text-subtle"> · {t(`paymentSubmissions.billStatus_${p.bill_status}`, { defaultValue: p.bill_status })}</span>
                 )}
+                {p.is_cancelled && (
+                  <span className="text-danger-fg"> · {p.cancelled_by_code ? t('slipSplit.cancelledBy', { code: p.cancelled_by_code }) : t('slipSplit.cancelled')}</span>
+                )}
               </span>
             ))}
           </div>

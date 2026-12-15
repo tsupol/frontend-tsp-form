@@ -1919,5 +1919,7 @@
   "blockingReason.partner_settlement_not_paid": "ร้านยังไม่ได้รับเงินของสัญญานี้ ({{settlement_code}}) — จ่ายร้านก่อน",
   "blockingReason.partner_settlement_not_paid_basic": "ร้านยังไม่ได้รับเงินของสัญญานี้ — จ่ายร้านก่อน",
   "blockingReason.charge_bill_already_open": "มีบิลชนิดนี้ค้างชำระอยู่",
-  "blockingReason.fund_contract_only": "ใช้ได้เฉพาะสัญญากองทุน"
+  "blockingReason.fund_contract_only": "ใช้ได้เฉพาะสัญญากองทุน",
+  "sale.state.damage_settled_bill_locked": "สัญญาปิดด้วยค่าชดใช้แล้ว — แจ้งผู้ดูแลระบบเพื่อแก้ไข",
+  "blockingReason.damage_settled_locked": "สัญญาปิดด้วยค่าชดใช้แล้ว — แจ้งผู้ดูแลระบบเพื่อแก้ไข"
 }

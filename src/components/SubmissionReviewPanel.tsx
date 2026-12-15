@@ -186,6 +186,11 @@ export interface SubmissionRow {
     bill_code: string;
     bill_status: string;
     bill_payment_id: number | null;
+    /** mig 2024a: the part's bill was cancelled by a credit note. Its status stays
+     *  PAID (a credit note is another document pointing at it), so the screen keeps
+     *  "ชำระแล้ว" and adds "ยกเลิกโดย <cancelled_by_code>". */
+    is_cancelled?: boolean;
+    cancelled_by_code?: string | null;
   }[] | null;
 }
 
@@ -1177,6 +1182,11 @@ export function useSubmissionReview({
                       <Badge size="xs" color={p.bill_status === 'CANCELLED' ? 'danger' : p.bill_status === 'PAID' ? 'success' : 'default'}>
                         {t(`paymentSubmissions.billStatus_${p.bill_status}`, { defaultValue: p.bill_status })}
                       </Badge>
+                      {p.is_cancelled && (
+                        <Badge size="xs" color="danger" variant="outline" data-testid="slip-split-part-cancelled">
+                          {p.cancelled_by_code ? t('slipSplit.cancelledBy', { code: p.cancelled_by_code }) : t('slipSplit.cancelled')}
+                        </Badge>
+                      )}
                     </div>
                   ))}
                 </div>
