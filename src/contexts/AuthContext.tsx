@@ -31,6 +31,8 @@ interface CapabilitiesResponse {
   branch_id?: number | null;
   branch_type?: BranchType | null;
   db_role?: string | null;
+  /** mig 2027: in the repo or legal team of a fund company in this holding. */
+  in_fund_repo_pool?: boolean;
 }
 
 interface AuthContextType {
@@ -60,6 +62,12 @@ interface AuthContextType {
    * an ordinary sales branch, so nothing else tells them apart.
    */
   isFundWarehouse: boolean;
+  /**
+   * In the repo or legal team of a fund company (mig 2027, `my_capabilities`).
+   * Opens the shop device returns to that team (NOTICE 2026-12-15 2026/2027).
+   * Never guessed from the role: a HOLDING_REPO outside the fund's team is false.
+   */
+  inFundRepoPool: boolean;
   /**
    * COMPANY_VIEWER (mig 1551) / HOLDING_VIEWER: a read-only twin of the admin
    * role. The session sees everything the admin sees — the DB makes every
@@ -107,11 +115,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [isLoading, setIsLoading] = useState(true);
   const [needsHoldingSelect, setNeedsHoldingSelect] = useState(false);
   const [capabilities, setCapabilities] = useState<Set<string>>(new Set());
+  const [inFundRepoPool, setInFundRepoPool] = useState(false);
 
   const fetchCapabilities = useCallback(async () => {
     try {
       const res = await apiClient.rpc<CapabilitiesResponse>('my_capabilities');
       setCapabilities(new Set(res.capabilities.map(c => c.code)));
+      setInFundRepoPool(res.in_fund_repo_pool === true);
       // Sessions from before mig 1193 have no stored branch_type until their
       // next refresh — my_capabilities returns it too, so backfill from here.
       if (res.branch_type !== undefined || res.db_role !== undefined) {
@@ -124,6 +134,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch (err) {
       console.error('[Auth] Failed to fetch capabilities:', err);
       setCapabilities(new Set());
+      setInFundRepoPool(false);
     }
   }, []);
 
@@ -355,6 +366,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null);
     setNeedsHoldingSelect(false);
     setCapabilities(new Set());
+    setInFundRepoPool(false);
   }, []);
 
   const refreshUser = useCallback(async () => {
@@ -534,6 +546,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         skipsDayClose: user?.skips_day_close === true,
         isFundCompany: user?.company_type === 'FINANCIER',
         isFundWarehouse: user?.is_company_warehouse === true,
+        inFundRepoPool,
         can,
         login,
         logout,

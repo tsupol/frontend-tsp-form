@@ -79,6 +79,7 @@ import { FundCashPositionPage } from './pages/fund-cash/FundCashPositionPage';
 import { FundPassbookPage } from './pages/fund-cash/FundPassbookPage';
 import { FundClawbackPage } from './pages/fund-clawback/FundClawbackPage';
 import { PartnerReturnsPage } from './pages/partner-returns/PartnerReturnsPage';
+import { PartnerReturnsSectionLayout } from './pages/partner-returns/PartnerReturnsSectionLayout';
 import { PartnerReturnWarehousePage } from './pages/partner-returns/PartnerReturnWarehousePage';
 import { ChatPage } from './pages/chat/ChatPage';
 import { NnfAppPage } from './pages/nnf-app/NnfAppPage';
@@ -1345,9 +1346,9 @@ function App() {
         element={
           <ProtectedRoute>
             <AdminLayout>
-              <DealPartnerLayout>
+              <PartnerReturnsSectionLayout>
                 <PartnerReturnsPage />
-              </DealPartnerLayout>
+              </PartnerReturnsSectionLayout>
             </AdminLayout>
           </ProtectedRoute>
         }

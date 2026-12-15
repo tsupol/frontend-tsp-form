@@ -57,6 +57,7 @@ import {
   Stamp,
   Wallet,
   Undo2,
+  ArchiveRestore,
   UserX,
   Phone,
   Hourglass,
@@ -309,7 +310,7 @@ export const AppSideNav = () => {
   const location = useLocation();
   const { t } = useTranslation();
   const navGuard = useNavGuard();
-  const { user, can, isDealPartner, skipsDayClose, isFundCompany } = useAuth();
+  const { user, can, isDealPartner, skipsDayClose, isFundCompany, inFundRepoPool } = useAuth();
   const role = user?.role_code ?? '';
   const { showFin1, showFin2 } = useMyCommercialModels();
   const { hasPermission } = useMyPermissions();
@@ -813,6 +814,11 @@ export const AppSideNav = () => {
             { key: 'repo-yard', icon: <Warehouse size="1rem" />, label: t('nav.repoYard'), path: '/admin/repo/yard' },
             { key: 'repo-recovery-report', icon: <BarChart3 size="1rem" />, label: t('nav.repoRecoveryReport'), path: '/admin/repo/recovery-report' },
             { key: 'repo-authority', icon: <FileSignature size="1rem" />, label: t('nav.repoAuthority'), path: '/admin/repo/authority' },
+            // The fund's repo/legal team may issue the shop's buyback on a device return
+            // (NOTICE 2026-12-15 2026/2027). Same page as the deal-partner group's entry.
+            ...(inFundRepoPool ? [
+              { key: 'repo-partner-returns', icon: <ArchiveRestore size="1rem" />, label: t('nav.staffPartnerReturns'), path: '/admin/partner-returns' },
+            ] : []),
             ...(isRepoAdmin ? [
               { type: 'group' as const, key: 'grp-repo-admin', label: t('nav.groupRepoAdmin') },
               { key: 'repo-grants', icon: <ShieldCheck size="1rem" />, label: t('nav.repoGrants'), path: '/admin/repo/grants' },

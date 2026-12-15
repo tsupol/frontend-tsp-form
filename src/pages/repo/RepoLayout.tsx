@@ -5,7 +5,7 @@
 import { useMemo, type ReactNode } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { ListChecks, ShieldCheck, FileSignature, Warehouse, PackageCheck, BarChart3 } from 'lucide-react';
+import { ListChecks, ShieldCheck, FileSignature, Warehouse, PackageCheck, BarChart3, ArchiveRestore } from 'lucide-react';
 import { useNavGuard } from '../../contexts/NavGuardContext';
 import { useAuth } from '../../contexts/AuthContext';
 
@@ -21,7 +21,7 @@ export function RepoLayout({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
   const { pathname } = useLocation();
   const navGuard = useNavGuard();
-  const { user } = useAuth();
+  const { user, inFundRepoPool } = useAuth();
   const role = user?.role_code ?? '';
   const isAdmin = GRANT_ADMIN_ROLES.includes(role);
 
@@ -33,11 +33,15 @@ export function RepoLayout({ children }: { children: ReactNode }) {
     { type: 'link', path: '/admin/repo/yard', labelKey: 'nav.repoYard', icon: Warehouse },
     { type: 'link', path: '/admin/repo/recovery-report', labelKey: 'nav.repoRecoveryReport', icon: BarChart3 },
     { type: 'link', path: '/admin/repo/authority', labelKey: 'nav.repoAuthority', icon: FileSignature },
+    // Same rule as the side menu (NOTICE 2026-12-15 2026/2027).
+    ...(inFundRepoPool ? [
+      { type: 'link' as const, path: '/admin/partner-returns', labelKey: 'nav.staffPartnerReturns', icon: ArchiveRestore },
+    ] : []),
     ...(isAdmin ? [
       { type: 'group' as const, labelKey: 'nav.groupRepoAdmin' },
       { type: 'link' as const, path: '/admin/repo/grants', labelKey: 'nav.repoGrants', icon: ShieldCheck },
     ] : []),
-  ], [isAdmin]);
+  ], [isAdmin, inFundRepoPool]);
 
   return (
     <div className="flex h-dvh overflow-hidden">
