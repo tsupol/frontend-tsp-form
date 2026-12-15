@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 import clsx from 'clsx';
 import { apiClient } from '../lib/api';
-import { fmtCurrency } from '../lib/format';
+import { fmtCurrency, formatDateTime } from '../lib/format';
 import { approvalPath } from '../lib/approvalLinks';
 import { usePartnerCaseReturnReasons } from '../pages/partner-cases/usePartnerCases';
 import { useSettlementReturnReasons } from '../pages/partner-settlement/usePartnerSettlement';
@@ -80,6 +80,13 @@ export type NotificationRow = {
     settlement_id?: number;
     /** Device buyback events (mig 2020). */
     return_id?: number;
+    return_code?: string;
+    /** Comma-grouped, no ".00" — the amount line under the title. */
+    buyback_amount_text?: string;
+    /** The fund account the shop transfers to, as one line ("-" before it is set). */
+    pay_to_text?: string;
+    /** The day the shop says it transferred (YYYY-MM-DD); on shop_paid only. */
+    shop_paid_date?: string | null;
     settlement_code?: string;
     net_amount_text?: string;
     // On a return (case or close-out). The name is Thai only — label the
@@ -484,6 +491,21 @@ export function detailFor(row: NotificationRow, t: ReturnType<typeof useTranslat
     case 'partner_settlement_paid_staff':
       return net ? t(`notifCenter.detail.${row.event_type}`, { amount: net }) : null;
     case SETTLEMENT_RETURNED: return returnedLine(row, 'settlement', reasonName);
+    // Shop device buyback (mig 2020): the amount, where to transfer it (to the shop) and
+    // when the shop says it did (to the fund). The server's own text is one language only;
+    // the shop's name is already on the line above in the list.
+    case 'partner_buyback_issued_staff':
+    case 'partner_buyback_confirmed_staff':
+    case 'partner_buyback_shop_paid_staff': {
+      const p = row.payload;
+      const amount = p?.buyback_amount_text?.trim();
+      if (!amount) return null;
+      const payTo = p?.pay_to_text?.trim();
+      const line = t(`notifCenter.detail.${row.event_type}${row.event_type === 'partner_buyback_issued_staff' && payTo && payTo !== '-' ? '_to' : ''}`, {
+        amount, to: payTo, date: p?.shop_paid_date ? formatDateTime(p.shop_paid_date, i18n.language, false) : '—',
+      });
+      return line;
+    }
     // Only ever the system, when the contract ends before the close-out is
     // locked (mig 1250). contract_state (mig 1528) names how it ended; rows
     // sent before that have none and keep the plain line.
@@ -749,6 +771,10 @@ export function NotificationMenuItem({ collapsed, isMobile, unreadCount }: Props
                         <div className="text-xs leading-snug truncate mt-0.5 inline-flex items-center gap-1.5 min-w-0 flex-wrap">
                           {(row.payload?.po_code || row.payload?.code) && <span className="text-primary-fg truncate">{row.payload.po_code || row.payload.code}</span>}
                           {row.event_type.startsWith('negotiation_') && code && <span className="text-primary-fg shrink-0">{code}</span>}
+                          {row.payload?.return_code && (
+                            <><span className="text-primary-fg shrink-0">{row.payload.return_code}</span>
+                              {code && <><span className="text-subtle">·</span><span className="text-subtle truncate">{code}</span></>}</>
+                          )}
                           {row.payload?.settlement_code && (
                             <><span className="text-primary-fg shrink-0">{row.payload.settlement_code}</span>
                               {code && <><span className="text-subtle">·</span><span className="text-subtle truncate">{code}</span></>}</>
