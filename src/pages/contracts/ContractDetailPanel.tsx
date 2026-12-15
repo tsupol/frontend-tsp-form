@@ -1671,7 +1671,6 @@ function InstallmentsTab({ contractId, contract, t }: {
               <th className="text-left px-3 py-2 font-medium text-subtle">#</th>
               <th className="text-left px-3 py-2 font-medium text-subtle">{t('contract.due')}</th>
               <th className="text-right px-3 py-2 font-medium text-subtle">{t('contract.amount')}</th>
-              <th className="text-right px-3 py-2 font-medium text-subtle">{t('contract.paid')}</th>
               <th className="text-left px-3 py-2 font-medium text-subtle">{t('common.status')}</th>
               <th className="px-3 py-2" aria-label={t('installmentPayments.open')} />
             </tr>
@@ -1686,8 +1685,16 @@ function InstallmentsTab({ contractId, contract, t }: {
                   )}
                 </td>
                 <td className="px-3 py-2 text-xs text-subtle"><DateTime value={inst.due_date} showTime={false} /></td>
-                <td className="px-3 py-2 text-right tabular-nums">{fmtCurrency(inst.due_amount)}</td>
-                <td className="px-3 py-2 text-right tabular-nums">{fmtCurrency(inst.paid_amount)}</td>
+                {/* No Paid column (Ton 2026-12-16): paid in full or 0 is already the status badge, so the
+                    paid figure shows only when it differs from the amount (partly paid, overpaid). */}
+                <td className="px-3 py-2 text-right tabular-nums">
+                  {fmtCurrency(inst.due_amount)}
+                  {inst.paid_amount > 0 && inst.paid_amount !== inst.due_amount && (
+                    <div className="text-xs text-subtle whitespace-nowrap">
+                      {t('contract.paid')} <span className="text-small text-fg">{fmtCurrency(inst.paid_amount)}</span>
+                    </div>
+                  )}
+                </td>
                 <td className="px-3 py-2">
                   {/* Pay signal sits beside the status it explains, not in a column of its own (Ton 2026-12-16). */}
                   <div className="flex items-center gap-2">
