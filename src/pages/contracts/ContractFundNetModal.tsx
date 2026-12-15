@@ -22,6 +22,7 @@ import { apiClient, ApiError } from '../../lib/api';
 import { fmtCurrency, formatEntityCode } from '../../lib/format';
 import { formatFeeMonth } from '../fund-fees/fundFeesTypes';
 import { ModalErrorBand } from '../../components/ModalErrorBand';
+import { EntityCodeLink } from '../../components/EntityCodeLink';
 import { useMyPermissions } from '../../hooks/useMyPermissions';
 
 type NetSection = 'OPEN' | 'DURING' | 'RETURN';
@@ -132,10 +133,14 @@ function ContractFundNetModal({ open, contractId, onClose, onRefused }: {
 
   return (
     <Modal open={open} onClose={onClose} maxWidth="44rem" width="100%">
-      <div className="modal-header">
-        <div className="min-w-0">
+      <div className="modal-header items-start">
+        <div className="min-w-0 flex flex-col gap-0.5">
           <h2 className="modal-title">{t('fundNet.title')}</h2>
-          {data && <div className="text-xs text-subtle">{formatEntityCode(data.contract_code)}</div>}
+          {data && (
+            <div className="text-xs text-subtle font-normal flex flex-wrap items-baseline gap-x-3">
+              <EntityCodeLink to={`/admin/contracts/search/${data.contract_id}`} code={data.contract_code} className="text-sm" />
+            </div>
+          )}
         </div>
         <button type="button" className="modal-close-btn" onClick={onClose} aria-label={t('common.close')}>&times;</button>
       </div>

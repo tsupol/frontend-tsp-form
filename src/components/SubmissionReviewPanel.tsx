@@ -1133,7 +1133,7 @@ export function useSubmissionReview({
                 <DetailRow label={t('paymentSubmissions.contract')}>
                   <Link
                     to={`/admin/contracts/search/${row.contract_id}`}
-                    className="text-primary-fg no-underline hover:underline"
+                    className="entity-code text-primary-fg no-underline hover:underline"
                     onClick={() => onNavigate?.()}
                   >
                     <IconText endIcon={<ExternalLink />}>{row.contract_code_display}</IconText>
@@ -1174,7 +1174,7 @@ export function useSubmissionReview({
                       <span className="tabular-nums font-medium">{fmtCurrency(p.amount)}</span>
                       <Link
                         to={`/admin/accounting/bills/${p.bill_id}`}
-                        className="text-primary-fg no-underline hover:underline tabular-nums"
+                        className="entity-code text-primary-fg no-underline hover:underline"
                         onClick={() => onNavigate?.()}
                       >
                         <IconText endIcon={<ExternalLink />}>{p.bill_code}</IconText>
@@ -1197,7 +1197,7 @@ export function useSubmissionReview({
                   <span className="text-right inline-flex items-center gap-1.5 flex-wrap justify-end">
                     <Link
                       to={`/admin/accounting/bills/${row.bill_id}`}
-                      className="text-primary-fg no-underline hover:underline tabular-nums"
+                      className="entity-code text-primary-fg no-underline hover:underline"
                       onClick={() => onNavigate?.()}
                     >
                       <IconText endIcon={<ExternalLink />}>{row.bill_code_display}</IconText>
@@ -1419,7 +1419,7 @@ function DuplicateAdvisory({ row, onCompare }: { row: SubmissionRow; onCompare?:
           <div className="alert-description text-xs">
             <div className="inline-flex items-center gap-1.5 flex-wrap">
               <span>{t('paymentSubmissions.dupFirstSeen')}</span>
-              <span className="text-fg font-medium tabular-nums">{row.dup_first_code_display}</span>
+              <span className="entity-code text-fg">{row.dup_first_code_display}</span>
               {row.dup_first_status && (
                 <Badge size="xs" color={submissionStatusColor(row.dup_first_status)}>
                   {t(`paymentSubmissions.status_${row.dup_first_status}`)}

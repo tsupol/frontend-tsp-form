@@ -381,7 +381,7 @@ export function DunningTargetsPage() {
                         onClick={() => handleSelect(item)}
                       >
                         <div className="flex items-center justify-between mb-1">
-                          <span className="font-medium text-sm truncate">{item.contract_code_display ?? item.contract_code}</span>
+                          <span className="entity-code text-small truncate">{item.contract_code_display ?? item.contract_code}</span>
                           <Badge size="xs" color={getBucketColor(item.bucket_code)}>
                             {getBucketLabel(item.bucket_code, t)}
                           </Badge>
@@ -427,7 +427,7 @@ export function DunningTargetsPage() {
                       {/* Header */}
                       <div className="flex items-center justify-between mb-4">
                         <div>
-                          <h2 className="text-lg font-semibold">{selected.contract_code_display ?? selected.contract_code}</h2>
+                          <h2 className="entity-code text-[0.9375rem]">{selected.contract_code_display ?? selected.contract_code}</h2>
                           <div className="text-sm text-subtle">{selected.customer_name ?? '—'}</div>
                         </div>
                         <Button

@@ -303,7 +303,9 @@ export function ApprovalNotices() {
               <span className="font-medium text-sm">{titleFor(row, t)}</span>
               {(customer || code) ? (
                 <span className="text-xs text-subtle truncate">
-                  {[customer, code].filter(Boolean).join(' · ')}
+                  {customer}
+                  {customer && code && ' · '}
+                  {code && <span className="entity-code">{code}</span>}
                 </span>
               ) : approvalLineOf(row) && (
                 <span className="text-xs text-subtle truncate">{approvalLineOf(row)}</span>
