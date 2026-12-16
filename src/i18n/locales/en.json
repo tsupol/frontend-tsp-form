@@ -1829,6 +1829,26 @@
           "CONTRACT_PHONE_NOT_IN_ABM": "This phone is not in ABM — after the erase it will not come back into MDM by itself. Enroll it again (add it to ABM with Apple Configurator, then enroll) before returning it to the customer."
         }
       },
+      "passcode": {
+        "heading": "Clear passcode (customer forgot it)",
+        "headingCheckOnly": "Phone passcode",
+        "intro": "Removes the passcode; the phone's data stays and the customer sets a new one · make sure this is the real customer before pressing",
+        "clearButton": "Clear passcode",
+        "checkButton": "Check passcode",
+        "dialogTitle": "Clear passcode",
+        "dialogBody": "The phone will open without a passcode — whoever holds it can get in",
+        "contractLine": "Phone of contract {{contract}} — check the renter's name and ID card first",
+        "lastSeenLine": "Last seen {{rel}} · the phone must be online · the command waits up to {{minutes}} minutes",
+        "never": "never",
+        "alreadyAbsent": "This phone already has no passcode (checked {{rel}}) — if the customer cannot get in, it may be something else",
+        "clearSent": "Clear-passcode sent — waiting for the phone",
+        "checkSent": "Asked the phone — waiting for the answer",
+        "asking": "Asking the phone…",
+        "cleared": "Passcode removed (confirmed by the phone {{rel}})",
+        "present": "Passcode set (checked {{rel}})",
+        "absent": "No passcode (checked {{rel}})",
+        "notChecked": "Not checked yet"
+      },
       "refreshAll": "Refresh all",
       "appRemove": {
         "button": "Remove this app",
@@ -4698,8 +4718,7 @@
   "contractCapital": {
     "capitalOut": "Put in",
     "collected": "Come back so far",
-    "expectedProfit": "Expected profit if paid in full",
-    "expectedProfitHint": "on {{collect}} collected over the full term",
+    "expectedProfitLine": "If the full <b>{{collect}}</b> is collected, profit <b>{{profit}}</b>",
     "realizedProfit": "Profit so far",
     "recovered": "Capital recovered",
     "remainingToRecover": "Still to recover",
@@ -8202,6 +8221,10 @@
     "inGuarantee": "Within guarantee",
     "installmentsTerminated": "Instalments ended",
     "logAction_BUYBACK_PAID": "Buyback transfer recorded",
+    "logAction_BUYBACK_ISSUE": "Payment request issued to the shop",
+    "logAction_BUYBACK_PAY_SUBMIT": "Shop says it paid",
+    "logAction_CUSTOMER_SIGNED": "Customer signed the receipt",
+    "logAction_DEVICE_IN_HAND": "Marked device received",
     "logAction_CLOSE": "Document closed",
     "logAction_OPEN": "Document opened",
     "logAction_RECEIVE": "Device received",
@@ -9764,6 +9787,7 @@
       "empty": "No contracts in this pool",
       "selectHint": "Select a contract to see details and act",
       "openContract": "Open contract",
+      "damage": "Loss ฿{{amount}}",
       "lensMine": "My jobs",
       "lastVisit": "Last visit"
     },

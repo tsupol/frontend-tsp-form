@@ -417,7 +417,12 @@ export function RepoPoolPage() {
                               />} className="align-baseline">{'\u200B'}</IconText>
                             </button>
                           </Tooltip>
-                          <span className="self-baseline ml-auto text-sm font-medium tabular-nums shrink-0">{fmtCurrency(r.outstanding)}</span>
+                          {/* The loss on this contract (capital not yet recovered), straight from
+                              the view (IMPLEMENT 2026-12-16 mig 2040). null = this user can't see
+                              the capital → no figure at all, never outstanding in its place. */}
+                          {r.damage_amount != null && (
+                            <span className="self-baseline ml-auto text-sm font-medium tabular-nums shrink-0">{t('repo.pool.damage', { amount: fmtCurrency(r.damage_amount) })}</span>
+                          )}
                         </div>
                         <div className="flex items-center gap-1.5 text-xs text-subtle min-w-0">
                           {/* The branch the contract came from — the repo team works

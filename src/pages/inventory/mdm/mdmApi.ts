@@ -1610,6 +1610,81 @@ export function eraseCommit(
   });
 }
 
+// ── Clear passcode (nnf-mdm 576) · passcode check (nnf-mdm 577) ─────────────
+// IMPLEMENT 2026-12-16 mdm_clear_passcode_576 / mdm_security_info_577.
+// Clear passcode = the customer forgot it; the phone keeps its data. Same
+// preview → challenge → commit shape as erase. The screen never decides which
+// phone may be cleared (Lost Mode, no key, already pending): the RPC answers.
+
+export interface MdmClearPasscodePreview {
+  preview: true;
+  serial: string;
+  challenge?: MdmChallenge;
+  /** The contract the phone is bound to; null = not on a contract. */
+  contract_code?: string | null;
+  last_seen_at?: string | null;
+  /** How long the command waits for the phone (30). */
+  expires_in_minutes?: number | null;
+  /** nnf-mdm 577: the last known answer, never a fresh ask. null = never asked. */
+  passcode_present?: boolean | null;
+  passcode_reported_at?: string | null;
+}
+
+/** `p_wet: true` on the commit only — false is a test that never reaches the phone. */
+export function clearPasscodePreview(serial: string, actorId: number): Promise<MdmClearPasscodePreview> {
+  return apiClient.rpc<MdmClearPasscodePreview>('fn_mdm_clear_passcode', {
+    p_serial: serial,
+    p_actor_id: actorId,
+    p_preview: true,
+  });
+}
+
+export function clearPasscodeCommit(
+  serial: string,
+  actorId: number,
+  challengeId: number,
+  confirmCode: string,
+): Promise<{ intent_id?: number | null; contract_code?: string | null }> {
+  return apiClient.rpc('fn_mdm_clear_passcode', {
+    p_serial: serial,
+    p_actor_id: actorId,
+    p_preview: false,
+    p_challenge_id: challengeId,
+    p_confirm_code: confirmCode,
+    p_wet: true,
+  });
+}
+
+export interface MdmSecurityInfo {
+  serial: string;
+  /** true has a passcode · false none · null never asked (this enrollment). */
+  passcode_present: boolean | null;
+  passcode_compliant?: boolean | null;
+  reported_at: string | null;
+  answer_intent_id: number | null;
+  /** Asked, waiting for the phone. */
+  pending: { intent_id: number; state: string; created_at: string } | null;
+  last_clear_passcode: {
+    intent_id: number;
+    created_at: string;
+    closed_at: string | null;
+    /** ANSWERED · WITHDRAWN · NOT_SENT · null = still waiting. */
+    close_reason: string | null;
+    verify_intent_id: number | null;
+    /** The phone's answer after that clear: false = confirmed gone. */
+    passcode_present_after: boolean | null;
+  } | null;
+}
+
+export function fetchSecurityInfo(serial: string): Promise<MdmSecurityInfo> {
+  return apiClient.rpc<MdmSecurityInfo>('fn_mdm_security_info', { p_serial: serial });
+}
+
+/** Asks the phone. Pressed by a person only — never on open or on a timer. */
+export function requestSecurityInfo(serial: string, actorId: number): Promise<{ intent_id: number }> {
+  return apiClient.rpc('fn_mdm_security_info_request', { p_serial: serial, p_actor_id: actorId });
+}
+
 // ============================================================================
 // Device life end — sub-tab "ปลด/ล้าง MDM" (IMPLEMENT 2026-11-25
 // mdm_life_end_tab, migs 1758–1761). One read-only RPC decides EVERYTHING the

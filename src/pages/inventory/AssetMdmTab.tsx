@@ -31,6 +31,7 @@ import { SubTabAppControl } from './mdm/SubTabAppControl';
 import { SubTabLostMode } from './mdm/SubTabLostMode';
 import { SubTabPause } from './mdm/SubTabPause';
 import { MdmDangerZone } from './mdm/MdmDangerZone';
+import { MdmPasscodeCard } from './mdm/MdmPasscodeCard';
 import { SubTabLifeEnd } from './mdm/SubTabLifeEnd';
 import { useMdmLifeEnd } from './mdm/useMdmLifeEnd';
 import { useAuth } from '../../contexts/AuthContext';
@@ -46,7 +47,7 @@ function visibleSubTabs(
   status: AssetMdmStatus | null,
   mayRelief: boolean,
   mayFieldFind: boolean,
-  danger: { reveal: boolean; deviceCommands: boolean },
+  danger: { reveal: boolean },
   lifeEnd: boolean,
 ): MdmSubTab[] {
   // Pause (§9) is DB-only and allowed even before enrollment (§12 exception).
@@ -75,7 +76,9 @@ function visibleSubTabs(
   // "ปลด/ล้าง MDM" (IMPLEMENT 2026-11-25 mdm_life_end_tab): only while
   // fn_asset_mdm_life_end returns a direction — never decided from in_mdm/role.
   if (lifeEnd) tabs.push('lifeEnd');
-  if (danger.reveal || danger.deviceCommands) tabs.push('danger');
+  // On the MDM the sub-tab is always there: its passcode card (check passcode,
+  // IMPLEMENT 2026-12-16 577) is for everyone who sees the phone's MDM tab.
+  tabs.push('danger');
   return tabs;
 }
 
@@ -113,7 +116,6 @@ export function AssetMdmTab({ assetId, onRefresh, onAddSerial }: {
   // v_my_permissions (per-person grants included), never role_code.
   const { hasPermission } = useMyPermissions();
   const mayReveal = hasPermission('MDM.ACTIVATION_LOCK_REVEAL');
-  const mayDeviceCommands = hasPermission('MDM.ERASE') || hasPermission('MDM.PROFILE_REMOVE');
   const mayRelief = hasPermission('MDM.RELIEF_24H');
   const mayFieldFind = hasPermission('MDM.FIELD_FIND');
   // Land on status when enrolled, enroll otherwise (§0). Kept in state so the
@@ -127,8 +129,8 @@ export function AssetMdmTab({ assetId, onRefresh, onAddSerial }: {
   const hasLifeEnd = lifeEnd?.direction != null;
 
   const tabs = useMemo(
-    () => visibleSubTabs(status ?? null, mayRelief, mayFieldFind, { reveal: mayReveal, deviceCommands: mayDeviceCommands }, hasLifeEnd),
-    [status, mayRelief, mayFieldFind, mayReveal, mayDeviceCommands, hasLifeEnd],
+    () => visibleSubTabs(status ?? null, mayRelief, mayFieldFind, { reveal: mayReveal }, hasLifeEnd),
+    [status, mayRelief, mayFieldFind, mayReveal, hasLifeEnd],
   );
   const effectiveActive = tabs.includes(active)
     ? active
@@ -284,6 +286,9 @@ export function AssetMdmTab({ assetId, onRefresh, onAddSerial }: {
           />
         )}
 
+        {effectiveActive === 'danger' && status.in_mdm && (
+          <MdmPasscodeCard status={status} onChanged={() => refetch()} />
+        )}
         {effectiveActive === 'danger' && (
           <MdmDangerZone
             status={status}

@@ -35,6 +35,9 @@ export interface RepoPoolRow {
   overdue_count: number;
   first_overdue_due_date: string | null;
   outstanding: number;
+  // mig 2040: capital not yet recovered (v_contract_capital.remaining_to_recover).
+  // null = this user can't read that contract's capital → show nothing.
+  damage_amount: number | null;
   device_code_display: string | null;
   device_serial: string | null;
   device_identifier: string | null;
