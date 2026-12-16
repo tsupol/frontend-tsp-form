@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { Button, PopOver } from 'tsp-form';
+import { Alert, Button, PopOver } from 'tsp-form';
 import { AlertTriangle, CalendarRange, ChevronRight, Info, Lock } from 'lucide-react';
 import { apiClient, ApiError } from '../lib/api';
 import { translateApiError } from '../lib/apiErrors';
@@ -100,11 +100,13 @@ export function CollectionTodayCard({ scope }: { scope: Scope }) {
           </div>
         ) : (
           // Never a 0 for a failed read (§5).
-          <div className="alert alert-danger">
-            <AlertTriangle size={16} />
-            <div className="flex-1 text-sm">{translateApiError(q.error, t)}</div>
-            <Button size="sm" variant="outline" onClick={() => q.refetch()}>{t('collectionDaily.retry')}</Button>
-          </div>
+          <Alert
+            color="danger"
+            icon={<AlertTriangle />}
+            actions={<Button size="sm" variant="outline" onClick={() => q.refetch()}>{t('collectionDaily.retry')}</Button>}
+          >
+            {translateApiError(q.error, t)}
+          </Alert>
         )
       ) : !d ? (
         // Same height as a filled card, so the grid does not jump when it lands.

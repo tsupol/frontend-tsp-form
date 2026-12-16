@@ -8,11 +8,21 @@ import { fuzzyScore } from '../lib/fuzzy';
 /** Master-colour swatch. `hex` null (MIXED/UNKNOWN/TRANSPARENT) → neutral checker.
  *  Apple-style: perfect circle, soft inset ring (theme-aware `--swatch-ring`)
  *  instead of a hard border so light colours stay visible without a heavy outline. */
-export function ColorSwatch({ hex, title, size = 'md' }: { hex: string | null; title?: string; size?: 'sm' | 'md' }) {
+/** `cap` is the standard beside text: put it inline, inside the text, before the
+ *  first word. It is as tall as a capital letter (Noto Sans Thai cap height
+ *  0.714em) and an empty inline-block sits on the baseline, so it covers exactly
+ *  the "A" beside it at any text size — never bigger, never above or below
+ *  (Ton 2026-12-16). sm/md are fixed sizes for a dot on its own (pickers, chips). */
+export function ColorSwatch({ hex, title, size = 'md', className }: {
+  hex: string | null;
+  title?: string;
+  size?: 'cap' | 'sm' | 'md';
+  className?: string;
+}) {
   const insetRing = 'inset 0 0 0 1px var(--swatch-ring)';
   return (
     <span
-      className={`inline-block rounded-full shrink-0 ${size === 'sm' ? 'w-3 h-3' : 'w-4 h-4'}`}
+      className={`inline-block rounded-full shrink-0 ${size === 'cap' ? 'w-[0.714em] h-[0.714em] align-baseline mr-[0.35em]' : size === 'sm' ? 'w-3 h-3' : 'w-4 h-4'} ${className ?? ''}`}
       title={title}
       style={
         hex

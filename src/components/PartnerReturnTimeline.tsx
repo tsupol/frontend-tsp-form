@@ -27,6 +27,7 @@ import {
   ArrowRight, Banknote, ExternalLink, FileSignature, PackageCheck, RefreshCcw, UserCheck,
 } from 'lucide-react';
 import { DateTime } from './DateTime';
+import { IconText } from 'tsp-form';
 
 /** One row of v_partner_return_timeline / v_partner_my_return_timeline. */
 export interface PartnerReturnTimelineRow {
@@ -140,10 +141,9 @@ export function PartnerReturnTimeline({ rows, contractId }: {
                   <button
                     type="button"
                     onClick={() => navigate(link.to)}
-                    className="text-primary-fg hover:underline inline-flex items-center gap-1 bg-transparent border-none p-0 cursor-pointer text-xs"
+                    className="text-primary-fg hover:underline inline-flex bg-transparent border-none p-0 cursor-pointer text-xs"
                   >
-                    {t(link.labelKey)}
-                    <ExternalLink size={11} />
+                    <IconText endIcon={<ExternalLink />}>{t(link.labelKey)}</IconText>
                   </button>
                 )}
               </div>

@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { Select, Button } from 'tsp-form';
+import { Select, Button, IconText } from 'tsp-form';
 import { XCircle, Info, ExternalLink, Loader2, AlertTriangle } from 'lucide-react';
 import { apiClient, ApiError } from '../../../lib/api';
 import { translateApiError } from '../../../lib/apiErrors';
@@ -126,9 +126,8 @@ export function SignatoryEditor() {
           <div>
             <div className="alert-description">{t('workspace.signatoryNoCompanyLessors')}</div>
             <div className="mt-1.5">
-              <Link to="/admin/company/lessors" className="text-primary-fg text-sm inline-flex items-center gap-1 hover:underline">
-                <ExternalLink size={12} />
-                {t('workspace.signatoryLessorsPage')}
+              <Link to="/admin/company/lessors" className="text-primary-fg text-sm inline-flex hover:underline">
+                <IconText endIcon={<ExternalLink />}>{t('workspace.signatoryLessorsPage')}</IconText>
               </Link>
             </div>
           </div>
@@ -141,9 +140,8 @@ export function SignatoryEditor() {
           <div>
             <div className="alert-description">{t('workspace.signatoryNoLessorDefault')}</div>
             <div className="mt-1.5">
-              <Link to="/admin/company/signers" className="text-primary-fg text-sm inline-flex items-center gap-1 hover:underline">
-                <ExternalLink size={12} />
-                {t('workspace.signatoryBranchSignersPage')}
+              <Link to="/admin/company/signers" className="text-primary-fg text-sm inline-flex hover:underline">
+                <IconText endIcon={<ExternalLink />}>{t('workspace.signatoryBranchSignersPage')}</IconText>
               </Link>
             </div>
           </div>

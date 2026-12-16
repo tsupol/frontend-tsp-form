@@ -170,7 +170,7 @@ export function PermissionGrantsPage() {
       {t('permissionGrants.revoke')}
     </Button>
   ) : (
-    <Badge size="sm" color="default">{t('permissionGrants.revoked')}</Badge>
+    <Badge size="xs" color="default">{t('permissionGrants.revoked')}</Badge>
   );
 
   // Two lines a row, like the first version of this table: the long DB

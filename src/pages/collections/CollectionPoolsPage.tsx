@@ -305,7 +305,7 @@ function PoolDetailPanel({
   return (
     <div className="flex flex-col h-full min-h-0">
       {/* Header strip */}
-      <div className="flex-none flex items-center h-panel-header-h px-4 border-b border-line gap-2">
+      <div className="flex-none flex items-center min-h-panel-header-h px-4 border-b border-line gap-2">
         <span className="font-semibold truncate">{pool.pool_name}</span>
         {noMemberWarning && <Badge color="warning" size="xs">{t('collectionPools.noMemberBadge')}</Badge>}
         <span className="ml-auto text-xs text-subtle tabular-nums shrink-0">

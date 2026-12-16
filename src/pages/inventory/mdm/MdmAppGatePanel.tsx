@@ -43,7 +43,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Button } from 'tsp-form';
+import { Alert, Button } from 'tsp-form';
 import { Unlock, Lock, Loader2, XCircle } from 'lucide-react';
 import { useAuth } from '../../../contexts/AuthContext';
 import { ApiError } from '../../../lib/api';
@@ -232,15 +232,25 @@ function GatePanelBody({
         /* Live state — full-width, loud, and carrying what staff must tell the
            customer. The reinstall promise is here because Apple gives us no way
            to stop them removing the NNF app while the door is open. */
-        <div className="alert alert-warning">
-          <Unlock size={16} className="shrink-0" />
-          <div className="alert-description flex flex-col gap-1.5 min-w-0">
-            <div className="text-sm font-semibold">
-              {expiresAt
-                ? t('asset.mdm.appGate.openWithTime', { minutes: remaining })
-                : t('asset.mdm.appGate.openNoTime')}
-            </div>
-
+        <Alert
+          color="warning"
+          icon={<Unlock />}
+          title={expiresAt
+            ? t('asset.mdm.appGate.openWithTime', { minutes: remaining })
+            : t('asset.mdm.appGate.openNoTime')}
+          actions={mayOperate ? (
+            <Button
+              variant="outline"
+              size="sm"
+              startIcon={<Lock />}
+              disabled={busy || !ready}
+              onClick={closeNow}
+            >
+              {t('asset.mdm.appGate.stopNow')}
+            </Button>
+          ) : undefined}
+        >
+          <div className="alert-description flex flex-col gap-1.5">
             {expiresAt && (
               <div className="text-xs">
                 {t('asset.mdm.appGate.until')} <DateTime value={expiresAt} showTime />
@@ -267,22 +277,8 @@ function GatePanelBody({
             )}
 
             <div className="text-xs">{t('asset.mdm.appGate.tellCustomer')}</div>
-
-            {mayOperate && (
-              <div>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  startIcon={<Lock size={15} />}
-                  disabled={busy || !ready}
-                  onClick={closeNow}
-                >
-                  {t('asset.mdm.appGate.stopNow')}
-                </Button>
-              </div>
-            )}
           </div>
-        </div>
+        </Alert>
       ) : (
         /* Idle — one compact line. Most visitors came to read the app list. */
         <div className="border border-line rounded-md px-3 py-2.5 flex flex-col gap-1.5">

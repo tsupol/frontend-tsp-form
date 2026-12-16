@@ -9,7 +9,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
-import { Badge, Button, JsonPretty, Tooltip } from 'tsp-form';
+import { Badge, Button, JsonPretty, Tooltip, IconText } from 'tsp-form';
 import { ClipboardList, ExternalLink, FileSearch, History, Loader2, RefreshCw, Smartphone, Users, XCircle } from 'lucide-react';
 import { DateTime } from '../../../components/DateTime';
 import { DetailLine, DetailSection } from '../../../components/DetailLine';
@@ -22,6 +22,7 @@ import {
   type PartsLogResult, type PartsTaskDetail,
 } from './partsApi';
 import { NoteAckBar, StatusBadge, TaskBody, TestDataBadge, ValueBadge, usePartsText } from './partsBits';
+import { PanelHeaderCode } from '../../../components/PanelHeaderCode';
 
 export function PartsTaskDetailPanel({ taskId }: { taskId: number }) {
   const { t } = useTranslation();
@@ -42,16 +43,11 @@ export function PartsTaskDetailPanel({ taskId }: { taskId: number }) {
 
   return (
     <>
-      <div className="flex-none flex items-center h-panel-header-h px-4 border-b border-line gap-2 min-w-0">
+      <div className="flex-none flex items-center min-h-panel-header-h px-4 border-b border-line gap-2 min-w-0">
         {data ? (
           <>
             <StatusBadge task={data.task} />
-            <Link
-              to={`/admin/inventory/assets/${data.task.device.asset_id}?tab=parts`}
-              className="font-mono text-sm font-medium text-primary-fg hover:underline shrink-0"
-            >
-              {data.task.device.asset_code}
-            </Link>
+            <PanelHeaderCode to={`/admin/inventory/assets/${data.task.device.asset_id}?tab=parts`} code={data.task.device.asset_code} />
             <span className="text-sm text-subtle truncate">{data.task.device.product_name ?? '—'}</span>
             {data.task.is_test_data && <TestDataBadge />}
           </>
@@ -145,8 +141,8 @@ function NowSection({ d }: { d: PartsTaskDetail }) {
       icon={<Smartphone size={14} />}
       title={t('partsTask.sec.now')}
       action={
-        <Link to={`/admin/inventory/assets/${d.task.device.asset_id}?tab=parts`} className="text-xs text-primary-fg hover:underline inline-flex items-center gap-1">
-          {t('partsTask.openAsset')}<ExternalLink size={11} />
+        <Link to={`/admin/inventory/assets/${d.task.device.asset_id}?tab=parts`} className="text-xs text-primary-fg hover:underline inline-flex">
+          <IconText endIcon={<ExternalLink />}>{t('partsTask.openAsset')}</IconText>
         </Link>
       }
     >

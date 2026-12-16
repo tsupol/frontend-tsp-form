@@ -12,13 +12,13 @@ import { ModalErrorBand } from '../../components/ModalErrorBand';
 import { apiClient, ApiError } from '../../lib/api';
 import { DateTime } from '../../components/DateTime';
 import { EntityCodeLink } from '../../components/EntityCodeLink';
-import { CopyButton } from '../../components/CopyButton';
 import { fmtCurrency } from '../../lib/format';
 import { useAuth } from '../../contexts/AuthContext';
 import { fmtNum, codeDisplay } from './inventoryUtils';
 import { ActionDoneView } from '../contracts/ActionDoneView';
 import { translateApiError } from '../../lib/apiErrors';
 import { SearchInput } from '../../components/SearchInput';
+import { PanelHeaderCode } from '../../components/PanelHeaderCode';
 
 // ============================================================================
 // Types (verified against live API 2026-03-25)
@@ -435,9 +435,8 @@ function ReceiptDetailPanel({
       )}
 
       {!isMobile && (
-        <div className="flex-none flex items-center h-panel-header-h px-4 border-b border-line gap-2">
-          <span className="entity-code text-[0.9375rem]">{codeDisplay(detail.code_display, detail.receipt_no)}</span>
-          <CopyButton value={codeDisplay(detail.code_display, detail.receipt_no)} />
+        <div className="flex-none flex items-center min-h-panel-header-h px-4 border-b border-line gap-2">
+          <PanelHeaderCode code={codeDisplay(detail.code_display, detail.receipt_no)} />
           <Badge size="xs" color={RECEIPT_STATUS_COLOR[detail.status] ?? 'default'}>
             {t(`receiving.status_${detail.status}`, detail.status)}
           </Badge>

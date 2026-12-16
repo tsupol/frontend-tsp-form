@@ -8,7 +8,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Badge, Button, Tooltip, useSnackbarContext } from 'tsp-form';
+import { Badge, Button, Tooltip, useSnackbarContext, IconText } from 'tsp-form';
 import { ClipboardList, ExternalLink, MapPin, Phone, Scale, Smartphone, Star, StarOff, Undo2, User, PenLine, X } from 'lucide-react';
 import { apiClient } from '../../../lib/api';
 import { translateApiError } from '../../../lib/apiErrors';
@@ -136,8 +136,8 @@ export function YardCard({ job: j, gone }: { job: YardJob; gone: boolean }) {
           {actionButton(note, (d) => <Button size="sm" variant="outline" startIcon={<PenLine size={14} />} disabled={d} onClick={() => setNoteAction(NOTE_ACTIONS.REPO_ADD_NOTE ?? null)}>{t('repo.action.REPO_ADD_NOTE')}</Button>)}
           {actionButton(sendBack, (d) => <Button size="sm" variant="outline" startIcon={<Undo2 size={14} />} disabled={d} onClick={() => setNoteAction(RETURN_TO_COLLECTOR)}>{t('repoYard.sendBack')}</Button>)}
           {actionButton(giveUp, (d) => <Button size="sm" variant="outline" startIcon={<Scale size={14} />} disabled={d} onClick={() => setGiveUpOpen(true)}>{t('repo.action.REPO_GIVE_UP')}</Button>)}
-          <Link to={`/admin/repo/pool/${j.contract_id}`} className="text-sm text-primary-fg hover:underline inline-flex items-center gap-1 self-center ml-auto">
-            {t('repoYard.openDetail')}<ExternalLink size={12} />
+          <Link to={`/admin/repo/pool/${j.contract_id}`} className="text-sm text-primary-fg hover:underline inline-flex self-center ml-auto">
+            <IconText endIcon={<ExternalLink />}>{t('repoYard.openDetail')}</IconText>
           </Link>
         </div>
       )}

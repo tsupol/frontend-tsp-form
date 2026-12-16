@@ -13,6 +13,36 @@
     letter-spacing: 0.01em;
 }
 
+/* The ↗ after a link (IconText endIcon ExternalLink): 11px whatever the link's font
+   size (Ton 2026-12-16: at the font's size it read too big, and a 14px and a 12px
+   link on one row got two sizes).
+   Its ink's last row is the text's last row (the baseline), at every font size.
+   - align-self: baseline puts the svg's bottom on the text's baseline, whatever the
+     font size or line height.
+   - The glyphs snap to the device-pixel grid and a `translate` does not, so a
+     translated icon landed a pixel above the baseline on one row and a pixel below
+     on another (fund-clawback "too high", repairs "too low", Ton 2026-12-16).
+     A relative `top` is snapped like the text, so it lands the same on every row.
+   - 0.6px drops the empty rows under ExternalLink's ink onto the baseline: 50 of 50
+     on the line at 1.25x (12/13/14px, mono and sans, 10 sub-pixel offsets each);
+     0.5px missed 2, 0.7px 1, translate 0.4px 8. Not measured at 1x or 2x.
+     Not em: 0.043em fell under the baseline at 18px, because the empty rows belong to
+     the 11px icon and don't grow with the text.
+   Applies to every IconText whose icon is ExternalLink, so no caller sets anything. */
+.icon-text-icon:has(> svg.lucide-external-link) {
+    --icon-text-icon-size: 11px;
+    align-self: baseline;
+    position: relative;
+    top: 0.6px;
+}
+
+/* A link's hover underline stops at an inline IconText inside it (an inline-flex box
+   is atomic, and text-decoration doesn't cross into it): EntityCodeLink showed none. */
+a.hover\:underline:hover .icon-text-label,
+button.hover\:underline:hover .icon-text-label {
+    text-decoration-line: underline;
+}
+
 .animate-shake {
     animation: shake 0.5s ease-in-out;
     border-color: var(--color-danger) !important;

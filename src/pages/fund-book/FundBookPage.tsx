@@ -217,17 +217,17 @@ export function FundBookPage() {
         {/* A customer's bill among the fund's own documents — said by the
          *  row's source, never by the code's prefix. */}
         {line.source === 'CUSTOMER_BILL' && (
-          <Badge color="info" size="sm">
+          <Badge color="info" size="xs">
             {(i18n.language === 'th' && line.doc_kind) ? line.doc_kind : t('fundBook.customerBillBadge')}
           </Badge>
         )}
         {line.is_reversal && (
-          <Badge color="warning" size="sm">{t('fundBook.reversalRow')}</Badge>
+          <Badge color="warning" size="xs">{t('fundBook.reversalRow')}</Badge>
         )}
         {/* Recorded, but no bank account moved — the company's own commission.
          *  Flagged so nobody hunts for it on a statement. */}
         {!line.touches_bank && (
-          <Badge color="default" size="sm">{t('fundBook.noBankMovement')}</Badge>
+          <Badge color="default" size="xs">{t('fundBook.noBankMovement')}</Badge>
         )}
         <span className="flex-1" />
         <span

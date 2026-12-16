@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { ExternalLink, Printer } from 'lucide-react';
 import type { ActionDoneSecondaryAction } from '../pages/contracts/ActionDoneView';
+import { IconText } from 'tsp-form';
 
 // fn_inv_identifier_correct (mig 1722) rewrites the sealed documents of any
 // unfinished contract the device is bound to, in the same call, and lists them
@@ -64,10 +65,9 @@ export function IdentifierResyncNotice({
             key={c.contract_id}
             to={signingTab(c.contract_id)}
             onClick={(e) => { if (!e.ctrlKey && !e.metaKey) onNavigate?.(); }}
-            className="text-sm font-medium text-primary-fg hover:underline inline-flex items-center gap-1"
+            className="text-sm font-medium text-primary-fg hover:underline inline-flex"
           >
-            {t('contract.identifierResyncOpen', { code: c.contract_code })}
-            <ExternalLink size={12} />
+            <IconText endIcon={<ExternalLink />}>{t('contract.identifierResyncOpen', { code: c.contract_code })}</IconText>
           </Link>
         ))}
       </div>

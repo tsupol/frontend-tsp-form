@@ -1,6 +1,7 @@
 // A Select of bank accounts drawn the shared way (BankAccountLine): the list
 // shows each account on two lines with its bank logo; the picked value shows
-// the logo plus one short line — account name · number (the logo names the bank).
+// the logo plus one short line — account name · number (the logo names the bank),
+// name and number in the normal colour, the dots and any suffix subtle (BankAccountPicked).
 // Typing still finds an account by its bank's name: the search runs here over the
 // full line. Display only: what the host offers and what it sends stay the host's.
 
@@ -8,7 +9,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Select } from 'tsp-form';
 import { BankLogo } from './BankLogo';
-import { BankAccountLine } from './BankAccountLine';
+import { BankAccountLine, BankAccountPicked } from './BankAccountLine';
 import { bankAccountLabel, bankAccountPickedLabel, type BankAccountLike } from '../lib/bankAccount';
 
 export function BankAccountSelect<A extends BankAccountLike>({
@@ -55,6 +56,10 @@ export function BankAccountSelect<A extends BankAccountLike>({
         return a
           ? <BankAccountLine key={opt.value} account={a} size={22} showWhere={showWhere} badges={badges?.(a)} />
           : opt.label;
+      }}
+      renderValue={opt => {
+        const a = byValue.get(String(opt.value));
+        return a ? <BankAccountPicked account={a} suffix={labelSuffix?.(a)} /> : opt.label;
       }}
       placeholder={placeholder}
       disabled={disabled}

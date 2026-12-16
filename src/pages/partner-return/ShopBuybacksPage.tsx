@@ -16,10 +16,9 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { PageNav, PageNavPanel, DataTable, MobileHeader, Badge, Button } from 'tsp-form';
+import { PageNav, PageNavPanel, DataTable, MobileHeader, Badge, Button, IconText } from 'tsp-form';
 import { ArrowLeft, ArrowRightFromLine, CheckCircle2, ExternalLink, HandCoins, Pencil, Wallet } from 'lucide-react';
 import { DateTime } from '../../components/DateTime';
-import { CopyButton } from '../../components/CopyButton';
 import { OverflowTabs } from '../../components/OverflowTabs';
 import { fmtCurrency, formatEntityCode } from '../../lib/format';
 import { useAuth } from '../../contexts/AuthContext';
@@ -33,6 +32,7 @@ import {
   payStateColor, tabFromParam, useShopBuyback, useShopBuybacks, useShopBuybacksInvalidate,
   type BuybackTab, type ShopBuyback,
 } from './useShopBuybacks';
+import { PanelHeaderCode } from '../../components/PanelHeaderCode';
 
 const TABS: BuybackTab[] = ['WAITING', 'PAID'];
 const BASE_PATH = '/admin/contracts/buybacks';
@@ -165,7 +165,7 @@ function BuybackRow({ r, tab, onPick }: { r: ShopBuyback; tab: BuybackTab; onPic
       <div className="flex items-center gap-2">
         <span className="font-medium text-sm truncate">{r.return_code}</span>
         <span className="flex-1" />
-        <Badge color={payStateColor(r.pay_state)} size="sm">{t(`shopBuyback.payState_${r.pay_state}`)}</Badge>
+        <Badge color={payStateColor(r.pay_state)} size="xs">{t(`shopBuyback.payState_${r.pay_state}`)}</Badge>
       </div>
       <div className="flex items-baseline gap-2 mt-0.5">
         <span className="text-sm truncate flex-1 min-w-0">{r.customer_name ?? '—'}</span>
@@ -215,7 +215,7 @@ function BuybackDetail({ row, isMobile, onBack, onPay }: {
 
   return (
     <>
-      <div className="flex-none flex items-center h-panel-header-h px-4 border-b border-line gap-2">
+      <div className="flex-none flex items-center min-h-panel-header-h px-4 border-b border-line gap-2">
         {isMobile && (
           <button
             type="button"
@@ -226,9 +226,8 @@ function BuybackDetail({ row, isMobile, onBack, onPay }: {
             <ArrowLeft size={18} />
           </button>
         )}
-        <span className="font-medium text-sm truncate">{row.return_code}</span>
-        <CopyButton value={row.return_code} size={14} className="shrink-0" />
-        <Badge color={payStateColor(row.pay_state)} size="sm">{t(`shopBuyback.payState_${row.pay_state}`)}</Badge>
+        <PanelHeaderCode code={row.return_code} truncate />
+        <Badge color={payStateColor(row.pay_state)} size="xs">{t(`shopBuyback.payState_${row.pay_state}`)}</Badge>
       </div>
 
       <div className="flex-1 overflow-auto better-scroll px-4 py-3">
@@ -283,17 +282,15 @@ function BuybackDetail({ row, isMobile, onBack, onPay }: {
               <Fact label={t('shopBuyback.customer')}>{row.customer_name ?? '—'}</Fact>
               <Fact label={t('shopBuyback.contract')}>
                 {row.contract_id ? (
-                  <Link to={`/admin/contracts/search/${row.contract_id}`} className="text-primary-fg hover:underline inline-flex items-center gap-1">
-                    {row.contract_code_display ? formatEntityCode(row.contract_code_display) : '—'}
-                    <ExternalLink size={12} />
+                  <Link to={`/admin/contracts/search/${row.contract_id}`} className="text-primary-fg hover:underline inline-flex">
+                    <IconText endIcon={<ExternalLink />}>{row.contract_code_display ? formatEntityCode(row.contract_code_display) : '—'}</IconText>
                   </Link>
                 ) : '—'}
               </Fact>
               <Fact label={t('shopBuyback.soldBill')}>{row.sold_bill_code ?? '—'}</Fact>
               <Fact label={t('shopBuyback.returnDoc')}>
-                <Link to={`/admin/contracts/returns/${row.return_id}`} className="text-primary-fg hover:underline inline-flex items-center gap-1">
-                  {row.return_code}
-                  <ExternalLink size={12} />
+                <Link to={`/admin/contracts/returns/${row.return_id}`} className="text-primary-fg hover:underline inline-flex">
+                  <IconText endIcon={<ExternalLink />}>{row.return_code}</IconText>
                 </Link>
               </Fact>
             </div>

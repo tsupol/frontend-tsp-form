@@ -48,6 +48,7 @@ import { useTranslation } from 'react-i18next';
 import { useQuery, keepPreviousData } from '@tanstack/react-query';
 import {
   Button, Badge, Modal, MobileHeader, useSnackbarContext,
+  IconText,
 } from 'tsp-form';
 import {
   ArrowRightFromLine, Lock, Send, Loader2, CheckCircle, XCircle, AlertTriangle,
@@ -299,8 +300,8 @@ function DeviceRow({
       <ColorSwatch hex={row.color_hex} title={row.color_name ?? undefined} />
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2 flex-wrap">
-          <button type="button" onClick={onOpenAsset} className="text-sm font-medium text-primary-fg hover:underline inline-flex items-center gap-1 bg-transparent border-none p-0 cursor-pointer">
-            {row.asset_code_display}<ExternalLink size={12} className="opacity-60" />
+          <button type="button" onClick={onOpenAsset} className="text-sm font-medium text-primary-fg hover:underline inline-flex bg-transparent border-none p-0 cursor-pointer">
+            <IconText endIcon={<ExternalLink className="opacity-60" />}>{row.asset_code_display}</IconText>
           </button>
           {row.in_mdm
             ? <Badge size="sm" color="success">{t('mdmDevices.inMdm')}</Badge>
@@ -338,8 +339,8 @@ function DeviceRow({
           {row.contract_code && (
             <>
               {row.customer_name && ' · '}
-              <button type="button" onClick={onOpenContract} className="text-primary-fg hover:underline inline-flex items-center gap-0.5 bg-transparent border-none p-0 cursor-pointer">
-                {row.contract_code}<ExternalLink size={11} className="opacity-60" />
+              <button type="button" onClick={onOpenContract} className="text-primary-fg hover:underline inline-flex gap-0.5 bg-transparent border-none p-0 cursor-pointer">
+                <IconText endIcon={<ExternalLink className="opacity-60" />}>{row.contract_code}</IconText>
               </button>
             </>
           )}

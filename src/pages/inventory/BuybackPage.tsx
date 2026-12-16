@@ -7,7 +7,6 @@ import { ArrowLeft, ArrowRightFromLine, RotateCcw, CheckCircle, XCircle, AlertTr
 import { apiClient, ApiError } from '../../lib/api';
 import { SearchInput } from '../../components/SearchInput';
 import { DateTime } from '../../components/DateTime';
-import { CopyButton } from '../../components/CopyButton';
 import { fmtCurrency } from '../../lib/format';
 import { codeDisplay } from './inventoryUtils';
 import { useAuth } from '../../contexts/AuthContext';
@@ -22,6 +21,7 @@ import { identifierFormatReason, isAppleBrand } from '../../lib/validators';
 import { OwnerBadge } from '../../components/OwnerBadge';
 import type { OwnerType } from '../../lib/ownerTypes';
 import { translateApiError } from '../../lib/apiErrors';
+import { PanelHeaderCode } from '../../components/PanelHeaderCode';
 
 // ============================================================================
 // Types — uses dedicated v_buyback_list / v_buyback_detail views
@@ -649,9 +649,8 @@ export function BuybackDetailPanel({
       )}
 
       {!isMobile && (
-        <div className="flex-none flex items-center h-panel-header-h px-4 border-b border-line gap-2">
-          <span className="entity-code text-[0.9375rem]">{codeDisplay(detail.code_display, detail.po_no)}</span>
-          <CopyButton value={codeDisplay(detail.code_display, detail.po_no)} />
+        <div className="flex-none flex items-center min-h-panel-header-h px-4 border-b border-line gap-2">
+          <PanelHeaderCode code={codeDisplay(detail.code_display, detail.po_no)} />
           <Badge size="xs" color={BUYBACK_STATUS_COLOR[detail.status] ?? 'default'}>
             {t(`buyback.status_${detail.status}`, detail.status)}
           </Badge>

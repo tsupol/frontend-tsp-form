@@ -5,7 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Badge, Button, IconText,
 } from 'tsp-form';
-import { XCircle, AlertTriangle, ImageOff, ExternalLink, CheckCircle, Check, Loader2, Copy, Columns2, PencilLine, History, Info, ChevronDown, ChevronUp, Split } from 'lucide-react';
+import { XCircle, AlertTriangle, ImageOff, ExternalLink, CheckCircle, Loader2, Copy, Columns2, PencilLine, History, Info, ChevronDown, ChevronUp, Split } from 'lucide-react';
 import { SlipDupCompareModal } from './SlipDupCompareModal';
 import { apiClient, ApiError } from '../lib/api';
 import { wsClient } from '../lib/api/ws';
@@ -34,12 +34,12 @@ import { useSlipStaffNote } from './SlipStaffNote';
 import { SlipAmountAdjustModal } from './SlipAmountAdjustModal';
 import { useSlipAmountConfirm } from './SlipApproveAmountConfirm';
 import { SlipHistoryModal } from './SlipHistoryModal';
-import { CodeLink } from './CodeLink';
 import { useJumpFlash, type JumpRequest } from '../hooks/useJumpFlash';
 import { InstallmentTargetBox } from './InstallmentTargetBox';
 import { shortLabel, type InstallmentTarget } from '../lib/installmentTarget';
 import type { TFunction } from 'i18next';
 import { SlipSplitModal, splitPartLabel, splitPartsShort } from './SlipSplitModal';
+import { PanelHeaderCode } from './PanelHeaderCode';
 
 export type SubmissionStatus = 'PENDING_REVIEW' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
 
@@ -361,7 +361,6 @@ export function useSubmissionReview({
   const [payoffWhyOpen, setPayoffWhyOpen] = useState(false);
   const [busy, setBusy] = useState<ReviewAction | null>(null);
   // The header's copy icon turns to a tick for a moment after copying.
-  const [codeCopied, setCodeCopied] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   // The caught approve error — its way out (the open payoff bill) is a link.
   const [errorCause, setErrorCause] = useState<unknown>(null);
@@ -544,7 +543,7 @@ export function useSubmissionReview({
   const splitPending = !!row && row.status === 'PENDING_REVIEW' && !liveCancelled;
   const splitAccountField = splitPending ? (
     <div>
-      <div className="form-label mb-1">{t('paymentSubmissions.bankAccount')}</div>
+      <div className="form-label text-xs mb-1">{t('paymentSubmissions.bankAccount')}</div>
       <BankAccountSelect
         accounts={bankAccounts}
         valueOf={b => String(b.id)}
@@ -552,8 +551,8 @@ export function useSubmissionReview({
         onChange={v => setBankAccountId(v || '')}
         badges={b => (
           <>
-            {slipAccount?.id === b.id && <Badge color="success" size="sm">{t('paymentSubmissions.slipMatchBadge')}</Badge>}
-            {b.is_installment_account && <Badge color="default" size="sm">{t('paymentSubmissions.installmentAccountBadge')}</Badge>}
+            {slipAccount?.id === b.id && <Badge color="success" size="xs">{t('paymentSubmissions.slipMatchBadge')}</Badge>}
+            {b.is_installment_account && <Badge color="default" size="xs">{t('paymentSubmissions.installmentAccountBadge')}</Badge>}
           </>
         )}
         labelSuffix={b => (b.is_installment_account ? ` · ${t('paymentSubmissions.installmentAccountBadge')}` : '')}
@@ -747,12 +746,6 @@ export function useSubmissionReview({
   const receiverAccount = [row.receiver_bank, row.receiver_account_no].filter(Boolean).join(' · ');
   const hasSender = !!(row.sender_account_name || row.ocr_sender_name || senderAccount);
   const hasReceiver = !!(row.receiver_account_name || receiverAccount);
-  const copyCode = () => {
-    navigator.clipboard.writeText(headerCode).then(() => {
-      setCodeCopied(true);
-      window.setTimeout(() => setCodeCopied(false), 1500);
-    });
-  };
 
   const footerAlerts = (
     <>
@@ -790,7 +783,7 @@ export function useSubmissionReview({
   // The account's label and what the slip says about it, over the Select.
   const accountLabelRow = isPending && canTakeMoney ? (
     <div className="flex flex-wrap items-center gap-x-3 mb-1">
-      <div className="form-label mb-0">{t('paymentSubmissions.bankAccount')}</div>
+      <div className="form-label text-xs mb-0">{t('paymentSubmissions.bankAccount')}</div>
       {/* Why this account is picked: the slip itself points to it. */}
       {slipPicked && row.ocr_receiver_match_via && (
         <IconText className="text-xs text-success-fg" startIcon={<CheckCircle />} data-testid="slip-receiver-match">
@@ -812,8 +805,8 @@ export function useSubmissionReview({
       // No label for is_default — it only orders (owner 11-27).
       badges={b => (
         <>
-          {slipAccount?.id === b.id && <Badge color="success" size="sm">{t('paymentSubmissions.slipMatchBadge')}</Badge>}
-          {b.is_installment_account && <Badge color="default" size="sm">{t('paymentSubmissions.installmentAccountBadge')}</Badge>}
+          {slipAccount?.id === b.id && <Badge color="success" size="xs">{t('paymentSubmissions.slipMatchBadge')}</Badge>}
+          {b.is_installment_account && <Badge color="default" size="xs">{t('paymentSubmissions.installmentAccountBadge')}</Badge>}
         </>
       )}
       labelSuffix={b => (b.is_installment_account ? ` · ${t('paymentSubmissions.installmentAccountBadge')}` : '')}
@@ -944,27 +937,20 @@ export function useSubmissionReview({
 
   const panel = (
     <div className="relative flex flex-col h-full min-h-0 min-w-0 overflow-hidden">
-      <div className="flex-none flex items-center h-panel-header-h px-4 border-b border-line gap-2 min-w-0">
+      <div className="flex-none flex items-center min-h-panel-header-h px-4 border-b border-line gap-2 min-w-0">
         {/* The slip code: in the chat it opens the slip page and its icon copies
             (CodeLink); on the slip page itself there is nowhere to go, so only copy. */}
         {linkCode ? (
-          <CodeLink
+          <PanelHeaderCode
             code={headerCode}
             to={`/admin/payment-submissions/${row.id}${effectiveStatus === 'PENDING_REVIEW' ? '' : `?status=${effectiveStatus}`}`}
             onClick={() => onNavigate?.()}
+            truncate
           />
         ) : (
-          <IconText
-            className="font-semibold tabular-nums min-w-0"
-            endIcon={codeCopied ? <Check className="text-success-fg" /> : <Copy />}
-            onEndIconClick={copyCode}
-            endIconLabel={codeCopied ? t('common.copied') : t('common.copy')}
-            truncate
-          >
-            {headerCode}
-          </IconText>
+          <PanelHeaderCode code={headerCode} truncate />
         )}
-        <Badge size="sm" color={submissionStatusColor(effectiveStatus)} className="shrink-0">
+        <Badge size="xs" color={submissionStatusColor(effectiveStatus)} className="shrink-0">
           {t(`paymentSubmissions.status_${effectiveStatus}`)}
         </Badge>
         {/* Where the slip came in, beside its status like in the list. The payoff
@@ -1044,16 +1030,16 @@ export function useSubmissionReview({
               drawer. Wide: what the slip says | whose slip it is, then where the
               money goes across the full width, then sender | receiver. */}
           <div className="@container space-y-3">
-            <div className="grid gap-3 @min-[40rem]:grid-cols-2">
+            <div className="grid gap-3 @min-[64rem]:grid-cols-2">
               {/* What the slip says, read against its picture. */}
               <div className={`${CARD} flex gap-3`} data-testid="slip-card-main">
                 <div className="flex-none flex flex-col gap-2">
                   {slipsFetching && slipMedia.length === 0 ? (
-                    <div className="w-28 h-28 border border-line rounded-md flex items-center justify-center text-subtle text-xs">
+                    <div className="w-36 h-36 border border-line rounded-md flex items-center justify-center text-subtle text-xs">
                       {t('common.loading')}
                     </div>
                   ) : slipMedia.length === 0 ? (
-                    <div className="w-28 h-28 border border-line rounded-md flex flex-col items-center justify-center gap-1 text-subtle text-xs text-center px-1">
+                    <div className="w-36 h-36 border border-line rounded-md flex flex-col items-center justify-center gap-1 text-subtle text-xs text-center px-1">
                       <ImageOff size={20} />
                       <span>{t('paymentSubmissions.noSlip')}</span>
                     </div>
@@ -1067,7 +1053,7 @@ export function useSubmissionReview({
                           key={m.entity_media_id}
                           mediaKey={normalizeKey(thumbKey)}
                           alt="slip"
-                          className="w-28 h-28 border border-line rounded-md overflow-hidden bg-surface cursor-zoom-in p-0"
+                          className="w-36 h-36 border border-line rounded-md overflow-hidden bg-surface cursor-zoom-in p-0"
                           onClick={() => setZoomedKey(normalizeKey(fullKey))}
                         />
                       );
@@ -1080,7 +1066,8 @@ export function useSubmissionReview({
                   <div className="grid gap-x-4 gap-y-2.5 @min-[18rem]:grid-cols-2">
                     <div className="col-span-full">
                       <div className="text-xs text-subtle">{t('paymentSubmissions.amount')}</div>
-                      <div className="flex items-center gap-x-2 gap-y-1 flex-wrap">
+                      {/* Baseline: the mark's small text sits on the amount's line, not centred on it. */}
+                      <div className="flex items-baseline gap-x-2 gap-y-1 flex-wrap">
                         <span className="text-2xl font-semibold tabular-nums leading-8" data-testid="slip-amount">{fmtCurrency(row.amount)}</span>
                         {row.ocr_amount_match === true && <OcrMatchMark row={row} />}
                         {row.ocr_amount_match === false && (
@@ -1122,7 +1109,7 @@ export function useSubmissionReview({
                     </div>
                     <div>
                       <div className="text-xs text-subtle">{t('paymentSubmissions.transactionRef')}</div>
-                      <div className="font-medium tabular-nums break-all">{row.transaction_ref ?? '—'}</div>
+                      <div className="entity-code text-sm break-all">{row.transaction_ref ?? '—'}</div>
                     </div>
                   </div>
                 </div>
@@ -1364,7 +1351,7 @@ function OcrMismatchMark({ row, testId, children }: { row: SubmissionRow; testId
   return (
     // Two pieces so a narrow card (the chat drawer) wraps "on the slip …" to its own
     // line instead of pushing out of the card: IconText itself never wraps.
-    <span className="inline-flex flex-wrap items-center gap-x-1.5 min-w-0 text-xs text-warning-fg" data-testid={testId}>
+    <span className="inline-flex flex-wrap items-baseline gap-x-1.5 min-w-0 text-xs text-warning-fg" data-testid={testId}>
       <IconText startIcon={<AlertTriangle />}>{t('paymentSubmissions.ocrMismatch')}</IconText>
       <span>{t('paymentSubmissions.ocrOnSlip')} {children}</span>
     </span>

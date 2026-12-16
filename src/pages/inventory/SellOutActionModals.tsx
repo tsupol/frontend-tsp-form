@@ -512,7 +512,7 @@ export function SellOutCommitModal({
                       valueOf={(a) => String(a.id)}
                       value={p.bank_account_id != null ? String(p.bank_account_id) : null}
                       onChange={(v) => updatePayment(idx, { bank_account_id: v ? Number(v) : null })}
-                      badges={(a) => a.is_default && <Badge color="primary" size="sm">{usual}</Badge>}
+                      badges={(a) => a.is_default && <Badge color="primary" size="xs">{usual}</Badge>}
                       labelSuffix={(a) => (a.is_default ? ` · ${usual}` : '')}
                       showWhere={false}
                       placeholder={fundAccountsLoading ? t('common.loading') : t('fundAccount.placeholder')}

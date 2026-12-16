@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Badge, Button, Modal, Input, FormErrorMessage, Tooltip, useSnackbarContext } from 'tsp-form';
+import { Badge, Button, Modal, Input, FormErrorMessage, Tooltip, useSnackbarContext, IconText } from 'tsp-form';
 import { Smartphone, ShieldCheck, ExternalLink, Wrench, ArrowDownToLine, ArrowUpFromLine, Link2, Link2Off, Cloud, CloudOff, CheckCircle, Pencil, XCircle, Loader2, Archive, Undo2, Repeat } from 'lucide-react';
 import { apiClient, ApiError } from '../../lib/api';
 import { BranchPinInput } from '../../components/BranchPinInput';
@@ -319,10 +319,9 @@ export function DeviceTab({ contract, onRequestAction }: DeviceTabProps) {
                   <div className="flex items-center gap-1.5 flex-wrap">
                     <Link
                       to={`/admin/inventory/assets/${contract.device_id}`}
-                      className="text-sm font-medium text-primary-fg hover:underline inline-flex items-center gap-1"
+                      className="text-sm font-medium text-primary-fg hover:underline inline-flex"
                     >
-                      {primaryAsset ? codeDisplay(primaryAsset.asset_code_display, primaryAsset.asset_code) : `#${contract.device_id}`}
-                      <ExternalLink size={11} />
+                      <IconText endIcon={<ExternalLink />}>{primaryAsset ? codeDisplay(primaryAsset.asset_code_display, primaryAsset.asset_code) : `#${contract.device_id}`}</IconText>
                     </Link>
                     {primaryAsset && (
                       <ExternalRefBadge
@@ -698,10 +697,9 @@ export function DeviceTab({ contract, onRequestAction }: DeviceTabProps) {
                   <div className="flex items-center gap-1.5 flex-wrap">
                     <Link
                       to={`/admin/inventory/assets/${contract.loaner_device_id}`}
-                      className="text-sm font-medium text-primary-fg hover:underline inline-flex items-center gap-1"
+                      className="text-sm font-medium text-primary-fg hover:underline inline-flex"
                     >
-                      {loanerAsset ? codeDisplay(loanerAsset.asset_code_display, loanerAsset.asset_code) : `#${contract.loaner_device_id}`}
-                      <ExternalLink size={11} />
+                      <IconText endIcon={<ExternalLink />}>{loanerAsset ? codeDisplay(loanerAsset.asset_code_display, loanerAsset.asset_code) : `#${contract.loaner_device_id}`}</IconText>
                     </Link>
                     {loanerAsset && (
                       <ExternalRefBadge

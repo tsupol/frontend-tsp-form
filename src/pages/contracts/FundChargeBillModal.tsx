@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router-dom';
-import { Modal, Button, FormErrorMessage, MaskedInput, TextArea } from 'tsp-form';
+import { Modal, Button, FormErrorMessage, MaskedInput, TextArea, IconText } from 'tsp-form';
 import { AlertTriangle, ArrowLeft, ArrowRight, ExternalLink, FileSignature, Loader2, ReceiptText } from 'lucide-react';
 import { apiClient, ApiError } from '../../lib/api';
 import { fmtCurrency } from '../../lib/format';
@@ -141,9 +141,8 @@ export function FundChargeBillModal({ open, chargeType, contract, onClose, onSuc
     {
       label: t('fundChargeBill.billCode'),
       value: (
-        <Link to={billPath} target="_blank" className="text-primary-fg hover:underline inline-flex items-center gap-1">
-          {result.bill_code}
-          <ExternalLink size={12} />
+        <Link to={billPath} target="_blank" className="text-primary-fg hover:underline inline-flex">
+          <IconText endIcon={<ExternalLink />}>{result.bill_code}</IconText>
         </Link>
       ),
     },

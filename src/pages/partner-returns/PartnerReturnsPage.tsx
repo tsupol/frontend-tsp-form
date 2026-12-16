@@ -16,8 +16,12 @@ import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import { PageNav, PageNavPanel, DataTable, MobileHeader, Badge, Select } from 'tsp-form';
+import { useQuery } from '@tanstack/react-query';
+import { apiClient } from '../../lib/api';
+import { ColorSwatch } from '../../components/ColorAutocomplete';
 import { ArrowLeft, ArrowRightFromLine } from 'lucide-react';
 import { DateTime } from '../../components/DateTime';
+import { formatEntityCode } from '../../lib/format';
 import { useAuth } from '../../contexts/AuthContext';
 import {
   usePartnerReturnList,
@@ -102,6 +106,21 @@ export function PartnerReturnsPage() {
   const selectedQueueRow = queue.rows.find(r => r.return_id === selectedId) ?? null;
 
   const select = (id: number) => navigate(`/admin/partner-returns/${id}`);
+
+  // Device colours for the rows on screen, one request. The return views carry
+  // no colour; the asset does (same source as the contract panel's dot).
+  const deviceIds = useMemo(
+    () => [...new Set(rows.map(r => r.device_id).filter((id): id is number => id != null))].sort((a, b) => a - b),
+    [rows],
+  );
+  const { data: deviceColors } = useQuery({
+    queryKey: ['asset-colors', deviceIds],
+    queryFn: () => apiClient.get<DeviceColor[]>(
+      `/v_assets?asset_id=in.(${deviceIds.join(',')})&select=asset_id,physical_color,master_color_hex,master_color_name_en`,
+    ).then(list => new Map(list.map(c => [c.asset_id, c]))),
+    enabled: deviceIds.length > 0,
+    staleTime: 30 * 1000,
+  });
 
   // A shop must never land here — every view behind it answers 403.
   if (isDealPartner) return <Navigate to="/admin/contracts/search" replace />;
@@ -205,6 +224,7 @@ export function PartnerReturnsPage() {
                   renderRow={row => (
                     <ReturnRow
                       row={row.original}
+                      color={row.original.device_id != null ? deviceColors?.get(row.original.device_id) ?? null : null}
                       statusLabel={statusLabel}
                       onPick={() => pick(row.original.return_id)}
                     />
@@ -246,8 +266,16 @@ export function PartnerReturnsPage() {
 }
 
 /** One return in the rail. Shows the next step when the row comes from the queue. */
-function ReturnRow({ row, statusLabel, onPick }: {
+type DeviceColor = {
+  asset_id: number;
+  physical_color: string | null;
+  master_color_hex: string | null;
+  master_color_name_en: string | null;
+};
+
+function ReturnRow({ row, color, statusLabel, onPick }: {
   row: PartnerReturnQueueRow | PartnerReturn;
+  color: DeviceColor | null;
   statusLabel: (code: PartnerReturnStatus) => string;
   onPick: () => void;
 }) {
@@ -255,42 +283,54 @@ function ReturnRow({ row, statusLabel, onPick }: {
   const nextStep = 'next_step' in row ? row.next_step : null;
 
   return (
+    // The code leads its own line; the badges share the last line, where they
+    // can't squeeze the code out (Ton 2026-12-16). Repairs-row shape.
     <button
       type="button"
-      className="w-full text-left px-4 py-2.5 transition-colors cursor-pointer"
+      className="w-full text-left px-4 py-3 flex flex-col gap-1 transition-colors cursor-pointer"
       onClick={onPick}
     >
-      <div className="flex items-center gap-2">
-        <span className="font-medium text-sm truncate">{row.return_code}</span>
-        <Badge color={returnStatusColor(row.status)} size="sm">{statusLabel(row.status)}</Badge>
-        {nextStep && (
-          <Badge color={nextStepColor(nextStep)} size="sm">
-            {t(nextStepLabelKey(row as PartnerReturnQueueRow), { defaultValue: nextStep })}
-          </Badge>
-        )}
-        <span className="flex-1" />
-        <span className="text-xs text-subtle shrink-0">
+      <div className="flex items-baseline gap-2 min-w-0">
+        <span className="entity-code text-small truncate">{row.return_code}</span>
+        <span className="ml-auto text-xs text-subtle shrink-0">
           <DateTime value={row.created_at} showTime={false} />
         </span>
       </div>
 
-      <div className="text-sm mt-0.5 truncate">{row.customer_name ?? '—'}</div>
+      <div className="text-sm truncate">{row.customer_name ?? '—'}</div>
 
-      <div className="flex items-center gap-2 mt-0.5">
-        <span className="text-xs text-subtle truncate flex-1 min-w-0">
-          {row.branch_name} · {row.contract_code}
-        </span>
-        <span className="text-xs text-subtle shrink-0 truncate">{row.device_code ?? '—'}</span>
+      {/* The codes on a line of their own, so neither is ever cut. */}
+      <div className="text-xs text-subtle truncate">
+        <span className="entity-code">{formatEntityCode(row.contract_code)}</span>
+        {row.device_code && <> · <span className="entity-code">{row.device_code}</span></>}
       </div>
+
+      {/* Full width: the product name is long and its end (the colour) matters. */}
       {row.product_display_name && (
-        <div className="text-xs text-subtle mt-0.5 truncate">{row.product_display_name}</div>
+        <div className="text-xs text-subtle truncate">
+          {color && (color.master_color_hex || color.master_color_name_en) && (
+            <ColorSwatch
+              size="cap"
+              hex={color.master_color_hex}
+              title={[color.physical_color, color.master_color_name_en].filter(Boolean).join(' · ') || undefined}
+            />
+          )}
+          {row.product_display_name}
+        </div>
       )}
 
-      <div className="flex items-center gap-2 mt-0.5 flex-wrap">
-        <span className="text-xs text-subtle">
-          {t(`partnerReturn.reason_${row.reason_code}`, { defaultValue: row.reason_code })}
-        </span>
-        <Badge color="default" size="sm">
+      <div className="text-xs text-subtle truncate">
+        {row.branch_name} · {t(`partnerReturn.reason_${row.reason_code}`, { defaultValue: row.reason_code })}
+      </div>
+
+      <div className="flex items-center gap-1.5 flex-wrap mt-0.5">
+        <Badge color={returnStatusColor(row.status)} size="xs">{statusLabel(row.status)}</Badge>
+        {nextStep && (
+          <Badge color={nextStepColor(nextStep)} size="xs">
+            {t(nextStepLabelKey(row as PartnerReturnQueueRow), { defaultValue: nextStep })}
+          </Badge>
+        )}
+        <Badge color="default" size="xs">
           {t(`partnerReturn.openedBy_${row.opened_by_side}`, { defaultValue: row.opened_by_side ?? '—' })}
         </Badge>
       </div>

@@ -4,7 +4,7 @@
 
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { Badge, Tooltip } from 'tsp-form';
+import { Badge, Tooltip, IconText } from 'tsp-form';
 import { AlertTriangle, Cpu, User, Wrench, Store, Repeat, CalendarClock, ExternalLink, Hourglass } from 'lucide-react';
 import { RELIEF_COLOR, reliefUntilText } from '../../lib/relief';
 import { DateTime } from '../../components/DateTime';
@@ -240,9 +240,9 @@ export function DeviceLink({
           <Link
             to={`/admin/inventory/assets/${deviceId}`}
             onClick={(e) => e.stopPropagation()}
-            className="shrink-0 text-primary-fg hover:underline inline-flex items-center gap-1 font-mono text-xs"
+            className="shrink-0 text-primary-fg hover:underline inline-flex font-mono text-xs"
           >
-            {code}<ExternalLink size={11} />
+            <IconText endIcon={<ExternalLink />}>{code}</IconText>
           </Link>
         ) : (
           <span className="shrink-0 font-mono text-xs text-subtle">{code}</span>

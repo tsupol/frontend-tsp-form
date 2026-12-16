@@ -12,7 +12,7 @@
 // The paper says สัญญาเช่า throughout, so the screen does too.
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Modal, Button } from 'tsp-form';
+import { Modal, Button, IconText } from 'tsp-form';
 import { Loader2, X, AlertTriangle, Download, ExternalLink } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { beMediaRepoAuthorityPdf, beMediaRepoContractPdf, BeMediaError } from '../../lib/beMedia';
@@ -133,11 +133,10 @@ export function RepoPrintModal({
               {needsProfile && (
                 <Link
                   to={needsSignatureOnly ? '/admin/settings/signature' : '/admin/settings/profile'}
-                  className="inline-flex items-center gap-1 text-primary-fg hover:underline font-medium"
+                  className="inline-flex text-primary-fg hover:underline font-medium"
                   onClick={onClose}
                 >
-                  <ExternalLink size={13} />
-                  {needsSignatureOnly ? t('repo.print.openSignature') : t('repo.print.openProfile')}
+                  <IconText endIcon={<ExternalLink />}>{needsSignatureOnly ? t('repo.print.openSignature') : t('repo.print.openProfile')}</IconText>
                 </Link>
               )}
             </div>

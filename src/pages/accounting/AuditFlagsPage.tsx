@@ -267,13 +267,13 @@ function AuditDetail({ row, onOpenDayClose }: { row: DayCloseAuditRow; onOpenDay
 
   return (
     <div className="flex flex-col h-full min-h-0">
-      <div className="flex-none flex items-center h-panel-header-h px-4 border-b border-line gap-2">
+      <div className="flex-none flex items-center min-h-panel-header-h px-4 border-b border-line gap-2">
         <Lock size={18} className="text-success shrink-0" />
         <span className="font-semibold">
           <DateTime value={row.close_date} showTime={false} />
         </span>
         <span className="text-subtle">· {row.branch_name}</span>
-        <Badge color="success" size="sm">{t('accounting.dayClose.closedBadge')}</Badge>
+        <Badge color="success" size="xs">{t('accounting.dayClose.closedBadge')}</Badge>
         <div className="ml-auto">
           <Button size="sm" variant="outline" startIcon={<ExternalLink size={14} />} onClick={onOpenDayClose}>
             {t('accounting.auditFlags.openDayClose')}

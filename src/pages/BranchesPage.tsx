@@ -606,14 +606,14 @@ export function BranchesPage() {
                   <div className="flex items-center gap-2 flex-wrap min-w-0">
                     <span className="text-sm font-medium truncate">{b.name}</span>
                     <span className="text-[11px] text-subtle font-mono">{b.code}</span>
-                    <Badge size="sm" color={BRANCH_TYPE_COLORS[b.branch_type] ?? 'default'}>
+                    <Badge size="xs" color={BRANCH_TYPE_COLORS[b.branch_type] ?? 'default'}>
                       {t(`org.branchType.${b.branch_type}`, { defaultValue: b.branch_type })}
                     </Badge>
                     {warehouseIds.has(b.id) && (
-                      <Badge size="sm" color="success">{t('org.warehouseBadge')}</Badge>
+                      <Badge size="xs" color="success">{t('org.warehouseBadge')}</Badge>
                     )}
                     {!b.is_active && (
-                      <Badge size="sm" color="default">{t('common.inactive')}</Badge>
+                      <Badge size="xs" color="default">{t('common.inactive')}</Badge>
                     )}
                   </div>
                   <div className="flex items-center gap-x-3 gap-y-0.5 text-[11px] text-subtle flex-wrap min-w-0">

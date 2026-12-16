@@ -601,7 +601,7 @@ function TypeDrillPanel({ row, variantParams }: {
   return (
     <>
       {/* Header — category name + group totals */}
-      <div className="flex-none flex items-center h-panel-header-h px-4 border-b border-line gap-3">
+      <div className="flex-none flex items-center min-h-panel-header-h px-4 border-b border-line gap-3">
         <h2 className="text-base font-semibold truncate">{typeLabel}</h2>
         <span className="ml-auto shrink-0 text-xs tabular-nums text-subtle whitespace-nowrap">
           <QtyCell saleQty={row.sale_qty} returnQty={row.return_qty} netQty={row.net_qty} t={t} />

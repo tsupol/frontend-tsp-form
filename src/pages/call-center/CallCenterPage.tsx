@@ -479,9 +479,9 @@ export function CallCenterPage() {
                             </button>
                           </Tooltip>
                           {c.is_overdue ? (
-                            <Badge size="sm" color={overdueColor(c.overdue_days)}>{t('callCenter.overdueDays', { n: c.overdue_days })}</Badge>
+                            <Badge size="xs" color={overdueColor(c.overdue_days)}>{t('callCenter.overdueDays', { n: c.overdue_days })}</Badge>
                           ) : c.next_due_date && (
-                            <Badge size="sm" color="default"><DateTime value={c.next_due_date} showTime={false} /></Badge>
+                            <Badge size="xs" color="default"><DateTime value={c.next_due_date} showTime={false} /></Badge>
                           )}
                           <div className="ml-auto shrink-0 flex items-center gap-0.5">
                             {/* Transfer to a peer — hidden while an offer is already open */}
@@ -521,12 +521,12 @@ export function CallCenterPage() {
                           <div className="flex items-center gap-1.5 flex-wrap min-w-0">
                             {/* Row 2, not row 1: row 1 has no room left and truncated the code. */}
                             {c.untouched && (
-                              <Badge size="sm" color="danger" data-testid="cc-untouched-badge">{t('callCenter.untouchedBadge')}</Badge>
+                              <Badge size="xs" color="danger" data-testid="cc-untouched-badge">{t('callCenter.untouchedBadge')}</Badge>
                             )}
                             <PaySignal row={c} contractId={c.contract_id} size={16} />
                             <span className="text-xs text-subtle truncate min-w-0">{c.customer_name}</span>
                             {pendingTradeByContract.has(c.contract_id) && (
-                              <Badge size="sm" color="info">
+                              <Badge size="xs" color="info">
                                 {t('callCenter.pendingTransferTo', { name: pendingTradeByContract.get(c.contract_id) || '—' })}
                               </Badge>
                             )}

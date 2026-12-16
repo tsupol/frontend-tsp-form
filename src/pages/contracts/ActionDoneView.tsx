@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
-import { Badge, Button } from 'tsp-form';
+import { Badge, Button, IconText } from 'tsp-form';
 import { AlertTriangle, ArrowRight, CheckCircle, ExternalLink, Info, Printer, Download, Loader2, XOctagon } from 'lucide-react';
 import { apiClient } from '../../lib/api';
 import { printWithMarker } from '../../lib/printDoc';
@@ -176,11 +176,10 @@ export function ActionDoneView({
           {contractLink ? (
             <Link
               to={contractLink.to}
-              className="text-sm text-primary-fg inline-flex items-center gap-1 no-underline hover:underline"
+              className="text-sm text-primary-fg inline-flex no-underline hover:underline"
               onClick={(e) => { if (e.button === 0 && !e.ctrlKey && !e.metaKey && !e.shiftKey) contractLink.onNavigate?.(); }}
             >
-              {contractCode}
-              <ExternalLink size={12} />
+              <IconText endIcon={<ExternalLink />}>{contractCode}</IconText>
             </Link>
           ) : (
             <div className="text-sm text-subtle">{contractCode}</div>

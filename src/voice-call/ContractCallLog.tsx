@@ -15,7 +15,7 @@ import { useMemo } from 'react';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Ban, Loader2, PhoneCall, PhoneOff, PhoneOutgoing, Sparkles, type LucideIcon } from 'lucide-react';
-import { Badge, Button, DataTable } from 'tsp-form';
+import { Alert, Badge, Button, DataTable } from 'tsp-form';
 import { DateTime } from '../components/DateTime';
 import { formatRelativeAgo } from '../lib/format';
 import { apiClient, ApiError } from '../lib/api';
@@ -150,10 +150,13 @@ export function ContractCallLog({ contractId }: { contractId: number }) {
         </span>
       </div>
       {q.isError && (
-        <div className="alert alert-danger" role="alert">
-          <div className="flex-1">{t('voiceCall.error.network')}</div>
-          <Button size="sm" variant="outline" onClick={() => { void q.refetch(); }}>{t('common.retry')}</Button>
-        </div>
+        <Alert
+          color="danger"
+          role="alert"
+          actions={<Button size="sm" variant="outline" onClick={() => { void q.refetch(); }}>{t('common.retry')}</Button>}
+        >
+          {t('voiceCall.error.network')}
+        </Alert>
       )}
       {q.isLoading && (
         <div className="p-8 flex items-center justify-center text-subtler text-sm">

@@ -11,8 +11,9 @@
 
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { formatEntityCode } from '../../lib/format';
 import { useNavigate } from 'react-router-dom';
-import { Modal, Button, TextArea } from 'tsp-form';
+import { Modal, Button, TextArea, IconText } from 'tsp-form';
 import { AlertTriangle, ExternalLink } from 'lucide-react';
 import { apiClient, ApiError } from '../../lib/api';
 import { translateApiError } from '../../lib/apiErrors';
@@ -130,9 +131,9 @@ export function ReturnCloseModal({ open, detail, closeBlock, onClose }: Props) {
           <>
             <div className="modal-content">
               <div className="px-3 py-2.5 rounded-md bg-surface border border-line">
-                <div className="font-medium text-sm">{detail?.return_code ?? ''}</div>
+                <div className="entity-code text-sm">{detail?.return_code ?? ''}</div>
                 <div className="text-xs text-subtle mt-0.5">
-                  {detail?.contract_code}
+                  {detail?.contract_code && <span className="entity-code">{formatEntityCode(detail.contract_code)}</span>}
                   {detail?.customer_name && <> · {detail.customer_name}</>}
                 </div>
                 {detail?.resolution && (
@@ -161,10 +162,9 @@ export function ReturnCloseModal({ open, detail, closeBlock, onClose }: Props) {
                       <button
                         type="button"
                         onClick={() => { forceClose(); navigate(fixPath); }}
-                        className="text-sm font-medium text-primary-fg hover:underline inline-flex items-center gap-1 bg-transparent border-none p-0 cursor-pointer self-start"
+                        className="text-sm font-medium text-primary-fg hover:underline inline-flex bg-transparent border-none p-0 cursor-pointer self-start"
                       >
-                        {t('partnerReturn.goFixIt')}
-                        <ExternalLink size={12} />
+                        <IconText endIcon={<ExternalLink />}>{t('partnerReturn.goFixIt')}</IconText>
                       </button>
                     )}
                   </div>

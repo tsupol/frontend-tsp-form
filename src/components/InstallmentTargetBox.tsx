@@ -39,7 +39,7 @@ export function InstallmentTargetBox({ target, isVoided }: {
     return inTable ? '' : 'text-success-fg';
   };
   const partialCls = v.voided ? '' : 'text-warning-fg';
-  const box = `rounded-md border border-line bg-surface px-3 py-2 text-sm space-y-1.5 ${v.voided ? 'text-subtle' : ''}`;
+  const box = `rounded-md border border-line bg-surface px-3 py-2 text-sm space-y-2 ${v.voided ? 'text-subtle' : ''}`;
 
   if (v.kind === 'NO_INSTALLMENT') {
     const msg = v.isPreview
@@ -108,41 +108,45 @@ export function InstallmentTargetBox({ target, isVoided }: {
         <table className="w-full text-xs tabular-nums">
           <thead>
             <tr className="text-subtle text-left">
-              <th className="font-normal py-0.5 pr-2">{t('paymentSubmissions.target.colInstallment')}</th>
-              <th className="font-normal py-0.5 pr-2">{t('paymentSubmissions.target.colDue')}</th>
-              <th className="font-normal py-0.5 pr-2 text-right">{t('paymentSubmissions.target.colApplied')}</th>
-              {!v.voided && <th className="font-normal py-0.5 pr-2">{t('paymentSubmissions.target.colResult')}</th>}
-              <th className="font-normal py-0.5">{t('paymentSubmissions.target.colTiming')}</th>
+              <th className="font-normal pb-1.5 pr-2">{t('paymentSubmissions.target.colInstallment')}</th>
+              <th className="font-normal pb-1.5 pr-2">{t('paymentSubmissions.target.colDue')}</th>
+              <th className="font-normal pb-1.5 pr-2 text-right">{t('paymentSubmissions.target.colApplied')}</th>
+              {!v.voided && <th className="font-normal pb-1.5 pr-2">{t('paymentSubmissions.target.colResult')}</th>}
+              <th className="font-normal pb-1.5">{t('paymentSubmissions.target.colTiming')}</th>
             </tr>
           </thead>
           <tbody>
             {rows.map((r) => (
               <tr key={r.pay_no} className="border-t border-line" data-pay-no={r.pay_no}>
-                <td className="py-1 pr-2">{r.pay_no}</td>
-                <td className="py-1 pr-2 whitespace-nowrap">{ymd(r.due_date)}</td>
-                <td className="py-1 pr-2 text-right">{appliedText(r)}</td>
+                <td className="py-1.5 pr-2">{r.pay_no}</td>
+                <td className="py-1.5 pr-2 whitespace-nowrap">{ymd(r.due_date)}</td>
+                <td className="py-1.5 pr-2 text-right">{appliedText(r)}</td>
                 {!v.voided && (
-                  <td className={`py-1 pr-2 whitespace-nowrap ${r.showPartial ? partialCls : ''}`}>
+                  <td className={`py-1.5 pr-2 whitespace-nowrap ${r.showPartial ? partialCls : ''}`}>
                     {t(r.showPartial ? 'paymentSubmissions.target.partial' : 'paymentSubmissions.target.closes')}
                   </td>
                 )}
-                <td className={`py-1 ${timingCls(r.timing_code, true)}`}>{timingText(t, r.timing_code, r.days)}</td>
+                <td className={`py-1.5 ${timingCls(r.timing_code, true)}`}>{timingText(t, r.timing_code, r.days)}</td>
               </tr>
             ))}
           </tbody>
         </table>
+        {/* The fold is the table's last row: a line above like every row, the
+         *  control centred under the columns it opens. */}
         {v.count > FOLD_OVER && (
-          <Button
-            variant="ghost"
-            size="sm"
-            startIcon={expanded ? <ChevronUp /> : <ChevronDown />}
-            onClick={() => setExpanded((x) => !x)}
-            data-testid="slip-installment-target-more"
-          >
-            {expanded
-              ? t('paymentSubmissions.target.lessRows')
-              : t('paymentSubmissions.target.moreRows', { count: v.count - FOLD_TO })}
-          </Button>
+          <div className="border-t border-line pt-1 -mt-1 flex justify-center">
+            <Button
+              variant="ghost"
+              size="xs"
+              endIcon={expanded ? <ChevronUp /> : <ChevronDown />}
+              onClick={() => setExpanded((x) => !x)}
+              data-testid="slip-installment-target-more"
+            >
+              {expanded
+                ? t('paymentSubmissions.target.lessRows')
+                : t('paymentSubmissions.target.moreRows', { count: v.count - FOLD_TO })}
+            </Button>
+          </div>
         )}
       </>
     );

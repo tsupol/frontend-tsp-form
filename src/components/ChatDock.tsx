@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
-import { Badge, Button } from 'tsp-form';
+import { Badge, Button, IconText } from 'tsp-form';
 import { MessageSquare, Minus, X, ExternalLink, ArrowLeft } from 'lucide-react';
 import { useNavigate, Link } from 'react-router-dom';
 import { apiClient } from '../lib/api';
@@ -203,10 +203,9 @@ export function ChatDock() {
                   // here from being read as the start of a drag.
                   <Link
                     to={`/admin/contracts/search/${contractId}`}
-                    className="text-xs text-primary-fg hover:underline truncate tabular-nums inline-flex items-center gap-1 max-w-full"
+                    className="text-xs text-primary-fg hover:underline truncate tabular-nums inline-flex max-w-full"
                   >
-                    <span className="truncate">{threadCode}</span>
-                    <ExternalLink size={11} className="shrink-0" />
+                    <IconText endIcon={<ExternalLink />} truncate>{threadCode}</IconText>
                   </Link>
                 )}
               </div>

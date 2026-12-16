@@ -375,25 +375,25 @@ export function FundBillsPage() {
                           <span className="font-medium text-sm truncate">{r.bill_code}</span>
                           {transferStatus(r) ? (
                             // A transfer: its own label, never the document status "ชำระครบ".
-                            <Badge color={transferStatus(r)!.color} size="sm">
+                            <Badge color={transferStatus(r)!.color} size="xs">
                               {t(`fundTransfer.status_${transferStatus(r)!.key}`)}
                             </Badge>
                           ) : bankItemStatus(r) ? (
                             // A bank fee/interest item: recorded / cancelled (credit note) / the cancellation.
-                            <Badge color={bankItemStatus(r)!.color} size="sm">
+                            <Badge color={bankItemStatus(r)!.color} size="xs">
                               {bankItemStatus(r)!.key === 'cancelled' && r.credit_note_code
                                 ? t('fundBankItem.status_cancelledCode', { code: r.credit_note_code })
                                 : t(`fundBankItem.status_${bankItemStatus(r)!.key}`)}
                             </Badge>
                           ) : (
                             <>
-                              <Badge color={fundBillStatusColor(r.status)} size="sm">
+                              <Badge color={fundBillStatusColor(r.status)} size="xs">
                                 {statusLabel(r.status)}
                               </Badge>
                               {/* A reversed document keeps its status and amounts —
                                *  this flag is the only thing that says it was undone. */}
                               {r.is_reversed && (
-                                <Badge color="warning" size="sm">{t('fundBill.reversedShort')}</Badge>
+                                <Badge color="warning" size="xs">{t('fundBill.reversedShort')}</Badge>
                               )}
                             </>
                           )}

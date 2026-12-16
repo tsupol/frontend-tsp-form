@@ -9,7 +9,7 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { Badge, Button, Tooltip } from 'tsp-form';
+import { Badge, Button, Tooltip, IconText } from 'tsp-form';
 import { ChevronRight, ExternalLink, Store } from 'lucide-react';
 import { apiClient } from '../../lib/api';
 import { fmtCurrency, formatEntityCode } from '../../lib/format';
@@ -74,8 +74,8 @@ export function CommissionExtraShopPanel({ shop, canBundle, onBundle }: {
   };
   const readyGroups = groupBy(ready, r => `c${r.contract_id}`, r => (
     <>
-      <Link to={`/admin/contracts/search/${r.contract_id}`} className="font-medium text-primary-fg hover:underline inline-flex items-center gap-1 shrink-0" onClick={e => e.stopPropagation()}>
-        {formatEntityCode(r.contract_code)}<ExternalLink size={12} />
+      <Link to={`/admin/contracts/search/${r.contract_id}`} className="font-medium text-primary-fg hover:underline inline-flex shrink-0" onClick={e => e.stopPropagation()}>
+        <IconText endIcon={<ExternalLink />}>{formatEntityCode(r.contract_code)}</IconText>
       </Link>
       {r.product_display_name && <span className="text-xs text-subtle truncate">{r.product_display_name}</span>}
     </>
@@ -91,8 +91,8 @@ export function CommissionExtraShopPanel({ shop, canBundle, onBundle }: {
     <div key={`${r.contract_id}-${r.pay_no}`} className="pl-9 pr-3 py-1.5 border-t border-line-subtle flex items-center gap-2 text-sm">
       {showContract && (
         <>
-          <Link to={`/admin/contracts/search/${r.contract_id}`} className="text-primary-fg hover:underline inline-flex items-center gap-1 shrink-0" onClick={e => e.stopPropagation()}>
-            {formatEntityCode(r.contract_code)}<ExternalLink size={12} />
+          <Link to={`/admin/contracts/search/${r.contract_id}`} className="text-primary-fg hover:underline inline-flex shrink-0" onClick={e => e.stopPropagation()}>
+            <IconText endIcon={<ExternalLink />}>{formatEntityCode(r.contract_code)}</IconText>
           </Link>
           {r.product_display_name && <span className="text-xs text-subtle truncate">{r.product_display_name}</span>}
         </>
@@ -142,7 +142,7 @@ export function CommissionExtraShopPanel({ shop, canBundle, onBundle }: {
 
   return (
     <>
-      <div className="flex-none flex items-center h-panel-header-h px-4 border-b border-line gap-2">
+      <div className="flex-none flex items-center min-h-panel-header-h px-4 border-b border-line gap-2">
         <Store size={14} className="text-subtle shrink-0" />
         <span className="font-medium text-sm truncate">{shop.branch_name ?? '—'}</span>
         <span className="flex-1" />

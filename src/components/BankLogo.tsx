@@ -9,18 +9,14 @@
 // mark in public/banks/PROMPTPAY.svg.
 
 import { Landmark } from 'lucide-react';
-
-const LOGO_CODES = new Set([
-  'KBANK', 'SCB', 'KTB', 'BAY', 'BBL', 'TTB', 'GSB',
-  'BAAC', 'GHB', 'KKP', 'CIMBT', 'UOBT', 'TISCO', 'LHBANK',
-]);
+import { hasBankLogo } from '../lib/bankAccount';
 
 export function BankLogo({ code, size = 20, className = '' }: {
   code: string | null | undefined;
   size?: number;
   className?: string;
 }) {
-  if (code && (LOGO_CODES.has(code) || code === 'PROMPTPAY')) {
+  if (code && hasBankLogo(code)) {
     return (
       <img
         src={code === 'PROMPTPAY' ? '/banks/PROMPTPAY.svg' : `/banks/${code}.png`}

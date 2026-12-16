@@ -23,6 +23,17 @@ export interface BankAccountLike {
   is_company_account?: boolean | null;
 }
 
+/** Banks with a logo in public/banks/<code>.png (BankLogo). Any other code — or
+ *  none — draws a grey building, and then the bank's name has to be written out. */
+export const BANK_LOGO_CODES = new Set([
+  'KBANK', 'SCB', 'KTB', 'BAY', 'BBL', 'TTB', 'GSB',
+  'BAAC', 'GHB', 'KKP', 'CIMBT', 'UOBT', 'TISCO', 'LHBANK', 'PROMPTPAY',
+]);
+
+export function hasBankLogo(code: string | null | undefined): boolean {
+  return !!code && BANK_LOGO_CODES.has(code);
+}
+
 export function bankNameText(a: BankAccountLike, lang: string): string {
   return (lang === 'en' && a.bank_name_en) || a.bank_name || '';
 }
@@ -47,9 +58,9 @@ export function bankAccountLabel(a: BankAccountLike, t: TFunction, lang: string)
 
 /** The picked value of an account Select — account name · number. The bank's logo
  *  sits right beside it, so the bank's name is left out (in a narrow window it pushed
- *  the number and ประจำ out of the field); without a logo (no bank_code) it stays.
+ *  the number and ประจำ out of the field); without a logo (grey building) it stays.
  *  Search still goes by the full `bankAccountLabel`. */
 export function bankAccountPickedLabel(a: BankAccountLike, t: TFunction, lang: string): string {
-  return [a.account_name, a.bank_code ? '' : bankNameText(a, lang), accountNumberText(a, t)]
+  return [a.account_name, hasBankLogo(a.bank_code) ? '' : bankNameText(a, lang), accountNumberText(a, t)]
     .filter(Boolean).join(' · ');
 }

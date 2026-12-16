@@ -11,10 +11,11 @@
 
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Navigate, useNavigate } from 'react-router-dom';
+import { Navigate } from 'react-router-dom';
 import { PageNav, PageNavPanel, DataTable, MobileHeader, Badge, Button, LabeledCheckbox } from 'tsp-form';
-import { ArrowRightFromLine, ExternalLink, PackageCheck } from 'lucide-react';
+import { ArrowRightFromLine, PackageCheck } from 'lucide-react';
 import { DateTime } from '../../components/DateTime';
+import { EntityCodeLink } from '../../components/EntityCodeLink';
 import { useAuth } from '../../contexts/AuthContext';
 import { useMyPermissions } from '../../hooks/useMyPermissions';
 import { usePartnerReturnWarehouseQueue, usePartnerReturnDetail } from './usePartnerReturns';
@@ -31,7 +32,6 @@ const ALL_WAREHOUSE_ROLES = ['COMPANY_ADMIN', 'HOLDING_ADMIN', 'SYSTEM_DEV'];
 
 export function PartnerReturnWarehousePage() {
   const { t } = useTranslation();
-  const navigate = useNavigate();
   const { user, isDealPartner } = useAuth();
   const { hasPermission } = useMyPermissions();
 
@@ -106,7 +106,6 @@ export function PartnerReturnWarehousePage() {
                 renderRow={row => (
                   <WarehouseRow
                     row={row.original}
-                    onOpen={() => navigate(`/admin/partner-returns/${row.original.return_id}`)}
                     onReceive={() => setReceiveId(row.original.return_id)}
                   />
                 )}
@@ -133,46 +132,41 @@ export function PartnerReturnWarehousePage() {
   );
 }
 
-function WarehouseRow({ row, onOpen, onReceive }: {
+function WarehouseRow({ row, onReceive }: {
   row: PartnerReturnQueueRow;
-  onOpen: () => void;
   onReceive: () => void;
 }) {
   const { t } = useTranslation();
 
+  // The device code leads its own line; the badge sits on the last line, where it
+  // can't squeeze the code out (same shape as the returns queue row).
   return (
-    <div className="px-4 py-2.5 flex items-start gap-3">
-      <div className="flex-1 min-w-0">
-        <div className="flex items-center gap-2">
-          <span className="font-medium text-sm truncate">{row.device_code ?? '—'}</span>
-          <Badge color="info" size="sm">
-            {t(`partnerReturn.bucket_${row.device_bucket}`, { defaultValue: row.device_bucket ?? '—' })}
-          </Badge>
-          <span className="flex-1" />
-          <span className="text-xs text-subtle shrink-0">
+    <div className="px-4 py-3 flex items-start gap-3">
+      <div className="flex-1 min-w-0 flex flex-col gap-1">
+        <div className="flex items-baseline gap-2 min-w-0">
+          <span className="entity-code text-small truncate">{row.device_code ?? '—'}</span>
+          <span className="ml-auto text-xs text-subtle shrink-0">
             {row.transfer_shipped_at
               ? <DateTime value={row.transfer_shipped_at} showTime />
               : '—'}
           </span>
         </div>
-        <div className="text-sm mt-0.5 truncate">
+        <div className="text-sm truncate">
           {row.branch_name} · {row.customer_name ?? '—'}
         </div>
         {row.product_display_name && (
-          <div className="text-xs text-subtle mt-0.5 truncate">{row.product_display_name}</div>
+          <div className="text-xs text-subtle truncate">{row.product_display_name}</div>
         )}
-        <div className="flex items-center gap-2 mt-0.5 flex-wrap">
-          <button
-            type="button"
-            onClick={onOpen}
-            className="text-xs font-medium text-primary-fg hover:underline inline-flex items-center gap-1 bg-transparent border-none p-0 cursor-pointer"
-          >
-            {row.return_code}
-            <ExternalLink size={12} />
-          </button>
+        <div className="flex items-baseline gap-2 text-xs min-w-0">
+          <EntityCodeLink to={`/admin/partner-returns/${row.return_id}`} code={row.return_code} />
           {row.warehouse_branch_name && (
-            <span className="text-xs text-subtle">{row.warehouse_branch_name}</span>
+            <span className="text-subtle truncate">{row.warehouse_branch_name}</span>
           )}
+        </div>
+        <div className="flex items-center gap-1.5 flex-wrap mt-0.5">
+          <Badge color="info" size="xs">
+            {t(`partnerReturn.bucket_${row.device_bucket}`, { defaultValue: row.device_bucket ?? '—' })}
+          </Badge>
         </div>
       </div>
 

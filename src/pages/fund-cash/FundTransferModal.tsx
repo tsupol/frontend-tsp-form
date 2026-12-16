@@ -240,7 +240,7 @@ export function FundTransferModal({ open, companyId, onClose }: FundTransferModa
                         value={toId || null}
                         onChange={v => setToId(v ?? '')}
                         showWhere={false}
-                        badges={a => (a.is_default ? <Badge size="sm" color="primary">{t('fundAccount.usual')}</Badge> : null)}
+                        badges={a => (a.is_default ? <Badge size="xs" color="primary">{t('fundAccount.usual')}</Badge> : null)}
                         disabled={saving}
                       />
                     ) : to ? (

@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { Modal, Button, useSnackbarContext } from 'tsp-form';
+import { Modal, Button, useSnackbarContext, IconText } from 'tsp-form';
 import { Loader2, Printer, XCircle, AlertTriangle, ExternalLink, Eye } from 'lucide-react';
 import { apiClient, ApiError } from '../../lib/api';
 import { BeMediaError, type BeMediaContractDoc } from '../../lib/beMedia';
@@ -19,6 +19,7 @@ import {
 import { SignatureThumb } from './workspace/SignatureThumb';
 import { useState } from 'react';
 import { translateApiError } from '../../lib/apiErrors';
+import { BankAccountLine } from '../../components/BankAccountLine';
 
 interface ContractMin {
   id: number;
@@ -100,8 +101,8 @@ export function GenerateContractPdfModal({ open, onClose, contract, signingId, p
 
   const { data: bankAccount } = useQuery({
     queryKey: ['pdf-modal-bank', branchId],
-    queryFn: () => apiClient.get<Array<{ bank_name: string; account_number: string; account_name: string }>>(
-      `/v_bank_accounts?branch_id=eq.${branchId}&is_active=is.true&order=is_default.desc&select=bank_name,account_number,account_name&limit=1`,
+    queryFn: () => apiClient.get<Array<{ bank_code: string | null; bank_name: string; account_number: string; account_number_display: string | null; account_name: string }>>(
+      `/v_bank_accounts?branch_id=eq.${branchId}&is_active=is.true&order=is_default.desc&select=bank_code,bank_name,account_number,account_number_display,account_name&limit=1`,
     ).then(rows => rows[0] ?? null),
     enabled: !!branchId && open,
     staleTime: 60_000,
@@ -199,9 +200,8 @@ export function GenerateContractPdfModal({ open, onClose, contract, signingId, p
                 <AlertTriangle size={14} />
                 <div className="flex flex-col gap-1">
                   <span>{t('contract.printBlock_noLessorInBook', { defaultValue: 'Branch signatory book has no active lessor.' })}</span>
-                  <Link to="/admin/company/signatories" className="text-sm underline inline-flex items-center gap-1 w-fit">
-                    {t('contract.printBlock_openSignatoryBook', { defaultValue: 'Open Signatory Book' })}
-                    <ExternalLink size={12} />
+                  <Link to="/admin/company/signatories" className="text-sm underline inline-flex w-fit">
+                    <IconText endIcon={<ExternalLink />}>{t('contract.printBlock_openSignatoryBook', { defaultValue: 'Open Signatory Book' })}</IconText>
                   </Link>
                 </div>
               </div>
@@ -243,18 +243,16 @@ export function GenerateContractPdfModal({ open, onClose, contract, signingId, p
               {t('contract.printBankAccountTitle', { defaultValue: 'Payment bank account' })}
             </div>
             {bankAccount ? (
-              <div className="border border-line rounded-md px-3 py-2 text-sm">
-                <div className="font-semibold">{bankAccount.bank_name}</div>
-                <div className="text-subtle">{bankAccount.account_number} — {bankAccount.account_name}</div>
+              <div className="border border-line rounded-md px-3 py-2">
+                <BankAccountLine account={bankAccount} showWhere={false} />
               </div>
             ) : (
               <div className="alert alert-danger">
                 <AlertTriangle size={14} />
                 <div className="flex flex-col gap-1">
                   <span>{t('contract.printBlock_noBankAccount', { defaultValue: 'Branch has no active bank account set.' })}</span>
-                  <Link to="/admin/company/bank-accounts" className="text-sm underline inline-flex items-center gap-1 w-fit">
-                    {t('contract.printBlock_openBankAccounts', { defaultValue: 'Open Bank Accounts' })}
-                    <ExternalLink size={12} />
+                  <Link to="/admin/company/bank-accounts" className="text-sm underline inline-flex w-fit">
+                    <IconText endIcon={<ExternalLink />}>{t('contract.printBlock_openBankAccounts', { defaultValue: 'Open Bank Accounts' })}</IconText>
                   </Link>
                 </div>
               </div>

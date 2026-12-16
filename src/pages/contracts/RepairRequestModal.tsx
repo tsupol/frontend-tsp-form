@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation } from '@tanstack/react-query';
-import { Button, Modal, TextArea } from 'tsp-form';
+import { Button, Modal, TextArea, IconText } from 'tsp-form';
 import { Wrench, ExternalLink } from 'lucide-react';
 import { apiClient, ApiError } from '../../lib/api';
 import { ActionDoneView } from './ActionDoneView';
@@ -193,10 +193,9 @@ export function RepairRequestModal({
                 <button
                   type="button"
                   onClick={() => { onClose(); onNavigateRepair(openRepair.repair_order_id); }}
-                  className="text-sm font-medium text-primary-fg hover:underline inline-flex items-center gap-1 bg-transparent border-none p-0 cursor-pointer"
+                  className="text-sm font-medium text-primary-fg hover:underline inline-flex bg-transparent border-none p-0 cursor-pointer"
                 >
-                  {t('repairRequest.openExisting', { code: openRepair.code_display ?? openRepair.repair_no })}
-                  <ExternalLink size={12} />
+                  <IconText endIcon={<ExternalLink />}>{t('repairRequest.openExisting', { code: openRepair.code_display ?? openRepair.repair_no })}</IconText>
                 </button>
               ) : undefined}
             />

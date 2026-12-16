@@ -3,7 +3,7 @@
 import type React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { Button } from 'tsp-form';
+import { Button, IconText } from 'tsp-form';
 import { ExternalLink, History } from 'lucide-react';
 import { formatDateTime } from '../lib/format';
 import {
@@ -23,10 +23,9 @@ export function FundDayCloseLink({ date }: { date: string }) {
   return (
     <Link
       to={fundDayPagePath(date)}
-      className="text-sm font-medium text-primary-fg hover:underline inline-flex items-center gap-1"
+      className="text-sm font-medium text-primary-fg hover:underline inline-flex"
     >
-      {t('fundDayGuard.goClose', { date: formatDateTime(date, i18n.language, false) })}
-      <ExternalLink size={12} />
+      <IconText endIcon={<ExternalLink />}>{t('fundDayGuard.goClose', { date: formatDateTime(date, i18n.language, false) })}</IconText>
     </Link>
   );
 }

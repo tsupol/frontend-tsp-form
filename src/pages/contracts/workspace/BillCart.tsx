@@ -206,7 +206,9 @@ export function BillCart({ branchId, systemLines, lines, onChange, rowAction, fl
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="border border-line rounded-md overflow-hidden">
+      {/* bg-surface: on the workspace page the backdrop is already the shallow shade,
+          so the box needs the modal's surface for the Total band to stand out. */}
+      <div className="border border-line rounded-md overflow-hidden bg-surface">
         <table className="w-full text-sm">
           <tbody className="divide-y divide-line">
             {systemLines.map(l => (
@@ -270,9 +272,10 @@ export function BillCart({ branchId, systemLines, lines, onChange, rowAction, fl
                 </tr>
               );
             })}
-            <tr className="bg-surface font-medium">
-              <td className="px-3 py-2">{t('workspace.total')}</td>
-              <td className="px-3 py-2 text-right tabular-nums">{fmtCurrency(total)}</td>
+            {/* Ledger total band: same as the clawback issue and fee pay modals. */}
+            <tr className="bg-surface-shallow">
+              <td className="px-3 py-2.5 font-medium">{t('workspace.total')}</td>
+              <td className="px-3 py-2.5 text-right text-h4 font-semibold tabular-nums">{fmtCurrency(total)}</td>
               {spacerColumn && <td />}
             </tr>
           </tbody>

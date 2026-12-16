@@ -1,6 +1,6 @@
 ---
 name: done
-description: DONE-file workflow for BE work orders. "done" drafts ONE batch DONE file (one line per work order) into outbox/ from git commits + the outbox test logs; "ส่ง BE" / args "send" re-verifies it against DEV, ships it to nnf UI_FEEDBACK/, and cleans up scaffolding. Invoke whenever Ton says "done" or "ส่ง BE" after work on a BE work order.
+description: DONE-file workflow for BE work orders. "done" drafts ONE batch DONE file (one line per work order) into outbox/ from git commits + the outbox test logs; "ส่ง BE" / args "send" re-verifies it against DEV, ships it to nnf UI_FEEDBACK/, and cleans up scaffolding. Invoke whenever Ton says "done" or "ส่ง BE" after work on a BE work order. Also invoke with "send" when Ton ends the day's work in any words - "ส่งงาน", "จบงานวันนี้", "จบงานถึงส่งไลน์": that means commit, deploy, ship the DONE and the LINE message, run straight through with no stops except Ton's yes on the LINE text. Push is not part of it; push only when Ton says push.
 ---
 
 Read `D:\dev\frontend-tsp-form\.claude\done-file-workflow.md` IN FULL, then execute the stage matching the trigger. This skill is the entry point only — the workflow doc is the spec and wins on any conflict.

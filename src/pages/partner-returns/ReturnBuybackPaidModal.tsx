@@ -163,10 +163,10 @@ export function ReturnBuybackPaidModal({ open, detail, actions, onClose }: Props
           <>
             <div className="modal-content">
               <div className="px-3 py-2.5 rounded-md bg-surface border border-line">
-                <div className="font-medium text-sm">{detail?.return_code ?? ''}</div>
+                <div className="entity-code text-sm">{detail?.return_code ?? ''}</div>
                 <div className="text-xs text-subtle mt-0.5">
                   {detail?.branch_name}
-                  {detail?.device_code && <> · {detail.device_code}</>}
+                  {detail?.device_code && <> · <span className="entity-code">{detail.device_code}</span></>}
                 </div>
                 {amount > 0 && (
                   <div className="text-sm mt-1">

@@ -14,13 +14,12 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router-dom';
-import { Badge, Button, Tooltip, LabeledCheckbox } from 'tsp-form';
+import { Badge, Button, Tooltip, LabeledCheckbox, IconText } from 'tsp-form';
 import {
   ArrowLeft, ArrowRight, ExternalLink, Images, History, Smartphone,
   Wallet, AlertTriangle, CheckCircle2, Store,
 } from 'lucide-react';
 import { DateTime } from '../../components/DateTime';
-import { CopyButton } from '../../components/CopyButton';
 import { useAuth } from '../../contexts/AuthContext';
 import { useMyPermissions } from '../../hooks/useMyPermissions';
 import { fmtCurrency } from '../../lib/format';
@@ -43,6 +42,7 @@ import {
   type PartnerSettlementAction,
 } from './partnerSettlementTypes';
 import { middleClick } from '../../lib/middleClick';
+import { PanelHeaderCode } from '../../components/PanelHeaderCode';
 
 /** Blocking reasons that mean "this user should not see the button at all". */
 const HIDDEN_REASONS = new Set(['status_not_allowed', 'permission_denied']);
@@ -158,7 +158,7 @@ export function PartnerSettlementReviewPanel({
 
   return (
     <>
-      <div className="flex-none flex items-center h-panel-header-h px-4 border-b border-line gap-2">
+      <div className="flex-none flex items-center min-h-panel-header-h px-4 border-b border-line gap-2">
         {isMobile && onBack && (
           <button
             type="button"
@@ -169,13 +169,12 @@ export function PartnerSettlementReviewPanel({
             <ArrowLeft size={18} />
           </button>
         )}
-        <span className="font-medium text-sm truncate">{detail.settlement_code}</span>
-        <CopyButton value={detail.settlement_code} size={14} className="shrink-0" />
-        <Badge color={settlementStatusColor(detail.status)} size="sm">
+        <PanelHeaderCode code={detail.settlement_code} truncate />
+        <Badge color={settlementStatusColor(detail.status)} size="xs">
           {statusLabel(detail.status)}
         </Badge>
         {isChecked && (
-          <Badge color="success" size="sm">{t('partnerSettlement.checkedBadge')}</Badge>
+          <Badge color="success" size="xs">{t('partnerSettlement.checkedBadge')}</Badge>
         )}
       </div>
 
@@ -328,10 +327,9 @@ function DeviceMdmCheck({ deviceId }: { deviceId: number }) {
         <div className="flex justify-end mt-2">
           <Link
             to={`/admin/inventory/assets/${deviceId}?tab=mdm`}
-            className="text-xs font-medium text-primary-fg hover:underline inline-flex items-center gap-1"
+            className="text-xs font-medium text-primary-fg hover:underline inline-flex"
           >
-            {t('partnerSettlement.openMdmTab')}
-            <ExternalLink size={12} />
+            <IconText endIcon={<ExternalLink />}>{t('partnerSettlement.openMdmTab')}</IconText>
           </Link>
         </div>
       )}
@@ -374,10 +372,9 @@ function HeaderBlock({ detail, productName, onOpenContract }: {
           <button
             type="button"
             onClick={onOpenContract}
-            className="text-sm font-medium text-primary-fg hover:underline inline-flex items-center gap-1 bg-transparent border-none p-0 cursor-pointer"
+            className="text-sm font-medium text-primary-fg hover:underline inline-flex bg-transparent border-none p-0 cursor-pointer"
           >
-            {detail.contract_code}
-            <ExternalLink size={12} />
+            <IconText endIcon={<ExternalLink />}>{detail.contract_code}</IconText>
           </button>
         </Field>
         <Field label={t('partnerSettlement.product')}>{productName ?? '—'}</Field>
@@ -529,10 +526,9 @@ function HistoryBlock({ rows, fundBillId, statusLabel, reasonLabel }: {
                 isPayoutRow(row.action_code) && fundBillId != null ? (
                   <Link
                     to={`/admin/fund-bills/${fundBillId}`}
-                    className="text-sm text-primary-fg hover:underline inline-flex items-center gap-1 mt-0.5"
+                    className="text-sm text-primary-fg hover:underline inline-flex mt-0.5"
                   >
-                    {row.note}
-                    <ExternalLink size={12} className="shrink-0" />
+                    <IconText endIcon={<ExternalLink />}>{row.note}</IconText>
                   </Link>
                 ) : (
                   <div className="text-sm text-subtle mt-0.5">{row.note}</div>

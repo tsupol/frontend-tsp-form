@@ -397,17 +397,15 @@ export function SellExternalModal({
                           </div>
                         );
                       })}
+                      {/* Ledger total band: same as the clawback issue and fee pay modals. */}
+                      <div className="px-3 py-2.5 bg-surface-shallow flex items-center">
+                        <span className="text-sm font-medium">{t('sellExternal.total', { defaultValue: 'Total' })}</span>
+                        <span className="flex-1" />
+                        <span className="text-h4 font-semibold tabular-nums">{fmtCurrency(total)}</span>
+                      </div>
                     </div>
                   )}
                 </div>
-
-                {/* Total */}
-                {items.length > 0 && (
-                  <div className="flex items-center justify-between px-1">
-                    <span className="text-sm font-medium">{t('sellExternal.total', { defaultValue: 'Total' })}</span>
-                    <span className="text-lg font-semibold tabular-nums">{fmtCurrency(total)}</span>
-                  </div>
-                )}
 
                 {/* Note */}
                 <div className="flex flex-col">

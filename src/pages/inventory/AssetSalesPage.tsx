@@ -11,7 +11,6 @@ import { apiClient } from '../../lib/api';
 import { translateApiError } from '../../lib/apiErrors';
 import { DateTime } from '../../components/DateTime';
 import { EntityCodeLink } from '../../components/EntityCodeLink';
-import { CopyButton } from '../../components/CopyButton';
 import { fmtCurrency } from '../../lib/format';
 import { codeDisplay } from './inventoryUtils';
 import {
@@ -21,6 +20,7 @@ import {
 import { useBranchIsPartner } from '../../hooks/useAllowedPaymentMethods';
 import { SellOutConditionPhotos } from './SellOutPhotos';
 import { SellOutSlips } from './SellOutSlips';
+import { PanelHeaderCode } from '../../components/PanelHeaderCode';
 
 // ============================================================================
 // Asset-sale ledger (ประวัติการขาย asset) — unified list of every asset sale:
@@ -367,9 +367,8 @@ function AssetSaleDetailPanel({
   return (
     <div className="relative flex flex-col h-full min-w-0 overflow-hidden">
       {!isMobile && (
-        <div className="flex-none flex items-center h-panel-header-h px-4 border-b border-line gap-2">
-          <span className="entity-code text-[0.9375rem]">{row.code_display}</span>
-          <CopyButton value={row.code_display} />
+        <div className="flex-none flex items-center min-h-panel-header-h px-4 border-b border-line gap-2">
+          <PanelHeaderCode code={row.code_display} />
           <Badge size="xs" color={saleTypeColor(row.sale_type)}>{t(`assetSales.type_${row.sale_type}`)}</Badge>
           <Badge size="xs" color={saleStatusColor(row.status)}>{t(`assetSales.status_${row.status}`)}</Badge>
         </div>

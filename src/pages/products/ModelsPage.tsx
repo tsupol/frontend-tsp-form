@@ -679,7 +679,7 @@ function VariantRow({ variant, color, onEdit, onManageBarcodes, onToggleActive }
           </div>
         </div>
         <div className="flex items-center gap-1 shrink-0">
-          <Badge size="sm" color={variant.is_active ? 'success' : 'danger'}>
+          <Badge size="xs" color={variant.is_active ? 'success' : 'danger'}>
             {variant.is_active ? t('brandsModels.active') : t('brandsModels.inactive')}
           </Badge>
           <PopOver
@@ -1966,7 +1966,7 @@ export function ModelsPage() {
                               {model.variant_count > 0 && (
                                 <span className="shrink-0">{model.variant_count} {t('models.variants').toLowerCase()}</span>
                               )}
-                              <Badge size="sm" color={model.is_active ? 'success' : 'danger'}>
+                              <Badge size="xs" color={model.is_active ? 'success' : 'danger'}>
                                 {model.is_active ? t('brandsModels.active') : t('brandsModels.inactive')}
                               </Badge>
                             </div>

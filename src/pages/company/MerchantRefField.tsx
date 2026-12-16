@@ -12,7 +12,7 @@
 
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Input } from 'tsp-form';
+import { Alert, Button, Input } from 'tsp-form';
 import { AlertTriangle, CheckCircle } from 'lucide-react';
 import { apiClient, ApiError } from '../../lib/api';
 import { translateApiError } from '../../lib/apiErrors';
@@ -146,20 +146,21 @@ export function MerchantRefField({ accountId, value, canEdit, qrResult, onQrResu
         </div>
       )}
       {canEdit && differs && (
-        <div className="alert alert-warning mt-2" data-testid="merchant-ref-differs">
-          <AlertTriangle size={14} />
-          <div className="alert-description flex flex-col gap-2">
-            <span className="text-xs">{t('settings.bankAccounts.merchantRefDiffers', { qr: qrRef, current })}</span>
-            <div className="flex flex-wrap gap-2">
-              <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => { void save(qrRef!); }}>
-                {t('settings.bankAccounts.merchantRefChangeTo', { ref: qrRef })}
-              </Button>
-              <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={onQrResultDone}>
-                {t('settings.bankAccounts.merchantRefKeep')}
-              </Button>
-            </div>
-          </div>
-        </div>
+        <Alert
+          color="warning"
+          className="mt-2"
+          data-testid="merchant-ref-differs"
+          icon={<AlertTriangle />}
+          description={t('settings.bankAccounts.merchantRefDiffers', { qr: qrRef, current })}
+          actions={<>
+            <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => { void save(qrRef!); }}>
+              {t('settings.bankAccounts.merchantRefChangeTo', { ref: qrRef })}
+            </Button>
+            <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={onQrResultDone}>
+              {t('settings.bankAccounts.merchantRefKeep')}
+            </Button>
+          </>}
+        />
       )}
       {sameAsQr && (
         <p className="text-xs mt-1.5 text-success-fg flex items-start gap-1">

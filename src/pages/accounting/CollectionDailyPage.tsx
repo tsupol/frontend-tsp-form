@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
-import { Badge, Button, MobileHeader, PageNav, PageNavPanel, PopOver, Select } from 'tsp-form';
+import { Alert, Badge, Button, MobileHeader, PageNav, PageNavPanel, PopOver, Select } from 'tsp-form';
 import {
   AlertTriangle, ArrowRightFromLine, BarChart3, CalendarDays, Info, ListChecks, Lock, RefreshCw,
 } from 'lucide-react';
@@ -289,11 +289,14 @@ export function CollectionDailyPage() {
     </div>
   );
   const holderNote = holder === 'mine' && collectionCtx != null && !hasBook ? (
-    <div className="alert alert-info" data-testid="collection-holder-no-book">
-      <Info size={16} />
-      <div className="flex-1">{t('collectionDaily.holder.noBook')}</div>
-      <Button size="sm" variant="outline" onClick={() => setHolder('')}>{t('collectionDaily.holder.showAll')}</Button>
-    </div>
+    <Alert
+      color="info"
+      data-testid="collection-holder-no-book"
+      icon={<Info />}
+      actions={<Button size="sm" variant="outline" onClick={() => setHolder('')}>{t('collectionDaily.holder.showAll')}</Button>}
+    >
+      {t('collectionDaily.holder.noBook')}
+    </Alert>
   ) : holder === 'unassigned' ? (
     <div className="text-xs text-subtle" data-testid="collection-holder-hint">{t('collectionDaily.holder.unassignedHint')}</div>
   ) : null;
@@ -393,11 +396,14 @@ export function CollectionDailyPage() {
                           <div>{t('collectionDaily.noPermission')}</div>
                         </div>
                       ) : (
-                        <div className="alert alert-danger" data-testid="collection-daily-error">
-                          <AlertTriangle size={16} />
-                          <div className="flex-1">{translateApiError(q.error, t)}</div>
-                          <Button size="sm" variant="outline" onClick={() => q.refetch()}>{t('collectionDaily.retry')}</Button>
-                        </div>
+                        <Alert
+                          color="danger"
+                          data-testid="collection-daily-error"
+                          icon={<AlertTriangle />}
+                          actions={<Button size="sm" variant="outline" onClick={() => q.refetch()}>{t('collectionDaily.retry')}</Button>}
+                        >
+                          {translateApiError(q.error, t)}
+                        </Alert>
                       )}
                     </div>
                   ) : !data ? (

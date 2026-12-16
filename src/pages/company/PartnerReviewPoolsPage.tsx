@@ -430,7 +430,7 @@ function PartnerPoolDetailPanel({
   return (
     <div className="flex flex-col h-full min-h-0">
       {/* Header strip */}
-      <div className="flex-none flex items-center h-panel-header-h px-4 border-b border-line gap-2">
+      <div className="flex-none flex items-center min-h-panel-header-h px-4 border-b border-line gap-2">
         <KindIcon size={16} className="text-subtle shrink-0" />
         <span className="font-semibold truncate">{pool.pool_name}</span>
         <Badge color={KIND_BADGE[pool.kind] ?? 'secondary'} size="xs" className="shrink-0">

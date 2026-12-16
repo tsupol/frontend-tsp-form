@@ -9,7 +9,7 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Button, FormErrorMessage, Input, Modal, Select } from 'tsp-form';
+import { Alert, Button, FormErrorMessage, Input, Modal, Select } from 'tsp-form';
 import { Loader2, Plus } from 'lucide-react';
 import { apiClient } from '../../lib/api';
 import { translateApiError } from '../../lib/apiErrors';
@@ -102,26 +102,27 @@ export function FundAccountLinkField({ answer, loading, value, onChange, readOnl
     return (
       <div className="flex flex-col">
         {label}
-        <div className="alert alert-warning">
+        <Alert
+          color="warning"
+          actions={answer.can_create_fund_account && onCreateFundAccount ? (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              startIcon={<Plus />}
+              onClick={() => onCreateFundAccount({ companyId: answer.company_id, role: answer.suggested_role })}
+            >
+              {t('fundAccountLink.createFundAccount')}
+            </Button>
+          ) : undefined}
+        >
           <div className="flex flex-col gap-2">
             <span>{t(`fundAccountLink.empty_${answer.empty_reason ?? 'no_matching_account'}`)}</span>
-            {answer.can_create_fund_account && onCreateFundAccount ? (
-              <div>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  startIcon={<Plus />}
-                  onClick={() => onCreateFundAccount({ companyId: answer.company_id, role: answer.suggested_role })}
-                >
-                  {t('fundAccountLink.createFundAccount')}
-                </Button>
-              </div>
-            ) : answer.empty_reason !== 'bank_not_supported' ? (
+            {!(answer.can_create_fund_account && onCreateFundAccount) && answer.empty_reason !== 'bank_not_supported' && (
               <span className="text-sm">{t('fundAccountLink.askFundAdmin')}</span>
-            ) : null}
+            )}
           </div>
-        </div>
+        </Alert>
       </div>
     );
   }

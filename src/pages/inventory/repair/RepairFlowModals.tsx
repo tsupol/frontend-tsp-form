@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
@@ -5,6 +6,8 @@ import { Modal, Button, Select, TextArea, useSnackbarContext } from 'tsp-form';
 import { CheckCircle, XCircle, PenLine } from 'lucide-react';
 import { apiClient, ApiError } from '../../../lib/api';
 import { ActionDoneView } from '../../contracts/ActionDoneView';
+import { ModalSubjectTitle } from '../../../components/ModalSubjectTitle';
+import { DeviceIdentity } from '../../../components/DeviceIdentity';
 import { RepairSignQrModal } from './RepairSignQrModal';
 import type { RepairOrder, RepairResult, RepairRoute, RefRepairRoute } from '../repairTypes';
 import { RESULT_COLOR } from '../repairTypes';
@@ -26,15 +29,31 @@ function translateErr(err: unknown, t: ReturnType<typeof useTranslation>['t']): 
   return t('common.error');
 }
 
-// Target box shown at the top of every repair action modal (entity identity).
-function RepairTargetBox({ order, subtitle }: { order: RepairOrder; subtitle?: string }) {
+// The repair order this modal acts on: the header holds only its code (a link);
+// the device, with its serial and IMEI, is a block at the top of the body
+// (Ton 2026-12-16: the header carries the essentials only).
+function RepairModalTitle({ order, title }: { order: RepairOrder; title: ReactNode }) {
   return (
-    <div className="mb-4 px-3 py-2.5 rounded-md bg-surface border border-line">
-      <div className="entity-code text-sm">{order.code_display}</div>
-      <div className="text-xs text-subtle">
-        {[order.product_display_name, order.serial_no].filter(Boolean).join(' · ') || order.customer_name || '—'}
-      </div>
-      {subtitle && <div className="text-xs text-subtle mt-0.5">{subtitle}</div>}
+    <ModalSubjectTitle
+      title={title}
+      code={order.code_display}
+      to={`/admin/inventory/repairs/${order.repair_order_id}`}
+    />
+  );
+}
+
+function RepairDeviceBlock({ order }: { order: RepairOrder }) {
+  if (!(order.product_display_name || order.serial_no || order.imei)) return null;
+  return (
+    <div className="mb-4">
+      <DeviceIdentity
+        name={order.product_display_name}
+        to={order.asset_id != null ? `/admin/inventory/assets/${order.asset_id}` : null}
+        colorHex={order.master_color_hex}
+        colorName={order.master_color_name}
+        serial={order.serial_no}
+        imei={order.imei}
+      />
     </div>
   );
 }
@@ -91,12 +110,13 @@ export function RepairIntakeModal({
   return (
     <>
       <Modal open={open} onClose={busy ? () => {} : onClose} maxWidth="30rem" width="100%">
-        <div className="modal-header">
-          <h2 className="modal-title">{t('repair.intakeTitle')}</h2>
-          <button type="button" className="modal-close-btn" onClick={onClose} aria-label={t('common.close')}>&times;</button>
+        <div className="modal-header items-start">
+          <RepairModalTitle order={order} title={t('repair.intakeTitle')} />
+          <button type="button" className="modal-close-btn shrink-0" onClick={onClose} aria-label={t('common.close')}>&times;</button>
         </div>
         <div className="modal-content">
-          <RepairTargetBox order={order} subtitle={t(`repair.type_${order.repair_type}`)} />
+          <RepairDeviceBlock order={order} />
+          <p className="text-sm text-subtle mb-4">{t(`repair.type_${order.repair_type}`)}</p>
 
           {order.repair_note && (
             <div className="mb-3">
@@ -231,12 +251,13 @@ export function RepairCloseModal({
       <Modal open={open} onClose={busy ? () => {} : onClose} maxWidth="30rem" width="100%">
         {view === 'form' ? (
           <>
-            <div className="modal-header">
-              <h2 className="modal-title">{t('repair.closeTitle')}</h2>
-              <button type="button" className="modal-close-btn" onClick={onClose} aria-label={t('common.close')}>&times;</button>
+            <div className="modal-header items-start">
+              <RepairModalTitle order={order} title={t('repair.closeTitle')} />
+              <button type="button" className="modal-close-btn shrink-0" onClick={onClose} aria-label={t('common.close')}>&times;</button>
             </div>
             <div className="modal-content">
-              <RepairTargetBox order={order} subtitle={t('repair.balanceSettled')} />
+              <RepairDeviceBlock order={order} />
+              <p className="text-sm text-subtle mb-4">{t('repair.balanceSettled')}</p>
 
               <div className="form-grid">
                 <div className="flex flex-col">

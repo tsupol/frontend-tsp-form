@@ -37,7 +37,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Button, Modal, TextArea, FormErrorMessage } from 'tsp-form';
+import { Button, Modal, TextArea, FormErrorMessage, IconText } from 'tsp-form';
 import { Unlock, Lock, Loader2, ExternalLink, AlertTriangle, History } from 'lucide-react';
 import { useAuth } from '../../../contexts/AuthContext';
 import { ApiError } from '../../../lib/api';
@@ -252,10 +252,9 @@ function AllowanceRow({
             : t('asset.mdm.allowance.byRuleNoRevoke')}{' '}
           <Link
             to="/admin/company/config"
-            className="text-primary-fg hover:underline inline-flex items-center gap-1"
+            className="text-primary-fg hover:underline inline-flex"
           >
-            {t('asset.mdm.allowance.companyMdm')}
-            <ExternalLink size={12} />
+            <IconText endIcon={<ExternalLink />}>{t('asset.mdm.allowance.companyMdm')}</IconText>
           </Link>
         </div>
       )}

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { Badge } from 'tsp-form';
+import { Badge, IconText } from 'tsp-form';
 import { ChevronDown, ChevronRight, CheckCircle2, AlertTriangle, ExternalLink } from 'lucide-react';
 import { apiClient } from '../../lib/api';
 import { fmtCurrency } from '../../lib/format';
@@ -165,10 +165,9 @@ function BillRowItem({ bill, expanded, onToggle }: { bill: BillRow; expanded: bo
           <div className="flex items-center gap-1.5 flex-wrap">
             <Link
               to={`/admin/accounting/bills/${bill.id}`}
-              className="font-mono text-xs font-medium text-primary-fg hover:underline inline-flex items-center gap-1"
+              className="font-mono text-xs font-medium text-primary-fg hover:underline inline-flex"
             >
-              {bill.code_display}
-              <ExternalLink size={11} />
+              <IconText endIcon={<ExternalLink />}>{bill.code_display}</IconText>
             </Link>
             <Badge color={typeColor} size="sm">{bill.bill_type_label_short || bill.bill_type}</Badge>
             <Badge color={statusColor} size="sm">{displayStatus}</Badge>

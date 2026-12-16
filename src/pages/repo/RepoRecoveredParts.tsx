@@ -8,7 +8,7 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Badge, Button, IconText, Select, Tooltip } from 'tsp-form';
+import { Alert, Badge, Button, IconText, Select, Tooltip } from 'tsp-form';
 import { ExternalLink, User, RotateCw, AlertTriangle } from 'lucide-react';
 import { DateTime } from '../../components/DateTime';
 import { ApiError } from '../../lib/api';
@@ -168,10 +168,12 @@ export function RecoveredErrorBand({ error, onRetry }: { error: unknown; onRetry
   const { t } = useTranslation();
   const msg = error instanceof ApiError ? translateApiError(error, t) : t('common.error');
   return (
-    <div className="alert alert-danger m-2">
-      <AlertTriangle size={16} />
-      <span className="alert-description flex-1 min-w-0">{msg}</span>
-      <Button variant="outline" size="sm" startIcon={<RotateCw />} onClick={onRetry}>{t('common.retry')}</Button>
-    </div>
+    <Alert
+      color="danger"
+      className="m-2"
+      icon={<AlertTriangle />}
+      description={msg}
+      actions={<Button variant="outline" size="sm" startIcon={<RotateCw />} onClick={onRetry}>{t('common.retry')}</Button>}
+    />
   );
 }

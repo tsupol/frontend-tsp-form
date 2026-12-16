@@ -283,7 +283,7 @@ export function CompanyConfigDetail({ companyId, isMobile, isDirtyRef }: {
     <>
       {/* Panel header — the company being edited, fixed above the scrolling fields. */}
       {!isMobile && (
-        <div className="flex-none flex items-center h-panel-header-h px-4 border-b border-line gap-2">
+        <div className="flex-none flex items-center min-h-panel-header-h px-4 border-b border-line gap-2">
           <h2 className="text-sm font-semibold truncate">{config.company_name}</h2>
         </div>
       )}

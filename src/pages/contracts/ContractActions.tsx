@@ -4,7 +4,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { contractMenuFrom } from '../../lib/contractMenuPath';
 import { useTranslation } from 'react-i18next';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Button, Modal, Input, Select, TextArea, MaskedInput, Badge, Tooltip, PopOver, FormErrorMessage, useSnackbarContext } from 'tsp-form';
+import { Button, Modal, Input, Select, TextArea, MaskedInput, Badge, Tooltip, PopOver, FormErrorMessage, useSnackbarContext, IconText } from 'tsp-form';
 import type { UploadedImage } from 'tsp-form';
 import { CheckCircle, XCircle, Pencil, Plus, Trash2, Loader2, ChevronsRight, ChevronDown, ExternalLink, Wrench, ArrowRight, Info, Receipt, Paperclip, MessageSquare, PenLine, AlertTriangle, PackageOpen } from 'lucide-react';
 import { apiClient, ApiError } from '../../lib/api';
@@ -2162,8 +2162,7 @@ function ContractActionModal({ open, action, contract, onClose, onSuccess, onNav
     if (errorCode === 'SALE.STATE.CANNOT_UNBIND_WITH_SEALED_BIND_ADDENDUM' && onNavigateTab) {
       return (
         <button type="button" onClick={() => { onClose(); onNavigateTab('signing'); }} className={wayOutClass}>
-          {t('contract.goToSigningTabToVoidAddendum', { defaultValue: 'Void the addendum in the Signing tab' })}
-          <ExternalLink size={12} />
+          <IconText endIcon={<ExternalLink />}>{t('contract.goToSigningTabToVoidAddendum', { defaultValue: 'Void the addendum in the Signing tab' })}</IconText>
         </button>
       );
     }
@@ -2174,8 +2173,7 @@ function ContractActionModal({ open, action, contract, onClose, onSuccess, onNav
     if (errorCode === 'SALE.STATE.DEVICE_IN_REPAIR' && errorParams?.repair_id != null) {
       return (
         <button type="button" onClick={() => { onClose(); navigate(`/admin/inventory/repairs/${errorParams.repair_id}`); }} className={wayOutClass}>
-          {t('contract.goToRepairTicket', { code: String(errorParams.repair_code_display ?? '') })}
-          <ExternalLink size={12} />
+          <IconText endIcon={<ExternalLink />}>{t('contract.goToRepairTicket', { code: String(errorParams.repair_code_display ?? '') })}</IconText>
         </button>
       );
     }
@@ -2184,8 +2182,7 @@ function ContractActionModal({ open, action, contract, onClose, onSuccess, onNav
     if (errorCode === 'SALE.STATE.DEVICE_STILL_BOUND' && onNavigateTab) {
       return (
         <button type="button" onClick={() => { onClose(); onNavigateTab('device'); }} className={wayOutClass}>
-          {t('contract.goToDeviceTabToUnbind', { defaultValue: 'Unbind the device first' })}
-          <ExternalLink size={12} />
+          <IconText endIcon={<ExternalLink />}>{t('contract.goToDeviceTabToUnbind', { defaultValue: 'Unbind the device first' })}</IconText>
         </button>
       );
     }

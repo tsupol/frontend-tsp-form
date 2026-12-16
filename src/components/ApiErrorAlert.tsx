@@ -4,6 +4,7 @@ import { XCircle, ExternalLink } from 'lucide-react';
 import { ApiError } from '../lib/api';
 import { translateApiError } from '../lib/apiErrors';
 import { ModalErrorBand } from './ModalErrorBand';
+import { IconText } from 'tsp-form';
 
 /**
  * Standard `alert alert-danger` block for a failed API call.
@@ -81,10 +82,9 @@ export function ErrorWayOutLink({ error, onNavigate }: { error: unknown; onNavig
       <Link
         to={`/admin/accounting/bills/${billId}`}
         onClick={(e) => { if (e.button === 0 && !e.ctrlKey && !e.metaKey && !e.shiftKey) onNavigate?.(); }}
-        className="text-sm font-medium text-primary-fg hover:underline inline-flex items-center gap-1 self-start"
+        className="text-sm font-medium text-primary-fg hover:underline inline-flex self-start"
       >
-        {t('paymentSubmissions.openPayoffBill', { code: typeof billCode === 'string' ? billCode : '' })}
-        <ExternalLink size={12} />
+        <IconText endIcon={<ExternalLink />}>{t('paymentSubmissions.openPayoffBill', { code: typeof billCode === 'string' ? billCode : '' })}</IconText>
       </Link>
     );
   }
@@ -96,10 +96,9 @@ export function ErrorWayOutLink({ error, onNavigate }: { error: unknown; onNavig
       <Link
         to={`/admin/accounting/bills/${billId}`}
         onClick={(e) => { if (e.button === 0 && !e.ctrlKey && !e.metaKey && !e.shiftKey) onNavigate?.(); }}
-        className="text-sm font-medium text-primary-fg hover:underline inline-flex items-center gap-1 self-start"
+        className="text-sm font-medium text-primary-fg hover:underline inline-flex self-start"
       >
-        {t('accounting.bills.cancelAtParent', { code: typeof billCode === 'string' ? billCode : '' })}
-        <ExternalLink size={12} />
+        <IconText endIcon={<ExternalLink />}>{t('accounting.bills.cancelAtParent', { code: typeof billCode === 'string' ? billCode : '' })}</IconText>
       </Link>
     );
   }
@@ -113,10 +112,9 @@ export function ErrorWayOutLink({ error, onNavigate }: { error: unknown; onNavig
       <Link
         to={`/admin/accounting/bills/${billId}`}
         onClick={(e) => { if (e.button === 0 && !e.ctrlKey && !e.metaKey && !e.shiftKey) onNavigate?.(); }}
-        className="text-sm font-medium text-primary-fg hover:underline inline-flex items-center gap-1 self-start"
+        className="text-sm font-medium text-primary-fg hover:underline inline-flex self-start"
       >
-        {t('fundChargeBill.openExistingBill', { code: typeof billCode === 'string' ? billCode : '' })}
-        <ExternalLink size={12} />
+        <IconText endIcon={<ExternalLink />}>{t('fundChargeBill.openExistingBill', { code: typeof billCode === 'string' ? billCode : '' })}</IconText>
       </Link>
     );
   }
@@ -137,12 +135,13 @@ function ConflictAssetLink({ error, onNavigate }: { error: unknown; onNavigate?:
     <Link
       to={`/admin/inventory/assets/${conflictAssetId}`}
       onClick={(e) => { if (e.button === 0 && !e.ctrlKey && !e.metaKey && !e.shiftKey) onNavigate?.(); }}
-      className="text-sm font-medium text-primary-fg hover:underline inline-flex items-center gap-1 self-start"
+      className="text-sm font-medium text-primary-fg hover:underline inline-flex self-start"
     >
-      {t('inventory.viewConflictingAsset', {
-        code: typeof conflictAssetCode === 'string' ? conflictAssetCode : '',
-      })}
-      <ExternalLink size={12} />
+      <IconText endIcon={<ExternalLink />}>
+        {t('inventory.viewConflictingAsset', {
+          code: typeof conflictAssetCode === 'string' ? conflictAssetCode : '',
+        })}
+      </IconText>
     </Link>
   );
 }

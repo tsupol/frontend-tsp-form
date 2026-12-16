@@ -12,7 +12,7 @@
 
 import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Badge, Button, LabeledCheckbox } from 'tsp-form';
+import { Alert, Badge, Button, LabeledCheckbox } from 'tsp-form';
 import { AlertTriangle, ArrowDownLeft, ArrowUpRight, CheckCircle2, Landmark, Link2, MessageSquareText, Smartphone } from 'lucide-react';
 import { DateTime } from './DateTime';
 import { PickList, PickRow } from './PickRow';
@@ -447,17 +447,17 @@ export function SmsAttachInline({ paymentId, paymentTable = 'sale.fund_bill_paym
             <SmsFilterRow filters={filters} onChange={f => { setFilters(f); setConfirm(null); }} allAccountsLabel={t('smsLink.allFundAccounts')} />
             <SmsWindowNote window={search?.window} />
             {confirm && (
-              <div className="alert alert-warning">
-                <div className="flex flex-col gap-2">
-                  <span>{linkConfirmMessage(confirm, t)}</span>
-                  <div className="flex gap-2">
-                    <Button size="sm" variant="ghost" onClick={() => setConfirm(null)} disabled={busy}>{t('common.cancel')}</Button>
-                    <Button size="sm" color="warning" onClick={() => { void doLink(confirm.kind === 'move' || picked?.linked_to != null); }} disabled={busy}>
-                      {t('smsLink.confirmAttach')}
-                    </Button>
-                  </div>
-                </div>
-              </div>
+              <Alert
+                color="warning"
+                actions={<>
+                  <Button size="sm" color="warning" onClick={() => { void doLink(confirm.kind === 'move' || picked?.linked_to != null); }} disabled={busy}>
+                    {t('smsLink.confirmAttach')}
+                  </Button>
+                  <Button size="sm" variant="ghost" onClick={() => setConfirm(null)} disabled={busy}>{t('common.cancel')}</Button>
+                </>}
+              >
+                {linkConfirmMessage(confirm, t)}
+              </Alert>
             )}
             {error && <div className="alert alert-danger"><span>{error}</span></div>}
             {searchError ? (

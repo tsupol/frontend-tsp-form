@@ -19,13 +19,13 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import {
   PageNav, PageNavPanel, DataTable, MobileHeader, Badge, Select,
   InputDateRangePicker, createDateRangePresets,
+  IconText,
 } from 'tsp-form';
 import { ArrowLeft, ArrowRightFromLine, ExternalLink, Keyboard, Percent } from 'lucide-react';
 import { OverflowTabs } from '../../components/OverflowTabs';
 import { FilterBar } from '../../components/FilterBar';
 import { SearchInput } from '../../components/SearchInput';
 import { DateTime } from '../../components/DateTime';
-import { CodeLink } from '../../components/CodeLink';
 import { fmtCurrency, formatEntityCode, makeDateRangePickerFormat, parseLocalDate, toLocalDateStr } from '../../lib/format';
 import {
   CONTRACT_COMMISSION_STATUSES, CONTRACT_STATUS_COLOR, payNoLabel,
@@ -35,6 +35,7 @@ import {
 import {
   useCommissionMonthly, useContractCommissionList, useContractCommissionRow, useContractSettlement, useContractTranches,
 } from './useShopCommission';
+import { PanelHeaderCode } from '../../components/PanelHeaderCode';
 
 type Tab = 'contracts' | 'monthly';
 const TABS: Tab[] = ['contracts', 'monthly'];
@@ -310,7 +311,7 @@ export function ShopCommissionPage({ scope }: { scope: ShopCommissionScope }) {
                         >
                           <div className="flex items-center gap-2">
                             <span className="font-medium text-sm whitespace-nowrap">{formatEntityCode(r.contract_code)}</span>
-                            <Badge size="sm" className="min-w-0 truncate" color={CONTRACT_STATUS_COLOR[r.commission_status] ?? 'default'}>
+                            <Badge size="xs" className="min-w-0 truncate" color={CONTRACT_STATUS_COLOR[r.commission_status] ?? 'default'}>
                               {t(`shopCommission.contractStatus_${r.commission_status}`, { defaultValue: r.commission_status })}
                             </Badge>
                             <span className="flex-1" />
@@ -476,9 +477,9 @@ function ContractCommissionDetail({ scope, contractId, row: rowFromList, isMobil
         return settlement ? (
           <Link
             to={isFinance ? `/admin/partner-settlements/${settlement.settlement_id}` : shopSettlementPath(settlement.waiting_on, tr.contract_id)}
-            className="text-primary-fg hover:underline inline-flex items-center gap-1"
+            className="text-primary-fg hover:underline inline-flex"
           >
-            {settlement.settlement_code}<ExternalLink size={12} />
+            <IconText endIcon={<ExternalLink />}>{settlement.settlement_code}</IconText>
           </Link>
         ) : (tr.unlocked_on ? <>{t('shopCommission.unlockedOn')} <DateTime value={tr.unlocked_on} showTime={false} /></> : null);
       case 'WAIT_DAY_CLOSE':
@@ -492,8 +493,8 @@ function ContractCommissionDetail({ scope, contractId, row: rowFromList, isMobil
         return (
           <>
             {code && (isFinance && billId ? (
-              <Link to={`/admin/fund-bills/${billId}`} className="text-primary-fg hover:underline inline-flex items-center gap-1">
-                {code}<ExternalLink size={12} />
+              <Link to={`/admin/fund-bills/${billId}`} className="text-primary-fg hover:underline inline-flex">
+                <IconText endIcon={<ExternalLink />}>{code}</IconText>
               </Link>
             ) : <span>{code}</span>)}
             {tr.status === 'PAID' && tr.paid_date && <> · <DateTime value={tr.paid_date} showTime={false} /></>}
@@ -508,10 +509,10 @@ function ContractCommissionDetail({ scope, contractId, row: rowFromList, isMobil
   return (
     <>
       {!isMobile && (
-        <div className="flex-none flex items-center h-panel-header-h px-4 border-b border-line gap-2">
-          {row && <CodeLink code={formatEntityCode(row.contract_code)} to={`/admin/contracts/search/${row.contract_id}`} className="font-medium" />}
+        <div className="flex-none flex items-center min-h-panel-header-h px-4 border-b border-line gap-2">
+          {row && <PanelHeaderCode code={formatEntityCode(row.contract_code)} to={`/admin/contracts/search/${row.contract_id}`} truncate />}
           {row && (
-            <Badge size="sm" color={CONTRACT_STATUS_COLOR[row.commission_status] ?? 'default'}>
+            <Badge size="xs" color={CONTRACT_STATUS_COLOR[row.commission_status] ?? 'default'}>
               {t(`shopCommission.contractStatus_${row.commission_status}`, { defaultValue: row.commission_status })}
             </Badge>
           )}
@@ -527,9 +528,9 @@ function ContractCommissionDetail({ scope, contractId, row: rowFromList, isMobil
                 {isMobile && (
                   <Link
                     to={`/admin/contracts/search/${row.contract_id}`}
-                    className="text-sm font-medium text-primary-fg hover:underline inline-flex items-center gap-1"
+                    className="text-sm font-medium text-primary-fg hover:underline inline-flex"
                   >
-                    {formatEntityCode(row.contract_code)}<ExternalLink size={12} />
+                    <IconText endIcon={<ExternalLink />}>{formatEntityCode(row.contract_code)}</IconText>
                   </Link>
                 )}
                 <span className="text-sm font-medium truncate">{row.customer_name ?? '—'}</span>

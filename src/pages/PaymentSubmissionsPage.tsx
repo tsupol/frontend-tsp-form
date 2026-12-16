@@ -245,9 +245,9 @@ export function PaymentSubmissionsPage() {
       <>
         <div className="flex items-baseline justify-between gap-3">
           <div className="min-w-0 flex items-baseline gap-1.5">
-            <span className="text-sm font-medium truncate">{row.contract_code_display}</span>
+            <span className="entity-code text-small truncate">{row.contract_code_display}</span>
             {row.code_display && (
-              <span className="text-[11px] font-normal text-subtle tabular-nums truncate">
+              <span className="entity-code text-xs text-subtle truncate">
                 {row.code_display}
               </span>
             )}

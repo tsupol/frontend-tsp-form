@@ -5,6 +5,7 @@ import { useQuery, useQueryClient, useMutation, keepPreviousData } from '@tansta
 import {
   PageNav, PageNavPanel, MobileHeader, Badge, Select, Button, Modal, TextArea, Input,
   DataTable, useSnackbarContext, FormErrorMessage, MaskedInput,
+  IconText,
 } from 'tsp-form';
 import {
   ArrowLeft, ArrowRightFromLine, ClipboardList, CheckCircle, XCircle, Plus, Trash2, Search, ScanBarcode, PackagePlus, ExternalLink, ChevronsRight, Pencil,
@@ -13,7 +14,6 @@ import { useFormSnapshot } from '../../hooks/useFormSnapshot';
 import { apiClient, ApiError } from '../../lib/api';
 import { DateTime } from '../../components/DateTime';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
-import { CopyButton } from '../../components/CopyButton';
 import { CurrencyInput } from '../../components/CurrencyInput';
 import { fmtCurrency } from '../../lib/format';
 import { useAuth } from '../../contexts/AuthContext';
@@ -28,6 +28,7 @@ import { translateApiError } from '../../lib/apiErrors';
 import { SearchInput } from '../../components/SearchInput';
 import { ConditionBadge } from '../../components/ConditionBadge';
 import { useConditionGrades } from '../../hooks/useConditionGrades';
+import { PanelHeaderCode } from '../../components/PanelHeaderCode';
 
 // ============================================================================
 // Types — verified against live API 2026-05-02
@@ -699,9 +700,8 @@ function PoDetailPanel({
       )}
 
       {!isMobile && (
-        <div className="flex-none flex items-center h-panel-header-h px-4 border-b border-line gap-2">
-          <span className="entity-code text-[0.9375rem]">{codeDisplay(detail.code_display, detail.po_no)}</span>
-          <CopyButton value={codeDisplay(detail.code_display, detail.po_no)} />
+        <div className="flex-none flex items-center min-h-panel-header-h px-4 border-b border-line gap-2">
+          <PanelHeaderCode code={codeDisplay(detail.code_display, detail.po_no)} />
           <Badge size="xs" color={STATUS_COLOR[detail.status] ?? 'default'}>
             {statusLabel(detail.status)}
           </Badge>
@@ -784,10 +784,9 @@ function PoDetailPanel({
                 <div className="flex items-center gap-2">
                   <Link
                     to={`/admin/inventory/receiving/${r.id}`}
-                    className="entity-code inline-flex items-center gap-1 text-primary-fg hover:underline text-xs"
+                    className="entity-code inline-flex text-primary-fg hover:underline text-xs"
                   >
-                    {codeDisplay(r.code_display, r.receipt_no)}
-                    <ExternalLink size={11} />
+                    <IconText endIcon={<ExternalLink />}>{codeDisplay(r.code_display, r.receipt_no)}</IconText>
                   </Link>
                   <Badge size="xs" color={RECEIPT_STATUS_COLOR[r.status] ?? 'default'} className="ml-auto">
                     {t(`receiving.status_${r.status}`, { defaultValue: r.status })}

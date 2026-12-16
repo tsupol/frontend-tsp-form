@@ -6,10 +6,11 @@ import { useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-quer
 import {
   PageNav, PageNavPanel, MobileHeader, DataTable, PopOver, Tooltip,
   Select, Badge, Button, Input, MaskedInput, Modal, LabeledCheckbox, useSnackbarContext,
+  IconText,
 } from 'tsp-form';
 import {
   ArrowRightFromLine, ArrowLeft, Plus, Trash2, XCircle, CheckCircle, Ban, Printer,
-  Wrench, ChevronDown, Copy, Search, X, Download, Loader2, ExternalLink, Pencil, ArrowLeftRight, Info,
+  Wrench, ChevronDown, Search, X, Download, Loader2, ExternalLink, Pencil, ArrowLeftRight, Info,
 } from 'lucide-react';
 import { FilterBar } from '../../components/FilterBar';
 import { apiClient, ApiError } from '../../lib/api';
@@ -36,6 +37,7 @@ import { BankAccountInline } from '../../components/BankAccountLine';
 import { BillReceipt } from '../contracts/workspace/BillReceipt';
 import { blockingReasonText, translateApiError } from '../../lib/apiErrors';
 import { middleClick } from '../../lib/middleClick';
+import { PanelHeaderCode } from '../../components/PanelHeaderCode';
 
 /* ── Types ── */
 
@@ -440,7 +442,6 @@ const PAYMENT_METHOD_VALUES = ['CASH', 'TRANSFER'] as const;
 function BillDetailPanel({ billId, onBillChanged }: { billId: number; onBillChanged: (message?: ReactNode) => void }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
-  const { addSnackbar } = useSnackbarContext();
   const { can } = useAuth();
   const canCorrectLine = can('BILL.CORRECT_LINE');
 
@@ -536,12 +537,6 @@ function BillDetailPanel({ billId, onBillChanged }: { billId: number; onBillChan
   const { downloading: downloadingPdf, download: downloadPdf } = useBillPdfDownload();
   const handleDownloadPdf = useCallback(() => downloadPdf(billId), [downloadPdf, billId]);
 
-  const copyBillCode = useCallback((code: string) => {
-    navigator.clipboard?.writeText(code).then(
-      () => addSnackbar({ message: t('common.copied', { defaultValue: 'Copied' }) }),
-      () => {},
-    );
-  }, [addSnackbar, t]);
 
   const detail = details?.[0];
 
@@ -669,17 +664,8 @@ function BillDetailPanel({ billId, onBillChanged }: { billId: number; onBillChan
   return (
     <div className="flex flex-col h-full min-h-0">
       {/* Desktop header strip — code + status badge */}
-      <div className="flex-none flex items-center h-panel-header-h px-4 border-b border-line gap-2">
-        <span className="font-semibold font-mono">{detail.bill_code_display}</span>
-        <button
-          type="button"
-          className="p-1 rounded hover:bg-surface-hover transition-colors cursor-pointer text-subtle hover:text-fg"
-          onClick={() => copyBillCode(detail.bill_code_display)}
-          aria-label={t('common.copy', { defaultValue: 'Copy' })}
-          title={t('common.copy', { defaultValue: 'Copy' })}
-        >
-          <Copy size={14} />
-        </button>
+      <div className="flex-none flex items-center min-h-panel-header-h px-4 border-b border-line gap-2">
+        <PanelHeaderCode code={detail.bill_code_display} />
         <Badge
           color={detail.bill_type === 'INVOICE' ? 'primary' : detail.bill_type === 'CREDIT_NOTE' ? 'danger' : 'warning'}
           size="xs"
@@ -723,10 +709,9 @@ function BillDetailPanel({ billId, onBillChanged }: { billId: number; onBillChan
               {detail.contract_id ? (
                 <Link
                   to={`/admin/contracts/search/${detail.contract_id}`}
-                  className="text-primary-fg hover:underline inline-flex items-center gap-1"
+                  className="text-primary-fg hover:underline inline-flex"
                 >
-                  {detail.contract_code}
-                  <ExternalLink size={13} />
+                  <IconText endIcon={<ExternalLink />}>{detail.contract_code}</IconText>
                 </Link>
               ) : (
                 <span className="text-subtle">{detail.contract_code}</span>
@@ -944,10 +929,9 @@ function BillDetailPanel({ billId, onBillChanged }: { billId: number; onBillChan
                           links to the payment-list page filtered to this payment. */}
                       <Link
                         to={`/admin/accounting/payment-list?q=${encodeURIComponent(pay.code_display)}&from=${detail.bill_date}&to=${detail.bill_date}`}
-                        className="text-primary-fg hover:underline font-mono inline-flex items-center gap-1"
+                        className="text-primary-fg hover:underline font-mono inline-flex"
                       >
-                        {pay.code_display}
-                        <ExternalLink size={12} />
+                        <IconText endIcon={<ExternalLink />}>{pay.code_display}</IconText>
                       </Link>
                       {pay.bank_name && (
                         <span className="block"><BankAccountInline account={pay} /></span>

@@ -2,12 +2,13 @@ import { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Badge, Button, Tooltip, PopOver } from 'tsp-form';
+import { Alert, Badge, Button, IconText, Tooltip, PopOver } from 'tsp-form';
+import { EntityCodeLink } from '../../../components/EntityCodeLink';
+import { DeviceIdentity } from '../../../components/DeviceIdentity';
 import { Printer, FileText, FilePlus, User, Package, PackagePlus, PackageCheck, Banknote, ExternalLink, ChevronDown, Phone, CheckCircle2, AlertTriangle, CalendarClock, Coins, Pencil, Download, Loader2, PauseCircle } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { apiClient } from '../../../lib/api';
 import { DateTime } from '../../../components/DateTime';
-import { CopyButton } from '../../../components/CopyButton';
 import { useBillPdfDownload } from '../../../hooks/useBillPdfDownload';
 import { BillReceipt } from '../../contracts/workspace/BillReceipt';
 import { printWithMarker } from '../../../lib/printDoc';
@@ -30,6 +31,7 @@ import { RepairTimeline } from './RepairTimeline';
 import { PauseContractModal } from '../../contracts/PauseContractModal';
 import { BankAccountInline } from '../../../components/BankAccountLine';
 import { middleClick } from '../../../lib/middleClick';
+import { PanelHeaderCode } from '../../../components/PanelHeaderCode';
 
 // fn_contract_check_pausable — just the slice the repair-page pause prompt needs.
 interface PausableCheck {
@@ -273,9 +275,8 @@ export function RepairDetailPanel({
     <div className="relative flex flex-col h-full min-w-0 overflow-hidden">
       {/* Header */}
       {!isMobile && (
-        <div className="flex-none flex items-center h-panel-header-h px-4 border-b border-line gap-2">
-          <span className="entity-code text-[0.9375rem]">{order.code_display}</span>
-          <CopyButton value={order.code_display} />
+        <div className="flex-none flex items-center min-h-panel-header-h px-4 border-b border-line gap-2">
+          <PanelHeaderCode code={order.code_display} />
           <div className="ml-auto flex items-center gap-1">
             {order.intake_document_id != null && (
               <Tooltip content={t('repair.printIntake')}>
@@ -483,10 +484,9 @@ export function RepairDetailPanel({
                       <div className="flex flex-col gap-1 min-w-0">
                         <Link
                           to={`/admin/accounting/bills/${bill.id}`}
-                          className="font-mono text-xs text-primary-fg inline-flex items-center gap-1 no-underline hover:underline"
+                          className="font-mono text-xs text-primary-fg inline-flex no-underline hover:underline"
                         >
-                          {bill.code_display}
-                          <ExternalLink size={12} />
+                          <IconText endIcon={<ExternalLink />}>{bill.code_display}</IconText>
                         </Link>
                         <div className="text-sm truncate">{bill.bill_purpose_label ?? bill.bill_purpose}</div>
                         <div className="flex items-center gap-1.5 flex-wrap">
@@ -564,20 +564,16 @@ export function RepairDetailPanel({
         <>
         {/* Device — primary identity band */}
         <div>
-          <div className="flex items-center gap-1.5 text-sm font-medium truncate">
-            {order.asset_id != null ? (
-              <Link to={`/admin/inventory/assets/${order.asset_id}`} className="inline-flex items-center gap-1 text-primary-fg hover:underline">
-                {order.product_display_name ?? order.asset_code_display ?? '—'}
-                <ExternalLink size={11} />
-              </Link>
-            ) : (
-              order.product_display_name ?? '—'
-            )}
-            {order.master_color_name && <span className="text-subtle font-normal">· {order.master_color_name}</span>}
-          </div>
-          <div className="text-xs text-subtle font-mono truncate mt-0.5">
-            {[order.serial_no, order.imei && `IMEI ${order.imei}`].filter(Boolean).join(' · ') || '—'}
-          </div>
+          {/* The same device block as the repair modals (Ton 2026-12-16): colour dot +
+              name linked to the asset, then serial and IMEI behind their labels. */}
+          <DeviceIdentity
+            name={order.product_display_name ?? order.asset_code_display}
+            to={order.asset_id != null ? `/admin/inventory/assets/${order.asset_id}` : null}
+            colorHex={order.master_color_hex}
+            colorName={order.master_color_name}
+            serial={order.serial_no}
+            imei={order.imei}
+          />
           <div className="flex items-center flex-wrap gap-1.5 mt-2">
             <Badge size="sm" color={SUB_STATE_COLOR[order.sub_state]}>{t(`repair.subState_${order.sub_state}`)}</Badge>
             <Badge size="sm" color="default">{t(`repair.type_${order.repair_type}`)}</Badge>
@@ -588,23 +584,28 @@ export function RepairDetailPanel({
         </div>
 
         {/* Customer + contract cross-link */}
-        <div className="flex items-center gap-2 text-sm">
-          <User size={13} className="text-subtle shrink-0" />
-          <span className="font-medium truncate">{order.customer_name ?? '—'}</span>
+        <div className="flex items-baseline gap-2 text-sm min-w-0">
+          <IconText startIcon={<User />} truncate className="font-medium min-w-0">
+            {order.customer_name ?? '—'}
+          </IconText>
           {order.customer_tel && (
             <a
               href={`tel:${order.customer_tel.replace(/\D/g, '')}`}
-              className="inline-flex items-center gap-1 text-xs text-subtle shrink-0 hover:text-fg tabular-nums"
+              className="text-xs text-subtle shrink-0 hover:text-fg tabular-nums no-underline"
             >
-              <Phone size={11} className="shrink-0" />
-              {formatTel(order.customer_tel)}
+              <IconText startIcon={<Phone />}>{formatTel(order.customer_tel)}</IconText>
             </a>
           )}
           {order.contract_id != null && (
-            <Link to={`/admin/contracts/search/${order.contract_id}`} className="ml-auto inline-flex items-center gap-1 text-xs text-primary-fg hover:underline shrink-0">
-              {order.contract_code_display ?? t('repair.viewContract')}
-              <ExternalLink size={10} />
-            </Link>
+            order.contract_code_display ? (
+              <span className="ml-auto shrink-0">
+                <EntityCodeLink to={`/admin/contracts/search/${order.contract_id}`} code={order.contract_code_display} className="text-sm" />
+              </span>
+            ) : (
+              <Link to={`/admin/contracts/search/${order.contract_id}`} className="ml-auto shrink-0 text-xs text-primary-fg hover:underline">
+                <IconText endIcon={<ExternalLink />}>{t('repair.viewContract')}</IconText>
+              </Link>
+            )
           )}
         </div>
 
@@ -613,16 +614,17 @@ export function RepairDetailPanel({
             the device here, so nudge them to freeze the debt clock without leaving
             the page. Already-paused shows a quiet confirmation instead. */}
         {pauseEligible && pausable?.allowed && (
-          <div className="alert alert-warning">
-            <PauseCircle />
-            <div>
-              <div className="alert-title text-warning-fg">{t('repair.pausePromptTitle')}</div>
-              <div className="alert-description">{t('repair.pausePromptHint')}</div>
-            </div>
-            <Button size="sm" color="primary" className="shrink-0 self-center ml-auto" onClick={() => setPauseOpen(true)}>
-              {t('repair.pausePromptButton')}
-            </Button>
-          </div>
+          <Alert
+            color="warning"
+            icon={<PauseCircle />}
+            title={<span className="text-warning-fg">{t('repair.pausePromptTitle')}</span>}
+            description={t('repair.pausePromptHint')}
+            actions={
+              <Button size="sm" color="primary" onClick={() => setPauseOpen(true)}>
+                {t('repair.pausePromptButton')}
+              </Button>
+            }
+          />
         )}
         {pauseEligible && pausable?.contract.is_paused && (
           <div className="alert alert-info">

@@ -17,7 +17,7 @@
 
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
-import { Badge } from 'tsp-form';
+import { Badge, IconText } from 'tsp-form';
 import { ArrowDownLeft, ArrowUpRight, Circle, ExternalLink } from 'lucide-react';
 import { DateTime } from '../../components/DateTime';
 import { fmtCurrency } from '../../lib/format';
@@ -246,10 +246,9 @@ function DocLine({ label, code, status, onOpen }: {
       <button
         type="button"
         onClick={onOpen}
-        className="text-primary-fg hover:underline inline-flex items-center gap-1 bg-transparent border-none p-0 cursor-pointer truncate"
+        className="text-primary-fg hover:underline inline-flex bg-transparent border-none p-0 cursor-pointer truncate"
       >
-        {code}
-        <ExternalLink size={12} />
+        <IconText endIcon={<ExternalLink />}>{code}</IconText>
       </button>
       {status && <Badge color="default" size="sm">{status}</Badge>}
     </div>

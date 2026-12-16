@@ -6,6 +6,7 @@ import {
   PageNav, PageNavPanel, MobileHeader, Badge, Select, Input, Button, Modal, TextArea, NumberSpinner,
   DataTable, PopOver, Tooltip, LabeledCheckbox, useSnackbarContext,
   FormErrorMessage,
+  IconText,
 } from 'tsp-form';
 import {
   ArrowLeft, ArrowRight, ArrowRightFromLine, Boxes, CheckCircle, XCircle, ChevronDown, Wrench, Plus, Trash2, ExternalLink, SlidersHorizontal, AlertCircle, ListChecks,
@@ -13,7 +14,6 @@ import {
 import { apiClient, ApiError } from '../../lib/api';
 import { DateTime } from '../../components/DateTime';
 import { EntityCodeLink } from '../../components/EntityCodeLink';
-import { CopyButton } from '../../components/CopyButton';
 import { fmtCurrency } from '../../lib/format';
 import { useAuth } from '../../contexts/AuthContext';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
@@ -30,6 +30,7 @@ import { ModalErrorBand } from '../../components/ModalErrorBand';
 import { ConditionBadge } from '../../components/ConditionBadge';
 import { useConditionGrades } from '../../hooks/useConditionGrades';
 import { translateApiError, prepareErrorParams, translateErrorCode } from '../../lib/apiErrors';
+import { PanelHeaderCode } from '../../components/PanelHeaderCode';
 
 // ============================================================================
 // Types — verified against live API 2026-05-08
@@ -744,9 +745,8 @@ function LotDetailPanel({
       )}
 
       {!isMobile && (
-        <div className="flex-none flex items-center h-panel-header-h px-4 border-b border-line gap-2">
-          <span className="entity-code text-[0.9375rem]">{codeDisplay(lot.lot_code_display, lot.lot_code)}</span>
-          <CopyButton value={codeDisplay(lot.lot_code_display, lot.lot_code)} />
+        <div className="flex-none flex items-center min-h-panel-header-h px-4 border-b border-line gap-2">
+          <PanelHeaderCode code={codeDisplay(lot.lot_code_display, lot.lot_code)} />
           {lot.is_closed ? (
             <Badge size="xs" color="default">{t('lot.closed')}</Badge>
           ) : (
@@ -818,10 +818,9 @@ function LotDetailPanel({
           <Badge size="xs" color="default">{assetCount}</Badge>
           <Link
             to={`/admin/inventory/assets?source_lot_id=${lot.lot_id}`}
-            className="inline-flex items-center gap-1 text-primary-fg hover:underline font-medium"
+            className="inline-flex text-primary-fg hover:underline font-medium"
           >
-            {t('lot.viewAllAssets')}
-            <ExternalLink size={12} />
+            <IconText endIcon={<ExternalLink />}>{t('lot.viewAllAssets')}</IconText>
           </Link>
         </div>
       )}
@@ -851,10 +850,9 @@ function LotDetailPanel({
                   <div className="flex items-center gap-2">
                     <Link
                       to={`/admin/inventory/transfers/${tl.transfer_order_id}`}
-                      className="inline-flex items-center gap-1 text-primary-fg hover:underline text-xs font-medium tabular-nums"
+                      className="inline-flex text-primary-fg hover:underline text-xs font-medium tabular-nums"
                     >
-                      {transferNo ?? `#${tl.transfer_order_id}`}
-                      <ExternalLink size={11} />
+                      <IconText endIcon={<ExternalLink />}>{transferNo ?? `#${tl.transfer_order_id}`}</IconText>
                     </Link>
                     <Badge size="xs" color="warning" className="ml-auto">{t(`transfer.lineStatus_${tl.status}`, { defaultValue: tl.status })}</Badge>
                   </div>

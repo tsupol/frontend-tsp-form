@@ -142,7 +142,7 @@ export function FundPaymentSetAccountModal({ open, line: lineProp, companyId, on
                     valueOf={a => String(a.id)}
                     value={accountId || null}
                     onChange={v => setAccountId(v ?? '')}
-                    badges={a => a.is_default && <Badge color="primary" size="sm">{usual}</Badge>}
+                    badges={a => a.is_default && <Badge color="primary" size="xs">{usual}</Badge>}
                     labelSuffix={a => (a.is_default ? ` · ${usual}` : '')}
                     showWhere={false}
                     placeholder={isLoading ? t('common.loading') : t('fundAccount.placeholder')}

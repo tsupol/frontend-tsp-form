@@ -46,7 +46,7 @@ Size depends on where the ID sits (approved one by one with screenshots, 2026-12
 
 | Where | Size |
 |---|---|
-| Panel header (the code is the panel's title) | `text-[0.9375rem]` (15px; the theme has no 15px token, rem so phones scale it) |
+| Detail-pane header of a list + detail page (the code is the pane's title) | `PanelHeaderCode`: `text-sm` (14px), see "Detail-pane header" below |
 | List row, first line | `text-small` (13px) |
 | Record box in a modal (`px-3 py-2.5 rounded-md bg-surface border` box) | `text-sm` (14px) |
 | Field value in a panel/page body | `text-sm` (14px), same as the values beside it |
@@ -54,6 +54,60 @@ Size depends on where the ID sits (approved one by one with screenshots, 2026-12
 
 Not settled yet (still `font-mono` or plain text in places): list-row sub line, IDs inside sentences / cards / alerts, mobile header, table cells,
 `ActionDoneView` subtitle.
+
+## Detail-pane header — list + detail pages only
+
+The row at the top of the detail pane on a list + detail (`PageNav`) page. Approved by
+Ton on `partner-returns` (2026-12-16), then applied to every list + detail page:
+
+- **Height is a minimum, not a fixed height**
+  `min-h-panel-header-h` (2.4rem = 38.4px, the height of the tab bar on the list side).
+  A header that needs two lines grows; give it `py-1.5` so the text doesn't touch the line.
+- **The code is `PanelHeaderCode`** (`src/components/PanelHeaderCode.tsx`)
+  14px mono code; the copy icon is 11px and nudged 1px down so its ink centres on the
+  digits. With `to` the code itself is the link and the icon still copies (as `CodeLink`).
+  Never `CopyButton` or a hand-made button beside the code.
+- **Badges are `size="xs"`, never bigger**
+  Smaller is fine when the row is short of room.
+- Not for other headers (modals, single pages).
+
+## Modal header — the record the modal acts on
+
+A modal about one record shows that record in its header, not in a bordered box at
+the top of the body (Ton 2026-12-16): it stays in view while the body scrolls, and
+the body starts with the form. Build it with `ModalSubjectTitle`
+(`src/components/ModalSubjectTitle.tsx`) inside `<div className="modal-header items-start">`;
+the close button beside it takes `shrink-0`.
+
+- **The code is a link whenever the record has a page**
+  Pass `to`, even when the modal was opened from that same page: ctrl/middle-click
+  then opens it in another tab.
+- **The header holds only the essentials**
+  The code on the line under the title, plus at most a short fact or two in
+  `text-xs text-subtle` (a due date). Anything with more to it goes at the top of the body.
+- **When the title's line has room, more can sit beside the title**
+  e.g. the code (`codeBesideTitle`), so the line under it is free. Decide in the modal's
+  real width; never cram the header to avoid using the body.
+- **A device is one full-width bordered block at the top of the body: `DeviceIdentity`**
+  (`src/components/DeviceIdentity.tsx`) colour dot + product name (a link to its asset
+  when there is one), then serial and IMEI, each behind a grey xs Badge with the value
+  in mono. Show both when both exist. The eye takes it in as one thing instead of
+  reading a run of words and numbers. Give it room: full width, not shrink-to-fit.
+- Reference: the repair action modals (`RepairModalTitle` + `RepairDeviceBlock` in
+  `src/pages/inventory/repair/RepairActionModals.tsx`).
+  `InstallmentPaymentsModal`: code under the title + a due date.
+
+## Something that stays on screen above a scroll box, on a phone
+
+What doesn't scroll must leave the scroll box room on a phone (GI 124 "ของที่ติดอยู่บนจอ ต้องเหลือที่ให้ส่วนที่ scroll บนมือถือ").
+On a contract's detail pane the header, the tab bar, anything above the tab's own scroll box and the action footer all stay put; on a phone they share about 650px.
+Reference: `ContractCapitalStrip` (contract → Money tab, Ohm 2026-12-16), which sits above the installments' scroll box.
+
+- **Figures stay three across** at every width (`grid-cols-3`, `text-base sm:text-lg`), never `sm:grid-cols-3`.
+- **Label + hint lines become one sentence** with `Trans`, numbers bold with `mx-1`.
+- **Folds from its title**: a header button with a `ChevronRight` that turns 90°, like `DealPartnerCompanySection`. Folded, a second line under the title keeps the one figure that matters.
+- **Remembered** in `localStorage` (one key for every record).
+- Not `CollapsiblePanel`: its whole header is the toggle, so a button in the header folds the card too, and its `title` is a plain string.
 
 ## MaskedInput for numeric fields
 
@@ -147,17 +201,20 @@ The theme defines the muted ramps. Use the named token; **never** punch alpha on
 Inline navigation links (clickable codes, IDs, references that route to another page) use **`text-primary-fg hover:underline`**. Never use `text-primary` — that's the brand fill color, not the link color.
 
 ```tsx
-<button
-  type="button"
-  onClick={() => navigate(`/admin/contracts/search/${c.id}`)}
-  className="text-sm font-medium text-primary-fg hover:underline inline-flex items-center gap-1 bg-transparent border-none p-0 cursor-pointer"
->
-  {c.code_display}
-  <ExternalLink size={12} />
-</button>
+<Link to={`/admin/fund-bills/${id}`} className="text-sm font-medium text-primary-fg hover:underline inline-flex">
+  <IconText endIcon={<ExternalLink />}>{t('fundBill.open')}</IconText>
+</Link>
 ```
 
-- Pair with a trailing `<ExternalLink size={12} />` when the target opens a different section/page so the affordance is obvious.
+- Pair with a trailing ↗ when the target opens a different section/page so the affordance is obvious.
+  A record code is `EntityCodeLink`; anything else is `IconText endIcon={<ExternalLink />}` inside the link,
+  never a hand-made `{text}<ExternalLink size={12} />`.
+- **The ↗ is 11px at every font size, its ink's bottom on the text's baseline** (Ton 2026-12-16).
+  `src/app.css` does it for every IconText whose icon is `ExternalLink`, so pass the icon with no `size`.
+  The offset is `top: 0.6px`, not em: it is the empty rows under the 11px icon's ink, which don't grow
+  with the text (0.043em put it under the baseline at 18px).
+- `hover:underline` on the link reaches the IconText's words through a rule in `src/app.css`
+  (an inline IconText is atomic, so the underline alone stops at it).
 - Don't substitute a separate icon `<Button>` next to a non-link label — make the label itself the link. Saves a column of action buttons in dense tables/lists.
 
 ## Branch PIN input
@@ -281,6 +338,13 @@ onClick={(e) => openDoc(e.ctrlKey || e.metaKey)}
 // openDoc(newTab): newTab ? openPdfInNewTab(fetch) : showInPlace()
 // …and fall back to showInPlace() when the helper returns false (tab blocked).
 ```
+
+**A link inside a modal opens in a new tab, always** (Ton 2026-12-16). Following it in
+the same tab leaves the modal, and Back does not bring the modal, or what was typed in
+it, back. `EntityCodeLink` and `DeviceIdentity` do it themselves: their `<Link>` takes
+`ref={modalLinkTargetRef}` (`src/lib/modalLinkTarget.ts`), which sets `target="_blank"`
+only when the link sits in a `.modal-panel`. Any other `<Link>`/`<a>` you put in a modal
+takes the same ref.
 
 Never a bare `onAuxClick` on a button: Chrome on Windows starts autoscroll on a middle
 press over anything that isn't a link and never fires `auxclick`, so the page scrolls

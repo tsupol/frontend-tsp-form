@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router-dom';
-import { Button, Modal, TextArea, Select, Badge } from 'tsp-form';
+import { Button, Modal, TextArea, Select, Badge, IconText } from 'tsp-form';
 import { AlertTriangle, ExternalLink } from 'lucide-react';
 import { apiClient, ApiError } from '../../lib/api';
 import { fmtCurrency } from '../../lib/format';
@@ -241,10 +241,9 @@ export function CancelClosedDayModal({
                       // The fund's day lives on the daily-money page; open that day there.
                       <Link
                         to={fundDayPagePath(result.day_close_date)}
-                        className="text-primary-fg hover:underline inline-flex items-center gap-1"
+                        className="text-primary-fg hover:underline inline-flex"
                       >
-                        <DateTime value={result.day_close_date} showTime={false} />
-                        <ExternalLink size={12} />
+                        <IconText endIcon={<ExternalLink />}><DateTime value={result.day_close_date} showTime={false} /></IconText>
                       </Link>
                     ) : (
                       <span><DateTime value={result.day_close_date} showTime={false} /></span>

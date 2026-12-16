@@ -18,7 +18,7 @@
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { Badge } from 'tsp-form';
+import { Badge, IconText } from 'tsp-form';
 import { ArrowRight, ExternalLink, History } from 'lucide-react';
 import { apiClient } from '../lib/api';
 import { DateTime } from './DateTime';
@@ -169,10 +169,9 @@ function EventRow({ ev, lead, selfAssetId, t }: {
             <>
               <Link
                 to={`/admin/contracts/search/${ev.contract_id}`}
-                className="text-sm font-medium text-primary-fg hover:underline inline-flex items-center gap-1 whitespace-nowrap"
+                className="text-sm font-medium text-primary-fg hover:underline inline-flex whitespace-nowrap"
               >
-                {ev.contract_code}
-                <ExternalLink size={11} />
+                <IconText endIcon={<ExternalLink />}>{ev.contract_code}</IconText>
               </Link>
               {ev.contract_state && (
                 <Badge size="xs" color={getStateColor(ev.contract_state)}>
@@ -267,10 +266,9 @@ function DeviceLink({ id, code }: { id: number | null; code: string }) {
   return (
     <Link
       to={`/admin/inventory/assets/${id}`}
-      className="text-sm font-mono text-primary-fg hover:underline inline-flex items-center gap-1 whitespace-nowrap"
+      className="text-sm font-mono text-primary-fg hover:underline inline-flex whitespace-nowrap"
     >
-      {code}
-      <ExternalLink size={11} />
+      <IconText endIcon={<ExternalLink />}>{code}</IconText>
     </Link>
   );
 }

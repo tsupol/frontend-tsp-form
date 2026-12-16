@@ -14,7 +14,7 @@ import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
-import { Badge, Button, Modal } from 'tsp-form';
+import { Badge, Button, Modal, IconText } from 'tsp-form';
 import { ExternalLink, Loader2, ShieldOff } from 'lucide-react';
 import { apiClient } from '../../../lib/api';
 import { MdmStoryBox, mdmStoryStyle } from './MdmStoryBox';
@@ -29,10 +29,9 @@ function MdmTabLink({ assetId, onNavigate }: { assetId: number; onNavigate?: () 
     <Link
       to={`/admin/inventory/assets/${assetId}?tab=mdm`}
       onClick={onNavigate}
-      className="mt-2 text-sm font-medium text-primary-fg hover:underline inline-flex items-center gap-1"
+      className="mt-2 text-sm font-medium text-primary-fg hover:underline inline-flex"
     >
-      {t('mdmStory.goToMdmTab')}
-      <ExternalLink size={12} />
+      <IconText endIcon={<ExternalLink />}>{t('mdmStory.goToMdmTab')}</IconText>
     </Link>
   );
 }
@@ -189,12 +188,12 @@ function MdmStoryWindow({ open, onClose, story, loading = false }: {
         {story && (
           <>
             <Link to={`/admin/contracts/search/${story.contract_id}?tab=device`} onClick={onClose}
-              className="text-sm font-medium text-primary-fg hover:underline inline-flex items-center gap-1 mr-auto">
-              {t('mdmStory.goToContractDevice')}<ExternalLink size={12} />
+              className="text-sm font-medium text-primary-fg hover:underline inline-flex mr-auto">
+              <IconText endIcon={<ExternalLink />}>{t('mdmStory.goToContractDevice')}</IconText>
             </Link>
             <Link to={`/admin/inventory/assets/${story.asset_id}?tab=mdm`} onClick={onClose}
-              className="text-sm font-medium text-primary-fg hover:underline inline-flex items-center gap-1">
-              {t('mdmStory.goToMdmTab')}<ExternalLink size={12} />
+              className="text-sm font-medium text-primary-fg hover:underline inline-flex">
+              <IconText endIcon={<ExternalLink />}>{t('mdmStory.goToMdmTab')}</IconText>
             </Link>
           </>
         )}

@@ -336,8 +336,8 @@ export function FundCashPositionPage() {
                                 showWhere={false}
                                 account={{ ...a, ...bankOf(a) }}
                                 badges={<>
-                                  {a.is_default && <Badge color="primary" size="sm">{t('fundAccount.usual')}</Badge>}
-                                  {a.is_active === false && <Badge color="danger" size="sm">{t('common.inactive')}</Badge>}
+                                  {a.is_default && <Badge color="primary" size="xs">{t('fundAccount.usual')}</Badge>}
+                                  {a.is_active === false && <Badge color="danger" size="xs">{t('common.inactive')}</Badge>}
                                 </>}
                                 detail={<>
                                   {t('fundCash.lineCount', { count: a.line_count })}

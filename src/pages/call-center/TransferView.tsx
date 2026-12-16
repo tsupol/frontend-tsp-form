@@ -18,7 +18,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Badge, Button, Modal, Select, Input, useSnackbarContext } from 'tsp-form';
+import { Badge, Button, Modal, Select, Input, useSnackbarContext, IconText } from 'tsp-form';
 import {
   Send, Check, X, Clock, Pencil, ExternalLink, Loader2, XCircle, CheckCircle, AlertTriangle,
 } from 'lucide-react';
@@ -221,10 +221,9 @@ export function TransferOfferDetail({ offer, box, onChanged }: {
           <div className="flex items-center gap-2 flex-wrap">
             <Link
               to={`/admin/contracts/search/${offer.contract_id}`}
-              className="text-base font-semibold text-primary-fg hover:underline inline-flex items-center gap-1"
+              className="text-base font-semibold text-primary-fg hover:underline inline-flex"
             >
-              {offer.contract_code_display}
-              <ExternalLink size={14} className="shrink-0" />
+              <IconText endIcon={<ExternalLink />}>{offer.contract_code_display}</IconText>
             </Link>
             <span className="text-sm text-subtle">{offer.customer_name}</span>
           </div>

@@ -267,7 +267,7 @@ export function FundBankItemModal({ open, companyId, onClose }: {
                         value={accountId || null}
                         onChange={v => { setAccountId(v ?? ''); setError(null); }}
                         showWhere={false}
-                        badges={a => <Badge size="sm" color={a.fund_account_role === 'RECEIVE' ? 'info' : 'default'}>{roleText(a)}</Badge>}
+                        badges={a => <Badge size="xs" color={a.fund_account_role === 'RECEIVE' ? 'info' : 'default'}>{roleText(a)}</Badge>}
                         labelSuffix={a => ` · ${roleText(a)}`}
                         placeholder={t('fundBankItem.pickAccount')}
                         disabled={saving}

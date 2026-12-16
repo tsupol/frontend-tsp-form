@@ -178,10 +178,10 @@ export function PendingApprovalPage({ view }: { view: PendingApprovalView }) {
                         <div className="flex items-center gap-2">
                           <span className="font-medium text-sm truncate">{r.contract_code}</span>
                           {r.is_used_asset && (
-                            <Badge color="warning" size="sm">{t('partnerCase.used')}</Badge>
+                            <Badge color="warning" size="xs">{t('partnerCase.used')}</Badge>
                           )}
                           <span className="flex-1" />
-                          <Badge color={outcomeBadgeColor(r.outcome)} size="sm">
+                          <Badge color={outcomeBadgeColor(r.outcome)} size="xs">
                             {t(`partnerCase.outcome_${r.outcome}`)}
                           </Badge>
                         </div>

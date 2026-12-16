@@ -10,7 +10,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, Navigate } from 'react-router-dom';
-import { Badge, Button, DataTable, MobileHeader, PageNav, PageNavPanel, type ColumnDef } from 'tsp-form';
+import { Alert, Badge, Button, DataTable, MobileHeader, PageNav, PageNavPanel, type ColumnDef } from 'tsp-form';
 import { AlertTriangle, ArrowRightFromLine, CalendarClock, ChartLine, Loader2, Lock, RefreshCw, Table2 } from 'lucide-react';
 import { Area, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { useMyPermissions } from '../../hooks/useMyPermissions';
@@ -392,17 +392,22 @@ export function FundDayBalancePage() {
   const ready = !!data?.available && !!data.latest;
 
   const errorNotice = !!error && (
-    <div className={`alert ${denied ? 'alert-warning' : 'alert-danger'}`} role="alert" data-testid="fund-day-error" data-code={errorCode(error)}>
-      {denied ? <Lock size={16} className="shrink-0" /> : <AlertTriangle size={16} className="shrink-0" />}
-      <div className="flex-1">{translateApiError(error, t)}</div>
-      {denied ? (
-        <Link to="/admin" className="btn btn-outline-default btn-sm no-underline shrink-0">{t('fundDayBalance.backToDashboard')}</Link>
+    <Alert
+      color={denied ? 'warning' : 'danger'}
+      role="alert"
+      data-testid="fund-day-error"
+      data-code={errorCode(error)}
+      icon={denied ? <Lock /> : <AlertTriangle />}
+      actions={denied ? (
+        <Link to="/admin" className="btn btn-outline-default btn-sm no-underline">{t('fundDayBalance.backToDashboard')}</Link>
       ) : RANGE_REFUSED.has(errorCode(error)) ? (
         <Button size="sm" variant="outline" onClick={() => setDays(30)}>{t('fundDayBalance.backTo30')}</Button>
       ) : (
         <Button size="sm" variant="outline" onClick={() => { void (shown.error ? shown : base).refetch(); }}>{t('common.retry')}</Button>
       )}
-    </div>
+    >
+      {translateApiError(error, t)}
+    </Alert>
   );
 
   const shortNote = rows.length > 0 && view?.available && view.available.from > view.range.from && (

@@ -16,7 +16,7 @@
 
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Badge } from 'tsp-form';
+import { Badge, IconText } from 'tsp-form';
 import { ExternalLink } from 'lucide-react';
 import { useMyPermissions } from '../hooks/useMyPermissions';
 import type { FundAccountChoice } from '../hooks/useFundAccountChoice';
@@ -46,10 +46,9 @@ export function FundAccountField({ choice, label, disabled }: FundAccountFieldPr
             {hasPermission('BANK_ACCOUNT.COMPANY_MANAGE') ? (
               <Link
                 to="/admin/company/bank-accounts?tab=company"
-                className="text-sm font-medium text-primary-fg hover:underline inline-flex items-center gap-1"
+                className="text-sm font-medium text-primary-fg hover:underline inline-flex"
               >
-                {t('fundAccount.createLink')}
-                <ExternalLink size={12} />
+                <IconText endIcon={<ExternalLink />}>{t('fundAccount.createLink')}</IconText>
               </Link>
             ) : (
               <span className="text-xs">{t('fundAccount.askAdmin')}</span>
@@ -62,7 +61,7 @@ export function FundAccountField({ choice, label, disabled }: FundAccountFieldPr
           valueOf={a => String(a.id)}
           value={choice.accountId || null}
           onChange={v => choice.setAccountId(v ?? '')}
-          badges={a => a.is_default && <Badge color="primary" size="sm">{usual}</Badge>}
+          badges={a => a.is_default && <Badge color="primary" size="xs">{usual}</Badge>}
           labelSuffix={a => (a.is_default ? ` · ${usual}` : '')}
           showWhere={false}
           placeholder={choice.loading ? t('common.loading') : t('fundAccount.placeholder')}

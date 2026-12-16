@@ -170,11 +170,11 @@ export function ShopReturnsPage() {
                           {/* The shop's step, not the document status: OPEN reads
                               "waiting for the device" even after the company has it. */}
                           {r.shop_stage && r.shop_stage !== 'DONE' ? (
-                            <Badge color={shopStageColor(r.shop_stage)} size="sm">
+                            <Badge color={shopStageColor(r.shop_stage)} size="xs">
                               {t(`partnerReturn.shopStage_${r.shop_stage}`)}
                             </Badge>
                           ) : (
-                            <Badge color={returnBadgeColor(r.status)} size="sm">
+                            <Badge color={returnBadgeColor(r.status)} size="xs">
                               {statusLabel(r.status)}
                             </Badge>
                           )}

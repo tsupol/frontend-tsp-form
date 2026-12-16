@@ -8,12 +8,14 @@
 // the default instead of something each caller has to remember.
 //
 // No target → plain text (a code with nowhere to go is not a link). Inside a
-// clickable row, pass stopPropagation so the link wins the click.
+// clickable row, pass stopPropagation so the link wins the click. Inside a modal it
+// opens in a new tab (modalLinkTargetRef).
 import type { ReactNode, MouseEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { ExternalLink } from 'lucide-react';
 import { IconText } from 'tsp-form';
 import { formatEntityCode } from '../lib/format';
+import { modalLinkTargetRef } from '../lib/modalLinkTarget';
 
 interface EntityCodeLinkProps {
   /** Where the code opens. Null renders the code as plain text. */
@@ -47,10 +49,11 @@ export function EntityCodeLink({
 
   // IconText, not a hand-made inline-flex: it centres the icon on the words and
   // keeps the words on the baseline of the text beside them (Ton 2026-12-14).
-  // Its icon follows the font size.
+  // The ↗ is 11px on the baseline at every font size (src/app.css).
   return (
     <Link
       to={to}
+      ref={modalLinkTargetRef}
       onClick={stopPropagation ? (e: MouseEvent) => e.stopPropagation() : undefined}
       className={`entity-code text-primary-fg no-underline hover:underline ${className ?? ''}`}
     >

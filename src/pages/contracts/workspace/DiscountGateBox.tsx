@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, Input } from 'tsp-form';
+import { Button, Input, IconText } from 'tsp-form';
 import { AlertTriangle, CheckCircle, Clock, ExternalLink, Info, XCircle } from 'lucide-react';
 import { apiClient, ApiError } from '../../../lib/api';
 import { translateApiError } from '../../../lib/apiErrors';
@@ -277,10 +277,9 @@ export function DiscountGateBox({ gate, fixRpc, contractId, onChanged }: Discoun
         {canReview && (
           <Link
             to={approvalPath('NEGOTIATION', req!.id)}
-            className="text-sm font-medium text-primary-fg hover:underline inline-flex items-center gap-1 self-start"
+            className="text-sm font-medium text-primary-fg hover:underline inline-flex self-start"
           >
-            {t('discountGate.review')}
-            <ExternalLink size={12} />
+            <IconText endIcon={<ExternalLink />}>{t('discountGate.review')}</IconText>
           </Link>
         )}
 

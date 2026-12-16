@@ -2,7 +2,7 @@ import { useState, useMemo, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useQuery, keepPreviousData } from '@tanstack/react-query';
-import { PageNav, PageNavPanel, MobileHeader, Badge, Select } from 'tsp-form';
+import { PageNav, PageNavPanel, MobileHeader, Badge, Select, IconText } from 'tsp-form';
 import { apiClient } from '../../lib/api';
 import { Package, ShieldAlert, Wrench, Truck, ArrowLeft, ArrowRightFromLine, ExternalLink } from 'lucide-react';
 import { fmtCurrency } from '../../lib/format';
@@ -482,7 +482,7 @@ function DetailPanel({
       )}
       {/* Desktop detail header */}
       {!isMobile && (
-        <div className="flex-none flex items-center h-panel-header-h px-4 border-b border-line gap-2">
+        <div className="flex-none flex items-center min-h-panel-header-h px-4 border-b border-line gap-2">
           <span className="font-semibold">{row.branch_name}</span>
           <Badge size="xs" color={getBucketColor(row.current_bucket)}>
             {getBucketLabel(row.current_bucket, t)}
@@ -524,10 +524,9 @@ function DetailPanel({
               </h3>
               <Link
                 to={`/admin/inventory/assets?branch_id=${row.branch_id}&bucket=${row.current_bucket}`}
-                className="inline-flex items-center gap-1 text-xs text-primary-fg hover:underline font-medium"
+                className="inline-flex text-xs text-primary-fg hover:underline font-medium"
               >
-                {t('inventory.viewAll')}
-                <ExternalLink size={11} />
+                <IconText endIcon={<ExternalLink />}>{t('inventory.viewAll')}</IconText>
               </Link>
             </div>
             <div className="border border-line rounded-md overflow-hidden">
@@ -567,10 +566,9 @@ function DetailPanel({
               </h3>
               <Link
                 to={`/admin/inventory/lots?branch_id=${row.branch_id}&bucket=${row.current_bucket}`}
-                className="inline-flex items-center gap-1 text-xs text-primary-fg hover:underline font-medium"
+                className="inline-flex text-xs text-primary-fg hover:underline font-medium"
               >
-                {t('inventory.viewAll')}
-                <ExternalLink size={11} />
+                <IconText endIcon={<ExternalLink />}>{t('inventory.viewAll')}</IconText>
               </Link>
             </div>
             <div className="border border-line rounded-md overflow-hidden">

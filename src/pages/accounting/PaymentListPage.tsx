@@ -23,6 +23,7 @@ import { SearchInput } from '../../components/SearchInput';
 import { BankLogo } from '../../components/BankLogo';
 import { BankAccountInline, BankAccountLine } from '../../components/BankAccountLine';
 import { bankAccountLabel } from '../../lib/bankAccount';
+import { PanelHeaderCode } from '../../components/PanelHeaderCode';
 
 interface BankAccountOption {
   id: number;
@@ -439,18 +440,18 @@ export function PaymentListPage() {
                           <span className={`font-mono text-sm font-medium truncate ${p.is_voided ? 'line-through text-subtler' : ''}`}>
                             {p.code_display}
                           </span>
-                          <Badge color={METHOD_COLOR[p.method] ?? 'default'} size="sm">
+                          <Badge color={METHOD_COLOR[p.method] ?? 'default'} size="xs">
                             {t(`accounting.payments.m_${p.method}`, { defaultValue: p.method })}
                           </Badge>
-                          <Badge color={TYPE_COLOR[p.bill_type] ?? 'default'} size="sm">
+                          <Badge color={TYPE_COLOR[p.bill_type] ?? 'default'} size="xs">
                             {t(`accounting.bills.typeLabel.${p.bill_type}`, { defaultValue: p.bill_type })}
                           </Badge>
                           {p.is_voided && (
                             <Tooltip content={p.voided_at ? <DateTime value={p.voided_at} /> : t('accounting.paymentList.voided')}>
-                              <Badge color="danger" size="sm">{t('accounting.paymentList.voided')}</Badge>
+                              <Badge color="danger" size="xs">{t('accounting.paymentList.voided')}</Badge>
                             </Tooltip>
                           )}
-                          {p.is_reversal && <Badge color="warning" size="sm">{t('accounting.paymentList.reversal')}</Badge>}
+                          {p.is_reversal && <Badge color="warning" size="xs">{t('accounting.paymentList.reversal')}</Badge>}
                           <span className={`ml-auto text-sm font-medium tabular-nums shrink-0 ${p.amount < 0 ? 'text-danger' : ''} ${p.is_voided ? 'line-through text-subtler' : ''}`}>
                             {fmtCurrency(p.amount)}
                           </span>
@@ -573,10 +574,10 @@ function PaymentDetailPanel({
 
   return (
     <div className="flex flex-col h-full min-h-0">
-      <div className="flex-none flex items-center gap-2 h-panel-header-h px-4 border-b border-line">
-        <span className="font-mono font-semibold truncate">{p.code_display}</span>
-        {p.is_voided && <Badge color="danger" size="sm">{t('accounting.paymentList.voided')}</Badge>}
-        {p.is_reversal && <Badge color="warning" size="sm">{t('accounting.paymentList.reversal')}</Badge>}
+      <div className="flex-none flex items-center gap-2 min-h-panel-header-h px-4 border-b border-line">
+        <PanelHeaderCode code={p.code_display} truncate />
+        {p.is_voided && <Badge color="danger" size="xs">{t('accounting.paymentList.voided')}</Badge>}
+        {p.is_reversal && <Badge color="warning" size="xs">{t('accounting.paymentList.reversal')}</Badge>}
         <button
           type="button"
           className="ml-auto modal-close-btn shrink-0"

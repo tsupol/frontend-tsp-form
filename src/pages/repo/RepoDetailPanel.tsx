@@ -1,11 +1,10 @@
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button, Badge, Tooltip, PopOver, useSnackbarContext } from 'tsp-form';
 import {
   User, Phone, Smartphone, Loader2, ClipboardList, Scale,
-  Star, StarOff, CheckCircle, AlertTriangle, Repeat, ExternalLink,
+  Star, StarOff, CheckCircle, AlertTriangle, Repeat,
   Printer, FileText, ChevronDown, PenLine, Eye, Store, History, Truck, Undo2, NotebookPen,
 } from 'lucide-react';
 import { DateTime } from '../../components/DateTime';
@@ -36,6 +35,7 @@ import { useMyPermissions } from '../../hooks/useMyPermissions';
 import { DetailLine, DetailSection } from '../../components/DetailLine';
 import { DeviceSignalsPanel, useDeviceSignals } from '../../components/DeviceSignalsPanel';
 import { middleClick } from '../../lib/middleClick';
+import { PanelHeaderCode } from '../../components/PanelHeaderCode';
 
 // Actions handled inline (focus toggle) or dedicated modals — not the note modal.
 const INLINE_OR_DEDICATED = new Set<RepoActionCode>([
@@ -294,14 +294,8 @@ export function RepoDetailPanel({ contractId, onChanged }: {
       <div className="flex-none flex items-center flex-wrap gap-2 min-h-panel-header-h px-4 py-1.5 border-b border-line">
         {/* A real link, so ctrl/cmd-click and middle-click open the contract
             in a new tab. */}
-        <Link
-          to={`/admin/contracts/search/${contractId}`}
-          className="font-mono text-sm font-medium truncate text-primary-fg hover:underline inline-flex items-center gap-1"
-        >
-          {contractCode}
-          <ExternalLink size={12} className="shrink-0" />
-        </Link>
-        <Badge color={statusColor} size="sm">{t(`repo.status.${detail.dunning_status}`, { defaultValue: detail.dunning_status })}</Badge>
+        <PanelHeaderCode to={`/admin/contracts/search/${contractId}`} code={contractCode} truncate />
+        <Badge color={statusColor} size="xs">{t(`repo.status.${detail.dunning_status}`, { defaultValue: detail.dunning_status })}</Badge>
         {detail.branch_name && (
           <span className="text-sm text-subtle whitespace-nowrap inline-flex items-center gap-1"><Store size={13} />{t('repo.pool.branch', { name: detail.branch_name })}</span>
         )}

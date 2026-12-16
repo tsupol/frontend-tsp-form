@@ -3,12 +3,11 @@ import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams, useParams, useNavigate, Link } from 'react-router-dom';
 import { useQuery, useQueryClient, useMutation, keepPreviousData } from '@tanstack/react-query';
-import { PageNav, PageNavPanel, MobileHeader, Badge, Select, Input, Button, Modal, TextArea, DataTable, PopOver, Tooltip, Switch, MaskedInput, InputDatePicker, LabeledCheckbox, FormErrorMessage, useSnackbarContext } from 'tsp-form';
+import { PageNav, PageNavPanel, MobileHeader, Badge, Select, Input, Button, Modal, TextArea, DataTable, PopOver, Tooltip, Switch, MaskedInput, InputDatePicker, LabeledCheckbox, FormErrorMessage, useSnackbarContext, IconText } from 'tsp-form';
 import { ArrowLeft, ArrowRightFromLine, Box, SlidersHorizontal, XCircle, ChevronDown, ExternalLink, Wrench, Printer, Plus, CheckCircle, Pencil, Cloud, CloudOff, MoreVertical, Package, Keyboard, AlertTriangle, Lock, RefreshCw } from 'lucide-react';
 import JsBarcode from 'jsbarcode';
 import { apiClient, ApiError } from '../../lib/api';
 import { DateTime } from '../../components/DateTime';
-import { CopyButton } from '../../components/CopyButton';
 import { ColorSwatch } from '../../components/ColorAutocomplete';
 import { fmtCurrency, makeDatePickerFormat, toLocalDateStr } from '../../lib/format';
 import { printWithMarker } from '../../lib/printDoc';
@@ -42,6 +41,7 @@ import { translateApiError, blockingReasonText } from '../../lib/apiErrors';
 import { SEARCH_MIN_CHARS, isSearchable, isBelowSearchMin } from '../../lib/searchKeyword';
 import { SearchInput } from '../../components/SearchInput';
 import { assetSourceDetails, assetSourceLabel } from './assetSource';
+import { PanelHeaderCode } from '../../components/PanelHeaderCode';
 
 // ============================================================================
 // Types (verified against live API 2026-03-25)
@@ -1121,8 +1121,7 @@ function AssetDetailPanel({
       {!isMobile && (
         <div className="flex-none px-4 py-2.5 border-b border-line flex flex-col gap-1.5">
           <div className="flex items-center gap-2 min-w-0">
-            <span className="entity-code text-[0.9375rem] truncate">{codeDisplay(asset.asset_code_display, asset.asset_code)}</span>
-            <CopyButton value={codeDisplay(asset.asset_code_display, asset.asset_code)} />
+            <PanelHeaderCode code={codeDisplay(asset.asset_code_display, asset.asset_code)} truncate />
           </div>
           <div className="flex items-center flex-wrap gap-x-2 gap-y-1">
             <Badge size="xs" color={getBucketColor(asset.current_bucket)}>
@@ -1341,10 +1340,9 @@ function AssetDetailPanel({
           <div className="flex items-center gap-2 flex-wrap mt-0.5">
             <Link
               to={`/admin/contracts/search/${asset.contract_id}`}
-              className="text-sm font-medium text-primary-fg hover:underline inline-flex items-center gap-1"
+              className="text-sm font-medium text-primary-fg hover:underline inline-flex"
             >
-              {asset.contract_code ?? `#${asset.contract_id}`}
-              <ExternalLink size={11} />
+              <IconText endIcon={<ExternalLink />}>{asset.contract_code ?? `#${asset.contract_id}`}</IconText>
             </Link>
             {asset.contract_state && (
               <Badge size="xs" color={getStateColor(asset.contract_state)}>
@@ -1422,19 +1420,17 @@ function AssetDetailPanel({
               {asset.source_po_id && (
                 <Link
                   to={`/admin/inventory/po/${asset.source_po_id}`}
-                  className="inline-flex items-center gap-1 text-primary-fg hover:underline"
+                  className="inline-flex text-primary-fg hover:underline"
                 >
-                  {t('asset.sourcePO')}: #{asset.source_po_id}
-                  <ExternalLink size={11} />
+                  <IconText endIcon={<ExternalLink />}>{t('asset.sourcePO')}: #{asset.source_po_id}</IconText>
                 </Link>
               )}
               {asset.source_lot_id && (
                 <Link
                   to={`/admin/inventory/lots/${asset.source_lot_id}`}
-                  className="inline-flex items-center gap-1 text-primary-fg hover:underline"
+                  className="inline-flex text-primary-fg hover:underline"
                 >
-                  {t('asset.sourceLot')}: #{asset.source_lot_id}
-                  <ExternalLink size={11} />
+                  <IconText endIcon={<ExternalLink />}>{t('asset.sourceLot')}: #{asset.source_lot_id}</IconText>
                 </Link>
               )}
             </div>
@@ -1786,7 +1782,7 @@ function CorrectVariantModal({
                             <div className="text-xs text-subtler truncate">{o.product_display_name ?? o.variant_name}</div>
                           </div>
                           {o.is_current && (
-                            <Badge color="secondary" size="sm">{t('asset.correctVariant.current', { defaultValue: 'Current' })}</Badge>
+                            <Badge color="secondary" size="xs">{t('asset.correctVariant.current', { defaultValue: 'Current' })}</Badge>
                           )}
                         </button>
                       );
@@ -2225,10 +2221,9 @@ function CorrectModelModal({
                       key={c.contract_id}
                       to={`/admin/contracts/new/${c.contract_id}`}
                       onClick={(e) => { if (!e.ctrlKey && !e.metaKey) onClose(); }}
-                      className="text-sm font-medium text-primary-fg hover:underline inline-flex items-center gap-1"
+                      className="text-sm font-medium text-primary-fg hover:underline inline-flex"
                     >
-                      {c.contract_code}
-                      <ExternalLink size={12} />
+                      <IconText endIcon={<ExternalLink />}>{c.contract_code}</IconText>
                     </Link>
                   ))}
                 </div>

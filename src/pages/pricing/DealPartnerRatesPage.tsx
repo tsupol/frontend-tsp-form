@@ -7,6 +7,7 @@ import {
   DataTable, DataTableColumnHeader, DataTableFooter, MobileHeader,
   Button, Select, Modal, Badge, TextArea, MaskedInput, FormErrorMessage,
   type ColumnDef, type SortingState,
+  IconText,
 } from 'tsp-form';
 import { ArrowRightFromLine, Pencil, Undo2, ChevronsRight, Receipt, ShieldCheck, Undo, Landmark, ExternalLink } from 'lucide-react';
 import { apiClient } from '../../lib/api';
@@ -1043,10 +1044,9 @@ function BranchConfigModal({ open, onClose, config, warehouses, onSaved, planSav
                   </div>
                   <Link
                     to="/admin/company/bank-accounts?tab=partner-payout"
-                    className="text-xs text-primary-fg hover:underline inline-flex items-center gap-1 self-start"
+                    className="text-xs text-primary-fg hover:underline inline-flex self-start"
                   >
-                    {t('dealPartnerRate.payoutEditElsewhere')}
-                    <ExternalLink size={12} />
+                    <IconText endIcon={<ExternalLink />}>{t('dealPartnerRate.payoutEditElsewhere')}</IconText>
                   </Link>
                 </div>
               </div>

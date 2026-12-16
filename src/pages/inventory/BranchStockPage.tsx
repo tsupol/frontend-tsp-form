@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { useSearchParams, useNavigate, type NavigateFunction } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
-import { MobileHeader, Badge, Select, Button, PopOver, MenuItem, LabeledCheckbox } from 'tsp-form';
+import { MobileHeader, Badge, Select, Button, PopOver, MenuItem, LabeledCheckbox, IconText } from 'tsp-form';
 import { Boxes, ScanBarcode, ArrowRightFromLine, ShoppingCart, Smartphone, MoreHorizontal, PackageMinus, Archive, Printer, FileSpreadsheet, ListChecks, ExternalLink } from 'lucide-react';
 import { apiClient } from '../../lib/api';
 import { fmtCurrency } from '../../lib/format';
@@ -825,10 +825,9 @@ function LeaseList({
                 <button
                   type="button"
                   onClick={() => navigate(`/admin/inventory/assets?${params.toString()}`)}
-                  className="text-sm font-medium text-primary-fg hover:underline inline-flex items-center gap-1 bg-transparent border-none p-0 cursor-pointer truncate"
+                  className="text-sm font-medium text-primary-fg hover:underline inline-flex bg-transparent border-none p-0 cursor-pointer truncate"
                 >
-                  <span className="truncate">{row.product_display_name}</span>
-                  <ExternalLink size={12} className="shrink-0" />
+                  <IconText endIcon={<ExternalLink />} truncate>{row.product_display_name}</IconText>
                 </button>
                 <Badge size="xs" color={row.condition === 'NEW' ? 'success' : 'warning'}>
                   {row.condition}
@@ -895,10 +894,9 @@ function UnavailableList({
                 <button
                   type="button"
                   onClick={() => navigate(`/admin/inventory/assets?${params.toString()}`)}
-                  className="text-sm font-medium text-primary-fg hover:underline inline-flex items-center gap-1 bg-transparent border-none p-0 cursor-pointer truncate"
+                  className="text-sm font-medium text-primary-fg hover:underline inline-flex bg-transparent border-none p-0 cursor-pointer truncate"
                 >
-                  <span className="truncate">{row.product_display_name}</span>
-                  <ExternalLink size={12} className="shrink-0" />
+                  <IconText endIcon={<ExternalLink />} truncate>{row.product_display_name}</IconText>
                 </button>
                 <Badge size="xs" color={row.condition === 'NEW' ? 'success' : 'warning'}>
                   {row.condition}
@@ -962,10 +960,9 @@ function AssetDetailList({
               <button
                 type="button"
                 onClick={() => navigate(`/admin/inventory/assets/${row.asset_id}`)}
-                className="text-sm font-medium text-primary-fg hover:underline inline-flex items-center gap-1 bg-transparent border-none p-0 cursor-pointer truncate"
+                className="text-sm font-medium text-primary-fg hover:underline inline-flex bg-transparent border-none p-0 cursor-pointer truncate"
               >
-                <span className="truncate">{row.product_display_name}</span>
-                <ExternalLink size={12} className="shrink-0" />
+                <IconText endIcon={<ExternalLink />} truncate>{row.product_display_name}</IconText>
               </button>
               <Badge size="xs" color="default">{getConditionLabel(row.condition_grade, t)}</Badge>
               {/* MDM chip — shown only when the device is enrolled; absence is
@@ -978,10 +975,9 @@ function AssetDetailList({
               <button
                 type="button"
                 onClick={() => navigate(`/admin/inventory/assets/${row.asset_id}`)}
-                className="font-mono text-subtle hover:text-primary-fg hover:underline inline-flex items-center gap-1 bg-transparent border-none p-0 cursor-pointer"
+                className="font-mono text-subtle hover:text-primary-fg hover:underline inline-flex bg-transparent border-none p-0 cursor-pointer"
               >
-                {row.asset_code}
-                <ExternalLink size={11} className="shrink-0" />
+                <IconText endIcon={<ExternalLink />}>{row.asset_code}</IconText>
               </button>
               {row.serial_no && <> · SN <span className="font-mono">{row.serial_no}</span></>}
               {row.imei && <> · IMEI <span className="font-mono">{row.imei}</span></>}

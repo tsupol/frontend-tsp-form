@@ -707,7 +707,7 @@ function HistoryTab({ account, rows, loading, error }: {
         return (
           <div key={row.id} className="flex items-start gap-3 px-4 py-3">
             <div className="shrink-0 mt-0.5">
-              <Badge color={actionColor} size="sm">{actionLabel}</Badge>
+              <Badge color={actionColor} size="xs">{actionLabel}</Badge>
             </div>
             <div className="flex-1 min-w-0 text-sm">
               <div className="flex items-center gap-2 flex-wrap">
@@ -987,7 +987,7 @@ export function ICloudPoolPage() {
                           <div className="flex items-center gap-2 min-w-0">
                             <span className="font-mono font-medium text-sm truncate">{a.apple_id}</span>
                             {!a.is_active && (
-                              <Badge color="default" size="sm">{t('common.inactive')}</Badge>
+                              <Badge color="default" size="xs">{t('common.inactive')}</Badge>
                             )}
                           </div>
                           <div className="text-[11px] text-subtle truncate mt-0.5">

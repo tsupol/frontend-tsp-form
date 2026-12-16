@@ -32,8 +32,7 @@ import {
 } from 'lucide-react';
 import { apiClient } from '../../lib/api';
 import { DateTime } from '../../components/DateTime';
-import { EntityCodeLink } from '../../components/EntityCodeLink';
-import { fmtCurrency, formatTel, formatCid } from '../../lib/format';
+import { fmtCurrency, formatTel, formatCid, formatEntityCode } from '../../lib/format';
 import { MediaLightboxKeyGallery, MediaThumbButton } from '../../components/MediaLightbox';
 import { normalizeKey } from '../../lib/mediaPath';
 import { useContractAlbumPhotos, isCreditPhotoSlot } from '../contracts/contractPhotoStatus';
@@ -56,6 +55,7 @@ import { formatAddress } from '../../lib/address';
 import { useCountryName } from '../../hooks/useCountries';
 import { CreditScorePanel } from '../contracts/creditScore/CreditScorePanel';
 import { CreditScoreApproveLine } from '../contracts/creditScore/CreditScoreSummary';
+import { PanelHeaderCode } from '../../components/PanelHeaderCode';
 
 interface PartnerCaseDetailPanelProps {
   detail: PartnerCaseDetail | null;
@@ -380,7 +380,7 @@ export function PartnerCaseDetailPanel({
   return (
     <div className="relative flex flex-col h-full min-w-0">
       {/* ── Header ── */}
-      <div className="flex-none flex items-center h-panel-header-h px-4 border-b border-line gap-2">
+      <div className="flex-none flex items-center min-h-panel-header-h px-4 border-b border-line gap-2">
         {isMobile && onBack && (
           <button
             type="button"
@@ -393,12 +393,12 @@ export function PartnerCaseDetailPanel({
         )}
         {/* The full contract (payment plan, signing tab, history) is one click
             away — without the link the reviewer had to go and search for it. */}
-        <EntityCodeLink
+        <PanelHeaderCode
           to={`/admin/contracts/search/${detail.contract_id}`}
-          code={detail.contract_code}
-          className="font-semibold min-w-0 truncate"
+          code={formatEntityCode(detail.contract_code)}
+          truncate
         />
-        <Badge color={outcomeBadgeColor(detail.outcome)} size="sm">
+        <Badge color={outcomeBadgeColor(detail.outcome)} size="xs">
           {t(`partnerCase.status_${detail.status}`)}
         </Badge>
         <span className="text-xs text-subtle">#{detail.seq_no}</span>

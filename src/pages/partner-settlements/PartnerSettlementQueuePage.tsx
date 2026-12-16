@@ -15,7 +15,7 @@ import { OverflowTabs } from '../../components/OverflowTabs';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
-import { PageNav, PageNavPanel, DataTable, MobileHeader, Badge, Select, Tooltip } from 'tsp-form';
+import { PageNav, PageNavPanel, DataTable, MobileHeader, Badge, Select, Tooltip, IconText } from 'tsp-form';
 import { ArrowLeft, ArrowRightFromLine, AlertTriangle, CheckCircle2, ExternalLink } from 'lucide-react';
 import { DateTime } from '../../components/DateTime';
 import { fmtCurrency } from '../../lib/format';
@@ -294,7 +294,7 @@ function QueueRow({ row, tab, statusLabel, onPick, onOpenPayout, onOpenAccountSe
       >
         <div className="flex items-center gap-2">
           <span className="font-medium text-sm truncate">{row.settlement_code}</span>
-          <Badge color={settlementStatusColor(row.status)} size="sm">
+          <Badge color={settlementStatusColor(row.status)} size="xs">
             {statusLabel(row.status)}
           </Badge>
           {row.finance_checked_at && (
@@ -335,12 +335,12 @@ function QueueRow({ row, tab, statusLabel, onPick, onOpenPayout, onOpenAccountSe
             </span>
           )}
           {(row.close_submit_count ?? 0) > 1 && (
-            <Badge color="warning" size="sm">
+            <Badge color="warning" size="xs">
               {t('partnerSettlement.submitCount', { count: row.close_submit_count ?? 0 })}
             </Badge>
           )}
           {row.close_returned_reason_code && (
-            <Badge color="danger" size="sm">
+            <Badge color="danger" size="xs">
               {t(`partnerSettlement.returnReasonCode.${row.close_returned_reason_code}`, {
                 defaultValue: row.close_returned_reason_code,
               })}
@@ -365,18 +365,16 @@ function QueueRow({ row, tab, statusLabel, onPick, onOpenPayout, onOpenAccountSe
               className="text-xs font-medium text-warning-fg hover:underline inline-flex items-center gap-1 bg-transparent border-none p-0 cursor-pointer"
             >
               <AlertTriangle size={12} />
-              {t('partnerSettlement.noPayoutAccount')}
-              <ExternalLink size={12} />
+              <IconText endIcon={<ExternalLink />}>{t('partnerSettlement.noPayoutAccount')}</IconText>
             </button>
           )}
           {tab === 'IN_PAYOUT' && row.fund_bill_id != null && (
             <button
               type="button"
               onClick={onOpenPayout}
-              className="text-xs font-medium text-primary-fg hover:underline inline-flex items-center gap-1 bg-transparent border-none p-0 cursor-pointer"
+              className="text-xs font-medium text-primary-fg hover:underline inline-flex bg-transparent border-none p-0 cursor-pointer"
             >
-              {t('partnerSettlement.openPayout')}
-              <ExternalLink size={12} />
+              <IconText endIcon={<ExternalLink />}>{t('partnerSettlement.openPayout')}</IconText>
             </button>
           )}
         </div>

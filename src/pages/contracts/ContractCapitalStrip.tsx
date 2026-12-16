@@ -19,8 +19,9 @@
 // business, and the backend withholds the row rather than trusting the screen.
 
 import { useQuery } from '@tanstack/react-query';
-import { useTranslation } from 'react-i18next';
-import { CheckCircle2 } from 'lucide-react';
+import { Trans, useTranslation } from 'react-i18next';
+import { useState } from 'react';
+import { CheckCircle2, ChevronRight } from 'lucide-react';
 import { apiClient } from '../../lib/api';
 import { fmtCurrency } from '../../lib/format';
 import { ContractFundNetButton } from './ContractFundNetModal';
@@ -44,12 +45,21 @@ interface ContractCapital {
   realized_profit: number;
 }
 
+/** Folded or open, remembered for every contract: someone who folds it on a phone
+ *  to reach the installments wants it folded on the next contract too. */
+const OPEN_KEY = 'contract-capital-open';
+
 interface ContractCapitalStripProps {
   contractId: number;
 }
 
 export function ContractCapitalStrip({ contractId }: ContractCapitalStripProps) {
   const { t } = useTranslation();
+  const [open, setOpen] = useState(() => localStorage.getItem(OPEN_KEY) !== 'false');
+  const toggle = () => setOpen(v => {
+    localStorage.setItem(OPEN_KEY, String(!v));
+    return !v;
+  });
 
   // A shop session is refused this row, and a contract with no capital position
   // simply has none — both arrive as an empty list rather than an error, so the
@@ -69,22 +79,51 @@ export function ContractCapitalStrip({ contractId }: ContractCapitalStripProps) 
 
   return (
     <div className="rounded-md border border-line overflow-hidden">
+      {/* The title folds the card; the fund button beside it stays its own button
+       *  (not CollapsiblePanel: its whole header is the toggle and its title is a
+       *  plain string, so neither the button nor the folded figure fits). Folded,
+       *  the header still says where the capital stands. */}
       <div className="px-3 py-2 bg-surface flex items-center gap-2">
-        <span className="text-sm font-medium">{t('contractCapital.title')}</span>
-        <span className="flex-1" />
-        {row.is_capital_recovered && <Badge />}
+        <button
+          type="button"
+          className="flex-1 min-w-0 self-stretch flex items-start gap-2 p-0 text-left cursor-pointer bg-transparent border-none"
+          onClick={toggle}
+          aria-expanded={open}
+          data-testid="contract-capital-toggle"
+        >
+          <span className="h-[1lh] shrink-0 inline-flex items-center text-sm">
+            <ChevronRight size={16} className={`text-subtle transition-transform ${open ? 'rotate-90' : ''}`} />
+          </span>
+          <span className="min-w-0 flex flex-col">
+            <span className="text-sm font-medium">{t('contractCapital.title')}</span>
+            {/* Folded: the one figure that says where the capital stands, on its
+             *  own line so the fund button beside it never squeezes it out. */}
+            {!open && (
+              <span className="truncate text-xs text-subtle" data-testid="contract-capital-folded">
+                {row.is_capital_recovered ? t('contractCapital.realizedProfit') : t('contractCapital.remainingToRecover')}{' '}
+                <span className={`font-semibold tabular-nums ${row.is_capital_recovered ? 'text-success-fg' : 'text-fg'}`}>
+                  {fmtCurrency(row.is_capital_recovered ? row.realized_profit : row.remaining_to_recover)}
+                </span>
+              </span>
+            )}
+          </span>
+        </button>
+        {open && row.is_capital_recovered && <Badge />}
         {/* Fund contracts only: the full in/out list with the fund's NET (2014). */}
         <ContractFundNetButton key={contractId} contractId={contractId} />
       </div>
 
-      <div className="px-3 py-2.5 grid gap-3 sm:grid-cols-3">
+      {open && (<>
+      {/* Three across at every width: stacked on a phone they took the screen and
+       *  left no room for the installments under them (Ohm 2026-12-16). */}
+      <div className="px-3 py-2.5 grid grid-cols-3 gap-x-3">
         <div>
           <div className="text-xs text-subtle">{t('contractCapital.capitalOut')}</div>
-          <div className="text-lg font-semibold tabular-nums">{fmtCurrency(row.capital_out)}</div>
+          <div className="text-base sm:text-lg font-semibold tabular-nums">{fmtCurrency(row.capital_out)}</div>
         </div>
         <div>
           <div className="text-xs text-subtle">{t('contractCapital.collected')}</div>
-          <div className="text-lg font-semibold tabular-nums">{fmtCurrency(row.collected)}</div>
+          <div className="text-base sm:text-lg font-semibold tabular-nums">{fmtCurrency(row.collected)}</div>
         </div>
         <div>
           {/* Before recovery the useful number is what is still owed on the
@@ -93,14 +132,14 @@ export function ContractCapitalStrip({ contractId }: ContractCapitalStripProps) 
           {row.is_capital_recovered ? (
             <>
               <div className="text-xs text-subtle">{t('contractCapital.realizedProfit')}</div>
-              <div className="text-lg font-semibold tabular-nums text-success-fg">
+              <div className="text-base sm:text-lg font-semibold tabular-nums text-success-fg">
                 {fmtCurrency(row.realized_profit)}
               </div>
             </>
           ) : (
             <>
               <div className="text-xs text-subtle">{t('contractCapital.remainingToRecover')}</div>
-              <div className="text-lg font-semibold tabular-nums">
+              <div className="text-base sm:text-lg font-semibold tabular-nums">
                 {fmtCurrency(row.remaining_to_recover)}
               </div>
             </>
@@ -108,17 +147,17 @@ export function ContractCapitalStrip({ contractId }: ContractCapitalStripProps) 
         </div>
       </div>
 
-      {/* Kept on its own line and worded as a conditional, so it is never read
-       *  as money already made. */}
-      <div className="px-3 py-2 border-t border-line flex items-baseline gap-2 flex-wrap">
-        <span className="text-xs text-subtle">{t('contractCapital.expectedProfit')}</span>
-        <span className="text-sm font-semibold tabular-nums">{fmtCurrency(row.expected_profit)}</span>
-        <span className="text-xs text-subtler">
-          {t('contractCapital.expectedProfitHint', {
-            collect: fmtCurrency(row.expected_collect),
-          })}
-        </span>
+      {/* Kept on its own line and worded as a conditional ("if all … is
+       *  collected"), so it is never read as money already made. One sentence,
+       *  so it fits one line on a phone. */}
+      <div className="px-3 py-2 border-t border-line text-xs text-subtle">
+        <Trans
+          i18nKey="contractCapital.expectedProfitLine"
+          values={{ collect: fmtCurrency(row.expected_collect), profit: fmtCurrency(row.expected_profit) }}
+          components={{ b: <span className="mx-1 text-sm font-semibold tabular-nums text-fg" /> }}
+        />
       </div>
+      </>)}
     </div>
   );
 

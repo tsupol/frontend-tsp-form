@@ -18,7 +18,7 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, TextArea } from 'tsp-form';
+import { Alert, Button, TextArea } from 'tsp-form';
 import { AlertTriangle, FileSignature, FileText, Link2Off, Plus } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { beMediaStoreHandoverBlankPdf } from '../../lib/beMedia';
@@ -320,19 +320,16 @@ export function StoreHandoverBanner({ contractId, onShowDevice }: { contractId: 
 
   return (
     <div className="flex-none px-4 pt-3" data-testid="store-handover-banner">
-      <div className="alert alert-warning">
-        <AlertTriangle size={16} className="shrink-0" />
-        <div className="min-w-0 flex-1">
-          <div className="alert-description">
-            {t(data.device_still_bound ? 'storeHandover.bannerBound' : 'storeHandover.bannerUnbound', { code })}
-          </div>
-        </div>
-        {data.device_still_bound && (
-          <Button size="sm" variant="outline" startIcon={<Link2Off size={14} />} onClick={goToUnbind}>
+      <Alert
+        color="warning"
+        icon={<AlertTriangle />}
+        description={t(data.device_still_bound ? 'storeHandover.bannerBound' : 'storeHandover.bannerUnbound', { code })}
+        actions={data.device_still_bound ? (
+          <Button size="sm" variant="outline" startIcon={<Link2Off />} onClick={goToUnbind}>
             {t('storeHandover.bannerGoUnbind')}
           </Button>
-        )}
-      </div>
+        ) : undefined}
+      />
     </div>
   );
 }

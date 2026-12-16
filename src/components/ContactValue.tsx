@@ -1,5 +1,6 @@
 import { ExternalLink } from 'lucide-react';
 import { contactHref } from '../lib/contactLink';
+import { IconText } from 'tsp-form';
 
 /**
  * A customer contact value as it reads on screen: a web address (Facebook
@@ -23,8 +24,7 @@ export function ContactValue({ value, text, className = '' }: {
       onClick={(e) => e.stopPropagation()}
       className={`min-w-0 inline-flex items-center gap-1 text-primary-fg hover:underline ${className}`}
     >
-      <span className="truncate">{text ?? value}</span>
-      <ExternalLink size={12} className="shrink-0" />
+      <IconText endIcon={<ExternalLink />} truncate>{text ?? value}</IconText>
     </a>
   );
 }

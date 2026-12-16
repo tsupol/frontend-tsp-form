@@ -4,7 +4,7 @@ import { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
-import { Badge, Button, IconText, Input, Modal, TextArea, Tooltip, useSnackbarContext, resizeToVariants } from 'tsp-form';
+import { Alert, Badge, Button, IconText, Input, Modal, TextArea, Tooltip, useSnackbarContext, resizeToVariants } from 'tsp-form';
 import { Copy, Check, Pencil, Truck, CheckCircle, XCircle, Loader2, Camera, Smartphone, Plus, UserPlus, UserMinus, Phone, IdCard, Trash2, ExternalLink, Printer, Download, Pause, Play, Square, Ban, Settings2, AlertTriangle, CalendarClock, UserCheck, MessageSquare, ShieldAlert, Receipt } from 'lucide-react';
 import { InstallmentPaymentsModal } from '../../components/installmentPayments/InstallmentPaymentsModal';
 import { GenerateContractPdfModal } from './GenerateContractPdfModal';
@@ -72,6 +72,7 @@ import { OccupationRows } from '../../components/occupation/OccupationRows';
 import { CreditScoreModal } from './creditScore/CreditScoreModal';
 import { CreditScoreStrip } from './creditScore/CreditScoreSummary';
 import { RepoLegalPanel, useRepoLegalVisible } from '../repo/RepoLegalPanel';
+import { PanelHeaderCode } from '../../components/PanelHeaderCode';
 
 /** One blacklisted party on the contract, from v_contract_detail.blacklist_hits.
  *  A blacklisted party blocks opening NEW contracts (the checklist surfaces
@@ -334,7 +335,6 @@ export function ContractDetailPanel({ contractId, isMobile }: { contractId: numb
       setActiveTab(tabParam as DetailTab);
     }
   }, [tabParam]);
-  const [copied, setCopied] = useState(false);
   const [creditScoreOpen, setCreditScoreOpen] = useState(false);
   const [requestedAction, setRequestedAction] = useState<
     | 'bind_device'
@@ -403,13 +403,6 @@ export function ContractDetailPanel({ contractId, isMobile }: { contractId: numb
     setPendingTab(null);
   };
 
-  const handleCopyCode = useCallback((code: string) => {
-    navigator.clipboard.writeText(code).then(() => {
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1500);
-    });
-  }, []);
-
   const { data: contract, isLoading } = useQuery({
     queryKey: ['contract-detail', contractId],
     queryFn: async () => {
@@ -466,18 +459,11 @@ export function ContractDetailPanel({ contractId, isMobile }: { contractId: numb
     <div className="relative flex flex-col h-full min-w-0">
       {/* Desktop header */}
       {!isMobile && (
-        <div className="flex-none flex items-center h-panel-header-h px-4 border-b border-line gap-2">
+        <div className="flex-none flex items-center min-h-panel-header-h px-4 border-b border-line gap-2">
           {/* The contract number never breaks; on a narrow panel the badges
               beside it give way — whole, from the end: they wrap onto a second
               line that the fixed height hides, so nothing shows half-cut. */}
-          <IconText
-            className="entity-code text-[0.9375rem] shrink-0"
-            endIcon={copied ? <Check className="text-success" /> : <Copy />}
-            onEndIconClick={() => handleCopyCode(contract.code_display ?? contract.code)}
-            endIconLabel={copied ? t('common.copied') : t('common.copy')}
-          >
-            {contract.code_display ?? contract.code}
-          </IconText>
+          <PanelHeaderCode code={contract.code_display ?? contract.code} />
           {/* The two marks as one group: each is a ghost button with 4px padding, so the
               header's gap-2 between them left 18px of air against 13 on either side. */}
           <div className="flex items-center shrink-0">
@@ -525,17 +511,14 @@ export function ContractDetailPanel({ contractId, isMobile }: { contractId: numb
 
       {paidRepair.stuckBillId != null && !!paidRepair.error && !paidRepair.confirming && (
         <div className="flex-none px-4 pt-3">
-          <div className="alert alert-warning">
-            <AlertTriangle size={16} />
-            <div className="flex-1 min-w-0">
-              <div className="alert-title">{t('wizard.paidUnconfirmed_title')}</div>
-              <div className="alert-description">
-                {(paidRepair.error instanceof ApiError ? translateApiError(paidRepair.error, t) : '')
-                  || (paidRepair.error instanceof Error ? paidRepair.error.message : String(paidRepair.error))}
-              </div>
-            </div>
-            <Button size="sm" variant="outline" onClick={paidRepair.retry}>{t('wizard.paidUnconfirmed_retry')}</Button>
-          </div>
+          <Alert
+            color="warning"
+            icon={<AlertTriangle />}
+            title={t('wizard.paidUnconfirmed_title')}
+            description={(paidRepair.error instanceof ApiError ? translateApiError(paidRepair.error, t) : '')
+              || (paidRepair.error instanceof Error ? paidRepair.error.message : String(paidRepair.error))}
+            actions={<Button size="sm" variant="outline" onClick={paidRepair.retry}>{t('wizard.paidUnconfirmed_retry')}</Button>}
+          />
         </div>
       )}
 
@@ -553,10 +536,9 @@ export function ContractDetailPanel({ contractId, isMobile }: { contractId: numb
                   <div key={hit.blacklist_id} className="text-xs">
                     <Link
                       to={`/admin/customers/${hit.customer_id}`}
-                      className="text-primary-fg hover:underline inline-flex items-center gap-1"
+                      className="text-primary-fg hover:underline inline-flex"
                     >
-                      {t(`blacklist.role.${hit.role}`, { defaultValue: hit.role })}
-                      <ExternalLink size={11} />
+                      <IconText endIcon={<ExternalLink />}>{t(`blacklist.role.${hit.role}`, { defaultValue: hit.role })}</IconText>
                     </Link>
                     {hit.reason_code && (
                       <span className="text-subtle">
@@ -1099,26 +1081,23 @@ function OverviewTab({ contract, t, queryClient, onRequestBindDevice, onNavigate
   // when it went active), so it leads the tab: below the tall money card it
   // sat off the screen.
   const signingReminder = liveCollectingCount > 0 && (
-      <div className="alert alert-warning">
-        <Pencil size={16} />
-        <div className="flex-1 min-w-0">
-          <div className="alert-title">{t('contract.signingNeeded')}</div>
-          <div className="alert-description">
-            {t('contract.signingNeededReminder', { count: liveCollectingCount })}
-          </div>
-        </div>
-        <div className="flex items-center gap-2 flex-wrap justify-end shrink-0">
+      <Alert
+        color="warning"
+        icon={<Pencil />}
+        title={t('contract.signingNeeded')}
+        description={t('contract.signingNeededReminder', { count: liveCollectingCount })}
+        actions={<>
+          <Button size="sm" color="primary" onClick={onNavigateSigning}>
+            {t(isDealPartner ? 'contract.action_go_to_signing' : 'contract.goToSigning')}
+          </Button>
           <PreStartVoidButton
             contractId={contract.id}
             contractState={contract.state}
             t={t}
             onRequestManageAction={onRequestManageAction}
           />
-          <Button size="sm" color="primary" onClick={onNavigateSigning} className="shrink-0">
-            {t(isDealPartner ? 'contract.action_go_to_signing' : 'contract.goToSigning')}
-          </Button>
-        </div>
-      </div>
+        </>}
+      />
   );
 
   // Before the contract starts, signing (or voiding it) is the next step for
@@ -1194,16 +1173,17 @@ function OverviewTab({ contract, t, queryClient, onRequestBindDevice, onNavigate
       {/* Bind device reminder — shown below signing; device can be bound even
           before signing/activation. */}
       {needsDeviceBind && (
-        <div className="alert alert-warning">
-          <Smartphone size={16} />
-          <div className="flex-1 min-w-0">
-            <div className="alert-title">{t('contract.deviceNotBound')}</div>
-            <div className="alert-description">{t('contract.bindDeviceReminder')}</div>
-          </div>
-          <Button size="sm" color="primary" onClick={onRequestBindDevice} className="shrink-0">
-            {t('contract.action_bind_device')}
-          </Button>
-        </div>
+        <Alert
+          color="warning"
+          icon={<Smartphone />}
+          title={t('contract.deviceNotBound')}
+          description={t('contract.bindDeviceReminder')}
+          actions={
+            <Button size="sm" color="primary" onClick={onRequestBindDevice}>
+              {t('contract.action_bind_device')}
+            </Button>
+          }
+        />
       )}
 
       {/* Customer & Device */}
@@ -1274,10 +1254,9 @@ function OverviewTab({ contract, t, queryClient, onRequestBindDevice, onNavigate
                       <button
                         type="button"
                         onClick={onNavigateSigning}
-                        className="text-sm text-primary-fg hover:underline bg-transparent border-none p-0 cursor-pointer inline-flex items-center gap-1"
+                        className="text-sm text-primary-fg hover:underline bg-transparent border-none p-0 cursor-pointer inline-flex"
                       >
-                        {t('contract.viewHandoverPaper')}
-                        <ExternalLink size={12} />
+                        <IconText endIcon={<ExternalLink />}>{t('contract.viewHandoverPaper')}</IconText>
                       </button>
                     )}
                   </div>
@@ -2017,10 +1996,9 @@ function CustomersTab({ contractId, customerId, customerName, contractCode, t, o
           <div className="min-w-0 flex-1">
             <Link
               to={`/admin/customers/${c.customer_id}`}
-              className="font-medium text-sm inline-flex items-center gap-1 hover:underline"
+              className="font-medium text-sm inline-flex hover:underline"
             >
-              <span>{d?.prefix ? `${d.prefix} ` : ''}{c.customer_name}</span>
-              <ExternalLink size={12} className="text-subtle" />
+              <IconText endIcon={<ExternalLink className="text-subtle" />}><span>{d?.prefix ? `${d.prefix} ` : ''}{c.customer_name}</span></IconText>
             </Link>
             <div className="flex flex-wrap gap-x-4 gap-y-1 mt-1 text-xs text-subtle">
               {d?.tel && (
@@ -2115,10 +2093,9 @@ function CustomersTab({ contractId, customerId, customerName, contractCode, t, o
           <div className="min-w-0 flex-1">
             <Link
               to={`/admin/customers/${customerId}`}
-              className="font-medium text-sm inline-flex items-center gap-1 hover:underline"
+              className="font-medium text-sm inline-flex hover:underline"
             >
-              <span>{primaryDetail?.prefix ? `${primaryDetail.prefix} ` : ''}{customerName ?? primaryDetail?.full_name ?? '—'}</span>
-              <ExternalLink size={12} className="text-subtle" />
+              <IconText endIcon={<ExternalLink className="text-subtle" />}><span>{primaryDetail?.prefix ? `${primaryDetail.prefix} ` : ''}{customerName ?? primaryDetail?.full_name ?? '—'}</span></IconText>
             </Link>
             <div className="flex flex-wrap gap-x-4 gap-y-1 mt-1 text-xs text-subtle">
               {primaryDetail?.tel && (
@@ -2225,17 +2202,18 @@ function CustomersTab({ contractId, customerId, customerName, contractCode, t, o
         {/* Why "add" is off, said where the button is — with the way out when
             it is the unsigned addendum (sign it or void it on the signing tab). */}
         {addCoLesseeBlocked && addCoLesseeCap!.blocking_reason && (
-          <div className="alert alert-warning" data-blocked-reason={addCoLesseeCap!.blocking_reason}>
-            <AlertTriangle size={16} />
-            <div className="flex flex-col gap-1.5 min-w-0">
-              <span>{blockingReasonText(addCoLesseeCap!, t)}</span>
-              {addCoLesseeCap!.blocking_reason === 'co_lessee_addendum_pending' && (
-                <Button size="sm" variant="outline" className="self-start" endIcon={<ExternalLink size={12} />} onClick={onGoToSigning}>
-                  {t('contract.goToSigning')}
-                </Button>
-              )}
-            </div>
-          </div>
+          <Alert
+            color="warning"
+            data-blocked-reason={addCoLesseeCap!.blocking_reason}
+            icon={<AlertTriangle />}
+            actions={addCoLesseeCap!.blocking_reason === 'co_lessee_addendum_pending' ? (
+              <Button size="sm" variant="outline" endIcon={<ExternalLink />} onClick={onGoToSigning}>
+                {t('contract.goToSigning')}
+              </Button>
+            ) : undefined}
+          >
+            {blockingReasonText(addCoLesseeCap!, t)}
+          </Alert>
         )}
         {coLesseeList.length > 0 && removeBlocked && removeCap!.blocking_reason && (
           <div className="text-xs text-subtle" data-blocked-reason={removeCap!.blocking_reason}>
@@ -2789,10 +2767,9 @@ function BillsTab({ contractId, contract, t }: {
                 <div className="flex items-center gap-2 min-w-0">
                   <Link
                     to={`/admin/accounting/bills/${bill.id}`}
-                    className="font-mono text-xs text-primary-fg inline-flex items-center gap-1 no-underline hover:underline"
+                    className="font-mono text-xs text-primary-fg inline-flex no-underline hover:underline"
                   >
-                    {bill.code_display}
-                    <ExternalLink size={12} />
+                    <IconText endIcon={<ExternalLink />}>{bill.code_display}</IconText>
                   </Link>
                   <Badge size="xs" color={getBillStatusColor(bill.status, bill.is_cancelled)}>
                     {bill.is_cancelled

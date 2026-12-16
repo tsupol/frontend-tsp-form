@@ -26,13 +26,12 @@
 
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Badge, Button, Tooltip } from 'tsp-form';
+import { Badge, Button, Tooltip, IconText } from 'tsp-form';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   Building2, ExternalLink, FileQuestion, Landmark, Plus, Smartphone, Store, Trash2, Wallet, Wrench,
 } from 'lucide-react';
 import { DateTime } from '../../components/DateTime';
-import { CopyButton } from '../../components/CopyButton';
 import { BankAccountInline } from '../../components/BankAccountLine';
 import { EntityCodeLink } from '../../components/EntityCodeLink';
 import { fmtCurrency, formatEntityCode } from '../../lib/format';
@@ -70,6 +69,7 @@ import { FundPaymentEvidence } from './FundPaymentEvidence';
 import { FundTransferReverseModal } from './FundTransferReverseModal';
 import { FundTransferItemsSection } from '../fund-cash/FundTransferItems';
 import { FundBankItemReverseModal } from './FundBankItemReverseModal';
+import { PanelHeaderCode } from '../../components/PanelHeaderCode';
 
 /** Reasons that mean the button has no business being on screen at all. */
 const HIDDEN_REASONS = new Set(['status_not_allowed', 'permission_denied', 'not_in_pool']);
@@ -156,14 +156,14 @@ export function FundBillDetailPanel({ billId, isMobile }: FundBillDetailPanelPro
   const isBankItem = bill?.bill_purpose === 'BANK_ITEM';
   const bankState = bill ? bankItemStatus(bill) : null;
   const statusBadge = (b: NonNullable<typeof bill>) => transferState
-    ? <Badge color={transferState.color} size="sm">{t(`fundTransfer.status_${transferState.key}`)}</Badge>
+    ? <Badge color={transferState.color} size="xs">{t(`fundTransfer.status_${transferState.key}`)}</Badge>
     : bankState
-      ? <Badge color={bankState.color} size="sm">
+      ? <Badge color={bankState.color} size="xs">
           {bankState.key === 'cancelled' && b.credit_note_code
             ? t('fundBankItem.status_cancelledCode', { code: b.credit_note_code })
             : t(`fundBankItem.status_${bankState.key}`)}
         </Badge>
-      : <Badge color={fundBillStatusColor(b.status)} size="sm">{statusLabel(b.status)}</Badge>;
+      : <Badge color={fundBillStatusColor(b.status)} size="xs">{statusLabel(b.status)}</Badge>;
 
   /**
    * Split by who the money moves to. The shop's box is every line dealt with
@@ -403,9 +403,8 @@ export function FundBillDetailPanel({ billId, isMobile }: FundBillDetailPanelPro
        *  codes, so the panel has to say which one is open. Mobile gets the code
        *  from the page's own header and would only repeat it here. */}
       {!isMobile && (
-        <div className="flex-none flex items-center h-panel-header-h px-4 border-b border-line gap-2">
-          <span className="font-medium truncate">{bill?.bill_code ?? ''}</span>
-          {bill && <CopyButton value={bill.bill_code} size={14} className="shrink-0" />}
+        <div className="flex-none flex items-center min-h-panel-header-h px-4 border-b border-line gap-2">
+          {bill && <PanelHeaderCode code={bill.bill_code} />}
           {bill && statusBadge(bill)}
         </div>
       )}
@@ -564,10 +563,9 @@ export function FundBillDetailPanel({ billId, isMobile }: FundBillDetailPanelPro
                       {line.contract_id ? (
                         <Link
                           to={`/admin/contracts/search/${line.contract_id}`}
-                          className="text-sm font-medium text-primary-fg hover:underline inline-flex items-center gap-1"
+                          className="text-sm font-medium text-primary-fg hover:underline inline-flex"
                         >
-                          {formatEntityCode(line.contract_code)}
-                          <ExternalLink size={12} />
+                          <IconText endIcon={<ExternalLink />}>{formatEntityCode(line.contract_code)}</IconText>
                         </Link>
                       ) : (
                         <span className="text-sm">—</span>
@@ -643,10 +641,9 @@ export function FundBillDetailPanel({ billId, isMobile }: FundBillDetailPanelPro
                             {group.settlement_id != null ? (
                               <Link
                                 to={`/admin/partner-settlements/${group.settlement_id}`}
-                                className="font-medium text-sm truncate text-primary-fg hover:underline inline-flex items-center gap-1"
+                                className="font-medium text-sm truncate text-primary-fg hover:underline inline-flex"
                               >
-                                {group.settlement_code ?? '—'}
-                                <ExternalLink size={12} className="shrink-0" />
+                                <IconText endIcon={<ExternalLink />}>{group.settlement_code ?? '—'}</IconText>
                               </Link>
                             ) : (
                               <span className="font-medium text-sm truncate">
@@ -664,10 +661,9 @@ export function FundBillDetailPanel({ billId, isMobile }: FundBillDetailPanelPro
                           {group.contract_id && (
                             <Link
                               to={`/admin/contracts/search/${group.contract_id}`}
-                              className="text-sm text-primary-fg hover:underline inline-flex items-center gap-1 mt-0.5"
+                              className="text-sm text-primary-fg hover:underline inline-flex mt-0.5"
                             >
-                              {formatEntityCode(group.contract_code)}
-                              <ExternalLink size={12} />
+                              <IconText endIcon={<ExternalLink />}>{formatEntityCode(group.contract_code)}</IconText>
                             </Link>
                           )}
                           {groupProduct(group) && (

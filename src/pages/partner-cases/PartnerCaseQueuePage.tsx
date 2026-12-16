@@ -340,14 +340,14 @@ export function PartnerCaseQueuePage() {
                           {isQueue ? (
                             <>
                               {r.in_my_pool && (
-                                <Badge color="primary" size="sm">{t('partnerCase.mine')}</Badge>
+                                <Badge color="primary" size="xs">{t('partnerCase.mine')}</Badge>
                               )}
                               {r.is_used_asset && (
-                                <Badge color="warning" size="sm">{t('partnerCase.used')}</Badge>
+                                <Badge color="warning" size="xs">{t('partnerCase.used')}</Badge>
                               )}
                               <span className="flex-1" />
                               {ageColor ? (
-                                <Badge color={ageColor} size="sm">{ageText}</Badge>
+                                <Badge color={ageColor} size="xs">{ageText}</Badge>
                               ) : (
                                 <span className="text-xs text-subtle shrink-0">{ageText}</span>
                               )}
@@ -355,11 +355,11 @@ export function PartnerCaseQueuePage() {
                           ) : (
                             <>
                               {r.is_used_asset && (
-                                <Badge color="warning" size="sm">{t('partnerCase.used')}</Badge>
+                                <Badge color="warning" size="xs">{t('partnerCase.used')}</Badge>
                               )}
                               <span className="flex-1" />
                               {r.outcome && r.status && (
-                                <Badge color={outcomeBadgeColor(r.outcome)} size="sm">
+                                <Badge color={outcomeBadgeColor(r.outcome)} size="xs">
                                   {statusLabel(r.status)}
                                 </Badge>
                               )}
@@ -370,7 +370,7 @@ export function PartnerCaseQueuePage() {
                           <span className="text-sm truncate">{r.customer_name ?? '—'}</span>
                           <CustomerRiskBadge risk={risk?.get(r.customer_id)} />
                           {r.minor && (
-                            <Badge color="warning" size="sm" className="shrink-0" data-testid="rail-minor-badge">
+                            <Badge color="warning" size="xs" className="shrink-0" data-testid="rail-minor-badge">
                               {r.customer_age != null
                                 ? t('partnerCase.minorBadgeAge', { age: r.customer_age })
                                 : t('partnerCase.minorBadge')}

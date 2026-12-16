@@ -47,13 +47,11 @@ export function ContractDeviceName({ deviceId, variantId, name, className = 'tex
 }) {
   const color = useContractDeviceColor(deviceId, variantId);
   return (
-    <div className={`flex items-center gap-1.5 min-w-0 ${className}`}>
-      {color && (
-        <span className="w-3 h-3 shrink-0 inline-flex">
-          <ColorSwatch size="sm" hex={color.hex} title={color.title} />
-        </span>
-      )}
-      <span className="min-w-0 break-words">{name}</span>
+    // The dot inline before the name, on its baseline (ColorSwatch `cap`): it covers
+    // the first capital exactly and stays on the first line when the name wraps.
+    <div className={`min-w-0 break-words ${className}`}>
+      {color && <ColorSwatch size="cap" hex={color.hex} title={color.title} />}
+      {name}
     </div>
   );
 }

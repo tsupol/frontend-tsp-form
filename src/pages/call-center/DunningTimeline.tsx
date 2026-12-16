@@ -8,7 +8,7 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import { Badge, Button, LabeledCheckbox } from 'tsp-form';
+import { Alert, Badge, Button, LabeledCheckbox } from 'tsp-form';
 import {
   ArrowRightLeft, Banknote, Car, Clock, Flag, Lock, LockOpen, MapPin,
   MessageCircle, NotebookPen, Phone, RotateCw, Scale, Send, Users, XCircle,
@@ -258,11 +258,14 @@ export function PinnedSummary({ text, by, at }: { text: string | null; by?: stri
 function LoadFailed({ onRetry }: { onRetry: () => void }) {
   const { t } = useTranslation();
   return (
-    <div className="alert alert-danger" data-timeline-error>
-      <XCircle size={16} />
-      <span className="flex-1">{t('callCenter.timelineLoadFailed')}</span>
-      <Button size="xs" variant="outline" startIcon={<RotateCw size={12} />} onClick={onRetry}>{t('common.retry')}</Button>
-    </div>
+    <Alert
+      color="danger"
+      data-timeline-error
+      icon={<XCircle />}
+      actions={<Button size="sm" variant="outline" startIcon={<RotateCw />} onClick={onRetry}>{t('common.retry')}</Button>}
+    >
+      {t('callCenter.timelineLoadFailed')}
+    </Alert>
   );
 }
 

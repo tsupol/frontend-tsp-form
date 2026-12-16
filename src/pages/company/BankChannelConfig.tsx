@@ -2,7 +2,7 @@ import { useState, useMemo, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Button, Modal, Badge } from 'tsp-form';
+import { Button, Modal, Badge, IconText } from 'tsp-form';
 import { Pencil, Landmark, Clock, ExternalLink } from 'lucide-react';
 import { apiClient, ApiError } from '../../lib/api';
 import { DateTime } from '../../components/DateTime';
@@ -266,10 +266,9 @@ function SetChannelAccountModal({
                         <Link
                           to="/admin/company/bank-accounts?tab=company"
                           onClick={forceClose}
-                          className="text-sm font-medium text-primary-fg hover:underline inline-flex items-center gap-1"
+                          className="text-sm font-medium text-primary-fg hover:underline inline-flex"
                         >
-                          {t('fundAccount.createLink')}
-                          <ExternalLink size={12} />
+                          <IconText endIcon={<ExternalLink />}>{t('fundAccount.createLink')}</IconText>
                         </Link>
                       </div>
                     </div>

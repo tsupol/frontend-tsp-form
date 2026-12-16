@@ -28,6 +28,7 @@ import { useTranslation } from 'react-i18next';
 import {
   PageNav, PageNavPanel, DataTable, MobileHeader, Badge, Button, InputDateRangePicker, Tooltip,
   createDateRangePresets, type ColumnDef,
+  IconText,
 } from 'tsp-form';
 import {
   AlertTriangle, ArrowLeftRight, ArrowRightFromLine, CheckCircle2, ExternalLink, Keyboard, Link2,
@@ -178,10 +179,9 @@ export function FundPassbookPage() {
       return (
         <Link
           to={`/admin/accounting/bills/${l.ref_id}`}
-          className="text-sm font-medium text-primary-fg hover:underline inline-flex items-center gap-1 whitespace-nowrap"
+          className="text-sm font-medium text-primary-fg hover:underline inline-flex whitespace-nowrap"
         >
-          {l.doc_code}
-          <ExternalLink size={12} />
+          <IconText endIcon={<ExternalLink />}>{l.doc_code}</IconText>
         </Link>
       );
     }
@@ -192,7 +192,7 @@ export function FundPassbookPage() {
     <div className="min-w-0">
       <div className="flex items-center gap-1.5">
         <span className="text-sm font-medium truncate">{l.item_kind_name ?? l.item_kind ?? '—'}</span>
-        {l.is_reversal && <Badge color="warning" size="sm">{t('fundBook.reversalRow')}</Badge>}
+        {l.is_reversal && <Badge color="warning" size="xs">{t('fundBook.reversalRow')}</Badge>}
       </div>
       <div className="text-xs text-subtle truncate">
         {[l.party_name, l.contract_code, l.reference].filter(Boolean).join(' · ') || '—'}
@@ -346,8 +346,8 @@ export function FundPassbookPage() {
                       showWhere={false}
                       account={{ bank_code: c.bankCode, ...bankNames(c.bankCode), account_name: c.label, account_number: c.number }}
                       badges={<>
-                        {c.isUsual && <Badge color="primary" size="sm">{t('fundAccount.usual')}</Badge>}
-                        {!c.isCompany && <Badge color="default" size="sm">{t('fundPassbook.branchAccount')}</Badge>}
+                        {c.isUsual && <Badge color="primary" size="xs">{t('fundAccount.usual')}</Badge>}
+                        {!c.isCompany && <Badge color="default" size="xs">{t('fundPassbook.branchAccount')}</Badge>}
                       </>}
                       detail={<>{t('fundPassbook.balance')} <span className="font-medium text-fg">{fmtCurrency(c.balance)}</span></>}
                     />
@@ -450,8 +450,7 @@ export function FundPassbookPage() {
                       )}
                       {dayCheck.todayRow.sms_unlinked > 0 && (canSeeInbox ? (
                         <Link to="/admin/company/sms-relay?tab=inbox&linked=unlinked" className={dayLinkCls}>
-                          {t('fundPassbook.dayCheck.smsUnlinked', { count: dayCheck.todayRow.sms_unlinked })}
-                          <ExternalLink size={12} />
+                          <IconText endIcon={<ExternalLink />}>{t('fundPassbook.dayCheck.smsUnlinked', { count: dayCheck.todayRow.sms_unlinked })}</IconText>
                         </Link>
                       ) : (
                         <span className="text-subtle">{t('fundPassbook.dayCheck.smsUnlinked', { count: dayCheck.todayRow.sms_unlinked })}</span>
@@ -464,8 +463,7 @@ export function FundPassbookPage() {
                       className={`${dayLinkCls} text-warning-fg`}
                     >
                       <AlertTriangle size={13} />
-                      {t('fundPassbook.dayCheck.balanceGaps', { count: balanceGaps.rows.length })}
-                      <ExternalLink size={12} />
+                      <IconText endIcon={<ExternalLink />}>{t('fundPassbook.dayCheck.balanceGaps', { count: balanceGaps.rows.length })}</IconText>
                     </Link>
                   )}
                   {dayCheck.earlierOpen.length > 0 && (

@@ -5,6 +5,7 @@ import {
   PageNav, PageNavPanel, DataTable, MobileHeader,
   Badge, Select, Button, TextArea, Tooltip,
   useSnackbarContext,
+  IconText,
 } from 'tsp-form';
 import { ArrowLeft, ArrowRightFromLine, CheckCircle, XCircle, Inbox, ImageOff, ExternalLink } from 'lucide-react';
 import { apiClient, ApiError } from '../../lib/api';
@@ -643,14 +644,14 @@ function SimpleApprovalPanel({
 
   return (
     <div className="relative flex flex-col h-full min-w-0 overflow-hidden">
-      <div className="flex-none flex items-center h-panel-header-h px-4 border-b border-line gap-2">
-        <Badge size="sm" color={typeColor(row.type)}>{t(`approvals.type_${row.type}`)}</Badge>
+      <div className="flex-none flex items-center min-h-panel-header-h px-4 border-b border-line gap-2">
+        <Badge size="xs" color={typeColor(row.type)}>{t(`approvals.type_${row.type}`)}</Badge>
         {row.policy_type && (
-          <Badge size="sm" color="default">
+          <Badge size="xs" color="default">
             {t(`approvals.policy_${row.policy_type}`, { defaultValue: row.policy_type })}
           </Badge>
         )}
-        <Badge size="sm" color={statusColor(row.status)}>{t(`approvals.status_${row.status}`)}</Badge>
+        <Badge size="xs" color={statusColor(row.status)}>{t(`approvals.status_${row.status}`)}</Badge>
       </div>
 
       <div className="flex-1 overflow-auto better-scroll px-4 py-3">
@@ -706,10 +707,9 @@ function SimpleApprovalPanel({
                 <div className="flex justify-end">
                   <Link
                     to={`/admin/contracts/new/${negotiation.contractId}?panel=productPlan`}
-                    className="text-xs font-medium text-primary-fg hover:underline inline-flex items-center gap-1"
+                    className="text-xs font-medium text-primary-fg hover:underline inline-flex"
                   >
-                    {t('approvals.openContract')}
-                    <ExternalLink size={12} />
+                    <IconText endIcon={<ExternalLink />}>{t('approvals.openContract')}</IconText>
                   </Link>
                 </div>
               )}
@@ -916,10 +916,10 @@ function SellOutApprovalPanel({
 
   return (
     <div className="relative flex flex-col h-full min-w-0 overflow-hidden">
-      <div className="flex-none flex items-center h-panel-header-h px-4 border-b border-line gap-2">
+      <div className="flex-none flex items-center min-h-panel-header-h px-4 border-b border-line gap-2">
         <span className="font-semibold">{p.code ?? row.display_label}</span>
-        <Badge size="sm" color={typeColor(row.type)}>{t('approvals.type_ASSET_SELL_OUT')}</Badge>
-        <Badge size="sm" color={statusColor(row.status)}>{t(`approvals.status_${row.status}`)}</Badge>
+        <Badge size="xs" color={typeColor(row.type)}>{t('approvals.type_ASSET_SELL_OUT')}</Badge>
+        <Badge size="xs" color={statusColor(row.status)}>{t(`approvals.status_${row.status}`)}</Badge>
       </div>
 
       <div className="flex-1 overflow-auto better-scroll px-4 py-3">
@@ -1149,10 +1149,10 @@ function PoApprovalPanel({
 
   return (
     <div className="relative flex flex-col h-full min-w-0 overflow-hidden">
-      <div className="flex-none flex items-center h-panel-header-h px-4 border-b border-line gap-2">
+      <div className="flex-none flex items-center min-h-panel-header-h px-4 border-b border-line gap-2">
         <span className="font-semibold truncate">{detail?.code_display ?? detail?.po_no ?? row.display_label}</span>
-        <Badge size="sm" color={typeColor(row.type)}>{t('approvals.type_PO')}</Badge>
-        <Badge size="sm" color={statusColor(row.status)}>{t(`approvals.status_${row.status}`)}</Badge>
+        <Badge size="xs" color={typeColor(row.type)}>{t('approvals.type_PO')}</Badge>
+        <Badge size="xs" color={statusColor(row.status)}>{t(`approvals.status_${row.status}`)}</Badge>
       </div>
 
       {/* Summary — supplier · qty/lines · total */}

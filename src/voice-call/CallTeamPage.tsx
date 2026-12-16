@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { ArrowRightFromLine, Info, AlertTriangle, Ban, Loader2, Phone, PhoneIncoming, PhoneMissed, PhoneOff, PhoneOutgoing, XCircle, type LucideIcon } from 'lucide-react';
-import { Badge, Button, DataTable, MobileHeader } from 'tsp-form';
+import { Alert, Badge, Button, DataTable, MobileHeader } from 'tsp-form';
 import { DateTime } from '../components/DateTime';
 import { formatRelativeAgo } from '../lib/format';
 import { useVoiceCall } from './CallProvider';
@@ -30,11 +30,14 @@ const kindOf = (r: RecentCall): Kind =>
 function Failed({ error, onRetry }: { error: unknown; onRetry: () => void }) {
   const { t } = useTranslation();
   return (
-    <div className="alert alert-danger" role="alert">
-      <XCircle size={16} className="shrink-0" />
-      <div className="flex-1">{callErrorText(error, t)}</div>
-      <Button size="sm" variant="outline" onClick={onRetry}>{t('common.retry')}</Button>
-    </div>
+    <Alert
+      color="danger"
+      role="alert"
+      icon={<XCircle />}
+      actions={<Button size="sm" variant="outline" onClick={onRetry}>{t('common.retry')}</Button>}
+    >
+      {callErrorText(error, t)}
+    </Alert>
   );
 }
 

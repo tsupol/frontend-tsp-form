@@ -2,18 +2,18 @@ import { useState, useMemo, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useQuery, useQueryClient, useMutation, keepPreviousData } from '@tanstack/react-query';
-import { PageNav, PageNavPanel, MobileHeader, Badge, Select, Button, Modal, TextArea, NumberSpinner, DataTable, PopOver, useSnackbarContext } from 'tsp-form';
+import { PageNav, PageNavPanel, MobileHeader, Badge, Select, Button, Modal, TextArea, NumberSpinner, DataTable, PopOver, useSnackbarContext, IconText } from 'tsp-form';
 import { ArrowLeft, ArrowRightFromLine, ArrowLeftRight, CheckCircle, XCircle, Trash2, ExternalLink, SlidersHorizontal, Plus, Smartphone, Package } from 'lucide-react';
 import { apiClient, ApiError } from '../../lib/api';
 import { translateApiError } from '../../lib/apiErrors';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { DateTime } from '../../components/DateTime';
-import { CopyButton } from '../../components/CopyButton';
 import { SearchInput } from '../../components/SearchInput';
 import { fmtNum, assetSearchOrClause } from './inventoryUtils';
 import { fmtCurrency } from '../../lib/format';
 import { useAuth } from '../../contexts/AuthContext';
 import { ActionDoneView } from '../contracts/ActionDoneView';
+import { PanelHeaderCode } from '../../components/PanelHeaderCode';
 
 // ============================================================================
 // Types (verified against live API 2026-03-24)
@@ -683,9 +683,8 @@ function TransferDetailPanel({
       )}
 
       {!isMobile && (
-        <div className="flex-none flex items-center h-panel-header-h px-4 border-b border-line gap-2">
-          <span className="entity-code text-[0.9375rem]">{order.code_display}</span>
-          <CopyButton value={order.code_display} />
+        <div className="flex-none flex items-center min-h-panel-header-h px-4 border-b border-line gap-2">
+          <PanelHeaderCode code={order.code_display} />
           <Badge size="xs" color={TRANSFER_STATUS_COLOR[order.status] ?? 'default'}>
             {t(`transfer.status_${order.status}`, order.status)}
           </Badge>
@@ -1384,18 +1383,16 @@ function TransferLineRow({
             {line.line_type === 'ASSET' && line.asset_id ? (
               <Link
                 to={`/admin/inventory/assets/${line.asset_id}`}
-                className="inline-flex items-center gap-1 text-primary-fg hover:underline"
+                className="inline-flex text-primary-fg hover:underline"
               >
-                {lineCode(line) ?? `Asset #${line.asset_id}`}
-                <ExternalLink size={11} />
+                <IconText endIcon={<ExternalLink />}>{lineCode(line) ?? `Asset #${line.asset_id}`}</IconText>
               </Link>
             ) : line.line_type === 'LOT' && line.stock_lot_id ? (
               <Link
                 to={`/admin/inventory/lots/${line.stock_lot_id}`}
-                className="inline-flex items-center gap-1 text-primary-fg hover:underline"
+                className="inline-flex text-primary-fg hover:underline"
               >
-                {lineCode(line) ?? `Lot #${line.stock_lot_id}`}
-                <ExternalLink size={11} />
+                <IconText endIcon={<ExternalLink />}>{lineCode(line) ?? `Lot #${line.stock_lot_id}`}</IconText>
               </Link>
             ) : (
               <span>{lineCode(line) ?? (line.line_type === 'ASSET' ? `Asset #${line.asset_id}` : `Lot #${line.stock_lot_id}`)}</span>

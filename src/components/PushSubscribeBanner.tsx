@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button } from 'tsp-form';
+import { Alert, Button } from 'tsp-form';
 import { Bell, BellOff, CheckCircle } from 'lucide-react';
 import { setupStaffPush } from '../lib/api/push';
 
@@ -76,23 +76,23 @@ export function PushSubscribeBanner() {
 
   const blocked = status === 'blocked';
   return (
-    <div className="alert alert-warning mb-4">
-      {blocked ? <BellOff size={16} /> : <Bell size={16} />}
-      <div className="flex-1 min-w-0">
-        <div className="alert-title">{t('dashboard.pushBannerTitle')}</div>
-        <div className="alert-description text-sm">
-          {blocked ? t('dashboard.pushBannerBlocked') : t('dashboard.pushBannerBody')}
-        </div>
-      </div>
-      <Button
-        variant="primary"
-        size="sm"
-        onClick={handleEnable}
-        disabled={status === 'enabling'}
-        startIcon={<Bell size={14} />}
-      >
-        {status === 'enabling' ? t('dashboard.pushBannerEnabling') : t('dashboard.pushBannerEnable')}
-      </Button>
-    </div>
+    <Alert
+      color="warning"
+      className="mb-4"
+      icon={blocked ? <BellOff /> : <Bell />}
+      title={t('dashboard.pushBannerTitle')}
+      description={blocked ? t('dashboard.pushBannerBlocked') : t('dashboard.pushBannerBody')}
+      actions={
+        <Button
+          color="primary"
+          size="sm"
+          onClick={handleEnable}
+          disabled={status === 'enabling'}
+          startIcon={<Bell />}
+        >
+          {status === 'enabling' ? t('dashboard.pushBannerEnabling') : t('dashboard.pushBannerEnable')}
+        </Button>
+      }
+    />
   );
 }

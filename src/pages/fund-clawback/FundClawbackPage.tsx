@@ -85,7 +85,7 @@ export function FundClawbackPage() {
             />
             {/* Who owes it back decides what goes on the document, and the shop
              *  never sees a document the company owes. */}
-            <Badge color={r.liable_party_type === 'BRANCH' ? 'warning' : 'info'} size="sm">
+            <Badge color={r.liable_party_type === 'BRANCH' ? 'warning' : 'info'} size="xs">
               {t(`fundClawback.party_${r.liable_party_type}`)}
             </Badge>
             <span className="flex-1" />
@@ -107,8 +107,14 @@ export function FundClawbackPage() {
             </span>
           </div>
 
-          <div className="text-xs text-subtler mt-0.5">
-            {t('fundClawback.againstPayout')}: {r.payout_bill_code ?? '—'}
+          <div className="text-xs text-subtler mt-0.5 flex items-baseline gap-1.5">
+            {t('fundClawback.againstPayout')}
+            <EntityCodeLink
+              to={`/admin/fund-bills/${r.payout_bill_id}`}
+              code={r.payout_bill_code}
+              
+              stopPropagation
+            />
           </div>
 
           {otherPayout && (

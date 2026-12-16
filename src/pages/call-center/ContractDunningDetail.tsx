@@ -677,7 +677,7 @@ export function ContractDunningDetail({
   return (
     <div className={embedded ? 'flex flex-col' : 'flex flex-col h-full'}>
       {!isMobile && !embedded && (
-        <div className="flex-none flex items-center gap-2 h-panel-header-h px-4 border-b border-line">
+        <div className="flex-none flex items-center gap-2 min-h-panel-header-h px-4 border-b border-line">
           <span className="font-semibold truncate">{row.contract_code_display}</span>
           <span className="text-sm text-subtle truncate">{row.customer_name}</span>
           <PaySignal row={row} contractId={row.contract_id} size={20} />

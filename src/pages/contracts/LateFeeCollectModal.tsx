@@ -1,7 +1,7 @@
 import { useState, useEffect, useLayoutEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router-dom';
-import { Modal, Button, FormErrorMessage, MaskedInput, TextArea } from 'tsp-form';
+import { Modal, Button, FormErrorMessage, MaskedInput, TextArea, IconText } from 'tsp-form';
 import { AlertCircle, ArrowRight, ExternalLink, Loader2, ReceiptText, Split, X } from 'lucide-react';
 import { apiClient } from '../../lib/api';
 import { fmtCurrency } from '../../lib/format';
@@ -207,9 +207,8 @@ export function LateFeeCollectModal({ open, contract, onClose, onSuccess }: {
       ? [{
         label: t('lateFee.billCode'),
         value: (
-          <Link to={`/admin/accounting/bills/${result.bill_id}`} target="_blank" className="text-primary-fg hover:underline inline-flex items-center gap-1">
-            {result.bill_code}
-            <ExternalLink size={12} />
+          <Link to={`/admin/accounting/bills/${result.bill_id}`} target="_blank" className="text-primary-fg hover:underline inline-flex">
+            <IconText endIcon={<ExternalLink />}>{result.bill_code}</IconText>
           </Link>
         ),
       }]

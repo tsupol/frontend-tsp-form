@@ -19,6 +19,7 @@ import { apiClient } from '../../lib/api';
 import { translateApiError } from '../../lib/apiErrors';
 import { ModalErrorBand } from '../../components/ModalErrorBand';
 import { BankAccountSelect } from '../../components/BankAccountSelect';
+import { BankAccountLine } from '../../components/BankAccountLine';
 import { FundPaySlipFailedNotice, FundPaySlipField } from '../../components/FundPaySlip';
 import { fundPaySlipDoneRows, useFundPaySlip } from '../../hooks/useFundPaySlip';
 import { ActionDoneView } from '../contracts/ActionDoneView';
@@ -157,30 +158,35 @@ export function FundFeePayModal({ open, rows: rowsProp, fundAccounts, today, onC
           <>
             <div className="modal-content min-w-0">
               {/* What is being paid, to whom — all from the payables answer. */}
-              <div className="rounded-md bg-surface border border-line overflow-hidden">
+              <div className="rounded-md border border-line overflow-hidden">
                 {rows.map(r => (
-                  <div key={r.statement_id} className="px-3 py-2 border-b border-line-subtle flex items-center gap-2">
+                  <div key={r.statement_id} className="px-3 py-2 border-t border-line-subtle first:border-t-0 flex items-center gap-2">
                     <span className="text-sm truncate flex-1 min-w-0">
                       {r.name_th} · {formatFeeMonth(r.fee_month, i18n.language)}
                     </span>
                     <span className="text-sm tabular-nums shrink-0">{fmtCurrency(r.amount)}</span>
                   </div>
                 ))}
-                <div className="px-3 py-2 flex items-center gap-2">
+                {/* Ledger total band: same as the clawback issue modal. */}
+                <div className="px-3 py-2.5 border-t border-line bg-surface-shallow flex items-center gap-2">
                   <span className="text-sm font-medium flex-1">{t('fundFees.payTotal')}</span>
-                  <span className="text-base font-semibold tabular-nums">{fmtCurrency(shownTotal)}</span>
+                  <span className="text-h4 font-semibold tabular-nums">{fmtCurrency(shownTotal)}</span>
                 </div>
               </div>
 
               <div className="mt-3 px-3 py-2.5 rounded-md border border-line">
-                <div className="text-xs text-subtle">{t('fundFees.payee')}</div>
-                <div className="text-sm font-medium flex items-center gap-2">
-                  {payee?.name ?? '—'}
-                  {payee?.is_fund_company && <Badge size="xs" color="primary">{t('fundFees.payeeIsCompany')}</Badge>}
-                </div>
-                {payee && !payee.is_fund_company && (payee.account_no || payee.bank_name) && (
-                  <div className="text-xs text-subtle mt-0.5">
-                    {payee.bank_name} {payee.account_no}{payee.account_name ? ` · ${payee.account_name}` : ''}
+                <div className="text-xs text-subtle mb-1">{t('fundFees.payee')}</div>
+                {payee && !payee.is_fund_company && (payee.account_no || payee.bank_name) ? (
+                  // Same card as the payee register on fund-fee-settings.
+                  <BankAccountLine
+                    account={{ bank_code: payee.bank_code, bank_name: payee.bank_name, account_name: payee.name, account_number: payee.account_no ?? undefined }}
+                    showWhere={false}
+                    detail={payee.account_name || undefined}
+                  />
+                ) : (
+                  <div className="text-sm font-medium flex items-center gap-2">
+                    {payee?.name ?? '—'}
+                    {payee?.is_fund_company && <Badge size="xs" color="primary">{t('fundFees.payeeIsCompany')}</Badge>}
                   </div>
                 )}
               </div>
@@ -193,7 +199,7 @@ export function FundFeePayModal({ open, rows: rowsProp, fundAccounts, today, onC
                     valueOf={a => String(a.id)}
                     value={accountId || null}
                     onChange={v => setAccountId(v ?? '')}
-                    badges={a => a.is_default && <Badge color="primary" size="sm">{t('fundAccount.usual')}</Badge>}
+                    badges={a => a.is_default && <Badge color="primary" size="xs">{t('fundAccount.usual')}</Badge>}
                     labelSuffix={a => (a.is_default ? ` · ${t('fundAccount.usual')}` : '')}
                     showWhere={false}
                     placeholder={t('fundAccount.placeholder')}

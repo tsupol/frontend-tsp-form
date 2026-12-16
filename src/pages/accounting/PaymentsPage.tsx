@@ -293,10 +293,10 @@ export function PaymentsPage() {
                       code={p.bill_code}
                       className="font-mono text-sm font-medium truncate"
                     />
-                    <Badge color={METHOD_COLOR[p.method] ?? 'default'} size="sm">
+                    <Badge color={METHOD_COLOR[p.method] ?? 'default'} size="xs">
                       {t(`accounting.payments.m_${p.method}`, { defaultValue: p.method })}
                     </Badge>
-                    {isRefund && <Badge color="danger" size="sm">{t('accounting.payments.refundTag')}</Badge>}
+                    {isRefund && <Badge color="danger" size="xs">{t('accounting.payments.refundTag')}</Badge>}
                   </div>
                   <div className="flex items-center gap-1.5 text-xs text-subtle min-w-0">
                     <span className="truncate">

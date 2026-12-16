@@ -11,7 +11,7 @@ import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
-import { Badge, Button, TextArea, Tooltip, useSnackbarContext } from 'tsp-form';
+import { Badge, Button, TextArea, Tooltip, useSnackbarContext, IconText } from 'tsp-form';
 import {
   AlertTriangle, CheckCircle, Clock, ExternalLink, History, Loader2, MapPin, MapPinOff, MessageSquare,
   Phone, RefreshCw, Save, Scale, Smartphone, Sunrise, Users, XCircle, Activity, Store, Home, Wrench,
@@ -35,6 +35,8 @@ import {
   type SilentAddress, type SilentTaskDetail,
 } from './silentWatchApi';
 import { GroupBadge, LevelBadge, ResultBadge, TestDataBadge, useSilentDuration } from './silentWatchBits';
+import { PanelHeaderCode } from '../../../components/PanelHeaderCode';
+import { formatEntityCode } from '../../../lib/format';
 
 const LocationMap = lazy(() => import('../../../components/deviceLocation/LocationMap'));
 
@@ -75,11 +77,10 @@ export function SilentDetailPanel({ episodeId, embedded = false }: { episodeId: 
 
   return (
     <>
-      <div className="flex-none flex items-center h-panel-header-h px-4 border-b border-line gap-2 min-w-0">
+      <div className="flex-none flex items-center min-h-panel-header-h px-4 border-b border-line gap-2 min-w-0">
         {data ? (
           <>
-            {/* No link icon here: in a narrow header it was the part that got cut off. The code is still the link. */}
-            <EntityCodeLink to={`/admin/contracts/search/${data.contract.id}`} code={data.contract.code} icon={null} className="font-mono text-sm font-medium shrink-0" />
+            <PanelHeaderCode to={`/admin/contracts/search/${data.contract.id}`} code={formatEntityCode(data.contract.code)} />
             <DunningZoneMark row={data.contract} size={16} />
             <span className="text-sm text-subtle truncate">{data.customer.name ?? '—'}</span>
             {data.is_test_data && <TestDataBadge />}
@@ -222,8 +223,8 @@ function ContactSection({ d }: { d: SilentTaskDetail }) {
   return (
     <DetailSection icon={<Phone size={14} />} title={t('silentWatch.sec.contact')}>
       <DetailLine label={t('silentWatch.f.customer')}>
-        <Link to={`/admin/customers/${cu.id}`} className="text-primary-fg hover:underline inline-flex items-center gap-1">
-          {cu.name ?? '—'}<ExternalLink size={12} />
+        <Link to={`/admin/customers/${cu.id}`} className="text-primary-fg hover:underline inline-flex">
+          <IconText endIcon={<ExternalLink />}>{cu.name ?? '—'}</IconText>
         </Link>
       </DetailLine>
       {cu.tel && <DetailLine label={t('silentWatch.f.tel')}><TelLink tel={cu.tel} /></DetailLine>}
@@ -327,8 +328,8 @@ function LocationSection({ d }: { d: SilentTaskDetail }) {
             <div className="text-sm flex items-center gap-2 flex-wrap">
               <Home size={14} className={loc.residence.status_code === 'RESIDENT' ? 'text-success-fg' : 'text-subtle'} />
               <span className="font-medium">{t(`silentWatch.residence.${loc.residence.status_code}`, { n: loc.residence.mornings_in_cluster })}</span>
-              <a href={loc.residence.map_url} target="_blank" rel="noopener noreferrer" className="text-xs text-primary-fg hover:underline inline-flex items-center gap-1">
-                Google Maps<ExternalLink size={11} />
+              <a href={loc.residence.map_url} target="_blank" rel="noopener noreferrer" className="text-xs text-primary-fg hover:underline inline-flex">
+                <IconText endIcon={<ExternalLink />}>Google Maps</IconText>
               </a>
             </div>
           )}
@@ -469,8 +470,8 @@ function AppChatSection({ d }: { d: SilentTaskDetail }) {
       icon={<MessageSquare size={14} />}
       title={t('silentWatch.sec.appChat')}
       action={chat.total > 0 ? (
-        <Link to={`/admin/chat?contract=${d.contract.id}`} className="text-xs text-primary-fg hover:underline inline-flex items-center gap-1">
-          {t('silentWatch.openChat')}<ExternalLink size={11} />
+        <Link to={`/admin/chat?contract=${d.contract.id}`} className="text-xs text-primary-fg hover:underline inline-flex">
+          <IconText endIcon={<ExternalLink />}>{t('silentWatch.openChat')}</IconText>
         </Link>
       ) : undefined}
     >
@@ -509,8 +510,8 @@ function DeviceSection({ d }: { d: SilentTaskDetail }) {
       icon={<Smartphone size={14} />}
       title={t('silentWatch.sec.device')}
       action={
-        <Link to={`/admin/inventory/assets/${dv.asset_id}?tab=mdm`} className="text-xs text-primary-fg hover:underline inline-flex items-center gap-1">
-          {dv.asset_code}<ExternalLink size={11} />
+        <Link to={`/admin/inventory/assets/${dv.asset_id}?tab=mdm`} className="text-xs text-primary-fg hover:underline inline-flex">
+          <IconText endIcon={<ExternalLink />}>{dv.asset_code}</IconText>
         </Link>
       }
     >

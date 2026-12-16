@@ -14,7 +14,7 @@
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Badge, Button } from 'tsp-form';
+import { Badge, Button, IconText } from 'tsp-form';
 import { ExternalLink, Loader2, MapPin, Radar, Square, Volume2, VolumeX, XCircle } from 'lucide-react';
 import { ApiError } from '../../lib/api';
 import { translateApiError } from '../../lib/apiErrors';
@@ -121,8 +121,8 @@ export function FieldFindPanel({ target, className = '' }: { target: FieldFindTa
                 <span>{t('fieldFind.lastFix')} <DateTime value={fix.at} showTime /></span>
                 {fix.accuracy_m != null && <span className="text-xs text-subtle">{t('fieldFind.accuracy', { m: Math.round(fix.accuracy_m) })}</span>}
                 {fix.map_url && (
-                  <a href={fix.map_url} target="_blank" rel="noopener noreferrer" className="text-primary-fg hover:underline inline-flex items-center gap-1">
-                    {t('fieldFind.openMap')}<ExternalLink size={12} />
+                  <a href={fix.map_url} target="_blank" rel="noopener noreferrer" className="text-primary-fg hover:underline inline-flex">
+                    <IconText endIcon={<ExternalLink />}>{t('fieldFind.openMap')}</IconText>
                   </a>
                 )}
               </>

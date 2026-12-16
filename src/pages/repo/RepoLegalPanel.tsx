@@ -15,7 +15,7 @@ import { useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Badge, Button, Modal, Tooltip } from 'tsp-form';
+import { Badge, Button, Modal, Tooltip, IconText } from 'tsp-form';
 import {
   ClipboardList, ExternalLink, Flag, Loader2, NotebookPen, Scale, Truck, Undo2, CheckCircle,
 } from 'lucide-react';
@@ -233,11 +233,10 @@ export function RepoLegalPanel({ contractId }: { contractId: number }) {
           <div className="pt-1">
             <Link
               to={`/admin/repo/pool/${contractId}`}
-              className="text-sm text-primary-fg hover:underline inline-flex items-center gap-1"
+              className="text-sm text-primary-fg hover:underline inline-flex"
               data-open-in-pool
             >
-              {t('repoLegal.openInPool')}
-              <ExternalLink size={12} />
+              <IconText endIcon={<ExternalLink />}>{t('repoLegal.openInPool')}</IconText>
             </Link>
           </div>
         </DetailSection>

@@ -162,7 +162,7 @@ export function SettlementMenuPage({ menu, basePath, titleKey }: SettlementMenuP
                         <div className="flex items-center gap-2">
                           <span className="font-medium text-sm truncate">{r.contract_code}</span>
                           <span className="flex-1" />
-                          <Badge color={settlementBadgeColor(r.status)} size="sm">{statusLabel}</Badge>
+                          <Badge color={settlementBadgeColor(r.status)} size="xs">{statusLabel}</Badge>
                         </div>
                         <div className="flex items-center gap-2 mt-0.5">
                           <span className="text-sm truncate flex-1 min-w-0">{r.customer_name ?? '—'}</span>

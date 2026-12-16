@@ -433,9 +433,9 @@ export function DayClosePage() {
                     <div className="flex-1 min-w-0">
                       <div className="font-medium text-sm flex items-center gap-2">
                         <DateTime value={u.bill_date} showTime={false} />
-                        <Badge color="warning" size="sm">{t('accounting.dayClose.unclosedBadge')}</Badge>
+                        <Badge color="warning" size="xs">{t('accounting.dayClose.unclosedBadge')}</Badge>
                         {voidedOnly && (
-                          <Badge color="default" size="sm">
+                          <Badge color="default" size="xs">
                             {t('accounting.dayClose.voidedOnlyBadge', { count: u.voided_bill_count })}
                           </Badge>
                         )}
@@ -541,10 +541,10 @@ export function DayClosePage() {
                   headerLabel={<DateTime value={selectedUnclosed.bill_date} showTime={false} />}
                   headerBadge={
                     <>
-                      <Badge color="warning" size="sm">{t('accounting.dayClose.unclosedBadge')}</Badge>
+                      <Badge color="warning" size="xs">{t('accounting.dayClose.unclosedBadge')}</Badge>
                       {(unclosedSummary?.bill_count ?? selectedUnclosed.bill_count) === 0
                         && (unclosedSummary?.voided_bill_count ?? 0) > 0 && (
-                        <Badge color="default" size="sm">
+                        <Badge color="default" size="xs">
                           {t('accounting.dayClose.voidedOnlyBadge', { count: unclosedSummary!.voided_bill_count })}
                         </Badge>
                       )}
@@ -674,7 +674,7 @@ function ReconcileBody({
   return (
     <div className="@container flex flex-col h-full min-h-0">
       {/* Header strip */}
-      <div className="flex-none flex items-center h-panel-header-h px-4 border-b border-line gap-2">
+      <div className="flex-none flex items-center min-h-panel-header-h px-4 border-b border-line gap-2">
         {headerIcon}
         <span className="font-semibold">{headerLabel}</span>
         {headerBadge}
@@ -838,7 +838,7 @@ function ClosedSnapshot({ close, branchId }: { close: DayCloseHistoryRow; branch
     <>
     <div className="@container flex flex-col h-full min-h-0">
       {/* Header: date + closed badge + who/when, drill icons */}
-      <div className="flex-none flex items-center h-panel-header-h px-4 border-b border-line gap-2">
+      <div className="flex-none flex items-center min-h-panel-header-h px-4 py-1.5 border-b border-line gap-2">
         <Lock size={18} className="text-success shrink-0" />
         <div className="min-w-0">
           {/* items-baseline, not items-center: the date (21px line) and the
@@ -848,7 +848,7 @@ function ClosedSnapshot({ close, branchId }: { close: DayCloseHistoryRow; branch
             <span className="font-semibold">
               <DateTime value={close.close_date} showTime={false} />
             </span>
-            <Badge color="success" size="sm">{t('accounting.dayClose.closedBadge')}</Badge>
+            <Badge color="success" size="xs">{t('accounting.dayClose.closedBadge')}</Badge>
           </div>
           {close.closed_by_name && (
             <div className="text-[11px] text-subtler truncate">

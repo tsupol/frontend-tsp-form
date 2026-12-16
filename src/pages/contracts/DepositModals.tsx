@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation } from '@tanstack/react-query';
-import { Badge, Button, Input, Modal } from 'tsp-form';
+import { Alert, Badge, Button, Input, Modal } from 'tsp-form';
 import { XCircle, User, Phone, Smartphone, CalendarClock, AlertTriangle, Loader2, FileSignature } from 'lucide-react';
 import { apiClient, ApiError } from '../../lib/api';
 import { DateTime } from '../../components/DateTime';
@@ -400,18 +400,15 @@ export function ReturnDepositModal({
                   {/* Overdue block — can't return until installments are collected.
                       Show the amount and a shortcut to the payment flow (§4.4). */}
                   {blockedOverdue ? (
-                    <div className="alert alert-warning flex-col items-start gap-2">
-                      <div className="flex items-center gap-2">
-                        <AlertTriangle size={16} />
-                        <span className="font-medium">{t('deposit.return_blockedOverdue')}</span>
-                      </div>
-                      <div className="text-sm">
-                        {t('deposit.return_overdueAmount', {
-                          amount: fmtCurrency(check.overdue_amount ?? 0),
-                          count: check.overdue_count ?? 0,
-                        })}
-                      </div>
-                      {onNavigateMoney && (
+                    <Alert
+                      color="warning"
+                      icon={<AlertTriangle />}
+                      title={t('deposit.return_blockedOverdue')}
+                      description={t('deposit.return_overdueAmount', {
+                        amount: fmtCurrency(check.overdue_amount ?? 0),
+                        count: check.overdue_count ?? 0,
+                      })}
+                      actions={onNavigateMoney ? (
                         <Button
                           size="sm"
                           color="primary"
@@ -419,8 +416,8 @@ export function ReturnDepositModal({
                         >
                           {t('deposit.return_collectPayment')}
                         </Button>
-                      )}
-                    </div>
+                      ) : undefined}
+                    />
                   ) : (
                     <div className="flex items-center gap-2 rounded-md border border-line px-3 py-2.5">
                       <CalendarClock size={15} className="text-subtle shrink-0" />

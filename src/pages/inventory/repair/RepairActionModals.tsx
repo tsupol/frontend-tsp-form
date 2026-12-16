@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
@@ -7,6 +8,8 @@ import { apiClient, ApiError } from '../../../lib/api';
 import { CurrencyInput } from '../../../components/CurrencyInput';
 import { BranchPaymentAccountField } from '../../../components/BranchPaymentAccountField';
 import { ActionDoneView } from '../../contracts/ActionDoneView';
+import { ModalSubjectTitle } from '../../../components/ModalSubjectTitle';
+import { DeviceIdentity } from '../../../components/DeviceIdentity';
 import { fmtCurrency } from '../../../lib/format';
 import { translateApiError } from '../../../lib/apiErrors';
 import type {
@@ -21,14 +24,31 @@ function translateErr(err: unknown, t: ReturnType<typeof useTranslation>['t']): 
   return t('common.error');
 }
 
-function RepairTargetBox({ order, subtitle }: { order: RepairOrder; subtitle?: string }) {
+// The repair order this modal acts on: the header holds only its code (a link);
+// the device, with its serial and IMEI, is a block at the top of the body
+// (Ton 2026-12-16: the header carries the essentials only).
+function RepairModalTitle({ order, title }: { order: RepairOrder; title: ReactNode }) {
   return (
-    <div className="mb-4 px-3 py-2.5 rounded-md bg-surface border border-line">
-      <div className="entity-code text-sm">{order.code_display}</div>
-      <div className="text-xs text-subtle">
-        {[order.product_display_name, order.serial_no].filter(Boolean).join(' · ') || order.customer_name || '—'}
-      </div>
-      {subtitle && <div className="text-xs text-subtle mt-0.5">{subtitle}</div>}
+    <ModalSubjectTitle
+      title={title}
+      code={order.code_display}
+      to={`/admin/inventory/repairs/${order.repair_order_id}`}
+    />
+  );
+}
+
+function RepairDeviceBlock({ order }: { order: RepairOrder }) {
+  if (!(order.product_display_name || order.serial_no || order.imei)) return null;
+  return (
+    <div className="mb-4">
+      <DeviceIdentity
+        name={order.product_display_name}
+        to={order.asset_id != null ? `/admin/inventory/assets/${order.asset_id}` : null}
+        colorHex={order.master_color_hex}
+        colorName={order.master_color_name}
+        serial={order.serial_no}
+        imei={order.imei}
+      />
     </div>
   );
 }
@@ -124,12 +144,12 @@ export function RepairChargeModal({
   return (
     <>
     <Modal open={open} onClose={handleClose} maxWidth="34rem" width="100%">
-      <div className="modal-header">
-        <h2 className="modal-title">{t('repair.chargeTitle')}</h2>
-        <button type="button" className="modal-close-btn" onClick={handleClose} aria-label={t('common.close')}>&times;</button>
+      <div className="modal-header items-start">
+        <RepairModalTitle order={order} title={t('repair.chargeTitle')} />
+        <button type="button" className="modal-close-btn shrink-0" onClick={handleClose} aria-label={t('common.close')}>&times;</button>
       </div>
       <div className="modal-content">
-        <RepairTargetBox order={order} />
+        <RepairDeviceBlock order={order} />
 
         {/* Running sheet */}
         {items.length > 0 && (
@@ -266,12 +286,12 @@ export function RepairDraftEditModal({
 
   return (
     <Modal open={open} onClose={busy ? () => {} : onClose} maxWidth="30rem" width="100%">
-      <div className="modal-header">
-        <h2 className="modal-title">{t('repair.editDraftTitle')}</h2>
-        <button type="button" className="modal-close-btn" onClick={onClose} aria-label={t('common.close')}>&times;</button>
+      <div className="modal-header items-start">
+        <RepairModalTitle order={order} title={t('repair.editDraftTitle')} />
+        <button type="button" className="modal-close-btn shrink-0" onClick={onClose} aria-label={t('common.close')}>&times;</button>
       </div>
       <div className="modal-content">
-        <RepairTargetBox order={order} />
+        <RepairDeviceBlock order={order} />
         <div className="form-grid">
           <div className="flex flex-col">
             <label className="form-label">{t('repair.symptom')} <span className="text-danger">*</span></label>
@@ -350,12 +370,13 @@ export function RepairCostModal({
 
   return (
     <Modal open={open} onClose={busy ? () => {} : onClose} maxWidth="30rem" width="100%">
-      <div className="modal-header">
-        <h2 className="modal-title">{t('repair.costTitle')}</h2>
-        <button type="button" className="modal-close-btn" onClick={onClose} aria-label={t('common.close')}>&times;</button>
+      <div className="modal-header items-start">
+        <RepairModalTitle order={order} title={t('repair.costTitle')} />
+        <button type="button" className="modal-close-btn shrink-0" onClick={onClose} aria-label={t('common.close')}>&times;</button>
       </div>
       <div className="modal-content">
-        <RepairTargetBox order={order} subtitle={t('repair.costHint')} />
+        <RepairDeviceBlock order={order} />
+        <p className="text-sm text-subtle mb-4">{t('repair.costHint')}</p>
         <div className="form-grid">
           <div className="flex flex-col">
             <label className="form-label">{t('repair.repairCost')}</label>
@@ -413,12 +434,12 @@ export function RepairChargeNoticeModal({
 
   return (
     <Modal open={open} onClose={busy ? () => {} : onClose} maxWidth="26rem" width="100%">
-      <div className="modal-header">
-        <h2 className="modal-title">{t('repair.chargeNoticeTitle')}</h2>
-        <button type="button" className="modal-close-btn" onClick={onClose} aria-label={t('common.close')}>&times;</button>
+      <div className="modal-header items-start">
+        <RepairModalTitle order={order} title={t('repair.chargeNoticeTitle')} />
+        <button type="button" className="modal-close-btn shrink-0" onClick={onClose} aria-label={t('common.close')}>&times;</button>
       </div>
       <div className="modal-content">
-        <RepairTargetBox order={order} />
+        <RepairDeviceBlock order={order} />
         <p className="text-sm text-subtle">{t('repair.chargeNoticeHint')}</p>
         <div className="mt-3 flex items-center justify-between rounded-md border border-line px-3 py-2 text-sm">
           <span className="text-subtle">{t('repair.chargeNet')}</span>
@@ -572,12 +593,13 @@ export function RepairPayModal({
     <Modal open={open} onClose={busy ? () => {} : onClose} maxWidth="32rem" width="100%">
       {view === 'form' ? (
         <>
-          <div className="modal-header">
-            <h2 className="modal-title">{t('repair.payTitle')}</h2>
-            <button type="button" className="modal-close-btn" onClick={onClose} aria-label={t('common.close')}>&times;</button>
+          <div className="modal-header items-start">
+            <RepairModalTitle order={order} title={t('repair.payTitle')} />
+            <button type="button" className="modal-close-btn shrink-0" onClick={onClose} aria-label={t('common.close')}>&times;</button>
           </div>
           <div className="modal-content">
-            <RepairTargetBox order={order} subtitle={`${t('repair.balance')}: ${fmtCurrency(order.c_charge_balance)}`} />
+            <RepairDeviceBlock order={order} />
+            <p className="text-sm text-subtle mb-4">{`${t('repair.balance')}: ${fmtCurrency(order.c_charge_balance)}`}</p>
 
             <div className="flex flex-col gap-3">
               <label className="form-label">{t('repair.paymentMethods')}</label>
@@ -750,12 +772,13 @@ export function RepairRefundModal({
 
   return (
     <Modal open={open} onClose={busy ? () => {} : onClose} maxWidth="30rem" width="100%">
-      <div className="modal-header">
-        <h2 className="modal-title">{t('repair.refundTitle')}</h2>
-        <button type="button" className="modal-close-btn" onClick={onClose} aria-label={t('common.close')}>&times;</button>
+      <div className="modal-header items-start">
+        <RepairModalTitle order={order} title={t('repair.refundTitle')} />
+        <button type="button" className="modal-close-btn shrink-0" onClick={onClose} aria-label={t('common.close')}>&times;</button>
       </div>
       <div className="modal-content">
-        <RepairTargetBox order={order} subtitle={`${t('repair.refundDue')}: ${fmtCurrency(refundDue)}`} />
+        <RepairDeviceBlock order={order} />
+        <p className="text-sm text-subtle mb-4">{`${t('repair.refundDue')}: ${fmtCurrency(refundDue)}`}</p>
         <div className="form-grid">
           <div className="flex flex-col">
             <label className="form-label">{t('repair.amount')}</label>
@@ -828,12 +851,12 @@ export function RepairCancelModal({
 
   return (
     <Modal open={open} onClose={busy ? () => {} : onClose} maxWidth="28rem" width="100%">
-      <div className="modal-header">
-        <h2 className="modal-title">{t('repair.cancelTitle')}</h2>
-        <button type="button" className="modal-close-btn" onClick={onClose} aria-label={t('common.close')}>&times;</button>
+      <div className="modal-header items-start">
+        <RepairModalTitle order={order} title={t('repair.cancelTitle')} />
+        <button type="button" className="modal-close-btn shrink-0" onClick={onClose} aria-label={t('common.close')}>&times;</button>
       </div>
       <div className="modal-content">
-        <RepairTargetBox order={order} />
+        <RepairDeviceBlock order={order} />
         {order.c_charge_paid > 0 && (
           <div className="alert alert-warning mb-3">
             <XCircle size={16} />
@@ -887,12 +910,12 @@ export function RepairDiscardModal({
 
   return (
     <Modal open={open} onClose={busy ? () => {} : onClose} maxWidth="26rem" width="100%">
-      <div className="modal-header">
-        <h2 className="modal-title">{t('repair.discardTitle')}</h2>
-        <button type="button" className="modal-close-btn" onClick={onClose} aria-label={t('common.close')}>&times;</button>
+      <div className="modal-header items-start">
+        <RepairModalTitle order={order} title={t('repair.discardTitle')} />
+        <button type="button" className="modal-close-btn shrink-0" onClick={onClose} aria-label={t('common.close')}>&times;</button>
       </div>
       <div className="modal-content">
-        <RepairTargetBox order={order} />
+        <RepairDeviceBlock order={order} />
         <p className="text-sm text-subtle">{t('repair.discardHint')}</p>
         {errorMessage && (
           <div className="alert alert-danger mt-4 animate-pop-in"><XCircle size={16} /><span>{errorMessage}</span></div>
@@ -959,12 +982,13 @@ export function RepairMarkCompletedModal({
 
   return (
     <Modal open={open} onClose={busy ? () => {} : onClose} maxWidth="30rem" width="100%">
-      <div className="modal-header">
-        <h2 className="modal-title">{t('repair.markCompletedTitle')}</h2>
-        <button type="button" className="modal-close-btn" onClick={onClose} aria-label={t('common.close')}>&times;</button>
+      <div className="modal-header items-start">
+        <RepairModalTitle order={order} title={t('repair.markCompletedTitle')} />
+        <button type="button" className="modal-close-btn shrink-0" onClick={onClose} aria-label={t('common.close')}>&times;</button>
       </div>
       <div className="modal-content">
-        <RepairTargetBox order={order} subtitle={t('repair.markCompletedHint')} />
+        <RepairDeviceBlock order={order} />
+        <p className="text-sm text-subtle mb-4">{t('repair.markCompletedHint')}</p>
         <div className="form-grid">
           <div className="flex flex-col">
             <label className="form-label">{t('repair.result')} <span className="text-danger">*</span></label>
@@ -1034,14 +1058,13 @@ export function RepairUncompleteModal({
 
   return (
     <Modal open={open} onClose={busy ? () => {} : onClose} maxWidth="28rem" width="100%">
-      <div className="modal-header">
-        <h2 className="modal-title">{t('repair.uncompleteTitle')}</h2>
-        <button type="button" className="modal-close-btn" onClick={onClose} aria-label={t('common.close')}>&times;</button>
+      <div className="modal-header items-start">
+        <RepairModalTitle order={order} title={t('repair.uncompleteTitle')} />
+        <button type="button" className="modal-close-btn shrink-0" onClick={onClose} aria-label={t('common.close')}>&times;</button>
       </div>
       <div className="modal-content">
-        <RepairTargetBox order={order} subtitle={
-          order.result ? `${t('repair.result')}: ${t(`repair.result_${order.result}`)}` : t('repair.uncompleteHint')
-        } />
+        <RepairDeviceBlock order={order} />
+        <p className="text-sm text-subtle mb-4">{order.result ? `${t('repair.result')}: ${t(`repair.result_${order.result}`)}` : t('repair.uncompleteHint')}</p>
         <div className="flex flex-col">
           <label className="form-label">{t('repair.uncompleteReason')} <span className="text-danger">*</span></label>
           <TextArea value={reason} onChange={(e) => setReason(e.target.value)} rows={3} placeholder={t('repair.uncompleteReasonPlaceholder')} />
@@ -1106,12 +1129,13 @@ export function RepairPickupSetModal({
 
   return (
     <Modal open={open} onClose={busy ? () => {} : onClose} maxWidth="28rem" width="100%">
-      <div className="modal-header">
-        <h2 className="modal-title">{t('repair.pickupSetTitle')}</h2>
-        <button type="button" className="modal-close-btn" onClick={onClose} aria-label={t('common.close')}>&times;</button>
+      <div className="modal-header items-start">
+        <RepairModalTitle order={order} title={t('repair.pickupSetTitle')} />
+        <button type="button" className="modal-close-btn shrink-0" onClick={onClose} aria-label={t('common.close')}>&times;</button>
       </div>
       <div className="modal-content">
-        <RepairTargetBox order={order} subtitle={t('repair.pickupSetHint')} />
+        <RepairDeviceBlock order={order} />
+        <p className="text-sm text-subtle mb-4">{t('repair.pickupSetHint')}</p>
         <div className="form-grid">
           <div className="flex flex-col">
             <label className="form-label">{t('repair.pickupDays')} <span className="text-danger">*</span></label>
@@ -1182,12 +1206,13 @@ export function RepairNoteAddModal({
 
   return (
     <Modal open={open} onClose={busy ? () => {} : onClose} maxWidth="28rem" width="100%">
-      <div className="modal-header">
-        <h2 className="modal-title">{t('repair.noteAddTitle')}</h2>
-        <button type="button" className="modal-close-btn" onClick={onClose} aria-label={t('common.close')}>&times;</button>
+      <div className="modal-header items-start">
+        <RepairModalTitle order={order} title={t('repair.noteAddTitle')} />
+        <button type="button" className="modal-close-btn shrink-0" onClick={onClose} aria-label={t('common.close')}>&times;</button>
       </div>
       <div className="modal-content">
-        <RepairTargetBox order={order} subtitle={t('repair.noteAddHint')} />
+        <RepairDeviceBlock order={order} />
+        <p className="text-sm text-subtle mb-4">{t('repair.noteAddHint')}</p>
         <div className="flex flex-col">
           <label className="form-label">{t('repair.note')}</label>
           <TextArea value={note} onChange={(e) => setNote(e.target.value)} rows={3} placeholder={t('repair.noteAddPlaceholder')} />

@@ -13,7 +13,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { Modal, Button, TextArea } from 'tsp-form';
+import { Modal, Button, TextArea, IconText } from 'tsp-form';
 import { QRCodeSVG } from 'qrcode.react';
 import { Loader2, PenLine, Copy, Check, Smartphone, XCircle, ExternalLink } from 'lucide-react';
 import { ApiError } from '../../lib/api';
@@ -177,11 +177,10 @@ export function RepoHandoverModal({ open, contractId, contractCode, onClose, onS
                 {needsProfile && (
                   <Link
                     to={needsSignatureOnly ? '/admin/settings/signature' : '/admin/settings/profile'}
-                    className="inline-flex items-center gap-1 text-sm text-primary-fg hover:underline font-medium self-start"
+                    className="inline-flex text-sm text-primary-fg hover:underline font-medium self-start"
                     onClick={forceClose}
                   >
-                    <ExternalLink size={13} />
-                    {needsSignatureOnly ? t('repo.print.openSignature') : t('repo.print.openProfile')}
+                    <IconText endIcon={<ExternalLink />}>{needsSignatureOnly ? t('repo.print.openSignature') : t('repo.print.openProfile')}</IconText>
                   </Link>
                 )}
               </div>

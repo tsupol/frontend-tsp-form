@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { useMutation } from '@tanstack/react-query';
-import { Modal, Button, TextArea, Input } from 'tsp-form';
+import { Modal, Button, TextArea, Input, IconText } from 'tsp-form';
 import { XCircle, ChevronsRight, ExternalLink } from 'lucide-react';
 import { apiClient, ApiError } from '../../lib/api';
 import { useQuery } from '@tanstack/react-query';
@@ -289,10 +289,9 @@ export function SellOutRequestModal({
                       <button
                         type="button"
                         onClick={() => { onClose(); navigate(`/admin/inventory/asset-sales/${existingRequest.id}`); }}
-                        className="text-sm font-medium text-primary-fg hover:underline inline-flex items-center gap-1 bg-transparent border-none p-0 cursor-pointer self-start"
+                        className="text-sm font-medium text-primary-fg hover:underline inline-flex bg-transparent border-none p-0 cursor-pointer self-start"
                       >
-                        {t('sellOut.openExistingRequest', { defaultValue: 'Open existing request' })} {existingRequest.code}
-                        <ExternalLink size={12} />
+                        <IconText endIcon={<ExternalLink />}>{t('sellOut.openExistingRequest', { defaultValue: 'Open existing request' })} {existingRequest.code}</IconText>
                       </button>
                     )}
                   </div>

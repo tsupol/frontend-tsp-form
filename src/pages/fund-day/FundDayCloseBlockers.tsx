@@ -10,7 +10,7 @@
 
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { Badge, Button } from 'tsp-form';
+import { Badge, Button, IconText } from 'tsp-form';
 import {
   AlertTriangle, CalendarClock, ExternalLink, Eye, Info, RefreshCw,
 } from 'lucide-react';
@@ -85,10 +85,9 @@ export function FundDayCloseBlockers({
               <li key={bill.bill_id} className="flex items-center gap-2 flex-wrap text-sm">
                 <Link
                   to={`/admin/accounting/bills/${bill.bill_id}`}
-                  className="font-medium text-primary-fg hover:underline inline-flex items-center gap-1"
+                  className="font-medium text-primary-fg hover:underline inline-flex"
                 >
-                  {bill.bill_code ?? `#${bill.bill_id}`}
-                  <ExternalLink size={12} />
+                  <IconText endIcon={<ExternalLink />}>{bill.bill_code ?? `#${bill.bill_id}`}</IconText>
                 </Link>
                 {bill.bill_purpose && (
                   <span className="text-subtle">

@@ -14,10 +14,11 @@ import { translateApiError } from '../lib/apiErrors';
 import { fmtCurrency } from '../lib/format';
 import { normalizeKey } from '../lib/mediaPath';
 import type { ReconRow } from '../pages/SlipReconcilePage';
-import { CodeLink } from './CodeLink';
 import { DateTime } from './DateTime';
 import { MediaLightboxKeyGallery, MediaThumbButton } from './MediaLightbox';
 import { submissionStatusColor } from './SubmissionReviewPanel';
+import { PanelHeaderCode } from './PanelHeaderCode';
+import { BankAccountLine } from './BankAccountLine';
 
 interface SlipMedia {
   storage_path: string;
@@ -45,16 +46,18 @@ export function SlipReconcileDetail({ row, readOnly, ticking, onTick, onPictureC
 
   return (
     <div className="flex-1 min-h-0 flex flex-col @container" data-testid="slip-recon-detail" data-id={row.id}>
-      <div className="flex-none px-4 py-2 min-h-12 border-b border-line flex items-center flex-wrap gap-2">
+      <div className="flex-none px-4 py-1.5 min-h-panel-header-h border-b border-line flex items-center flex-wrap gap-2">
         {row.code_display ? (
-          <CodeLink
-            code={row.code_display}
-            to={`/admin/payment-submissions/${row.id}${row.status === 'PENDING_REVIEW' ? '' : `?status=${row.status}`}`}
-            testId="slip-recon-code"
-          />
+          <span data-testid="slip-recon-code" className="contents">
+            <PanelHeaderCode
+              code={row.code_display}
+              to={`/admin/payment-submissions/${row.id}${row.status === 'PENDING_REVIEW' ? '' : `?status=${row.status}`}`}
+              truncate
+            />
+          </span>
         ) : <span className="text-subtle">—</span>}
-        <Badge size="sm" color={submissionStatusColor(row.status)}>{t(`paymentSubmissions.status_${row.status}`)}</Badge>
-        {row.is_staff_submitted && <Badge size="sm" color="info">{t('slipRecon.staffSubmitted')}</Badge>}
+        <Badge size="xs" color={submissionStatusColor(row.status)}>{t(`paymentSubmissions.status_${row.status}`)}</Badge>
+        {row.is_staff_submitted && <Badge size="xs" color="info">{t('slipRecon.staffSubmitted')}</Badge>}
       </div>
 
       <div className="flex-1 min-h-0 better-scroll p-3">
@@ -82,9 +85,15 @@ export function SlipReconcileDetail({ row, readOnly, ticking, onTick, onPictureC
               </div>
             </div>
             <div className="col-span-2 @min-[28rem]:col-span-1 min-w-0 border-t border-line pt-3 @min-[28rem]:border-0 @min-[28rem]:pt-0 grid @min-[34rem]:grid-cols-2 content-start gap-x-4 gap-y-3">
-              <Fact label={<IconText endIcon={<Info />} endIconLabel={t('slipRecon.accountHint')}>{t('slipRecon.colAccount')}</IconText>}
-                sub={row.receiving_account_number_display ?? row.receiving_account_name}>
-                {row.receiving_bank_name ?? '—'}
+              <Fact label={<IconText endIcon={<Info />} endIconLabel={t('slipRecon.accountHint')}>{t('slipRecon.colAccount')}</IconText>}>
+                {row.receiving_bank_name || row.receiving_account_name ? (
+                  <BankAccountLine
+                    account={{ bank_name: row.receiving_bank_name, account_name: row.receiving_account_name, account_number: row.receiving_account_number_display }}
+                    showWhere={false}
+                    size={20}
+                    wrap
+                  />
+                ) : '—'}
               </Fact>
               <Fact label={t('paymentSubmissions.sender')} sub={senderAccount}>{row.sender_account_name ?? '—'}</Fact>
               {slipName && <Fact label={t('paymentSubmissions.ocrSenderName')}>{slipName}</Fact>}
@@ -103,7 +112,7 @@ export function SlipReconcileDetail({ row, readOnly, ticking, onTick, onPictureC
             <Fact label={t('paymentSubmissions.branch')}>{row.branch_name ?? '—'}</Fact>
             <Fact label={t('paymentSubmissions.submittedAt')}><DateTime value={row.submitted_at} showTime /></Fact>
             {row.transaction_ref && (
-              <Fact label={t('paymentSubmissions.transactionRef')}><span className="break-all tabular-nums">{row.transaction_ref}</span></Fact>
+              <Fact label={t('paymentSubmissions.transactionRef')}><span className="entity-code break-all">{row.transaction_ref}</span></Fact>
             )}
           </div>
         </div>

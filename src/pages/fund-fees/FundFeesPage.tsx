@@ -16,11 +16,12 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { PageNav, PageNavPanel, MobileHeader, Badge, Button, Checkbox, DataTable, Modal, Tooltip } from 'tsp-form';
+import { PageNav, PageNavPanel, MobileHeader, Badge, Button, Checkbox, DataTable, Modal, Tooltip, IconText } from 'tsp-form';
 import { ArrowRightFromLine, ExternalLink, Info, Loader2, Settings, Undo2 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { translateApiError } from '../../lib/apiErrors';
 import { DateTime } from '../../components/DateTime';
+import { BankAccountInline } from '../../components/BankAccountLine';
 import { fmtCurrency } from '../../lib/format';
 import { FundPaymentEvidence } from '../fund-bills/FundPaymentEvidence';
 import { useFundPayables } from './useFundFees';
@@ -93,7 +94,12 @@ export function FundFeesPage() {
             {row.payee ? (
               <span>
                 {row.payee.name}
-                {!row.payee.is_fund_company && row.payee.bank_name && <> · {row.payee.bank_name} {row.payee.account_no}</>}
+                {!row.payee.is_fund_company && row.payee.bank_name && (
+                  <> · <BankAccountInline
+                    account={{ bank_code: row.payee.bank_code, bank_name: row.payee.bank_name, account_number: row.payee.account_no ?? undefined }}
+                    size={14}
+                  /></>
+                )}
               </span>
             ) : (
               <>
@@ -299,8 +305,8 @@ export function FundFeesPage() {
                       />
                     </section>
 
-                    <Link to="/admin/fund-balance-sheet" className="text-sm text-primary-fg hover:underline inline-flex items-center gap-1 self-start">
-                      {t('fundFees.balanceSheetTitle')}<ExternalLink size={12} />
+                    <Link to="/admin/fund-balance-sheet" className="text-sm text-primary-fg hover:underline inline-flex self-start">
+                      <IconText endIcon={<ExternalLink />}>{t('fundFees.balanceSheetTitle')}</IconText>
                     </Link>
                   </>
                 )}

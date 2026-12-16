@@ -21,7 +21,7 @@ import { apiClient } from '../../lib/api';
 import { translateApiError } from '../../lib/apiErrors';
 import { DateTime } from '../../components/DateTime';
 import { useAuth } from '../../contexts/AuthContext';
-import { useBankNames } from '../../hooks/useBankNames';
+import { BankAccountInline } from '../../components/BankAccountLine';
 import { fmtCurrency } from '../../lib/format';
 import { useFundBalanceSheet, useFundFeesInvalidate } from './useFundFees';
 import { WhoseCashBar } from './FundCashOwedSummary';
@@ -188,7 +188,6 @@ export function FundBalanceSheetPage() {
   const { user } = useAuth();
   const companyId = user?.company_id ?? null;
   const invalidate = useFundFeesInvalidate();
-  const bankNames = useBankNames();
   const roleRefs = useFundAccountRoleRefs();
 
   const [monthSel, setMonthSel] = useState<string>(NOW);
@@ -242,8 +241,7 @@ export function FundBalanceSheetPage() {
   // The key is "BANK:number" — its number part stands in when an account has no number of its own.
   const accountText = (a: FundCashAccount) => (
     <>
-      {bankNames(a.bank_code).bank_name ?? a.bank_code ?? ''}{' '}
-      {a.account_number ?? a.account_key.split(':')[1] ?? a.account_key}
+      <BankAccountInline account={{ bank_code: a.bank_code, account_number: a.account_number ?? a.account_key.split(':')[1] ?? a.account_key }} size={14} />
       {!a.is_company_account && <> · {t('fundFees.shopInstalmentAccount')}</>}
     </>
   );

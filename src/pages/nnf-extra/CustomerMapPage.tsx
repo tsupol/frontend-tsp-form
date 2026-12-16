@@ -13,7 +13,7 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Badge, Button, DataTable, Input, MobileHeader, Select, Tooltip } from 'tsp-form';
+import { Badge, Button, DataTable, Input, MobileHeader, Select, Tooltip, IconText } from 'tsp-form';
 import { AlertTriangle, ArrowRightFromLine, ExternalLink, Home, Loader2, MapPin, RefreshCw, Search, SearchCheck, X } from 'lucide-react';
 import { ApiError } from '../../lib/api';
 import { translateApiError } from '../../lib/apiErrors';
@@ -283,10 +283,10 @@ function PinRow({ pin, onPick, onOpen }: { pin: CustomerMapPin; onPick: () => vo
           <Link
             to={`/admin/contracts/search/${contract.id}`}
             target="_blank"
-            className="font-medium text-primary-fg hover:underline inline-flex items-center gap-1"
+            className="font-medium text-primary-fg hover:underline inline-flex"
             onClick={(e) => e.stopPropagation()}
           >
-            {contract.code}<ExternalLink size={12} />
+            <IconText endIcon={<ExternalLink />}>{contract.code}</IconText>
           </Link>
           <span className="text-xs text-subtle truncate">{pin.branch.name}</span>
           {pin.match && (
@@ -393,10 +393,10 @@ function MapFooter({ pin }: { pin: CustomerMapPin | null }) {
             href={pin.fix.map_url}
             target="_blank"
             rel="noreferrer"
-            className="ml-auto text-primary-fg hover:underline inline-flex items-center gap-1 shrink-0"
+            className="ml-auto text-primary-fg hover:underline inline-flex shrink-0"
             data-testid="customer-map-google"
           >
-            {t('deviceLocation.openGoogleMaps')}<ExternalLink size={12} />
+            <IconText endIcon={<ExternalLink />}>{t('deviceLocation.openGoogleMaps')}</IconText>
           </a>
         </>
       ) : (

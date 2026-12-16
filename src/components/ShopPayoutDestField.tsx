@@ -270,7 +270,7 @@ export function ShopPayoutDestField({ choice, label, disabled }: ShopPayoutDestF
                 account={destAsAccount(a)}
                 size={22}
                 showWhere={false}
-                badges={a.is_main && <Badge color="primary" size="sm">{mainLabel}</Badge>}
+                badges={a.is_main && <Badge color="primary" size="xs">{mainLabel}</Badge>}
                 detail={detailOf(a)}
               />
             )

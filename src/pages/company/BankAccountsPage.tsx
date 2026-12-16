@@ -18,7 +18,7 @@ import { useSearchParams } from 'react-router-dom';
 import { useForm, Controller } from 'react-hook-form';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  DataTable, DataTableColumnHeader, DataTableFooter, Button, Input, Select, RadioGroup,
+  Alert, DataTable, DataTableColumnHeader, DataTableFooter, Button, Input, Select, RadioGroup,
   PopOver, MenuItem, MenuSeparator, Badge, Modal, Switch, MobileHeader, Tooltip,
   useSnackbarContext, FormErrorMessage, IconText,
   type ColumnDef, type SortingState,
@@ -152,12 +152,12 @@ function AccountBankLine({ account, badges, showWhere = false }: {
       badges={<>
         {!account.bank_code && (
           <Tooltip content={t('bankAccountForm.incompleteHint')} placement="top">
-            <Badge color="warning" size="sm">{t('bankAccountForm.incomplete')}</Badge>
+            <Badge color="warning" size="xs">{t('bankAccountForm.incomplete')}</Badge>
           </Tooltip>
         )}
-        {qrMissing && <Badge color="warning" size="sm">{t('bankAccountForm.qrMissing')}</Badge>}
+        {qrMissing && <Badge color="warning" size="xs">{t('bankAccountForm.qrMissing')}</Badge>}
         {account.fund_account_role && (
-          <Badge color={account.fund_account_role === 'RECEIVE' ? 'info' : 'default'} size="sm">
+          <Badge color={account.fund_account_role === 'RECEIVE' ? 'info' : 'default'} size="xs">
             {roleName(roleRefs, account.fund_account_role, i18n.language) ?? account.fund_account_role}
           </Badge>
         )}
@@ -682,18 +682,16 @@ function AccountModal({ open, onClose, account, level, branches, companies, canM
           ]}
           extras={saved.isQrOnly ? (
             // The picture is attached to an existing account, so it comes after saving.
-            <div className="alert alert-warning">
-              <div className="flex flex-col gap-2">
-                <span>{t('bankAccountForm.qrNextStep')}</span>
-                {saved.id != null && onOpenAccount && canManageQr && (
-                  <div>
-                    <Button size="sm" variant="outline" startIcon={<Upload size={14} />} onClick={() => onOpenAccount(saved.id!)}>
-                      {t('settings.bankAccounts.qr.upload')}
-                    </Button>
-                  </div>
-                )}
-              </div>
-            </div>
+            <Alert
+              color="warning"
+              actions={saved.id != null && onOpenAccount && canManageQr ? (
+                <Button size="sm" variant="outline" startIcon={<Upload />} onClick={() => onOpenAccount(saved.id!)}>
+                  {t('settings.bankAccounts.qr.upload')}
+                </Button>
+              ) : undefined}
+            >
+              {t('bankAccountForm.qrNextStep')}
+            </Alert>
           ) : isCompany && !isEdit ? (
             <div className="alert alert-info"><span>{t('companyBankAccount.createdHint')}</span></div>
           ) : undefined}
@@ -1255,8 +1253,8 @@ function CompanyAccountsTab({ accounts, isLoading, isFetching, showCompany, onEd
                   <AccountBankLine
                     account={account}
                     badges={<>
-                      {account.is_default && <Badge color="primary" size="sm">{t('companyBankAccount.usual')}</Badge>}
-                      {!account.is_active && <Badge color="default" size="sm">{t('common.inactive')}</Badge>}
+                      {account.is_default && <Badge color="primary" size="xs">{t('companyBankAccount.usual')}</Badge>}
+                      {!account.is_active && <Badge color="default" size="xs">{t('common.inactive')}</Badge>}
                     </>}
                   />
                   {showCompany && <div className="text-xs text-subtler mt-0.5 pl-[38px]">{account.company_name}</div>}
@@ -1699,7 +1697,7 @@ export function BankAccountsPage() {
                               <QrCode size={14} />
                             </button>
                           )}
-                          {!account.is_active && <Badge color="default" size="sm">{t('common.inactive')}</Badge>}
+                          {!account.is_active && <Badge color="default" size="xs">{t('common.inactive')}</Badge>}
                         </>}
                         showWhere
                       />

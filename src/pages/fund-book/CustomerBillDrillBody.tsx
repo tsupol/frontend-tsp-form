@@ -17,6 +17,7 @@ import { FileText } from 'lucide-react';
 import { apiClient } from '../../lib/api';
 import { DateTime } from '../../components/DateTime';
 import { fmtCurrency, formatEntityCode } from '../../lib/format';
+import { BankAccountInline } from '../../components/BankAccountLine';
 
 interface CustomerBillLine {
   line_id: number;
@@ -133,7 +134,7 @@ export function CustomerBillDrillBody({ billId }: { billId: number | null }) {
             </div>
             <div className="text-xs text-subtle mt-0.5 flex flex-wrap gap-x-3">
               {p.code_display && <span>{p.code_display}</span>}
-              {p.bank_name && <span>{p.bank_name}{p.account_number ? ` ${p.account_number}` : ''}</span>}
+              {p.bank_name && <BankAccountInline account={{ bank_name: p.bank_name, account_number: p.account_number }} size={14} />}
               {p.reference && <span>{p.reference}</span>}
             </div>
           </div>

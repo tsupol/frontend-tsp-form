@@ -15,6 +15,7 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   PageNav, PageNavPanel, DataTable, MobileHeader, Badge, Button, Checkbox, Modal, TextArea,
+  IconText,
 } from 'tsp-form';
 import { ArrowLeft, ExternalLink } from 'lucide-react';
 import { DateTime } from '../../components/DateTime';
@@ -150,10 +151,9 @@ export function FundBillBuildPage() {
                   <button
                     type="button"
                     onClick={() => navigate('/admin/partner-settlements')}
-                    className="shrink-0 text-primary-fg hover:underline inline-flex items-center gap-1 bg-transparent border-none p-0 cursor-pointer text-sm"
+                    className="shrink-0 text-primary-fg hover:underline inline-flex bg-transparent border-none p-0 cursor-pointer text-sm"
                   >
-                    {t('fundBill.openSettlementQueue')}
-                    <ExternalLink size={12} />
+                    <IconText endIcon={<ExternalLink />}>{t('fundBill.openSettlementQueue')}</IconText>
                   </button>
                 </div>
               </div>
@@ -188,7 +188,7 @@ export function FundBillBuildPage() {
                         <div className="flex items-center gap-2">
                           <span className="font-medium text-sm truncate">{r.settlement_code}</span>
                           {r.finance_checked_at && (
-                            <Badge color="success" size="sm">{t('fundBill.checked')}</Badge>
+                            <Badge color="success" size="xs">{t('fundBill.checked')}</Badge>
                           )}
                           <span className="flex-1" />
                           <span className="text-sm tabular-nums font-medium shrink-0">

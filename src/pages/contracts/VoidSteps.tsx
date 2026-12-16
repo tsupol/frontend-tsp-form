@@ -6,7 +6,7 @@
 
 import { useTranslation } from 'react-i18next';
 import { ExternalLink } from 'lucide-react';
-import { Badge } from 'tsp-form';
+import { Badge, IconText } from 'tsp-form';
 import { fmtCurrency } from '../../lib/format';
 import type { VoidStep, VoidStepTarget } from './voidStepData';
 
@@ -50,8 +50,8 @@ export function VoidStepsList({ steps, onGo }: { steps: VoidStep[]; onGo?: (targ
               <span className="font-medium">{text(s)}</span>
               {target && onGo ? (
                 <button type="button" onClick={() => onGo(target)}
-                  className="text-primary-fg hover:underline inline-flex items-center gap-1 bg-transparent border-none p-0 cursor-pointer self-start text-xs">
-                  {how(s)}<ExternalLink size={12} />
+                  className="text-primary-fg hover:underline inline-flex bg-transparent border-none p-0 cursor-pointer self-start text-xs">
+                  <IconText endIcon={<ExternalLink />}>{how(s)}</IconText>
                 </button>
               ) : how(s) ? <span className="text-xs text-subtle">{how(s)}</span> : null}
             </div>

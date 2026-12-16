@@ -24,7 +24,6 @@ import { PageNav, PageNavPanel, DataTable, MobileHeader, Badge } from 'tsp-form'
 import { ArrowLeft, ArrowRightFromLine, Banknote } from 'lucide-react';
 import { DateTime } from '../../components/DateTime';
 import { InfoHint } from '../../components/InfoHint';
-import { CopyButton } from '../../components/CopyButton';
 import { BankAccountInline } from '../../components/BankAccountLine';
 import { EntityCodeLink } from '../../components/EntityCodeLink';
 import { SearchInput } from '../../components/SearchInput';
@@ -46,6 +45,7 @@ import {
   type PartnerMyFundBillPayment,
   type SettlementLine,
 } from './partnerSettlementTypes';
+import { PanelHeaderCode } from '../../components/PanelHeaderCode';
 
 export function ShopPayoutsPage() {
   const { t } = useTranslation();
@@ -149,7 +149,7 @@ export function ShopPayoutsPage() {
                         <div className="flex items-center gap-2">
                           <span className="font-medium text-sm truncate">{r.bill_code}</span>
                           <span className="flex-1" />
-                          <Badge color={payoutBadgeColor(r.status)} size="sm">
+                          <Badge color={payoutBadgeColor(r.status)} size="xs">
                             {t(`settlement.payoutStatus_${r.status}`, { defaultValue: r.status })}
                           </Badge>
                         </div>
@@ -282,7 +282,7 @@ function ShopFundBillPanel({ bill }: { bill: PartnerMyFundBill }) {
           <span className="block text-xs text-subtle truncate">{line.note}</span>
         )}
       </span>
-      {line.is_manual && <Badge color="warning" size="sm">{t('settlement.manualLine')}</Badge>}
+      {line.is_manual && <Badge color="warning" size="xs">{t('settlement.manualLine')}</Badge>}
       <span
         className={`text-sm tabular-nums shrink-0 ${
           line.direction === 'FROM_PARTY' ? 'text-danger-fg' : ''
@@ -326,10 +326,9 @@ function ShopFundBillPanel({ bill }: { bill: PartnerMyFundBill }) {
 
   return (
     <>
-      <div className="flex-none flex items-center h-panel-header-h px-4 border-b border-line gap-2">
-        <span className="font-medium text-sm truncate">{bill.bill_code}</span>
-        <CopyButton value={bill.bill_code} size={14} className="shrink-0" />
-        <Badge color={payoutBadgeColor(bill.status)} size="sm">
+      <div className="flex-none flex items-center min-h-panel-header-h px-4 border-b border-line gap-2">
+        <PanelHeaderCode code={bill.bill_code} truncate />
+        <Badge color={payoutBadgeColor(bill.status)} size="xs">
           {t(`settlement.payoutStatus_${bill.status}`, { defaultValue: bill.status })}
         </Badge>
       </div>
@@ -413,7 +412,7 @@ function ShopFundBillPanel({ bill }: { bill: PartnerMyFundBill }) {
                 <div key={p.payment_id} className="px-3 py-2 border-b border-line last:border-b-0">
                   <div className="flex items-center gap-2">
                     {p.is_reversal && (
-                      <Badge color="warning" size="sm">{t('settlement.reversalRow')}</Badge>
+                      <Badge color="warning" size="xs">{t('settlement.reversalRow')}</Badge>
                     )}
                     <span className="text-sm flex-1 min-w-0 inline-flex items-center gap-1">
                       <span className="truncate">{paymentName(p)}</span>

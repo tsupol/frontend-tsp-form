@@ -1,10 +1,10 @@
 import { OverflowTabs } from '../../components/OverflowTabs';
 import { DownPctBadge } from '../../components/DownPctBadge';
-import { useState, useCallback } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import { Badge } from 'tsp-form';
-import { Copy, Check, PiggyBank, Star } from 'lucide-react';
+import { PiggyBank, Star } from 'lucide-react';
 import { ContractDevicePriceBlock, type ContractDevicePriceFields } from './ContractDevicePrice';
 import { ContractDeviceName } from './ContractDeviceName';
 import { apiClient } from '../../lib/api';
@@ -13,6 +13,7 @@ import { fmtCurrency } from '../../lib/format';
 import { getStateColor, getStateLabel, productName, formatInstallment } from './contractUtils';
 import { ContractActionButtons } from './ContractActions';
 import { WalletsTab } from './wallet/WalletsTab';
+import { PanelHeaderCode } from '../../components/PanelHeaderCode';
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -135,14 +136,6 @@ export function SavingDetailPanel({ contractId, isMobile }: { contractId: number
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState<SavingTab>('overview');
-  const [copied, setCopied] = useState(false);
-
-  const handleCopyCode = useCallback((code: string) => {
-    navigator.clipboard.writeText(code).then(() => {
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1500);
-    });
-  }, []);
 
   const { data: contract, isLoading } = useQuery({
     queryKey: ['contract-detail', contractId],
@@ -165,17 +158,8 @@ export function SavingDetailPanel({ contractId, isMobile }: { contractId: number
     <div className="relative flex flex-col h-full min-w-0">
       {/* Desktop header */}
       {!isMobile && (
-        <div className="flex-none flex items-center h-panel-header-h px-4 border-b border-line gap-2">
-          <span className="font-semibold">{contract.code_display ?? contract.code}</span>
-          <button
-            type="button"
-            onClick={() => handleCopyCode(contract.code_display ?? contract.code)}
-            className="p-1 rounded hover:bg-surface-hover transition-colors cursor-pointer text-subtle hover:text-fg"
-            aria-label={t('common.copy')}
-            title={copied ? t('common.copied') : t('common.copy')}
-          >
-            {copied ? <Check size={14} className="text-success" /> : <Copy size={14} />}
-          </button>
+        <div className="flex-none flex items-center min-h-panel-header-h px-4 border-b border-line gap-2">
+          <PanelHeaderCode code={contract.code_display ?? contract.code} />
           <Badge size="xs" color={getStateColor(contract.state)}>
             {getStateLabel(contract.state, t)}
           </Badge>

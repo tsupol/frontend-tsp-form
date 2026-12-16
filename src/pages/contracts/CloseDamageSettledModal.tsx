@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Badge, Button, IconText, Modal, TextArea } from 'tsp-form';
+import { Alert, Badge, Button, IconText, Modal, TextArea } from 'tsp-form';
 import { AlertTriangle, ArrowLeft, ArrowRight, ExternalLink, Info, Loader2, Smartphone, XCircle, XOctagon } from 'lucide-react';
 import { apiClient, ApiError } from '../../lib/api';
 import { fmtCurrency } from '../../lib/format';
@@ -274,13 +274,17 @@ export function CloseDamageSettledModal({ open, contract, onClose, onSuccess, on
                   )}
                   {/* lost_mode.error is the system's own English text — never shown. */}
                   {lost?.status === 'FAILED' && (
-                    <div className="alert alert-danger items-center" data-testid="close-damage-lost-mode-failed">
-                      <XOctagon size={16} />
-                      <div className="alert-description text-sm font-medium flex-1">{t('closeDamage.lostModeFailed')}</div>
-                      <Button size="sm" color="danger" onClick={() => { forceClose(); onGoDeviceTab(); }}>
-                        {t('closeDamage.goDeviceTab')}
-                      </Button>
-                    </div>
+                    <Alert
+                      color="danger"
+                      data-testid="close-damage-lost-mode-failed"
+                      icon={<XOctagon />}
+                      title={t('closeDamage.lostModeFailed')}
+                      actions={
+                        <Button size="sm" color="danger" onClick={() => { forceClose(); onGoDeviceTab(); }}>
+                          {t('closeDamage.goDeviceTab')}
+                        </Button>
+                      }
+                    />
                   )}
                 </div>
               )}

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useQuery, keepPreviousData } from '@tanstack/react-query';
-import { Button, DataTable, Input, MaskedInput, MobileHeader, PageNav, PageNavPanel, Slider } from 'tsp-form';
+import { Alert, Button, DataTable, Input, MaskedInput, MobileHeader, PageNav, PageNavPanel, Slider } from 'tsp-form';
 import { DownPercentChips } from '../../components/DownPercentChips';
 import { ArrowLeft, ArrowRight, ArrowRightFromLine, Calculator, Lock, RefreshCw, Search, ShieldCheck, X, XCircle } from 'lucide-react';
 import { apiClient, ApiError } from '../../lib/api';
@@ -848,7 +848,7 @@ export function Fin1CalculatorPage() {
             <PageNavPanel id="detail" className={isMobile ? '' : 'flex-1 min-w-0 flex flex-col'}>
               {model ? (
                 <>
-                  <div className="flex-none flex items-center h-panel-header-h px-4 border-b border-line gap-2 min-w-0">
+                  <div className="flex-none flex items-center min-h-panel-header-h px-4 border-b border-line gap-2 min-w-0">
                     <span className="text-sm font-medium truncate">{modelLabel(model)}</span>
                     <span className="text-xs text-subtle truncate">{modelSubLabel(model)}</span>
                   </div>
@@ -1067,31 +1067,32 @@ export function Fin1CalculatorPage() {
                                   amount is always below the minimum. Anything
                                   else shows at once. */}
                               {quotesErrorMsg && (!downError || downNotice) && (
-                                <div className="alert alert-warning">
-                                  <XCircle size={16} />
-                                  <span className="flex flex-col gap-2">
-                                    <span>{quotesErrorMsg}</span>
-                                    {downError?.code === 'PRICING.VALIDATION.FIN1_DOWN_NOT_ROUNDED'
-                                      && downBounds?.rounded_down != null && downBounds.rounded_up != null && (
-                                      <span className="flex gap-2">
-                                        {[downBounds.rounded_down, downBounds.rounded_up].map(v => (
-                                          <Button
-                                            key={v}
-                                            size="sm"
-                                            variant="outline"
-                                            onClick={() => {
-                                              setDownAmountStr(String(v));
-                                              setDownAmountDebounced(String(v));
-                                              setDownNotice(false);
-                                            }}
-                                          >
-                                            {fmtCurrency(v)}
-                                          </Button>
-                                        ))}
-                                      </span>
-                                    )}
-                                  </span>
-                                </div>
+                                <Alert
+                                  color="warning"
+                                  icon={<XCircle />}
+                                  actionsSide="row"
+                                  actions={downError?.code === 'PRICING.VALIDATION.FIN1_DOWN_NOT_ROUNDED'
+                                    && downBounds?.rounded_down != null && downBounds.rounded_up != null ? (
+                                    <>
+                                      {[downBounds.rounded_down, downBounds.rounded_up].map(v => (
+                                        <Button
+                                          key={v}
+                                          size="sm"
+                                          variant="outline"
+                                          onClick={() => {
+                                            setDownAmountStr(String(v));
+                                            setDownAmountDebounced(String(v));
+                                            setDownNotice(false);
+                                          }}
+                                        >
+                                          {fmtCurrency(v)}
+                                        </Button>
+                                      ))}
+                                    </>
+                                  ) : undefined}
+                                >
+                                  {quotesErrorMsg}
+                                </Alert>
                               )}
                             </div>
 

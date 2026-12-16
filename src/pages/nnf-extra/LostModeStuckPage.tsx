@@ -11,7 +11,7 @@ import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
-import { Badge, Button, DataTable, MobileHeader, PageNav, PageNavPanel, Select, Tooltip } from 'tsp-form';
+import { Badge, Button, DataTable, MobileHeader, PageNav, PageNavPanel, Select, Tooltip, IconText } from 'tsp-form';
 import {
   ArrowRightFromLine, Battery, Store, ScanEye, CheckCircle2, Cpu, ExternalLink, Lock, RefreshCw, Smartphone, UserCog, Info,
 } from 'lucide-react';
@@ -227,8 +227,8 @@ export function StuckRow({ r }: { r: LostModeStuckRow }) {
       <div className="flex items-center gap-x-3 gap-y-1 flex-wrap text-xs text-subtle">
         <span className="inline-flex items-center gap-1"><Store size={12} />{r.branch.name ?? '—'} · {r.company.name}</span>
         <span className="inline-flex items-center gap-1"><Smartphone size={12} />{r.product_name ?? '—'}</span>
-        <Link to={`/admin/inventory/assets/${r.asset_id}?tab=mdm`} className="text-primary-fg hover:underline inline-flex items-center gap-1">
-          {r.asset_code}<ExternalLink size={11} />
+        <Link to={`/admin/inventory/assets/${r.asset_id}?tab=mdm`} className="text-primary-fg hover:underline inline-flex">
+          <IconText endIcon={<ExternalLink />}>{r.asset_code}</IconText>
         </Link>
         <span className="inline-flex items-center gap-1">{t('lostModeStuck.lastSeen')} <RelativeDateTime value={r.last_seen_at} staleAfterDays={1} /></span>
         {r.battery_percent != null && (

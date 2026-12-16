@@ -182,8 +182,8 @@ function CheckRow({ r }: { r: FundSmsBalanceCheck }) {
             wrap
             size={22}
             badges={<>
-              {r.is_default && <Badge color="primary" size="sm">{t('fundAccount.usual')}</Badge>}
-              {!r.is_active && <Badge color="danger" size="sm">{t('common.inactive')}</Badge>}
+              {r.is_default && <Badge color="primary" size="xs">{t('fundAccount.usual')}</Badge>}
+              {!r.is_active && <Badge color="danger" size="xs">{t('common.inactive')}</Badge>}
             </>}
           />
         </Link>

@@ -15,6 +15,7 @@ import { Modal, Button, TextArea } from 'tsp-form';
 import { apiClient, ApiError } from '../../lib/api';
 import { translateApiError } from '../../lib/apiErrors';
 import { ModalErrorBand } from '../../components/ModalErrorBand';
+import { ModalSubjectTitle } from '../../components/ModalSubjectTitle';
 import { ActionDoneView } from '../contracts/ActionDoneView';
 import { fmtCurrency, formatEntityCode } from '../../lib/format';
 import { useFundClawbackInvalidate } from './useFundClawback';
@@ -101,24 +102,26 @@ export function FundClawbackIssueModal({
         width="100%"
         ariaLabel={t('fundClawback.issueAction')}
       >
-        <div className="modal-header">
-          <h2 className="modal-title">{t('fundClawback.issueAction')}</h2>
-          <button type="button" className="modal-close-btn" onClick={handleClose}>&times;</button>
+        {/* The payout this settles and its shop sit in the header, so they stay
+         *  in view while the body scrolls (tsp-form-guide-here "Modal header"). */}
+        <div className="modal-header items-start">
+          <ModalSubjectTitle
+            title={t('fundClawback.issueAction')}
+            codeLabel={t('fundClawback.againstPayout')}
+            code={first?.payout_bill_code}
+            to={first ? `/admin/fund-bills/${first.payout_bill_id}` : null}
+          >
+            {first?.branch_name && <span>{first.branch_name}</span>}
+          </ModalSubjectTitle>
+          <button type="button" className="modal-close-btn shrink-0" onClick={handleClose}>&times;</button>
         </div>
 
         {view === 'form' ? (
           <>
             <div className="modal-content min-w-0">
-              <div className="px-3 py-2.5 rounded-md bg-surface border border-line">
-                <div className="font-medium text-sm">{first?.branch_name ?? '—'}</div>
-                <div className="text-xs text-subtle mt-0.5">
-                  {t('fundClawback.againstPayout')}: {first?.payout_bill_code ?? '—'}
-                </div>
-              </div>
-
               {/* Who owes it back was decided when the contract went live, and it
                *  changes what lands on the document — worth saying plainly. */}
-              <div className="mt-3 alert alert-info">
+              <div className="alert alert-info">
                 <span>
                   {liableIsShop
                     ? t('fundClawback.liableShopHint')
@@ -128,9 +131,9 @@ export function FundClawbackIssueModal({
 
               <div className="mt-3 rounded-md border border-line overflow-hidden">
                 {shown.map(r => (
-                  <div key={r.settlement_id} className="px-3 py-2 border-b border-line last:border-b-0">
+                  <div key={r.settlement_id} className="px-3 py-2 border-t border-line-subtle first:border-t-0">
                     <div className="flex items-center gap-2">
-                      <span className="text-sm font-medium truncate">
+                      <span className="entity-code text-sm truncate">
                         {formatEntityCode(r.contract_code)}
                       </span>
                       <span className="flex-1" />
@@ -143,10 +146,11 @@ export function FundClawbackIssueModal({
                     </div>
                   </div>
                 ))}
-                <div className="px-3 py-2 bg-surface flex items-center">
-                  <span className="text-sm text-subtle">{t('fundClawback.total')}</span>
+                {/* Ledger total: a recessed band (table-header shade) sets it apart from the lines above. */}
+                <div className="px-3 py-2.5 border-t border-line bg-surface-shallow flex items-center">
+                  <span className="text-sm font-medium">{t('fundClawback.total')}</span>
                   <span className="flex-1" />
-                  <span className="text-sm font-semibold tabular-nums">{fmtCurrency(total)}</span>
+                  <span className="text-h4 font-semibold tabular-nums">{fmtCurrency(total)}</span>
                 </div>
               </div>
 

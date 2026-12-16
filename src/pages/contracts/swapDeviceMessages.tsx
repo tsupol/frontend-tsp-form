@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button } from 'tsp-form';
+import { Alert, Button } from 'tsp-form';
 import { AlertTriangle, Loader2, Undo2, XCircle } from 'lucide-react';
 import { apiClient, ApiError } from '../../lib/api';
 import { translateApiError } from '../../lib/apiErrors';
@@ -119,26 +119,29 @@ export function SwapProblemBox({
 
   const Icon = tone === 'danger' ? XCircle : AlertTriangle;
   return (
-    <div className={`alert alert-${tone} items-start`} data-swap-problem={problem.code ?? 'unknown'}>
-      <Icon size={16} className="shrink-0 mt-0.5" />
-      <div className="flex flex-col gap-1.5 min-w-0">
-        <span className="font-medium">{text.what}</span>
-        {text.next && <span className="text-sm">{text.next}</span>}
-        {text.who && <span className="text-sm">{text.who}</span>}
-        {problem.code === WITHDRAW_CODE && !withdrawn && (
-          <Button size="sm" variant="outline" className="self-start" startIcon={withdrawing ? <Loader2 size={14} className="animate-spin" /> : <Undo2 size={14} />}
-            disabled={withdrawing} onClick={withdraw} data-action="CLOSE_WITHDRAW">
-            {t('swapDevice.withdrawButton')}
-          </Button>
-        )}
-        {withdrawn && <span className="text-sm font-medium">{t('swapDevice.withdrawDone')}</span>}
-        {withdrawError && <span className="text-sm">{withdrawError}</span>}
+    <Alert
+      color={tone}
+      data-swap-problem={problem.code ?? 'unknown'}
+      icon={<Icon />}
+      title={text.what}
+      actions={problem.code === WITHDRAW_CODE && !withdrawn ? (
+        <Button size="sm" variant="outline" startIcon={withdrawing ? <Loader2 className="animate-spin" /> : <Undo2 />}
+          disabled={withdrawing} onClick={withdraw} data-action="CLOSE_WITHDRAW">
+          {t('swapDevice.withdrawButton')}
+        </Button>
+      ) : undefined}
+    >
+      <div className="flex flex-col gap-1.5 mt-1.5 text-sm empty:hidden">
+        {text.next && <span>{text.next}</span>}
+        {text.who && <span>{text.who}</span>}
+        {withdrawn && <span className="font-medium">{t('swapDevice.withdrawDone')}</span>}
+        {withdrawError && <span>{withdrawError}</span>}
         {(!text.known || problem.traceId) && (
           <span className="text-xs opacity-80 font-mono">
             {[problem.code, problem.traceId && `trace ${problem.traceId}`].filter(Boolean).join(' · ')}
           </span>
         )}
       </div>
-    </div>
+    </Alert>
   );
 }

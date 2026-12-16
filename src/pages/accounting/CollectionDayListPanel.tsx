@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from 'react-router-dom';
-import { Badge, Button, DataTable, IconText } from 'tsp-form';
+import { Alert, Badge, Button, DataTable, IconText } from 'tsp-form';
 import { AlertTriangle, ArrowLeft, Inbox, MessageSquare, Phone, RefreshCw, ShieldOff, X } from 'lucide-react';
 import { apiClient } from '../../lib/api';
 import { translateApiError } from '../../lib/apiErrors';
@@ -121,7 +121,7 @@ export function CollectionDayListPanel({
   return (
     <div className="flex flex-col h-full min-h-0 bg-surface" data-testid="collection-day-list">
       {/* Panel header — one row like every other panel: the day, then refresh / close. */}
-      <div className="flex-none flex items-center h-panel-header-h px-4 border-b border-line gap-2">
+      <div className="flex-none flex items-center min-h-panel-header-h px-4 border-b border-line gap-2">
         {isMobile && (
           <Button size="sm" variant="ghost" className="btn-icon-sm -ml-2" startIcon={<ArrowLeft />} onClick={onClose} aria-label={t('common.back')} />
         )}
@@ -181,11 +181,13 @@ export function CollectionDayListPanel({
         <EmptyState text={isToday ? t('collectionDaily.noDueToday') : t('collectionDaily.noDueOnDay')} />
       ) : q.isError && !data ? (
         <div className="p-4">
-          <div className="alert alert-danger">
-            <AlertTriangle size={16} />
-            <div className="flex-1">{translateApiError(q.error, t)}</div>
-            <Button size="sm" variant="outline" onClick={() => q.refetch()}>{t('collectionDaily.retry')}</Button>
-          </div>
+          <Alert
+            color="danger"
+            icon={<AlertTriangle />}
+            actions={<Button size="sm" variant="outline" onClick={() => q.refetch()}>{t('collectionDaily.retry')}</Button>}
+          >
+            {translateApiError(q.error, t)}
+          </Alert>
         </div>
       ) : (
         <>

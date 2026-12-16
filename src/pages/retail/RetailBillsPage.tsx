@@ -25,6 +25,7 @@ import { BillCancelModal } from '../accounting/BillCancelModal';
 import { BranchPaymentAccountField } from '../../components/BranchPaymentAccountField';
 import { blockingReasonText, translateApiError } from '../../lib/apiErrors';
 import { BankAccountInline } from '../../components/BankAccountLine';
+import { PanelHeaderCode } from '../../components/PanelHeaderCode';
 
 interface Branch {
   id: number;
@@ -242,7 +243,7 @@ export function RetailBillsPage() {
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-2 mb-0.5">
                           <span className="font-mono text-sm font-medium">{b.code_display}</span>
-                          <Badge color={statusColor} size="sm">{t(`retail.status_${b.status}`, { defaultValue: b.status })}</Badge>
+                          <Badge color={statusColor} size="xs">{t(`retail.status_${b.status}`, { defaultValue: b.status })}</Badge>
                         </div>
                         <div className="text-xs text-subtle truncate">
                           {b.customer_name || t('retail.walkIn')}
@@ -370,9 +371,9 @@ function RetailBillDetail({ billId, isMobile }: { billId: number; isMobile: bool
     <div className="flex flex-col h-full">
       {/* Desktop header — thin status row with code + badge (actions live in the footer) */}
       {!isMobile && (
-        <div className="flex-none flex items-center h-panel-header-h px-4 border-b border-line gap-2">
-          <span className="font-semibold font-mono">{detail.bill_code_display}</span>
-          <Badge color={statusColor} size="sm">{t(`retail.status_${detail.status}`, { defaultValue: detail.status })}</Badge>
+        <div className="flex-none flex items-center min-h-panel-header-h px-4 border-b border-line gap-2">
+          <PanelHeaderCode code={detail.bill_code_display} />
+          <Badge color={statusColor} size="xs">{t(`retail.status_${detail.status}`, { defaultValue: detail.status })}</Badge>
         </div>
       )}
 
@@ -431,7 +432,7 @@ function RetailBillDetail({ billId, isMobile }: { billId: number; isMobile: bool
         ) : (
           lines.map((line) => (
             <div key={line.line_id} className="px-4 py-2.5 border-b border-line flex items-center gap-3">
-              <Badge size="sm" color="default">{line.charge_type}</Badge>
+              <Badge size="xs" color="default">{line.charge_type}</Badge>
               <span className="flex-1 min-w-0 truncate text-sm">
                 {line.description}
                 {line.quantity != null && line.quantity !== 1 && (
@@ -457,7 +458,7 @@ function RetailBillDetail({ billId, isMobile }: { billId: number; isMobile: bool
         ) : (
           payments.map((pay) => (
             <div key={pay.id} className="px-4 py-2.5 border-b border-line flex items-center gap-3">
-              <Badge color={METHOD_COLOR[pay.method] ?? 'default'} size="sm">{pay.method}</Badge>
+              <Badge color={METHOD_COLOR[pay.method] ?? 'default'} size="xs">{pay.method}</Badge>
               <span className="flex-1 min-w-0 truncate text-sm text-subtle">
                 {pay.bank_name ? <BankAccountInline account={pay} /> : '—'}
               </span>

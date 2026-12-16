@@ -18,13 +18,12 @@ import { OverflowTabs } from '../../components/OverflowTabs';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router-dom';
-import { Badge, Button, Tooltip } from 'tsp-form';
+import { Badge, Button, Tooltip, IconText } from 'tsp-form';
 import {
   ArrowLeft, Camera, CheckCircle2, ExternalLink, FileSignature, History, Info, PenLine,
   Send, Trash2, XCircle,
 } from 'lucide-react';
 import { DateTime } from '../../components/DateTime';
-import { CopyButton } from '../../components/CopyButton';
 import { EntityCodeLink } from '../../components/EntityCodeLink';
 import { PartnerRemitAccounts } from '../../components/PartnerRemitAccounts';
 import { PartnerReturnTimeline } from '../../components/PartnerReturnTimeline';
@@ -36,6 +35,7 @@ import {
 } from './usePartnerReturn';
 import { returnBadgeColor, shopStageColor, type PartnerReturnAction } from './partnerReturnTypes';
 import { ReturnActionModal, type ReturnActionCode } from './ReturnActionModal';
+import { PanelHeaderCode } from '../../components/PanelHeaderCode';
 
 type ReturnTab = 'detail' | 'history';
 
@@ -128,7 +128,7 @@ export function ReturnDetailPanel({ returnId, isMobile, onBack }: {
 
   return (
     <>
-      <div className="flex-none flex items-center h-panel-header-h px-4 border-b border-line gap-2">
+      <div className="flex-none flex items-center min-h-panel-header-h px-4 border-b border-line gap-2">
         {isMobile && onBack && (
           <button
             type="button"
@@ -139,12 +139,11 @@ export function ReturnDetailPanel({ returnId, isMobile, onBack }: {
             <ArrowLeft size={18} />
           </button>
         )}
-        <span className="font-medium text-sm truncate">{detail.return_code}</span>
-        <CopyButton value={detail.return_code} size={14} className="shrink-0" />
+        <PanelHeaderCode code={detail.return_code} truncate />
         {stage && stage !== 'DONE' ? (
-          <Badge color={shopStageColor(stage)} size="sm">{t(`partnerReturn.shopStage_${stage}`)}</Badge>
+          <Badge color={shopStageColor(stage)} size="xs">{t(`partnerReturn.shopStage_${stage}`)}</Badge>
         ) : (
-          <Badge color={returnBadgeColor(detail.status)} size="sm">{statusLabel}</Badge>
+          <Badge color={returnBadgeColor(detail.status)} size="xs">{statusLabel}</Badge>
         )}
       </div>
 
@@ -176,9 +175,8 @@ export function ReturnDetailPanel({ returnId, isMobile, onBack }: {
                   {stage.startsWith('BUYBACK_') && (
                     <>
                       {' '}
-                      <Link to={`/admin/contracts/buybacks/${detail.return_id}`} className="text-primary-fg hover:underline inline-flex items-center gap-1">
-                        {t('shopBuyback.openMenu')}
-                        <ExternalLink size={12} />
+                      <Link to={`/admin/contracts/buybacks/${detail.return_id}`} className="text-primary-fg hover:underline inline-flex">
+                        <IconText endIcon={<ExternalLink />}>{t('shopBuyback.openMenu')}</IconText>
                       </Link>
                     </>
                   )}

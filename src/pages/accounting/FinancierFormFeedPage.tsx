@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { useTranslation } from 'react-i18next';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  MobileHeader, InputDateRangePicker, Button, LabeledCheckbox, DataTableFooter, Select,
+  Alert, MobileHeader, InputDateRangePicker, Button, LabeledCheckbox, DataTableFooter, Select,
   PageNav, PageNavPanel,
 } from 'tsp-form';
 import {
@@ -449,13 +449,17 @@ export function FinancierFormFeedPage() {
 
                 {/* No form for this branch — shortcut to paste the URL. */}
                 {group.unregistered && (
-                  <div className="alert alert-warning items-center">
-                    <AlertTriangle size={16} />
-                    <span className="flex-1">{t('financierForm.noFormBanner')}</span>
-                    <Button size="sm" variant="outline" onClick={() => openManage(group.branch_id)}>
-                      {t('financierForm.setUrlButton')}
-                    </Button>
-                  </div>
+                  <Alert
+                    color="warning"
+                    icon={<AlertTriangle />}
+                    actions={
+                      <Button size="sm" variant="outline" onClick={() => openManage(group.branch_id)}>
+                        {t('financierForm.setUrlButton')}
+                      </Button>
+                    }
+                  >
+                    {t('financierForm.noFormBanner')}
+                  </Alert>
                 )}
 
                 {group.sections.map((section) => (

@@ -30,6 +30,7 @@ import { useNavGuard } from '../contexts/NavGuardContext';
 import { DateTime } from '../components/DateTime';
 import { SearchInput } from '../components/SearchInput';
 import { FilterBar } from '../components/FilterBar';
+import { BankAccountSelect } from '../components/BankAccountSelect';
 import { SlipReconcileDetail, slipOnlyName } from '../components/SlipReconcileDetail';
 import { submissionStatusColor, type SubmissionStatus } from '../components/SubmissionReviewPanel';
 import {
@@ -129,9 +130,6 @@ function parseTypedDate(raw: string): Date | null {
 
 /** The account choice's words: bank · number (or the account's name for a QR
  *  account, which has no number) · branch. */
-function accountLabel(a: ReconAccount): string {
-  return [a.bank_name, a.account_number_display ?? a.account_name, a.branch_name].filter(Boolean).join(' · ');
-}
 
 export function SlipReconcilePage() {
   const { t, i18n } = useTranslation();
@@ -380,10 +378,13 @@ export function SlipReconcilePage() {
     />
   );
   const accountSelect = (
-    <Select
-      options={accounts.map(a => ({ value: String(a.branch_id), label: accountLabel(a) }))}
+    <BankAccountSelect
+      // account_number null = a QR account, which then reads "QR"
+      accounts={accounts.map(a => ({ ...a, account_number: a.account_number_display }))}
+      valueOf={a => String(a.branch_id)}
+      labelSuffix={a => ` · ${a.branch_name}`}
       value={branch != null ? String(branch) : null}
-      onChange={v => patch({ b: (v as string) ?? null })}
+      onChange={v => patch({ b: v })}
       placeholder={t('slipRecon.allAccounts')}
       size="sm"
       clearable
