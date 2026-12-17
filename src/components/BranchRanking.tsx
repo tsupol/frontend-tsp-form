@@ -1,7 +1,7 @@
 // อันดับสาขา — two rankings, one at a time (IMPLEMENT 2026-11-28 report_branch_ranking_1801).
 //
-//   อันดับยอดขาย        opened contracts · expected profit · retail · service fee, over a
-//                       picked period (since the system started / this month / last month)
+//   อันดับยอดขาย        opened contracts · expected profit · retail (company / holding) ·
+//                       service fee · late fee collected (WO 2055 §3), over a picked period (since the system started / this month / last month)
 //   อันดับการเก็บค่างวด  collected % of instalments due 15+ days, cumulative to today
 //
 // One table = one question = one period, and the period is written out under the picker
@@ -34,7 +34,12 @@ export interface BranchRankRow {
   opened_contracts: number | null;
   expected_profit_total: number | null;
   retail_net: number | null;
+  /** WO 2055 §3: retail net, the company's share / the holding's share. */
+  retail_net_company: number | null;
+  retail_net_holding: number | null;
   service_fee_total: number | null;
+  /** WO 2055 §3: late fees actually collected (after waivers). */
+  late_fee_collected: number | null;
   collected_pct: number | null;
   due_amount: number | null;
   collected_amount: number | null;
@@ -47,7 +52,10 @@ export interface BranchRankRow {
   total_opened_contracts: number | null;
   total_expected_profit: number | null;
   total_retail_net: number | null;
+  total_retail_net_company: number | null;
+  total_retail_net_holding: number | null;
   total_service_fee: number | null;
+  total_late_fee_collected: number | null;
   total_collected_pct: number | null;
   total_due_amount: number | null;
   total_collected_amount: number | null;
@@ -62,6 +70,8 @@ interface RankCol {
   fmt: Fmt;
   /** Direction on the first press of this header (§5 suggestion). */
   first: Dir;
+  /** Hidden when its total is 0 — the holding's retail where a company sends it all to itself (WO 2055 §3). */
+  hideWhenZero?: boolean;
 }
 
 const VIEWS: Record<RankView, { cols: RankCol[]; first: { by: string; dir: Dir } }> = {
@@ -70,9 +80,12 @@ const VIEWS: Record<RankView, { cols: RankCol[]; first: { by: string; dir: Dir }
     cols: [
       { key: 'opened_contracts', total: 'total_opened_contracts', labelKey: 'branchRanking.col.opened', fmt: 'count', first: 'desc' },
       { key: 'expected_profit_total', total: 'total_expected_profit', labelKey: 'branchRanking.col.profit', fmt: 'baht', first: 'desc' },
-      { key: 'retail_net', total: 'total_retail_net', labelKey: 'branchRanking.col.retail', fmt: 'baht', first: 'desc' },
+      // WO 2055 §3: retail split by whose money it is, in place of the old retail_net.
+      { key: 'retail_net_company', total: 'total_retail_net_company', labelKey: 'branchRanking.col.retailCompany', fmt: 'baht', first: 'desc' },
+      { key: 'retail_net_holding', total: 'total_retail_net_holding', labelKey: 'branchRanking.col.retailHolding', fmt: 'baht', first: 'desc', hideWhenZero: true },
       // Always shown, even at 0 (owner could not find it when it was hidden) — retail excludes it.
       { key: 'service_fee_total', total: 'total_service_fee', labelKey: 'branchRanking.col.serviceFee', fmt: 'baht', first: 'desc' },
+      { key: 'late_fee_collected', total: 'total_late_fee_collected', labelKey: 'branchRanking.col.lateFee', fmt: 'baht', first: 'desc' },
     ],
   },
   collect: {
@@ -143,6 +156,7 @@ export function BranchRanking({ companyId, companyName, className = '' }: {
   const rows = q.data ?? [];
   const head = rows[0];
   const V = VIEWS[view];
+  const cols = V.cols.filter(c => !c.hideWhenZero || ((head?.[c.total] as number | null) ?? 0) !== 0);
   // The arrow follows what the RPC says it used, not what was asked.
   const by = head?.order_by ?? order.by;
   const dir = head?.order_dir ?? order.dir;
@@ -173,7 +187,7 @@ export function BranchRanking({ companyId, companyName, className = '' }: {
         </span>
       )),
     },
-    ...V.cols.map<ColumnDef<TableRow>>(c => ({
+    ...cols.map<ColumnDef<TableRow>>(c => ({
       id: c.key,
       accessorKey: c.key,
       enableSorting: true,
@@ -185,7 +199,7 @@ export function BranchRanking({ companyId, companyName, className = '' }: {
         </span>
       ),
     })),
-  ], [V, ranked, companyName, t]); // eslint-disable-line react-hooks/exhaustive-deps
+  ], [cols.map(c => c.key).join(), ranked, companyName, t]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The total row is the RPC's total_* (same on every row), drawn last — never added up here.
   // A branch user's single unranked row has no company total to show (its total_* is its own
@@ -200,18 +214,18 @@ export function BranchRanking({ companyId, companyName, className = '' }: {
   return (
     <div className={`flex flex-col gap-3 min-w-0 ${className}`} data-testid="branch-ranking" data-view={view}>
       <div className="flex flex-wrap items-center gap-2">
-        <div className="flex gap-1" role="group" aria-label={t('branchRanking.title')}>
+        <div className="btn-group" role="group" aria-label={t('branchRanking.title')}>
           {(['sales', 'collect'] as RankView[]).map(v => (
-            <Button key={v} size="sm" color={view === v ? 'primary' : undefined} variant={view === v ? undefined : 'outline'}
+            <Button key={v} size="sm" color={view === v ? 'primary' : 'default'} variant={view === v ? 'solid' : 'outline'}
               onClick={() => pickView(v)} data-testid={`branch-ranking-view-${v}`} aria-pressed={view === v}>
               {t(`branchRanking.view.${v}`)}
             </Button>
           ))}
         </div>
         {view === 'sales' && (
-          <div className="flex gap-1 ml-auto" role="group" aria-label={t('branchRanking.periodLabel')}>
+          <div className="btn-group ml-auto" role="group" aria-label={t('branchRanking.periodLabel')}>
             {PERIODS.map(p => (
-              <Button key={p} size="sm" variant={period === p ? undefined : 'ghost'} color={period === p ? 'secondary' : undefined}
+              <Button key={p} size="sm" variant={period === p ? 'solid' : 'outline'} color={period === p ? 'primary' : 'default'}
                 onClick={() => setPeriod(p)} data-testid={`branch-ranking-period-${p}`} aria-pressed={period === p}>
                 {t(`branchRanking.period.${p}`)}
               </Button>

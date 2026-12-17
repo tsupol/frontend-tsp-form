@@ -40,6 +40,9 @@ interface MonthlyRow {
   return_qty: number;
   return_amount: number;
   net_amount: number;
+  /** WO 2055 §4: net split by whose money it is; net_amount = net_holding + net_company. */
+  net_holding: number;
+  net_company: number;
 }
 
 interface Branch { id: number; name: string; company_id: number }
@@ -52,6 +55,8 @@ interface DayPoint {
   return_qty: number;
   return_amount: number;
   net_amount: number;
+  net_company: number;
+  net_holding: number;
   gift_qty: number;
   gift_value: number;
 }
@@ -116,6 +121,8 @@ export function RetailSalesMonthlyReportPage() {
         existing.return_qty += r.return_qty;
         existing.return_amount += Number(r.return_amount) || 0;
         existing.net_amount += Number(r.net_amount) || 0;
+        existing.net_company += Number(r.net_company) || 0;
+        existing.net_holding += Number(r.net_holding) || 0;
         existing.gift_qty += r.gift_qty;
         existing.gift_value += Number(r.gift_value) || 0;
       } else {
@@ -127,6 +134,8 @@ export function RetailSalesMonthlyReportPage() {
           return_qty: r.return_qty,
           return_amount: Number(r.return_amount) || 0,
           net_amount: Number(r.net_amount) || 0,
+          net_company: Number(r.net_company) || 0,
+          net_holding: Number(r.net_holding) || 0,
           gift_qty: r.gift_qty,
           gift_value: Number(r.gift_value) || 0,
         });
@@ -142,11 +151,13 @@ export function RetailSalesMonthlyReportPage() {
       acc.return_qty += p.return_qty;
       acc.return_amount += p.return_amount;
       acc.net_amount += p.net_amount;
+      acc.net_company += p.net_company;
+      acc.net_holding += p.net_holding;
       acc.gift_qty += p.gift_qty;
       acc.gift_value += p.gift_value;
       return acc;
     },
-    { sale_qty: 0, sale_amount: 0, return_qty: 0, return_amount: 0, net_amount: 0, gift_qty: 0, gift_value: 0 },
+    { sale_qty: 0, sale_amount: 0, return_qty: 0, return_amount: 0, net_amount: 0, net_company: 0, net_holding: 0, gift_qty: 0, gift_value: 0 },
   ), [points]);
 
   const hasData = totals.sale_amount > 0 || totals.sale_qty > 0 || totals.return_qty > 0;
@@ -180,6 +191,8 @@ export function RetailSalesMonthlyReportPage() {
       return_qty: p.return_qty,
       return_amount: p.return_amount,
       net_amount: p.net_amount,
+      net_company: p.net_company,
+      net_holding: p.net_holding,
       gift_qty: p.gift_qty,
       gift_value: p.gift_value,
     }));
@@ -192,6 +205,8 @@ export function RetailSalesMonthlyReportPage() {
       { key: 'return_qty', label: t('retailSales.col.returnQty') },
       { key: 'return_amount', label: t('retailSales.col.returnAmount') },
       { key: 'net_amount', label: t('retailSales.col.netAmount') },
+      { key: 'net_company', label: t('retailSales.col.netCompany') },
+      { key: 'net_holding', label: t('retailSales.col.netHolding') },
       { key: 'gift_qty', label: t('retailSales.col.giftQty') },
       { key: 'gift_value', label: t('retailSales.col.giftValue') },
     ];
@@ -307,7 +322,12 @@ export function RetailSalesMonthlyReportPage() {
         <SummaryCell label={t('retailSales.sumSaleQty')} value={String(totals.sale_qty)} />
         <SummaryCell label={t('retailSales.sumSaleAmount')} value={`฿${fmtCurrency(totals.sale_amount)}`} />
         <SummaryCell label={t('retailSales.sumReturnAmount')} value={`฿${fmtCurrency(totals.return_amount)}`} />
-        <SummaryCell label={t('retailSales.sumNetAmount')} value={`฿${fmtCurrency(totals.net_amount)}`} />
+        {/* WO 2055 §4: company first; the holding's share only when it has one this month. */}
+        <SummaryCell label={t('retailSales.sumNetAmount')} value={`฿${fmtCurrency(totals.net_amount)}`}
+          hint={[
+            { label: t('retailSales.owner.company'), value: `฿${fmtCurrency(totals.net_company)}` },
+            ...(totals.net_holding !== 0 ? [{ label: t('retailSales.owner.holding'), value: `฿${fmtCurrency(totals.net_holding)}` }] : []),
+          ]} />
         <SummaryCell label={t('retailSales.sumGiftQty')} value={String(totals.gift_qty)} />
       </div>
 
@@ -345,6 +365,8 @@ export function RetailSalesMonthlyReportPage() {
                       saleQty: t('retailSales.col.saleQty'),
                       sale: t('retailSales.legendSale'),
                       returnAmount: t('retailSales.sumReturnAmount'),
+                      netCompany: t('retailSales.col.netCompany'),
+                      netHolding: t('retailSales.col.netHolding'),
                       net: t('retailSales.legendNet'),
                       gift: t('retailSales.tipGift'),
                     }} lang={i18n.language} />}
@@ -378,11 +400,23 @@ export function RetailSalesMonthlyReportPage() {
   );
 }
 
-function SummaryCell({ label, value }: { label: string; value: string }) {
+function SummaryCell({ label, value, hint }: { label: string; value: string; hint?: { label: string; value: string }[] }) {
   return (
     <div className="flex-1 px-4 py-2.5 min-w-0">
       <div className="text-xs text-subtle truncate">{label}</div>
       <div className="text-lg font-semibold tabular-nums truncate">{value}</div>
+      {hint && (
+        // One line each: side by side they cut off in a fifth of the strip (1280 wide). The figure
+        // is in the text colour and bold, so it stands apart from its grey label; figures right-aligned.
+        <div className="grid grid-cols-[auto_auto] w-fit gap-x-3 text-sm tabular-nums" data-testid="retail-net-split">
+          {hint.map(h => (
+            <div key={h.label} className="contents">
+              <span className="text-subtle">{h.label}</span>
+              <span className="font-semibold text-fg text-right">{h.value}</span>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
@@ -391,7 +425,7 @@ interface TooltipPayloadItem { payload: DayPoint }
 function ChartTooltip({ active, payload, labels, lang }: {
   active?: boolean;
   payload?: TooltipPayloadItem[];
-  labels: { saleQty: string; sale: string; returnAmount: string; net: string; gift: string };
+  labels: { saleQty: string; sale: string; returnAmount: string; net: string; netCompany: string; netHolding: string; gift: string };
   lang: string;
 }) {
   if (!active || !payload || payload.length === 0) return null;
@@ -407,6 +441,8 @@ function ChartTooltip({ active, payload, labels, lang }: {
       <Line label={labels.sale} value={`฿${fmtCurrency(p.sale_amount)}`} dot={COLOR_SALE} />
       <Line label={labels.returnAmount} value={`฿${fmtCurrency(p.return_amount)}`} />
       <Line label={labels.net} value={`฿${fmtCurrency(p.net_amount)}`} dot={COLOR_NET} strong />
+      <Line label={labels.netCompany} value={`฿${fmtCurrency(p.net_company)}`} />
+      {p.net_holding !== 0 && <Line label={labels.netHolding} value={`฿${fmtCurrency(p.net_holding)}`} />}
       {p.gift_qty > 0 && <Line label={labels.gift} value={`${p.gift_qty} · ฿${fmtCurrency(p.gift_value)}`} />}
     </div>
   );

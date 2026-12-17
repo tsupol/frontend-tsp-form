@@ -45,6 +45,9 @@ interface TypeRow {
   return_qty: number;
   return_amount: number;
   net_amount: number;
+  /** WO 2055 §4: net split by whose money it is; net_amount = net_holding + net_company. */
+  net_holding: number;
+  net_company: number;
   /** Pieces net of returns (sale_qty − return_qty), DB-computed (mig 1005).
    *  This is the headline piece count — sale_qty alone counts items the
    *  customer later brought back, so it can't reconcile against the day-close
@@ -64,6 +67,8 @@ interface VariantRow {
   return_qty: number;
   return_amount: number;
   net_amount: number;
+  net_holding: number;
+  net_company: number;
   net_qty: number;
 }
 
@@ -229,6 +234,8 @@ export function RetailSalesByTypeReportPage() {
       return_qty: r.return_qty,
       return_amount: r.return_amount,
       net_amount: r.net_amount,
+      net_company: r.net_company,
+      net_holding: r.net_holding,
       net_qty: r.net_qty,
     }));
     const columns = [
@@ -241,6 +248,8 @@ export function RetailSalesByTypeReportPage() {
       { key: 'return_qty', label: t('retailSales.col.returnQty') },
       { key: 'return_amount', label: t('retailSales.col.returnAmount') },
       { key: 'net_amount', label: t('retailSales.col.netAmount') },
+      { key: 'net_company', label: t('retailSales.col.netCompany') },
+      { key: 'net_holding', label: t('retailSales.col.netHolding') },
       { key: 'net_qty', label: t('retailSales.col.netQty') },
     ];
     downloadCsv(csvRows, columns, `retail-sales-by-type_${fromDate}_${toDate}.csv`);
@@ -490,6 +499,7 @@ export function RetailSalesByTypeReportPage() {
               {selectedRow ? (
                 <TypeDrillPanel
                   row={selectedRow}
+                  showHolding={rows.some(r => Number(r.net_holding) !== 0)}
                   variantParams={variantParamsFor(selectedRow.acc_type)}
                 />
               ) : (
@@ -570,21 +580,19 @@ function CategoryBar({ row, maxAmount, t }: {
           <span className="text-subtler"> ({row.sale_pct}%)</span>
         </span>
       </div>
-      {/* Bar track — slim, matching HBarReport on the other report pages. A
-          zero-sales group draws no track at all (an empty box reads as broken);
-          its row still shows the "0 sold" label above so the group isn't
-          hidden. */}
-      {row.sale_amount > 0 && (
-        <SegmentBar max={maxAmount} track={false} segments={[{ value: row.sale_amount, color: COLOR_RETAIL }]} />
-      )}
+      {/* The sales run on a grey track out to the biggest group (Ton 2026-12-17: the bar
+          needs its track). Every row draws the track, a zero-sales group too. */}
+      <SegmentBar max={maxAmount} segments={[{ value: row.sale_amount, color: COLOR_RETAIL }]} />
     </div>
   );
 }
 
 /** Right panel: product-level drill for one category. */
-function TypeDrillPanel({ row, variantParams }: {
+function TypeDrillPanel({ row, variantParams, showHolding }: {
   row: TypeRow;
   variantParams: VariantParams;
+  /** The holding's share is left out when the whole period has none (WO 2055 §4). */
+  showHolding: boolean;
 }) {
   const { t } = useTranslation();
   const typeLabel = t(`retailSales.accType.${row.acc_type}`, { defaultValue: row.acc_type });
@@ -606,6 +614,13 @@ function TypeDrillPanel({ row, variantParams }: {
           {' · '}฿{fmtCurrency(row.sale_amount)}
           <span className="text-subtler"> ({row.sale_pct}%)</span>
         </span>
+      </div>
+
+      {/* WO 2055 §4: the group's net, split by whose money it is — company first. */}
+      <div className="flex-none px-4 py-1.5 border-b border-line text-xs tabular-nums text-subtle" data-testid="retail-net-split">
+        {t('retailSales.sumNetAmount')} <span className="font-semibold text-fg">฿{fmtCurrency(row.net_amount)}</span>
+        {' · '}{t('retailSales.owner.company')} <span className="font-semibold text-fg">฿{fmtCurrency(row.net_company)}</span>
+        {showHolding && <>{' · '}{t('retailSales.owner.holding')} <span className="font-semibold text-fg">฿{fmtCurrency(row.net_holding)}</span></>}
       </div>
 
       {/* Body — product breakdown */}

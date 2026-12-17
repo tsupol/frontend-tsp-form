@@ -2,8 +2,8 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState, type CSSPropertie
 import { useTranslation } from 'react-i18next';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, DataTable, MobileHeader, PageNav, PageNavPanel, Skeleton, useSnackbarContext } from 'tsp-form';
-import { ArrowRightFromLine, Bike, CarFront, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, House, Minus, PersonStanding, Plus, UsersRound, XCircle, Zap } from 'lucide-react';
+import { Button, DataTable, MobileHeader, PageNav, PageNavPanel, Skeleton, Switch, useSnackbarContext } from 'tsp-form';
+import { ArrowRightFromLine, Bike, CarFront, ChevronLeft, ChevronRight, House, Minus, PersonStanding, Plus, UsersRound, XCircle, Zap } from 'lucide-react';
 import { ApiError } from '../../lib/api';
 import { translateApiError } from '../../lib/apiErrors';
 import { DateTime } from '../../components/DateTime';
@@ -49,6 +49,7 @@ const STAFF_ONLINE_PERMISSION = 'REPORT.STAFF_ONLINE.VIEW';
 const PANEL_KEY = 'nnf.simulation.panelClosed';
 const TABS_KEY = 'nnf.simulation.tabsClosed';
 const LEGEND_KEY = 'nnf.simulation.legendClosed';
+const KPIS_KEY = 'nnf.simulation.kpisClosed';
 const LEGEND_STATES = ['DRAFT', 'PENDING_APPROVAL', 'PENDING_SIGN', 'PENDING_PAYMENT'];
 const PHONE_QUERY = '(max-width: 743.98px)';
 
@@ -109,16 +110,24 @@ function useClock() {
   return now;
 }
 
-function Kpi({ label, value, unit, sub, sub2, icon, extra, className }: { label: string; value: ReactNode; unit?: string; sub?: string; sub2?: string; icon?: ReactNode; extra?: ReactNode; className?: string }) {
+function Kpi({ label, value, unit, sub, sub2, icon, extra, className, inline }: { label: string; value: ReactNode; unit?: string; sub?: string; sub2?: string; icon?: ReactNode; extra?: ReactNode; className?: string; inline?: boolean }) {
+  const figure = <strong>{value}{unit && <span> {unit}</span>}</strong>;
   return (
     <div className={`sim__kpi${className ? ` ${className}` : ''}`}>
-      <label>{icon}{label}</label>
-      <strong>{value}{unit && <span> {unit}</span>}</strong>
+      {/* inline: a full-width figure whose bar sits under it — the figure goes on the label's
+          line at its right end, on the label's baseline, over the bar's end (Ton 12-17). */}
+      {inline ? <div className="sim__kpi-line"><label>{icon}{label}</label>{figure}</div> : <><label>{icon}{label}</label>{figure}</>}
       {sub && <small>{sub}</small>}
       {sub2 && <small>{sub2}</small>}
       {extra}
     </div>
   );
+}
+
+/** A KPI money figure: the ฿ smaller than the digits (Ton 12-17), so the digits are what the eye reads. */
+function Money({ n }: { n: number | null | undefined }) {
+  const s = baht(n);
+  return <><i className="sim__cur">฿</i>{s.slice(1)}</>;
 }
 
 const PILE_SHADE: Record<PileKey, string> = {
@@ -238,6 +247,7 @@ function SimulationFloor({ ready, isMobile }: { ready: boolean; isMobile: boolea
   const [pickedHq, setPickedHq] = useState<number | null>(null);
   const [legendClosed, setLegendClosed] = useClosed(LEGEND_KEY, true);
   const [panelClosed, setPanelClosed] = useClosed(PANEL_KEY);
+  const [kpisClosed, setKpisClosed] = useClosed(KPIS_KEY);
   const [tabsClosed, setTabsClosed] = useClosed(TABS_KEY);
   // Which floating part is in front (SimWindow.tsx): the last one pressed.
   const stack = useWindowStack();
@@ -269,7 +279,15 @@ function SimulationFloor({ ready, isMobile }: { ready: boolean; isMobile: boolea
     },
   };
 
-  const branches = useMemo(() => data?.branches ?? [], [data]);
+  // WO 2055 §2: retail on this page is the company's share, plus the holding's while the
+  // switch is on (not remembered across visits). The RPC's old `retail` counts only bills
+  // with no contract, so it is replaced here: every reader below (cards, rows, the road's
+  // motorcycles) takes the shown figure from `retail`.
+  const [withHolding, setWithHolding] = useState(false);
+  const branches = useMemo(
+    () => (data?.branches ?? []).map(b => ({ ...b, retail: (b.retail_company ?? 0) + (withHolding ? b.retail_holding ?? 0 : 0) })),
+    [data, withHolding],
+  );
   const companies = data?.companies ?? [];
   const current = companies.find(c => c.id === data?.company_id) ?? companies[0];
   const isFund = current?.company_type === 'FINANCIER';
@@ -350,7 +368,11 @@ function SimulationFloor({ ready, isMobile }: { ready: boolean; isMobile: boolea
   const waitingById = useMemo(() => new Map((data?.waiting ?? []).map(w => [w.id, w])), [data]);
   const staleIn = (id: number) => customers.filter(c => c.branchId === id && c.stale);
   const staleTotal = customers.filter(c => c.stale).length;
-  const sum = (f: (b: SimBranch) => number | null) => branches.reduce((s, b) => s + (f(b) ?? 0), 0);
+  const sum = (f: (b: SimBranch) => number | null | undefined) => branches.reduce((s, b) => s + (f(b) ?? 0), 0);
+  // The switch only means something where the holding has a share (TPA sends it all to the company).
+  const holdingRetail = sum(b => b.retail_holding);
+  // Late fees collected: "-" when every shop is a deal partner (null), never 0 (WO 2055 §1).
+  const lateFee = branches.some(b => b.late_fee_collected != null) ? sum(b => b.late_fee_collected) : null;
   const openedRows = branches.flatMap(b => b.opened);
   // One car on the road per contract opened today (the scene draws the same count).
   const openedToday = openedRows.length;
@@ -465,22 +487,36 @@ function SimulationFloor({ ready, isMobile }: { ready: boolean; isMobile: boolea
               <Button variant="ghost" size="sm" startIcon={<House size={14} />} aria-label={t('simulation.zoomFit')} onClick={() => scene.current?.fit()} />
             </div>
 
-            <aside className={`sim__card sim__panel${panelClosed ? ' sim__panel--closed' : ''}`} {...stackProps(stack, 'panel')}>
+            <aside className={`sim__card sim__panel${panelClosed ? ' sim__panel--closed' : ''}${kpisClosed ? ' sim__panel--kpis-closed' : ''}`} {...stackProps(stack, 'panel')}>
               {/* Open: the strip is a title bar (a press only brings the panel to the front, like
                   a window's); only the chevron folds it. Folded: the whole strip opens it. */}
               {panelClosed ? (
                 <button type="button" className="sim__panel-toggle" aria-expanded={false} aria-label={t('simulation.panelShow')} onClick={() => setPanelClosed(false)}>
                   <span>{t('simulation.overview')}</span>
-                  <ChevronDown size={16} />
+                  <ChevronRight size={16} className="sim__disclosure" />
                 </button>
               ) : (
                 <div className="sim__panel-toggle">
                   <span>{t('simulation.overview')}</span>
-                  <button type="button" className="sim__fold" aria-expanded={true} aria-label={t('simulation.panelHide')} onClick={() => setPanelClosed(true)}><ChevronUp size={16} /></button>
+                  <button type="button" className="sim__fold" aria-expanded={true} aria-label={t('simulation.panelHide')} onClick={() => setPanelClosed(true)}><ChevronRight size={16} className="sim__disclosure sim__disclosure--open" /></button>
                 </div>
               )}
               {!panelClosed && <>
-              <div className="sim__kpis">
+              {/* Today's figures fold away so the branch list below can grow (Ton 12-17). Folded,
+                  the line keeps the two counts that matter, and says when retail includes the
+                  holding's share — the switch that sets it is folded away with the figures. */}
+              <button type="button" className={`sim__section-head sim__kpis-head${kpisClosed ? '' : ' sim__kpis-head--open'}`} aria-expanded={!kpisClosed}
+                data-testid="sim-kpis-fold" onClick={() => setKpisClosed(!kpisClosed)}>
+                <span>{t('simulation.kpisTitle')}</span>
+                {kpisClosed && (
+                  <small>
+                    {t('simulation.kpisFolded', { contracts: openedRows.length, people: standing })}
+                    {withHolding && holdingRetail > 0 && ` · ${t('simulation.kpisFoldedHolding')}`}
+                  </small>
+                )}
+                <ChevronRight size={16} className={`sim__disclosure${kpisClosed ? '' : ' sim__disclosure--open'}`} aria-hidden="true" />
+              </button>
+              {!kpisClosed && <div className="sim__kpis better-scroll">
                 <Kpi label={t('simulation.kpi.standing')} value={standing} unit={t('simulation.unit.people', { count: standing })}
                   sub={standing > 0 ? t('simulation.kpi.longest', { age: ageText(t, longest) }) : undefined}
                   sub2={staleTotal > 0 ? t('simulation.kpi.staleSub', { n: staleTotal }) : undefined} />
@@ -495,7 +531,7 @@ function SimulationFloor({ ready, isMobile }: { ready: boolean; isMobile: boolea
                     )} />
                 )}
                 {dunIn > 0 && (
-                  <Kpi className="sim__kpi--wide" icon={<Zap size={12} className="sim__icon text-warning-fg" />} label={t('simulation.kpi.dunning')}
+                  <Kpi className="sim__kpi--wide" inline icon={<Zap size={12} className="sim__icon text-warning-fg" />} label={t('simulation.kpi.dunning')}
                     value={`${dunDone}/${dunIn}`} unit={t('simulation.unit.people', { count: dunIn })}
                     sub={dunPaid > 0 ? t('energy.paidLine', { n: dunPaid }) : undefined}
                     extra={<EnergyBar done={dunDone} paid={dunPaid} total={dunIn} hideCount className="sim__kpi-energy" />} />
@@ -503,31 +539,43 @@ function SimulationFloor({ ready, isMobile }: { ready: boolean; isMobile: boolea
                 <Kpi label={t('simulation.kpi.contracts')} value={openedRows.length} unit={t('simulation.unit.contracts', { count: openedRows.length })} sub={grades} />
                 {isFund ? (
                   <>
-                    <Kpi label={t('simulation.kpi.financed')} value={baht(sum(b => b.financed))} sub={`${t('simulation.commission')} ${baht(sum(b => b.commission))}`}
+                    <Kpi label={t('simulation.kpi.financed')} value={<Money n={sum(b => b.financed)} />} sub={`${t('simulation.commission')} ${baht(sum(b => b.commission))}`}
                       sub2={`${t('simulation.downAvg')} ${downPctOf(sum(b => b.down), sum(b => b.device_price))}`} />
-                    <Kpi label={t('simulation.kpi.paidOut')} value={baht(sum(b => b.payout))} sub={t('simulation.kpi.paidOutSub')} />
-                    <Kpi label={t('simulation.kpi.pendingPayout')} value={baht(sum(b => b.pending_payout))}
+                    <Kpi label={t('simulation.kpi.paidOut')} value={<Money n={sum(b => b.payout)} />} sub={t('simulation.kpi.paidOutSub')} />
+                    <Kpi label={t('simulation.kpi.pendingPayout')} value={<Money n={sum(b => b.pending_payout)} />}
                       sub={sum(b => b.pending_older) > 0
                         ? t('simulation.kpi.olderSub', { amount: baht(sum(b => b.pending_older)) })
                         : t('simulation.billsReady', { bills: sum(b => b.pending_bills), ready: sum(b => b.pending_ready), count: sum(b => b.pending_bills) })} />
-                    {canFuture && <Kpi label={t('simulation.kpi.future')} value={baht(sum(b => b.future))} sub={t('simulation.kpi.futureSub')} />}
-                    {canProfit && <Kpi label={t('simulation.kpi.profit')} value={baht(sum(b => b.profit))} />}
+                    {canFuture && <Kpi label={t('simulation.kpi.future')} value={<Money n={sum(b => b.future)} />} sub={t('simulation.kpi.futureSub')} />}
+                    {canProfit && <Kpi label={t('simulation.kpi.profit')} value={<Money n={sum(b => b.profit)} />} />}
                     {canProfit && <Kpi label={t('simulation.kpi.annual')} value={annualPct(sum(b => b.profit), sum(b => b.capital_years))} sub={t('simulation.kpi.annualSub')} />}
                     {canProfit && <Kpi label={t('simulation.kpi.annualRate')} value={annualAtRate(sum(b => b.future), sum(b => b.investment), sum(b => b.capital_years))} />}
                   </>
                 ) : (
                   <>
-                    {canFuture && <Kpi label={t('simulation.kpi.future')} value={baht(sum(b => b.future))} sub={t('simulation.kpi.futureSub')} />}
-                    {canProfit && <Kpi label={t('simulation.kpi.profit')} value={baht(sum(b => b.profit))} sub={t('simulation.kpi.profitSubOperating')} />}
-                    <Kpi label={t('simulation.kpi.retail')} value={baht(sum(b => b.retail))} />
-                    <Kpi label={t('simulation.kpi.service')} value={baht(sum(b => b.service))} />
-                    <Kpi icon={<PileIcon k="cash" />} label={t('simulation.pile.cash')} value={baht(sum(b => b.cash))} />
-                    <Kpi icon={<PileIcon k="transfer" />} label={t('simulation.pile.transfer')} value={baht(sum(b => b.transfer))} />
-                    <Kpi icon={<PileIcon k="wallet" />} label={t('simulation.pile.wallet')} value={baht(sum(b => b.wallet))} />
+                    {canFuture && <Kpi label={t('simulation.kpi.future')} value={<Money n={sum(b => b.future)} />} sub={t('simulation.kpi.futureSub')} />}
+                    {canProfit && <Kpi label={t('simulation.kpi.profit')} value={<Money n={sum(b => b.profit)} />} sub={t('simulation.kpi.profitSubOperating')} />}
+                    <Kpi label={t('simulation.kpi.retail')} value={<Money n={sum(b => b.retail)} />}
+                      sub={holdingRetail > 0
+                        ? (withHolding
+                          ? t('simulation.retailSplit', { company: baht(sum(b => b.retail_company)), holding: baht(holdingRetail) })
+                          : t('simulation.retailCompanyOnly'))
+                        : undefined}
+                      extra={holdingRetail > 0 && (
+                        <label className="sim__kpi-switch">
+                          <Switch size="sm" checked={withHolding} onChange={e => setWithHolding(e.target.checked)} data-testid="sim-retail-holding" />
+                          {t('simulation.withHolding')}
+                        </label>
+                      )} />
+                    <Kpi label={t('simulation.kpi.service')} value={<Money n={sum(b => b.service)} />} />
+                    <Kpi label={t('simulation.kpi.lateFee')} value={lateFee == null ? '-' : <Money n={lateFee} />} sub={t('simulation.kpi.lateFeeSub')} />
+                    <Kpi icon={<PileIcon k="cash" />} label={t('simulation.pile.cash')} value={<Money n={sum(b => b.cash)} />} />
+                    <Kpi icon={<PileIcon k="transfer" />} label={t('simulation.pile.transfer')} value={<Money n={sum(b => b.transfer)} />} />
+                    <Kpi icon={<PileIcon k="wallet" />} label={t('simulation.pile.wallet')} value={<Money n={sum(b => b.wallet)} />} />
                   </>
                 )}
-              </div>
-              <h3>
+              </div>}
+              <h3 className="sim__section-head">
                 {t('simulation.branches')}
                 {/* The branch card lists many branches, so buttons on it mean the whole company
                     (owner 11-15) — the small line says so. */}
@@ -613,6 +661,7 @@ function SimulationFloor({ ready, isMobile }: { ready: boolean; isMobile: boolea
                           <span className="sim__row-sub">
                             {canProfit ? `${t('simulation.profitShort')} ${baht(b.profit)} · ` : ''}
                             {t('simulation.kpi.retail')} {baht(b.retail)} · {t('simulation.kpi.service')} {baht(b.service)}
+                            {b.late_fee_collected != null && ` · ${t('simulation.kpi.lateFee')} ${baht(b.late_fee_collected)}`}
                           </span>
                           <span className="sim__row-sub sim__row-money">
                             <PileIcon k="cash" size={12} />{baht(b.cash)} <PileIcon k="transfer" size={12} />{baht(b.transfer)} <PileIcon k="wallet" size={12} />{baht(b.wallet)}
@@ -676,6 +725,7 @@ function SimulationFloor({ ready, isMobile }: { ready: boolean; isMobile: boolea
                       {canProfit && <><dt>{t('simulation.kpi.profit')}</dt><dd>{baht(detail.profit)}</dd></>}
                       <dt>{t('simulation.kpi.retail')}</dt><dd>{baht(detail.retail)}</dd>
                       <dt>{t('simulation.kpi.service')}</dt><dd>{baht(detail.service)}</dd>
+                      <dt>{t('simulation.kpi.lateFee')}</dt><dd>{detail.late_fee_collected == null ? '-' : baht(detail.late_fee_collected)}</dd>
                       <dt><PileIcon k="cash" />{t('simulation.pile.cash')}</dt><dd>{baht(detail.cash)}</dd>
                       <dt><PileIcon k="transfer" />{t('simulation.pile.transfer')}</dt><dd>{baht(detail.transfer)}</dd>
                       <dt><PileIcon k="wallet" />{t('simulation.pile.wallet')}</dt><dd>{baht(detail.wallet)}</dd>
@@ -778,12 +828,12 @@ function SimulationFloor({ ready, isMobile }: { ready: boolean; isMobile: boolea
               {legendClosed ? (
                 <button type="button" className="sim__legend-toggle" aria-expanded={false} aria-label={t('simulation.legend.show')} onClick={() => setLegendClosed(false)}>
                   <span>{t('simulation.legend.title')}</span>
-                  <ChevronUp size={16} />
+                  <ChevronRight size={16} className="sim__disclosure" />
                 </button>
               ) : (
                 <div className="sim__legend-toggle">
                   <span>{t('simulation.legend.title')}</span>
-                  <button type="button" className="sim__fold" aria-expanded={true} aria-label={t('simulation.legend.hide')} onClick={() => setLegendClosed(true)}><ChevronDown size={16} /></button>
+                  <button type="button" className="sim__fold" aria-expanded={true} aria-label={t('simulation.legend.hide')} onClick={() => setLegendClosed(true)}><ChevronRight size={16} className="sim__disclosure sim__disclosure--open" /></button>
                 </div>
               )}
               {!legendClosed && <div className="sim__legend-groups">

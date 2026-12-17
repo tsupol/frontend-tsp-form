@@ -149,8 +149,16 @@ export interface SimBranch {
   transfer: number;
   wallet: number;
   received: number;
+  /** Old figure: counts only bills with no contract. Not shown since WO 2055; the page
+   *  overwrites it with the figure it shows (see SimulationPage). */
   retail: number;
+  /** WO 2055 §2: today's retail, the company's share (sold − returned). */
+  retail_company?: number | null;
+  /** WO 2055 §2: today's retail, the holding's share. */
+  retail_holding?: number | null;
   service: number;
+  /** WO 2055 §2: late fees actually collected today; null for a deal-partner shop. */
+  late_fee_collected?: number | null;
   other: number;
   opened_today: number;
   financed: number;
