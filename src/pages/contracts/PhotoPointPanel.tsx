@@ -6,6 +6,7 @@ import { IconText } from 'tsp-form';
 import { ExternalLink, MapPin } from 'lucide-react';
 import { DateTime } from '../../components/DateTime';
 import type { PhotoPoint } from './captureEvidence';
+import { AppDeviceBadge } from '../../components/appDevice/AppDeviceBadge';
 
 const place = (...parts: (string | null)[]) => parts.filter(Boolean).join(', ');
 
@@ -29,6 +30,8 @@ export function PhotoPointPanel({ point }: { point: PhotoPoint }) {
         </IconText>
         <span className="text-xs text-subtle shrink-0 tabular-nums"><DateTime value={point.uploaded_at} /></span>
       </div>
+      {/* WO 2053: which phone took it, for a photo from the customer's app only. */}
+      {point.channel === 'APP' && <AppDeviceBadge result={point.app_device_result} asset={point.app_device_asset} />}
 
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
         <span className="text-subtle tabular-nums">

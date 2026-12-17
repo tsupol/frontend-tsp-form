@@ -31,6 +31,7 @@ import { buildChatTimeline, type ChatTimelineItem } from './chatTimeline';
 import type { ChatInboxRow, ChatMessage, ChatReplyTo, ChatRoomAccess } from './chatTypes';
 import { DunningZoneMark } from '../../components/dunningZone/DunningZoneMark';
 import { HomePin } from '../../components/homePin/HomePin';
+import { AppDeviceBadge, isKnownAppDevice } from '../../components/appDevice/AppDeviceBadge';
 import {
   ChatStatusBadge, ChatStatusSetterLine, ChatThreadActionsMenu, ChatPinnedNoteRow,
 } from './ChatStatusHeader';
@@ -1089,6 +1090,21 @@ export function ChatThreadPanel({
     () => buildChatTimeline(messages, submissions, unreadAnchorId),
     [messages, submissions, unreadAnchorId],
   );
+  // WO 2053: a customer message shows its device badge only when the phone differs from that
+  // same customer's previous message (else every bubble repeats it). Compared per sender_id,
+  // result and asset together, so a switch to another of our phones shows too.
+  const deviceChangeIds = useMemo(() => {
+    const ids = new Set<string>();
+    const last = new Map<number | null, string>();
+    for (const item of timeline) {
+      if (item.kind !== 'message' || item.data.sender_type === 'STAFF') continue;
+      const m = item.data;
+      const key = `${m.app_device_result ?? ''}|${m.app_device_asset ?? ''}`;
+      if (isKnownAppDevice(m.app_device_result) && last.get(m.sender_id) !== key) ids.add(item.id);
+      last.set(m.sender_id, key);
+    }
+    return ids;
+  }, [timeline]);
 
   if (contractId === null) {
     return (
@@ -1306,6 +1322,7 @@ export function ChatThreadPanel({
               <div className="text-center text-xs text-subtle py-2">{t('chat.loadingOlder')}</div>
             )}
             {timeline.map((item, i) => {
+              const showDevice = deviceChangeIds.has(item.id);
               // Suppress the sender label when this message continues a run
               // from the same sender within 5 minutes — LINE/iMessage style.
               // Same sender = same type AND same person: another staffer (or the
@@ -1322,11 +1339,14 @@ export function ChatThreadPanel({
                   showSender = false;
                 }
               }
+              // WO 2053: the device badge never stands without the sender's name and role.
+              if (showDevice) showSender = true;
               return (
                 <TimelineRow
                   key={item.id}
                   item={item}
                   showSender={showSender}
+                  showDevice={showDevice}
                   currentUserId={user?.user_id ?? null}
                   lang={i18n.language}
                   onOpenImage={onOpenImage}
@@ -1757,9 +1777,11 @@ function ReplyQuote({ quote, currentUserId, title, onClick, onBg, onPrimary }: {
   );
 }
 
-function TimelineRow({ item, showSender, currentUserId, lang, onOpenImage, onOpenSlip, messageActions }: {
+function TimelineRow({ item, showSender, showDevice = false, currentUserId, lang, onOpenImage, onOpenSlip, messageActions }: {
   item: ChatTimelineItem;
   showSender: boolean;
+  /** WO 2053: this customer message is from another phone than their previous one. */
+  showDevice?: boolean;
   currentUserId: number | null;
   lang: string;
   onOpenImage: (key: string) => void;
@@ -1847,7 +1869,9 @@ function TimelineRow({ item, showSender, currentUserId, lang, onOpenImage, onOpe
   // Co-lessee tag beside the sender name (mig 843). Only for CO_LESSEE
   // customers — STAFF sender_role is null, PRIMARY is the default and skipped
   // to avoid clutter. Unknown roles fall back to the raw code.
-  const showCoLesseeTag = !isStaff && m.sender_role === 'CO_LESSEE';
+  // With the device badge the role always shows, PRIMARY too (WO 2053: a co-lessee on
+  // their own phone is normal, so the reader needs to see who sent it).
+  const showCoLesseeTag = !isStaff && (m.sender_role === 'CO_LESSEE' || (showDevice && !!m.sender_role));
   return (
     // Spacing (the list's gap is 12px): 6px between bubbles of one group, 20px
     // above a group's name, 4px from the name to its first bubble (owner 12-15:
@@ -1879,6 +1903,10 @@ function TimelineRow({ item, showSender, currentUserId, lang, onOpenImage, onOpe
           onJumpTo={messageActions.onJumpTo}
         />
       </div>
+      {/* WO 2053: under the bubble, only when the phone differs from this customer's last message. */}
+      {showDevice && !isStaff && (
+        <div className="px-1"><AppDeviceBadge result={m.app_device_result} asset={m.app_device_asset} /></div>
+      )}
     </div>
   );
 }
@@ -1970,13 +1998,18 @@ function SlipEventCard({ submission, lang, onOpen }: {
       <button
         type="button"
         onClick={onOpen}
-        className="w-full max-w-md text-left bg-bg border border-line rounded-xl px-3 py-2.5 hover:bg-surface-hover transition-colors cursor-pointer flex items-center gap-3"
+        className="@container w-full max-w-md text-left bg-bg border border-line rounded-xl px-3 py-2.5 hover:bg-surface-hover transition-colors cursor-pointer flex items-center gap-3"
       >
-        <div className="shrink-0 w-9 h-9 rounded-full bg-primary-soft text-primary-fg flex items-center justify-center">
+        {/* The slip icon only where the card has room for it (≥ 400px): on a phone it
+            pushed the facts under it onto three lines. */}
+        <div className="hidden @[25rem]:flex shrink-0 w-9 h-9 rounded-full bg-primary-soft text-primary-fg items-center justify-center">
           <FileText size={18} />
         </div>
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2 flex-wrap">
+          {/* Line 1: amount and status. Then who, the code and which installment,
+              spaced instead of "·" so a wrap never leaves a dot hanging at a line end:
+              the code (mono) and the installment (its own colour) set themselves apart. */}
+          <div className="flex items-center gap-x-2 gap-y-1 flex-wrap">
             <span className="text-sm font-medium tabular-nums">
               {fmtCurrency(submission.amount)}
             </span>
@@ -1993,26 +2026,24 @@ function SlipEventCard({ submission, lang, onOpen }: {
             {submission.is_staff_submitted && (
               <Badge size="xs" color="info">{t('chat.slipStaffSubmitted')}</Badge>
             )}
+            {/* Wide card: when sits at the end of line 1, like a chat timestamp. */}
+            <span className="hidden @[25rem]:inline ml-auto text-[11px] text-subtle whitespace-nowrap">
+              {formatSmart(submission.submitted_at, lang)}
+            </span>
           </div>
-          <div className="text-[11px] text-subtle mt-0.5 flex items-baseline gap-2 flex-wrap">
-            {submission.code_display && (
-              <>
-                <span className="entity-code">{submission.code_display}</span>
-                <span>·</span>
-              </>
-            )}
+          {/* Narrow card: line 1 keeps only amount + badges; when gets its own line. */}
+          <div className="@[25rem]:hidden text-[11px] text-subtle mt-0.5">
+            {formatSmart(submission.submitted_at, lang)}
+          </div>
+          <div className="text-[11px] text-subtle mt-0.5 flex items-baseline gap-x-3 flex-wrap">
             <span>{submission.customer_name ?? t('chat.slipSubmitted')}</span>
-            <span>·</span>
-            <span>{formatSmart(submission.submitted_at, lang)}</span>
+            {submission.code_display && <span className="entity-code">{submission.code_display}</span>}
             {/* Which installment(s), from the row this chat already loads (work
                 order 2026-12-12 §8.2). No label → nothing; never "Contract at x/y" here. */}
             {target && (
-              <>
-                <span>·</span>
-                <span className={target.tone === 'bad' ? 'text-danger-fg' : undefined} data-testid="chat-slip-target">
-                  {target.text}
-                </span>
-              </>
+              <span className={target.tone === 'bad' ? 'text-danger-fg' : undefined} data-testid="chat-slip-target">
+                {target.text}
+              </span>
             )}
           </div>
           {submission.status === 'REJECTED' && submission.reject_reason && (

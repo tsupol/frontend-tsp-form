@@ -199,6 +199,11 @@ export interface ChatMessage {
   reply_to?: ChatReplyTo | null;
   can_edit?: boolean;
   can_unsend?: boolean;
+
+  /** WO 2053 (mig 2053): which phone a CUSTOMER message came from. null = draw nothing
+   *  (switch off, staff message). See components/appDevice/AppDeviceBadge. */
+  app_device_result?: string | null;
+  app_device_asset?: string | null;
 }
 
 /** v_branch_chat_messages.reply_to (mig 1985a): the quoted message as it is now. */

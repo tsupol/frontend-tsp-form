@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { AppDeviceBadge } from './appDevice/AppDeviceBadge';
 import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -65,6 +66,9 @@ export interface SubmissionRow {
   payment_id: number | null;
   submitted_at: string;
   submit_channel: string | null;
+  /** WO 2053: which phone an APP slip came from (null = draw nothing). */
+  app_device_result?: string | null;
+  app_device_asset?: string | null;
   transfer_at: string | null;
   sender_account_name: string | null;
   sender_bank: string | null;
@@ -1135,6 +1139,10 @@ export function useSubmissionReview({
                       <Badge size="xs" color={submitterRoleColor('CO_LESSEE')}>
                         {t('paymentSubmissions.submitterRole_CO_LESSEE')}
                       </Badge>
+                    )}
+                    {/* WO 2053: beside the sender, only for a slip sent from the app. */}
+                    {row.submit_channel === 'APP' && (
+                      <AppDeviceBadge result={row.app_device_result} asset={row.app_device_asset} />
                     )}
                   </span>
                 </DetailRow>

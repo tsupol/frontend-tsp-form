@@ -34,6 +34,11 @@ export interface CaptureLink {
 /** Row of v_contract_photo_points: one per photo that carries a location. */
 export interface PhotoPoint {
   contract_id: number;
+  /** APP = the customer's NNF App camera · QR = the capture link. */
+  channel?: string | null;
+  /** WO 2053: which phone an APP photo came from (null on QR, or the switch off). */
+  app_device_result?: string | null;
+  app_device_asset?: string | null;
   entity_media_id: number;
   media_id: number;
   usage_type: string;
