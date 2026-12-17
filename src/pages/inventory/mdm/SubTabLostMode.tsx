@@ -21,6 +21,7 @@
 //     next_poll_at, not a fixed interval (§8.2).
 // ============================================================================
 
+import { SegmentBar } from '../../../components/SegmentBar';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -348,9 +349,7 @@ function LoopStatus({ loop }: { loop: MdmActiveLoop }) {
         <Loader2 size={13} className="animate-spin" />{t('asset.mdm.location.loopRunning')}
       </div>
       {pct != null && (
-        <div className="h-1.5 rounded-full bg-info-border/40 overflow-hidden">
-          <div className="h-full bg-info-fg" style={{ width: `${pct}%` }} />
-        </div>
+        <SegmentBar max={100} segments={[{ value: pct, className: 'bg-info-fg' }]} />
       )}
       <div className="text-xs text-subtle flex flex-wrap gap-x-3 gap-y-0.5">
         {loop.attempts_made != null && loop.max_attempts != null && (

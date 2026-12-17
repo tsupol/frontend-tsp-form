@@ -1,3 +1,4 @@
+import { SegmentBar } from '../../components/SegmentBar';
 import { useState, useEffect, useMemo } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -738,12 +739,7 @@ function PoDetailPanel({
               {fmtNum(detail.c_received_qty)} / {fmtNum(detail.c_total_qty)} ({detail.received_percent}%)
             </span>
           </div>
-          <div className="h-1.5 bg-fg/10 rounded-full overflow-hidden">
-            <div
-              className="h-full bg-primary rounded-full transition-all"
-              style={{ width: `${Math.min(detail.received_percent, 100)}%` }}
-            />
-          </div>
+          <SegmentBar max={100} segments={[{ value: detail.received_percent, className: 'bg-primary' }]} />
           {detail.outstanding_qty > 0 && (
             <div className="text-xs text-subtle mt-1">
               {t('po.outstanding')}: {fmtNum(detail.outstanding_qty)} pcs · {fmtCurrency(detail.outstanding_amount)}

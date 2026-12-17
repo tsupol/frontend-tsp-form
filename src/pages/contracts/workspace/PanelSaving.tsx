@@ -1,3 +1,4 @@
+import { SegmentBar } from '../../../components/SegmentBar';
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
@@ -101,9 +102,7 @@ export function PanelSaving({ onClose: _onClose }: Props) {
                 <span>{t('workspace.savingProgress')}</span>
                 <span>{Math.min(100, Math.round((balance / savingTarget) * 100))}%</span>
               </div>
-              <div className="h-1.5 rounded-full bg-fg/10 overflow-hidden">
-                <div className="h-full rounded-full bg-info transition-all" style={{ width: `${Math.min(100, (balance / savingTarget) * 100)}%` }} />
-              </div>
+              <SegmentBar max={savingTarget} segments={[{ value: balance, className: 'bg-info' }]} />
             </div>
           )}
         </div>

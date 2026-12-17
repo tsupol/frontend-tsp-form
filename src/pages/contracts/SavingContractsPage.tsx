@@ -1,3 +1,4 @@
+import { SegmentBar } from '../../components/SegmentBar';
 import { useState, useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQuery, keepPreviousData } from '@tanstack/react-query';
@@ -231,11 +232,8 @@ export function SavingContractsPage() {
                           </div>
                           {hasTarget && (
                             <div className="flex items-center gap-2">
-                              <div className="flex-1 bg-fg/10 rounded-full h-1.5">
-                                <div
-                                  className="bg-info rounded-full h-1.5 transition-all"
-                                  style={{ width: `${pct}%` }}
-                                />
+                              <div className="flex-1 min-w-0">
+                                <SegmentBar max={100} segments={[{ value: pct, className: 'bg-info' }]} />
                               </div>
                               <span className="text-xs tabular-nums shrink-0">{fmtCurrency(saved)} / {fmtCurrency(target)}</span>
                             </div>

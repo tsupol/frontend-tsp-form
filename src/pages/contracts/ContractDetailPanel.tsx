@@ -1,3 +1,4 @@
+import { SegmentBar } from '../../components/SegmentBar';
 import { OverflowTabs } from '../../components/OverflowTabs';
 import { DownPctBadge } from '../../components/DownPctBadge';
 import { useState, useRef, useEffect, useCallback, useMemo } from 'react';
@@ -1390,11 +1391,8 @@ function OverviewTab({ contract, t, queryClient, onRequestBindDevice, onNavigate
         <div className="border border-line rounded-md px-4 py-3">
           <h3 className="text-xs font-semibold text-subtle uppercase tracking-wider mb-3">{t('contract.savingProgress')}</h3>
           <div className="flex items-center gap-3 mb-2">
-            <div className="flex-1 bg-fg/10 rounded-full h-2">
-              <div
-                className="bg-info rounded-full h-2 transition-all"
-                style={{ width: `${contract.saving_target_amount > 0 ? Math.min(100, ((contract.saving_balance ?? 0) / contract.saving_target_amount) * 100) : 0}%` }}
-              />
+            <div className="flex-1 min-w-0">
+              <SegmentBar max={100} segments={[{ value: contract.saving_target_amount > 0 ? ((contract.saving_balance ?? 0) / contract.saving_target_amount) * 100 : 0, className: 'bg-info' }]} />
             </div>
             <span className="text-sm font-medium tabular-nums shrink-0">
               {fmtCurrency(contract.saving_balance)} / {fmtCurrency(contract.saving_target_amount)}
@@ -3165,8 +3163,8 @@ function PaymentProgressBlock({ contract, t }: { contract: ContractDetail; t: (k
 
       {/* Progress bar */}
       <div className="flex items-center gap-3 mb-2">
-        <div className="flex-1 bg-fg/10 rounded-full h-2">
-          <div className="bg-primary rounded-full h-2 transition-all" style={{ width: `${pct}%` }} />
+        <div className="flex-1 min-w-0">
+          <SegmentBar max={100} segments={[{ value: pct, className: 'bg-primary' }]} />
         </div>
         <span className="text-sm font-medium tabular-nums shrink-0">{paid}/{total}</span>
       </div>

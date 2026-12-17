@@ -6,6 +6,7 @@ import {
 } from 'recharts';
 import { fmtCurrency } from '../lib/format';
 import { DateTime } from './DateTime';
+import { SegmentBar } from './SegmentBar';
 import { fmtCompact } from './ContractsOpenedChart';
 import {
   COLOR_CLOSED, COLOR_COLLECTED, COLOR_NOT_DUE, COLOR_PROMISED, COLOR_REPO_LEGAL, COLOR_SLIP, COLOR_UNPAID,
@@ -212,7 +213,7 @@ export function CollectionDayTip({ day }: { day: CollectionDay }) {
       ) : (
         <>
           <div className="text-subtle">{t('collectionDaily.contractsPaidOfDue', { paid: day.contracts_paid, due: day.contracts_due })}</div>
-          <CollectionStrip figures={day} className="h-1.5" />
+          <CollectionStrip figures={day} />
           <div className="grid grid-cols-[auto_1fr_auto_auto] items-center gap-x-2 gap-y-1">
             {rows.map(r => (
               <Fragment key={r.key}>
@@ -301,13 +302,13 @@ export function CollectionBranchTable({ day, picked, onPick }: {
 
 /** Horizontal version of the bar for a calendar cell or a card: full width =
  *  `expected_total`, same colours and order, each part one RPC field. */
-export function CollectionStrip({ figures, className = 'h-1.5' }: { figures: CollectionFigures; className?: string }) {
+export function CollectionStrip({ figures, className = '' }: { figures: CollectionFigures; className?: string }) {
   if (figures.expected_total <= 0) return null;
   return (
-    <div className={`flex w-full overflow-hidden rounded-sm bg-surface-hover ${className}`}>
-      {segmentsOf(figures).filter(s => s.value > 0).map(s => (
-        <span key={s.key} className="h-full" style={{ width: `${(s.value / figures.expected_total) * 100}%`, background: s.color }} />
-      ))}
-    </div>
+    <SegmentBar
+      className={className}
+      max={figures.expected_total}
+      segments={segmentsOf(figures).map(s => ({ value: s.value, color: s.color }))}
+    />
   );
 }

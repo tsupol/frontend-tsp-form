@@ -1,3 +1,4 @@
+import { SegmentBar } from '../../components/SegmentBar';
 import { OverflowTabs } from '../../components/OverflowTabs';
 import { DownPctBadge } from '../../components/DownPctBadge';
 import { useState } from 'react';
@@ -229,12 +230,7 @@ function SavingOverviewTab({ contract, t }: { contract: ContractDetail; t: Retur
         <div className="text-2xl font-bold tabular-nums mb-2">{fmtCurrency(balance)}</div>
         {hasTarget && (
           <>
-            <div className="h-2 rounded-full bg-fg/10 overflow-hidden mb-1.5">
-              <div
-                className="h-full rounded-full bg-info transition-all"
-                style={{ width: `${pct}%` }}
-              />
-            </div>
+            <SegmentBar className="mb-1.5" max={100} segments={[{ value: pct, className: 'bg-info' }]} />
             <div className="flex justify-between text-xs text-subtle">
               <span>{Math.round(pct)}%</span>
               <span>{t('workspace.savingTarget')}: {fmtCurrency(target)}</span>

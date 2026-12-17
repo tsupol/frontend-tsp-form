@@ -4,6 +4,7 @@
 // pops up, never fills the form, and the screen adds nothing up: every number
 // comes from the RPC, which is asked only once the row is opened.
 
+import { SegmentBar } from '../../../components/SegmentBar';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -125,8 +126,8 @@ function PriceGuideBody({ contractId, modelId, isUsedAsset }: Props) {
                     <div className="flex items-center gap-2 justify-end">
                       {r.is_current_terms && <Badge size="xs" color="info">{t('priceGuide.current')}</Badge>}
                       {/* Share of this period's contracts — a weight, not a price. */}
-                      <div className="h-1.5 w-16 rounded-full bg-line overflow-hidden shrink-0" aria-hidden>
-                        <div className="h-full bg-primary" style={{ width: `${data.contract_count ? (r.contract_count / data.contract_count) * 100 : 0}%` }} />
+                      <div className="w-16 shrink-0">
+                        <SegmentBar max={Math.max(data.contract_count, 1)} segments={[{ value: r.contract_count, className: 'bg-primary' }]} />
                       </div>
                       <span className="w-8 text-right">{r.contract_count}</span>
                     </div>

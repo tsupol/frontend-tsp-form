@@ -15,6 +15,7 @@ import {
   fmtCurrency, toLocalDateStr, parseLocalDate, makeDateRangePickerFormat, formatDateTime,
 } from '../../lib/format';
 import { downloadCsv } from '../../lib/csv';
+import { SegmentBar } from '../../components/SegmentBar';
 import { printWithMarker } from '../../lib/printDoc';
 import {
   RetailSalesByTypeSheet, type TypeSheetRow, type VariantSheetRow, type TypeDrillGroup,
@@ -552,7 +553,6 @@ function CategoryBar({ row, maxAmount, t }: {
   // giveaway (฿0 of sales), so it is NOT stacked into a sales bar — it would
   // inflate the bar past the amount printed beside it. Gift pieces stay in the
   // text below when there are any.
-  const pctOfMax = (Math.max(row.sale_amount, 0) / maxAmount) * 100;
   const typeLabel = t(`retailSales.accType.${row.acc_type}`, { defaultValue: row.acc_type });
 
   return (
@@ -575,9 +575,7 @@ function CategoryBar({ row, maxAmount, t }: {
           its row still shows the "0 sold" label above so the group isn't
           hidden. */}
       {row.sale_amount > 0 && (
-        <div className="h-2.5 rounded overflow-hidden flex" style={{ width: `${pctOfMax}%`, minWidth: '2px' }}>
-          <div className="w-full" style={{ background: COLOR_RETAIL }} />
-        </div>
+        <SegmentBar max={maxAmount} track={false} segments={[{ value: row.sale_amount, color: COLOR_RETAIL }]} />
       )}
     </div>
   );

@@ -127,7 +127,7 @@ export function CollectionTodayCard({ scope }: { scope: Scope }) {
             <span className="text-subtle"> · </span>
             <span className="font-semibold">{d.collection_pct == null ? '-' : `${d.collection_pct}%`}</span>
           </div>
-          <CollectionStrip figures={d} className="h-2" />
+          <CollectionStrip figures={d} />
           <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
             {CARD_GROUPS.filter(g => (d.groups[g]?.installments ?? 0) > 0).map(g => (
               <Link

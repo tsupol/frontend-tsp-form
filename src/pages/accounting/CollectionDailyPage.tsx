@@ -519,7 +519,7 @@ function TodayCard({ day, onOpen }: { day: CollectionDay; onOpen: () => void }) 
             <Fig label={t('collectionDaily.collected')} value={`฿${fmtCurrency(day.collected_total)}`} sub={day.collection_pct == null ? '-' : `${day.collection_pct}%`} />
             <Fig label={t('collectionDaily.unpaidToday')} value={`฿${fmtCurrency(day.outstanding_total)}`} />
           </div>
-          <CollectionStrip figures={day} className="h-2" />
+          <CollectionStrip figures={day} />
           <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-subtle">
             {ACTION_GROUPS.map(g => (
               <span key={g} className="inline-flex items-center gap-1.5 tabular-nums">

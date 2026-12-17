@@ -1,3 +1,4 @@
+import { SegmentBar } from '../components/SegmentBar';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
@@ -927,8 +928,8 @@ export function DashboardPage() {
                               {fmtCurrency(b.received_total)}
                             </span>
                           </div>
-                          <div className="h-1.5 bg-line rounded-sm overflow-hidden ml-8">
-                            <div className="h-full bg-primary" style={{ width: `${pct}%` }} />
+                          <div className="ml-8">
+                            <SegmentBar max={100} segments={[{ value: pct, className: 'bg-primary' }]} />
                           </div>
                           <div className="text-xs text-subtle mt-1 ml-8">
                             {t('dashboard.kpi.cashTransferWallet', {

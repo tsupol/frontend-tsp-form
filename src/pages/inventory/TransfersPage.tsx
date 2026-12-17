@@ -1,3 +1,4 @@
+import { SegmentBar } from '../../components/SegmentBar';
 import { useState, useMemo, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -715,12 +716,7 @@ function TransferDetailPanel({
               {fmtNum(order.received_lines)} / {fmtNum(order.total_lines)}
             </span>
           </div>
-          <div className="h-1.5 bg-fg/10 rounded-full overflow-hidden">
-            <div
-              className="h-full bg-primary rounded-full transition-all"
-              style={{ width: `${order.total_lines > 0 ? (order.received_lines / order.total_lines) * 100 : 0}%` }}
-            />
-          </div>
+          <SegmentBar max={Math.max(order.total_lines, 1)} segments={[{ value: order.received_lines, className: 'bg-primary' }]} />
         </div>
       )}
 

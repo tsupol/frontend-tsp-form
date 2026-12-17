@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { SegmentBar } from './SegmentBar';
 
 /* ───────────────────────────────────────────────────────────────────────────
  * HBarReport — horizontal ranked-bar list. One row per category/model, bar
@@ -51,7 +52,6 @@ export function HBarReport({
   return (
     <div className="flex flex-col gap-2">
       {rows.map((row) => {
-        const pctOfMax = (row.value / max) * 100;
         const muted = isMuted?.(row) ?? false;
         return (
           <div key={row.key} className="flex flex-col gap-0.5">
@@ -72,21 +72,13 @@ export function HBarReport({
             {/* Bar track — deliberately slim. A ranked list is read down the
                 labels; a tall bar turns each row into a block and the page
                 stops scanning as a list. */}
-            <div className="h-1.5 rounded bg-surface-soft overflow-hidden flex" style={{ width: `${pctOfMax}%`, minWidth: row.value > 0 ? '2px' : 0 }}>
-              {row.segments && row.segments.length > 0 ? (
-                row.segments.map((seg, i) => (
-                  <div
-                    key={i}
-                    style={{
-                      width: row.value > 0 ? `${(seg.value / row.value) * 100}%` : 0,
-                      background: seg.color,
-                    }}
-                  />
-                ))
-              ) : (
-                <div className="w-full" style={{ background: muted ? 'var(--color-subtler)' : barColor }} />
-              )}
-            </div>
+            <SegmentBar
+              max={max}
+              track={false}
+              segments={row.segments && row.segments.length > 0
+                ? row.segments.map(seg => ({ value: seg.value, color: seg.color }))
+                : [{ value: row.value, color: muted ? 'var(--color-subtler)' : barColor }]}
+            />
           </div>
         );
       })}
