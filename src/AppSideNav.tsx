@@ -76,6 +76,7 @@ import {
   Replace,
   // My reminders (account menu)
   BellRing,
+  Radar,
 } from 'lucide-react';
 import { useLocationViewCan } from './components/deviceLocation/deviceLocationApi';
 import { useSilentWatchCan } from './pages/nnf-extra/silentWatch/silentWatchApi';
@@ -422,6 +423,7 @@ export const AppSideNav = () => {
     silentWatchCount,
     lostModeStuckCount,
     partsTaskCount,
+    fieldFindCount,
   } = useNavCounts();
 
   // Render an icon with an optional count badge.
@@ -591,7 +593,7 @@ export const AppSideNav = () => {
       key: 'nnf-extra',
       // Device-watch work waiting: silent devices nobody checked + devices
       // stuck in Lost Mode (both from the counters RPC, 163 §3 / 164 §2).
-      ...iconWithCount(<Sparkles size="1rem" />, (canViewSilent ? silentWatchCount : 0) + (canViewParts ? partsTaskCount : 0) + (isDealPartner ? 0 : lostModeStuckCount)),
+      ...iconWithCount(<Sparkles size="1rem" />, (canViewSilent ? silentWatchCount : 0) + (canViewParts ? partsTaskCount : 0) + (isDealPartner ? 0 : lostModeStuckCount + fieldFindCount)),
       label: t('nav.nnfExtra'),
       path: '/admin/nnf-extra/mdm-devices',
       children: [
@@ -605,7 +607,9 @@ export const AppSideNav = () => {
           : []),
         // Every staff role sees it (owner 11-13); a shop session has no list yet.
         ...(!isDealPartner
-          ? [{ key: 'lost-mode-stuck', ...iconWithCount(<LockKeyhole size="1rem" />, lostModeStuckCount), label: t('nav.lostModeStuck'), path: '/admin/nnf-extra/lost-mode-stuck' },
+          ? [// Open find jobs (186): the list is empty for anyone who can't press find.
+             { key: 'field-find', ...iconWithCount(<Radar size="1rem" />, fieldFindCount), label: t('nav.fieldFind'), path: '/admin/nnf-extra/field-find' },
+             { key: 'lost-mode-stuck', ...iconWithCount(<LockKeyhole size="1rem" />, lostModeStuckCount), label: t('nav.lostModeStuck'), path: '/admin/nnf-extra/lost-mode-stuck' },
              // The picture of both (UI 165): every staff member, the silent part only for can_view.
              { key: 'device-watch', icon: <ScanEye size="1rem" />, label: t('nav.deviceWatch'), path: '/admin/nnf-extra/device-watch' }]
           : []),

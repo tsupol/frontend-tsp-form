@@ -52,7 +52,11 @@ export function FieldFindPanel({ target, className = '' }: { target: FieldFindTa
   // What the device shows, from the start answer — kept while the job runs.
   const [sent, setSent] = useState<FieldFindStartResult | null>(null);
 
-  const refresh = () => qc.invalidateQueries({ queryKey: key });
+  // Starting or stopping a job changes the open-jobs list under NNF Extra (186 §4.4).
+  const refresh = () => {
+    void qc.invalidateQueries({ queryKey: ['field-find-list'] });
+    return qc.invalidateQueries({ queryKey: key });
+  };
 
   const stop = async () => {
     setBusy('stop');

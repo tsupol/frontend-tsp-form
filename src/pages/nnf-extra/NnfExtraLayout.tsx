@@ -7,7 +7,7 @@ import { type ReactNode } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Badge } from 'tsp-form';
-import { Smartphone, MonitorSmartphone, ListChecks, MapPinned, Map as MapIcon, MonitorX, LockKeyhole, ScanEye, Replace } from 'lucide-react';
+import { Smartphone, MonitorSmartphone, ListChecks, MapPinned, Map as MapIcon, MonitorX, LockKeyhole, ScanEye, Replace, Radar } from 'lucide-react';
 import { useNavGuard } from '../../contexts/NavGuardContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { useLocationViewCan } from '../../components/deviceLocation/deviceLocationApi';
@@ -35,7 +35,7 @@ export function NnfExtraLayout({ children }: { children: ReactNode }) {
   const locationCan = useLocationViewCan().data;
   const canViewSilent = useSilentWatchCan().data?.can_view === true;
   const canViewParts = usePartsTaskCan().data?.can_view === true;
-  const { silentWatchCount, lostModeStuckCount, partsTaskCount } = useNavCounts();
+  const { silentWatchCount, lostModeStuckCount, partsTaskCount, fieldFindCount } = useNavCounts();
   const items: Item[] = [
     ...NAV_ITEMS,
     ...(canViewSilent
@@ -46,7 +46,8 @@ export function NnfExtraLayout({ children }: { children: ReactNode }) {
       ? [{ path: '/admin/nnf-extra/parts-task', labelKey: 'nav.partsTask', icon: Replace, count: partsTaskCount, prefix: true }]
       : []),
     ...(!isDealPartner
-      ? [{ path: '/admin/nnf-extra/lost-mode-stuck', labelKey: 'nav.lostModeStuck', icon: LockKeyhole, count: lostModeStuckCount },
+      ? [{ path: '/admin/nnf-extra/field-find', labelKey: 'nav.fieldFind', icon: Radar, count: fieldFindCount },
+         { path: '/admin/nnf-extra/lost-mode-stuck', labelKey: 'nav.lostModeStuck', icon: LockKeyhole, count: lostModeStuckCount },
          { path: '/admin/nnf-extra/device-watch', labelKey: 'nav.deviceWatch', icon: ScanEye }]
       : []),
     ...DETECTION_ITEMS,

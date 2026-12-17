@@ -91,6 +91,7 @@ import { CustomerMapPage } from './pages/nnf-extra/CustomerMapPage';
 import { SilentWatchPage } from './pages/nnf-extra/silentWatch/SilentWatchPage';
 import { PartsTaskPage } from './pages/nnf-extra/partsTask/PartsTaskPage';
 import { LostModeStuckPage } from './pages/nnf-extra/LostModeStuckPage';
+import { FieldFindListPage } from './pages/nnf-extra/FieldFindListPage';
 import { DeviceWatchPage } from './pages/nnf-extra/deviceWatch/DeviceWatchPage';
 import { PaymentSubmissionsPage } from './pages/PaymentSubmissionsPage';
 import { SlipReconcilePage } from './pages/SlipReconcilePage';
@@ -1577,6 +1578,16 @@ function App() {
           <ProtectedRoute>
             <AdminLayout>
               <NnfExtraLayout><PartsTaskPage /></NnfExtraLayout>
+            </AdminLayout>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/admin/nnf-extra/field-find"
+        element={
+          <ProtectedRoute>
+            <AdminLayout>
+              <NnfExtraLayout><FieldFindListPage /></NnfExtraLayout>
             </AdminLayout>
           </ProtectedRoute>
         }

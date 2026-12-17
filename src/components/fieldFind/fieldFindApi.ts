@@ -117,3 +117,40 @@ export function fieldFindStart(t: FieldFindTarget, mode: FieldFindMode, phone: s
 export function fieldFindStop(t: FieldFindTarget): Promise<unknown> {
   return apiClient.rpc<unknown>('fn_field_find_stop', targetParams(t));
 }
+
+// ── Open jobs list (UI_SUMMARY 186 · nnf 2046 · nnf-mdm 579) ──────────────
+// Every find job still running that the caller could start or stop. The backend
+// picks the rows (same gate as the buttons), orders them (oldest press first) and
+// counts the days (`running_days`, Thai calendar days) — the screen does none of it.
+
+export interface FieldFindListRow {
+  session_id: number;
+  contract_id: number | null;
+  contract_code: string | null;
+  customer_name: string | null;
+  branch_id: number | null;
+  branch_name: string | null;
+  asset_id: number;
+  asset_code: string;
+  product_name: string | null;
+  mode: FieldFindMode;
+  state: 'WAITING_PHONE' | 'FAST' | 'SLOW';
+  started_at: string;
+  started_by: number | null;
+  started_by_name: string | null;
+  running_days: number;
+  confirmed_at: string | null;
+  phone_last_seen_at: string | null;
+  last_fix_at: string | null;
+  lost_mode_on: boolean | null;
+}
+
+export interface FieldFindList {
+  counts: { open: number; waiting: number; tracking: number };
+  rows: FieldFindListRow[];
+}
+
+/** Takes only company / branch: a holding-wide or unscoped caller sends `{}`. */
+export function fetchFieldFindList(params: { p_company_id?: number; p_branch_id?: number }): Promise<FieldFindList> {
+  return apiClient.rpc<FieldFindList>('fn_field_find_list', params);
+}

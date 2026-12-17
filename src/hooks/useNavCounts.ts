@@ -209,6 +209,8 @@ export function useNavCounts() {
     partsTaskCount: n('parts_task'),
     // Devices stuck in Lost Mode under the scope sent (164 §2) — every staff role.
     lostModeStuckCount: n('lost_mode_stuck'),
+    // Open find jobs the caller could start or stop (186 §3.1); shops have no key and read 0.
+    fieldFindCount: n('field_find_open'),
     unreadNotifCount: n('notifications'),
   };
 }

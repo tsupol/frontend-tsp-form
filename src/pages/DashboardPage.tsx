@@ -28,6 +28,7 @@ import {
   Replace,
   FileCheck2,
   Unlink,
+  Radar,
 } from 'lucide-react';
 import { apiClient, ApiError } from '../lib/api';
 import { fmtCurrency } from '../lib/format';
@@ -299,6 +300,8 @@ export function DashboardPage() {
   // Parts-change tasks (work order 2026-12-06): a personal number like silent_watch.
   const partsTaskCount = countersQuery.data?.counters?.parts_task ?? 0;
   const canViewParts = usePartsTaskCan().data?.can_view === true;
+  // Open find jobs (186 §3.1): the card shows only while there is one.
+  const fieldFindCount = countersQuery.data?.counters?.field_find_open ?? 0;
 
   const unclosedRow = unclosedQuery.data?.[0];
   const approvalsRow = approvalsQuery.data?.[0];
@@ -609,6 +612,20 @@ export function DashboardPage() {
                 subtitle={partsTaskCount > 0 ? t('dashboard.partsTaskSub') : undefined}
                 to="/admin/nnf-extra/parts-task"
                 emptyText={t('dashboard.noPartsTask')}
+              />
+            )}
+
+            {fieldFindCount > 0 && (
+              <CountCard
+                icon={<Radar size={20} />}
+                title={t('dashboard.fieldFind')}
+                count={fieldFindCount}
+                isLoading={countersQuery.isLoading}
+                isError={countersQuery.isError}
+                error={countersQuery.error}
+                subtitle={t('dashboard.fieldFindSub')}
+                to="/admin/nnf-extra/field-find"
+                emptyText=""
               />
             )}
 
@@ -1216,15 +1233,13 @@ function PendingDeviceBindCard({
       {rows.length > 0 && (
         <ul className="divide-y divide-line border-t border-line">
           {rows.map((r) => (
-            <li key={r.id} className="py-1.5 flex items-center justify-between gap-3 text-sm">
-              <span className="truncate min-w-0">
-                <span className="font-medium">{r.code_display}</span>
-                {r.customer_name && (
-                  <span className="text-subtle"> · {r.customer_name}</span>
-                )}
-                {r.model_name && (
-                  <span className="text-subtle"> · {r.model_name}</span>
-                )}
+            <li key={r.id} className="py-1.5 flex items-center justify-between gap-3 text-small">
+              <span className="flex items-baseline gap-1 min-w-0">
+                <span className="entity-code shrink-0">{r.code_display}</span>
+                <span className="truncate text-subtle">
+                  {r.customer_name && <span> · {r.customer_name}</span>}
+                  {r.model_name && <span> · {r.model_name}</span>}
+                </span>
               </span>
               <span className="text-xs text-subtle tabular-nums whitespace-nowrap">
                 {t('dashboard.overdueDays', { count: r.days_pending })}
@@ -1292,23 +1307,25 @@ function ReadyToCloseCard({
               <li key={r.id}>
                 <Link
                   to={`/admin/contracts/ready-to-close/${r.id}`}
-                  className="py-1.5 flex items-center justify-between gap-3 text-sm no-underline text-current hover:text-primary-fg"
+                  className="py-1.5 flex flex-col items-start gap-1 text-small no-underline text-current hover:text-primary-fg"
                 >
-                  <span className="truncate min-w-0">
-                    <span className="font-medium">{r.code_display ?? r.code}</span>
-                    {r.customer_name && <span className="text-subtle"> · {r.customer_name}</span>}
-                  </span>
-                  <span className="flex items-center gap-2 shrink-0">
-                    <Badge size="xs" color={nextStepColor(r.next_step)}>
-                      {t(`readyToClose.step_${r.next_step}`, { defaultValue: r.next_step })}
-                      {amount > 0 && ` ${fmtCurrency(amount)}`}
-                    </Badge>
+                  {/* Two lines: the card is too narrow for the full code, the badge and the
+                      waiting days on one line, and a record code is never cut. */}
+                  <span className="flex items-baseline justify-between gap-3 self-stretch min-w-0">
+                    <span className="flex items-baseline gap-1 min-w-0">
+                      <span className="entity-code shrink-0">{r.code_display ?? r.code}</span>
+                      {r.customer_name && <span className="truncate text-subtle">· {r.customer_name}</span>}
+                    </span>
                     {r.waiting_days != null && (
-                      <span className="text-xs text-subtle tabular-nums whitespace-nowrap">
+                      <span className="text-xs text-subtle tabular-nums whitespace-nowrap shrink-0">
                         {t('readyToClose.waitingDays', { count: r.waiting_days })}
                       </span>
                     )}
                   </span>
+                  <Badge size="xs" color={nextStepColor(r.next_step)}>
+                    {t(`readyToClose.step_${r.next_step}`, { defaultValue: r.next_step })}
+                    {amount > 0 && ` ${fmtCurrency(amount)}`}
+                  </Badge>
                 </Link>
               </li>
             );
@@ -1371,12 +1388,14 @@ function DeviceUnboundCard({
             <li key={r.id}>
               <Link
                 to={`/admin/contracts/device-unbound/${r.id}`}
-                className="py-1.5 flex items-center justify-between gap-3 text-sm no-underline text-current hover:text-primary-fg"
+                className="py-1.5 flex items-center justify-between gap-3 text-small no-underline text-current hover:text-primary-fg"
               >
-                <span className="truncate min-w-0">
-                  <span className="font-medium">{r.code_display ?? r.code}</span>
-                  {r.customer_name && <span className="text-subtle"> · {r.customer_name}</span>}
-                  {r.unbind_reason?.trim() && <span className="text-subtle"> · {r.unbind_reason.trim()}</span>}
+                <span className="flex items-baseline gap-1 min-w-0">
+                  <span className="entity-code shrink-0">{r.code_display ?? r.code}</span>
+                  <span className="truncate text-subtle">
+                    {r.customer_name && <span> · {r.customer_name}</span>}
+                    {r.unbind_reason?.trim() && <span> · {r.unbind_reason.trim()}</span>}
+                  </span>
                 </span>
                 {r.unbound_days != null && (
                   <span className="text-xs text-subtle tabular-nums whitespace-nowrap shrink-0">
@@ -1467,11 +1486,11 @@ function PendingSignCard({
               <li key={r.contract_id}>
                 <Link
                   to={`/admin/contracts/search/${r.contract_id}?tab=signing`}
-                  className="py-1.5 flex items-center justify-between gap-3 text-sm no-underline text-current hover:text-primary-fg"
+                  className="py-1.5 flex items-center justify-between gap-3 text-small no-underline text-current hover:text-primary-fg"
                 >
-                  <span className="truncate min-w-0">
-                    <span className="font-medium">{r.contract_code_display}</span>
-                    {r.customer_name && <span className="text-subtle"> · {r.customer_name}</span>}
+                  <span className="flex items-baseline gap-1 min-w-0">
+                    <span className="entity-code shrink-0">{r.contract_code_display}</span>
+                    {r.customer_name && <span className="truncate text-subtle">· {r.customer_name}</span>}
                   </span>
                   {label && (
                     <span className={`text-xs tabular-nums whitespace-nowrap ${rowExpired ? 'text-danger' : 'text-subtle'}`}>
