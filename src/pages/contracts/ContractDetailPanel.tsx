@@ -468,8 +468,8 @@ export function ContractDetailPanel({ contractId, isMobile }: { contractId: numb
           {/* The two marks as one group: each is a ghost button with 4px padding, so the
               header's gap-2 between them left 18px of air against 13 on either side. */}
           <div className="flex items-center shrink-0">
-            <PaySignal row={contract} contractId={contract.id} size={20} />
-            <HomePin contractId={contract.id} known={contract.home_known} size={20} />
+            <PaySignal row={contract} contractId={contract.id} size={16} />
+            <HomePin contractId={contract.id} known={contract.home_known} size={16} />
           </div>
           <div className="flex flex-wrap items-center gap-x-2 gap-y-4 max-h-5 min-w-0 overflow-hidden">
             <Badge size="xs" color={approvalExpired ? 'danger' : getStateColor(contract.state)}>

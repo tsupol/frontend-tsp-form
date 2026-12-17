@@ -38,7 +38,7 @@ export function HomePin({ contractId, known, size = 16, children, className }: {
   contractId: number | null | undefined;
   /** The row's `home_known` (v_contract_detail · v_branch_chat_list · v_contracts). */
   known: boolean | null | undefined;
-  /** 16 beside 14px text (chat), 20 in the contract header — iconGrid.ts. */
+  /** 16 beside 14px text (chat) and in the contract header (Ton 2026-12-17: 20 was too big there) — iconGrid.ts. */
   size?: IconSize;
   /** The customer's name. Given: the pin is the name's end icon (IconText), so it sits
    *  beside the name like any icon beside its text (Ton 2026-12-16: as a separate ghost

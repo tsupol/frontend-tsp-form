@@ -2,8 +2,9 @@ import { useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from 'react-router-dom';
+import { HomePin } from '../../components/homePin/HomePin';
 import { Alert, Badge, Button, DataTable, IconText } from 'tsp-form';
-import { AlertTriangle, ArrowLeft, Inbox, MessageSquare, Phone, RefreshCw, ShieldOff, X } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Check, Inbox, MessageSquare, Phone, RefreshCw, ShieldOff, X } from 'lucide-react';
 import { apiClient } from '../../lib/api';
 import { translateApiError } from '../../lib/apiErrors';
 import { fmtCurrency, formatTel } from '../../lib/format';
@@ -327,6 +328,8 @@ function DayRow({ r, onOpen, onChat, onMdm }: { r: DayListRow; onOpen: () => voi
           >
             {r.contract_code_display}
           </Link>
+          {/* WO 2051: after the code, before the badges, as on other pages. Draws nothing when false. */}
+          <HomePin contractId={r.contract_id} known={r.home_known} size={16} />
           <Badge color={b.color} variant={b.variant} size="xs">{t(`collectionDaily.group.${r.group_code}`)}</Badge>
           {r.is_late && <Badge color="warning" variant="outline" size="xs">{t('collectionDaily.lateBadge')}</Badge>}
           <MdmChip code={r.mdm_status_code} onOpen={onMdm} />
@@ -370,7 +373,15 @@ function DayRow({ r, onOpen, onChat, onMdm }: { r: DayListRow; onOpen: () => voi
       <div className="shrink-0 flex flex-col items-end gap-1">
         <div className="text-right text-xs tabular-nums leading-tight">
           <div><span className="text-subtle">{t('collectionDaily.dueAmount')}</span> {fmtCurrency(r.due_amount)}</div>
-          {r.paid_amount > 0 && <div className="text-success-fg"><span className="text-subtle">{t('collectionDaily.paidAmount')}</span> {fmtCurrency(r.paid_amount)}</div>}
+          {/* Collected in full (the backend's remaining_amount is 0): a small check in front,
+              so the figures above and below stay lined up on the right. */}
+          {r.paid_amount > 0 && (
+            <div className="text-success-fg" data-full={r.remaining_amount <= 0 || undefined}>
+              {r.remaining_amount <= 0
+                ? <IconText startIcon={<Check strokeWidth={3} />}><span className="text-subtle">{t('collectionDaily.paidAmount')}</span> {fmtCurrency(r.paid_amount)}<span className="sr-only"> {t('collectionDaily.paidInFull')}</span></IconText>
+                : <><span className="text-subtle">{t('collectionDaily.paidAmount')}</span> {fmtCurrency(r.paid_amount)}</>}
+            </div>
+          )}
           {r.remaining_amount > 0 && <div className="font-semibold"><span className="text-subtle font-normal">{t('collectionDaily.remainingAmount')}</span> {fmtCurrency(r.remaining_amount)}</div>}
         </div>
         <div className="flex items-center gap-0.5" onClick={(e) => e.stopPropagation()}>

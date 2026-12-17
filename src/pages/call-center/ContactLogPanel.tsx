@@ -16,12 +16,16 @@
 // - "สายในแอป" (WO 2026-12-15 contract_call_log_2028_2029): a two-way switch over the
 //   history — contact entries (default) or the calls made through the app. Read once
 //   when the panel opens, so a 403 can hide the switch instead of leading to nothing.
+// - "แจ้งเตือน" (Ohm, LINE 2026-12-17 #1): a third view, the contract page's own
+//   "แจ้งเตือน" tab (ContractNotifyTab), so whoever is about to call sees what the
+//   system already told the customer without leaving the panel.
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from 'tsp-form';
 import { Plus } from 'lucide-react';
 import { ContractCallLog, isCallLogRefused, useContractCalls } from '../../voice-call/ContractCallLog';
+import { ContractNotifyTab } from '../contracts/ContractNotifyTab';
 import { useMyPermissions } from '../../hooks/useMyPermissions';
 import { DunningTimeline } from './DunningTimeline';
 import { ContactLogForm } from './ContactLogForm';
@@ -54,11 +58,13 @@ export function ContactLogPanel({ contractId, contractState, onDirtyChange, layo
   useEffect(() => { setAdding(false); }, [contractId]);
   const canAdd = useCanAddContactLog(contractState);
   const remindersAllowed = useStaffRemindersAllowed();
-  const [view, setView] = useState<'log' | 'calls'>('log');
+  const [view, setView] = useState<'log' | 'calls' | 'notify'>('log');
   useEffect(() => { setView('log'); }, [contractId]);
   const calls = useContractCalls(contractId);
   const callsAllowed = !(calls.isError && isCallLogRefused(calls.error));
   const showCalls = view === 'calls' && callsAllowed;
+  const views = callsAllowed ? (['log', 'calls', 'notify'] as const) : (['log', 'notify'] as const);
+  const VIEW_LABEL = { log: 'contactLog.historyTitle', calls: 'contactLog.appCalls', notify: 'contract.tab_notify' } as const;
 
   // The space the body gets, not the screen's (the window is capped at 60rem).
   const boxRef = useRef<HTMLDivElement>(null);
@@ -76,25 +82,21 @@ export function ContactLogPanel({ contractId, contractState, onDirtyChange, layo
 
   const heading = (
     <div className="flex items-center justify-between gap-2">
-      {callsAllowed ? (
-        <div className="btn-group" data-testid="contact-view-switch">
-          {(['log', 'calls'] as const).map(v => (
-            <Button
-              key={v}
-              size="sm"
-              variant={view === v ? 'solid' : 'outline'}
-              color={view === v ? 'primary' : 'default'}
-              aria-pressed={view === v}
-              onClick={() => setView(v)}
-            >
-              {t(v === 'log' ? 'contactLog.historyTitle' : 'contactLog.appCalls')}
-            </Button>
-          ))}
-        </div>
-      ) : (
-        <h3 className="text-sm font-medium">{t('contactLog.historyTitle')}</h3>
-      )}
-      {canAdd && !adding && !split && !showCalls && (
+      <div className="btn-group" data-testid="contact-view-switch">
+        {views.map(v => (
+          <Button
+            key={v}
+            size="sm"
+            variant={view === v ? 'solid' : 'outline'}
+            color={view === v ? 'primary' : 'default'}
+            aria-pressed={view === v}
+            onClick={() => setView(v)}
+          >
+            {t(VIEW_LABEL[v])}
+          </Button>
+        ))}
+      </div>
+      {canAdd && !adding && !split && view === 'log' && (
         <Button size="sm" color="primary" startIcon={<Plus />} onClick={() => setAdding(true)} data-action="ADD_CONTACT_LOG">
           {t('contactLog.add')}
         </Button>
@@ -120,7 +122,9 @@ export function ContactLogPanel({ contractId, contractState, onDirtyChange, layo
       <StaffReminderBox contractId={contractId} />
     </div>
   );
-  const timeline = showCalls
+  const timeline = view === 'notify'
+    ? <ContractNotifyTab contractId={contractId} inset={false} />
+    : showCalls
     ? <ContractCallLog contractId={contractId} />
     : <DunningTimeline contractId={contractId} contactOnly emptyText={t('contactLog.empty')} />;
 

@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
-import { DataTableFooter } from 'tsp-form';
-import { BellOff, ChevronDown, ChevronRight, Inbox } from 'lucide-react';
+import { Badge, Button, Chevron, DataTableFooter } from 'tsp-form';
+import { BellOff, Inbox } from 'lucide-react';
 import { apiClient } from '../../lib/api';
 import { DateTime } from '../../components/DateTime';
 import { fmtCurrency } from '../../lib/format';
@@ -56,7 +56,11 @@ interface NotifyRow {
   cycle_key: string | null;
 }
 
-export function ContractNotifyTab({ contractId }: { contractId: number }) {
+export function ContractNotifyTab({ contractId, inset = true }: {
+  contractId: number;
+  /** false inside a box that already pads its body (the contact panel's "แจ้งเตือน" view). */
+  inset?: boolean;
+}) {
   const { t } = useTranslation();
   const [page, setPage] = useState(1); // 1-based for getPaginated
 
@@ -88,7 +92,7 @@ export function ContractNotifyTab({ contractId }: { contractId: number }) {
   }
 
   return (
-    <div className={`p-4 flex flex-col gap-3 ${isFetching ? 'opacity-60 transition-opacity' : 'transition-opacity'}`}>
+    <div className={`${inset ? 'p-4 ' : ''}flex flex-col gap-3 ${isFetching ? 'opacity-60 transition-opacity' : 'transition-opacity'}`}>
       <div className="flex flex-col divide-y divide-line border border-line rounded-md overflow-hidden">
         {rows.map(row => <NotifyRowItem key={row.id} row={row} />)}
       </div>
@@ -126,81 +130,67 @@ function NotifyRowItem({ row }: { row: NotifyRow }) {
   // second-level tracking helps nothing and over-surveils the customer).
   const respondedAt = row.ack_at ?? row.opened_at ?? row.read_at ?? null;
 
+  // Two lines (Ton 2026-12-17: five lines a row took too much height in the contact window):
+  // 1 · when · what it was about · amount   2 · the one status badge · cycle · the text toggle.
   return (
-    <div className="px-3 py-2.5 bg-surface">
-      {/* Line 1 — when · what · amount. The whole question in one glance. */}
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <div className="text-sm font-medium tabular-nums">
-            <DateTime value={row.sent_at} showTime />
-          </div>
-          {stageLabel && <div className="text-xs text-subtle mt-0.5">{stageLabel}</div>}
+    <div className="px-3 py-2 bg-surface flex flex-col gap-1">
+      <div className="flex items-baseline justify-between gap-3">
+        <div className="min-w-0 flex items-baseline gap-x-2 flex-wrap">
+          <span className="text-sm font-medium tabular-nums"><DateTime value={row.sent_at} showTime /></span>
+          {stageLabel && <span className="text-xs text-subtle">{stageLabel}</span>}
         </div>
         {row.amount != null && (
-          <div className="text-sm font-medium tabular-nums shrink-0">
-            {fmtCurrency(row.amount)} ฿
-          </div>
+          <span className="text-sm font-medium tabular-nums shrink-0">{fmtCurrency(row.amount)} ฿</span>
         )}
       </div>
 
-      {/* Line 2 — the single DB-decided status. */}
-      <div className="mt-1.5">
-        <StatusLabel status={row.delivery_status} respondedAt={respondedAt} />
-      </div>
-
-      {/* Collapsible — the exact text the customer saw. */}
-      {row.body && (
-        <div className="mt-1.5">
-          <button
-            type="button"
-            className="inline-flex items-center gap-1 text-xs text-subtle hover:text-fg bg-transparent border-none cursor-pointer p-0"
+      <div className="flex items-center gap-x-2 gap-y-1 flex-wrap">
+        <StatusBadge status={row.delivery_status} respondedAt={respondedAt} />
+        {row.cycle_key && (
+          <span className="text-xs text-subtler">{t('notify.cycle', { date: formatCycle(row.cycle_key, i18n.language) })}</span>
+        )}
+        {row.body && (
+          // The chevron at the end and -mr-2 to cancel the ghost padding, so the button's
+          // right edge lines up with the amount above (as SlipStaffNote's edit button).
+          <Button
+            size="xs"
+            variant="ghost"
+            className="ml-auto -mr-2"
+            endIcon={<Chevron direction="down" open={showBody} />}
             onClick={() => setShowBody(v => !v)}
             aria-expanded={showBody}
           >
-            {showBody ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
             {t('notify.showMessage')}
-          </button>
-          {showBody && (
-            <div className="mt-1.5 rounded-md bg-bg border border-line px-3 py-2 text-sm whitespace-pre-line text-fg">
-              {row.body}
-            </div>
-          )}
-        </div>
-      )}
+          </Button>
+        )}
+      </div>
 
-      {row.cycle_key && (
-        <div className="mt-1 text-[11px] text-subtler">
-          {t('notify.cycle', { date: formatCycle(row.cycle_key, i18n.language) })}
+      {/* The exact text the customer saw. */}
+      {showBody && row.body && (
+        <div className="rounded-md bg-bg border border-line px-3 py-2 text-sm whitespace-pre-line text-fg">
+          {row.body}
         </div>
       )}
     </div>
   );
 }
 
-// Every status but NO_APP is neutral (owner: don't paint them red). NO_APP is the
-// one that demands action, so it gets a warning treatment + icon.
-function StatusLabel({ status, respondedAt }: { status: string; respondedAt: string | null }) {
+// One status = one Badge. NO_APP is the one that asks staff to act (help install the app
+// before dunning through a channel the customer lacks): warning + icon. The customer
+// responding is good news: success. Every other status stays neutral (owner: don't paint
+// them red).
+function StatusBadge({ status, respondedAt }: { status: string; respondedAt: string | null }) {
   const { t } = useTranslation();
   const label = t(`notify.status.${status}`, { defaultValue: status });
-
   if (status === 'NO_APP') {
-    return (
-      <span className="inline-flex items-center gap-1.5 text-xs font-medium text-warning-fg bg-warning-soft border border-warning-border rounded-md px-2 py-1">
-        <BellOff size={13} />
-        {label}
-      </span>
-    );
+    return <Badge size="xs" color="warning" startIcon={<BellOff />}>{label}</Badge>;
   }
-
   const responded = status === 'OPENED' || status === 'READ' || status === 'ACKED' || status === 'ACKED_PAY';
   return (
-    <span className={`text-xs ${responded ? 'text-success-fg font-medium' : 'text-subtle'}`}>
-      {label}
+    <span className="inline-flex items-center gap-1.5">
+      <Badge size="xs" color={responded ? 'success' : 'default'}>{label}</Badge>
       {responded && respondedAt && (
-        <span className="text-subtler font-normal">
-          {' · '}
-          <DateTime value={respondedAt} showTime={false} />
-        </span>
+        <span className="text-xs text-subtler"><DateTime value={respondedAt} showTime={false} /></span>
       )}
     </span>
   );

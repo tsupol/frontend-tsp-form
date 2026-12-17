@@ -79,6 +79,8 @@ export interface DayListRow extends PaySignalFields {
   installment_id: number;
   contract_id: number;
   contract_code_display: string;
+  /** WO 2051: a home pin is drawn only when true. */
+  home_known?: boolean;
   contract_state: string;
   customer_id: number;
   customer_name: string | null;
