@@ -5,9 +5,9 @@ import { MobileHeader, Select } from 'tsp-form';
 import { ArrowRightFromLine, PieChart } from 'lucide-react';
 import { apiClient } from '../../lib/api';
 import { useAuth } from '../../contexts/AuthContext';
-import { fmtCurrency } from '../../lib/format';
 import { MonthPicker } from '../../components/MonthPicker';
 import { HBarReport, type HBarRow } from '../../components/HBarReport';
+import { Baht } from '../../components/Baht';
 
 /* ───────────────────────────────────────────────────────────────────────────
  * รายงานค่าใช้จ่ายตามหมวด (สัดส่วนค่าใช้จ่าย) — expense share by category.
@@ -78,7 +78,7 @@ export function ExpenseByCategoryPage() {
     value: Number(r.total_amount) || 0,
     endLabel: (
       <span>
-        ฿{fmtCurrency(r.total_amount)}
+        <Baht value={r.total_amount} />
         {r.pct != null && <span className="text-subtler"> · {r.pct}%</span>}
         <span className="text-subtler"> · {t('expenseByCategory.entriesN', { count: r.entry_count })}</span>
       </span>
@@ -156,7 +156,7 @@ export function ExpenseByCategoryPage() {
       {/* Total strip */}
       <div className="flex-none flex items-center gap-2 border-b border-line px-4 py-2 text-sm">
         <span className="text-subtle">{t('expenseByCategory.total')}:</span>
-        <span className="font-semibold tabular-nums">฿{fmtCurrency(total)}</span>
+        <span className="font-semibold tabular-nums"><Baht value={total} /></span>
       </div>
 
       {/* Bars */}

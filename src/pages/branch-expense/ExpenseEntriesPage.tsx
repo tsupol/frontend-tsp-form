@@ -12,12 +12,13 @@ import {
 import { apiClient } from '../../lib/api';
 import { useAuth } from '../../contexts/AuthContext';
 import { DateTime } from '../../components/DateTime';
-import { fmtCurrency, toLocalDateStr, parseLocalDate, makeDateRangePickerFormat } from '../../lib/format';
+import { toLocalDateStr, parseLocalDate, makeDateRangePickerFormat } from '../../lib/format';
 import { publicMediaUrl, normalizeKey } from '../../lib/mediaPath';
 import { CreateExpenseModal } from './CreateExpenseModal';
 import { ExpenseDetailPanel } from './ExpenseDetailPanel';
 import { SearchInput } from '../../components/SearchInput';
 import type { ExpenseCategory, ExpenseItem, ExpenseEntry } from './branchExpenseTypes';
+import { Baht } from '../../components/Baht';
 
 interface Branch {
   id: number;
@@ -466,7 +467,7 @@ export function ExpenseEntriesPage() {
                             {r.item_name_th}
                           </span>
                           <span className={`text-sm font-semibold tabular-nums shrink-0 ml-auto ${r.is_voided ? 'line-through text-subtle' : ''}`}>
-                            ฿{fmtCurrency(r.amount)}
+                            <Baht value={r.amount} />
                           </span>
                         </div>
                         <div className="text-xs text-subtle flex items-center gap-1.5 min-w-0">

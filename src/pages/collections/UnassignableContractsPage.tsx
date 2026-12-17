@@ -15,10 +15,10 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { MobileHeader, Badge } from 'tsp-form';
 import { ArrowRightFromLine, AlertTriangle, Users, ArrowRightLeft } from 'lucide-react';
-import { fmtCurrency } from '../../lib/format';
 import { EntityCodeLink } from '../../components/EntityCodeLink';
 import { useUnassignableContracts, type UnassignableContract, type UnassignableReason } from './managerApi';
 import { useBranchPoolMap } from './collectionPoolApi';
+import { Baht } from '../../components/Baht';
 
 const REASON_BADGE_COLOR: Record<string, 'danger' | 'warning'> = {
   POOL_NO_MEMBER: 'danger',
@@ -123,7 +123,7 @@ export function UnassignableContractsPage() {
                       />
                     </div>
                     <div className="text-right shrink-0 text-sm">
-                      <div className="font-medium">฿{fmtCurrency(c.outstanding_amount)}</div>
+                      <div className="font-medium"><Baht value={c.outstanding_amount} /></div>
                     </div>
                     <div className="shrink-0">
                       <Badge size="sm" color="danger">

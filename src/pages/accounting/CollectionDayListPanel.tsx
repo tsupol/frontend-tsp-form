@@ -18,6 +18,7 @@ import {
   GROUP_COLOR, collectedLabelKey, holderParam,
   type CollectionDay, type CollectionDayList, type DayListRow, type GroupCode, type HolderFilter,
 } from './collectionDailyTypes';
+import { Baht } from '../../components/Baht';
 
 /* ───────────────────────────────────────────────────────────────────────────
  * เก็บค่างวด(รายวัน) → one day's contracts (§4). fn_installments_collection_day_list
@@ -148,20 +149,20 @@ export function CollectionDayListPanel({
               values={{ paid: dayInfo.contracts_paid, due: dayInfo.contracts_due }}
               components={{ n: <Fig /> }}
             />
-            {' · '}{t('collectionDaily.expected')} <Fig>฿{fmtCurrency(dayInfo.expected_total)}</Fig>
+            {' · '}{t('collectionDaily.expected')} <Fig><Baht value={dayInfo.expected_total} /></Fig>
             {' · '}<Fig>{dayInfo.collection_pct == null ? '-' : `${dayInfo.collection_pct}%`}</Fig>
           </div>
           <div data-testid="collection-day-money">
-            {t(collectedLabelKey(dayInfo))} <Fig>฿{fmtCurrency(dayInfo.collected_total)}</Fig>
+            {t(collectedLabelKey(dayInfo))} <Fig><Baht value={dayInfo.collected_total} /></Fig>
             {dayInfo.collected_total > 0 && (
               <>
-                {' · '}{t('collectionDaily.collectedOnTime')} <Fig>฿{fmtCurrency(dayInfo.collected_on_time)}</Fig>
-                {' · '}{t('collectionDaily.collectedLate')} <Fig>฿{fmtCurrency(dayInfo.collected_late)}</Fig>
+                {' · '}{t('collectionDaily.collectedOnTime')} <Fig><Baht value={dayInfo.collected_on_time} /></Fig>
+                {' · '}{t('collectionDaily.collectedLate')} <Fig><Baht value={dayInfo.collected_late} /></Fig>
               </>
             )}
             {/* A future day has no unpaid figure — its grey part is "ยังไม่ถึงกำหนด". */}
             {!dayInfo.is_future && dayInfo.outstanding_total > 0 && (
-              <>{' · '}{t(dayInfo.is_today ? 'collectionDaily.unpaidToday' : 'collectionDaily.outstanding')} <Fig>฿{fmtCurrency(dayInfo.outstanding_total)}</Fig></>
+              <>{' · '}{t(dayInfo.is_today ? 'collectionDaily.unpaidToday' : 'collectionDaily.outstanding')} <Fig><Baht value={dayInfo.outstanding_total} /></Fig></>
             )}
           </div>
           {branchRows && (
@@ -218,7 +219,7 @@ export function CollectionDayListPanel({
               >
                 <span className="whitespace-nowrap">
                   {t(`collectionDaily.group.${g.code}`)} {g.installments}
-                  {g.remaining > 0 && <span className="opacity-80 tabular-nums"> · ฿{fmtCurrency(g.remaining)}</span>}
+                  {g.remaining > 0 && <span className="opacity-80 tabular-nums"> · <Baht value={g.remaining} muted /></span>}
                 </span>
               </Button>
             ))}
@@ -361,7 +362,7 @@ function DayRow({ r, onOpen, onChat, onMdm }: { r: DayListRow; onOpen: () => voi
             </span>
           )}
           {r.pending_slip_amount > 0 && (
-            <span>{t('collectionDaily.pendingSlip')} ฿{fmtCurrency(r.pending_slip_amount)}</span>
+            <span>{t('collectionDaily.pendingSlip')} <Baht value={r.pending_slip_amount} /></span>
           )}
           {r.overdue_days > 0 && <span>{t('collectionDaily.overdueDays', { count: r.overdue_days })}</span>}
           {r.paid_at && (

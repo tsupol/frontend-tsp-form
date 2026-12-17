@@ -8,6 +8,7 @@ import { collectorColor, situationColor, situationText } from '../../lib/situati
 import { contractStateLabel } from './chatStatus';
 import type { ChatInboxRow } from './chatTypes';
 import { promiseText } from './ChatAppointment';
+import { Baht } from '../../components/Baht';
 
 const baht = (n: number | null | undefined) => `${fmtCurrency(n ?? 0)} ฿`;
 
@@ -85,11 +86,9 @@ export function ChatOverdueLine({ row, t, className = '' }: { row: ChatInboxRow;
   if (row.is_overdue !== true) return null;
   return (
     <span className={`font-medium ${className}`} style={{ color: situationColor(row.situation_code) }} data-testid="chat-overdue-line">
-      {[
-        t('chat.overdueLine.count', { count: row.overdue_count ?? 0 }),
-        row.overdue_days ? t('chat.overdueLine.days', { count: row.overdue_days }) : null,
-        `฿${fmtCurrency(row.overdue_amount ?? 0)}`,
-      ].filter(Boolean).join(' · ')}
+      {t('chat.overdueLine.count', { count: row.overdue_count ?? 0 })}
+      {row.overdue_days ? <>{' · '}{t('chat.overdueLine.days', { count: row.overdue_days })}</> : null}
+      {' · '}<Baht value={row.overdue_amount ?? 0} muted />
     </span>
   );
 }

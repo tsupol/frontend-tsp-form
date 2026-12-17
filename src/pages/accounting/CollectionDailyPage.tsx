@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
@@ -22,6 +22,7 @@ import {
   ACTION_GROUPS, GROUP_CODES, GROUP_COLOR, HOLDER_FILTERS, holderParam,
   type CollectionDaily, type CollectionDay, type CollectionFigures, type GroupCode, type HolderFilter,
 } from './collectionDailyTypes';
+import { Baht } from '../../components/Baht';
 
 /* ───────────────────────────────────────────────────────────────────────────
  * บัญชี → เก็บค่างวด(รายวัน) — one month of instalments by due day: how much
@@ -476,13 +477,13 @@ function MonthStrip({ data }: { data: CollectionDaily }) {
     {
       key: 'expected',
       label: `${t('collectionDaily.expected')} · ${scope}`,
-      value: `฿${fmtCurrency(main.expected_total)}`,
+      value: <Baht value={main.expected_total} />,
       hint: sub(x => `฿${fmtCurrency(x.expected_total)}`),
     },
     {
       key: 'collected',
       label: `${t('collectionDaily.collected')} · ${scope}`,
-      value: `฿${fmtCurrency(main.collected_total)}`,
+      value: <Baht value={main.collected_total} />,
       hint: sub(x => `฿${fmtCurrency(x.collected_total)}`),
       badge: <Badge size="xs" color="success" variant="outline">{pct(main)}</Badge>,
     },
@@ -515,9 +516,9 @@ function TodayCard({ day, onOpen }: { day: CollectionDay; onOpen: () => void }) 
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-x-4 gap-y-1.5 text-sm tabular-nums">
             <Fig label={t('collectionDaily.contractsDue')} value={`${day.contracts_due} ${t('collectionDaily.contractsUnit')}`} />
             <Fig label={t('collectionDaily.contractsPaid')} value={`${day.contracts_paid} ${t('collectionDaily.contractsUnit')}`} />
-            <Fig label={t('collectionDaily.expected')} value={`฿${fmtCurrency(day.expected_total)}`} />
-            <Fig label={t('collectionDaily.collected')} value={`฿${fmtCurrency(day.collected_total)}`} sub={day.collection_pct == null ? '-' : `${day.collection_pct}%`} />
-            <Fig label={t('collectionDaily.unpaidToday')} value={`฿${fmtCurrency(day.outstanding_total)}`} />
+            <Fig label={t('collectionDaily.expected')} value={<Baht value={day.expected_total} />} />
+            <Fig label={t('collectionDaily.collected')} value={<Baht value={day.collected_total} />} sub={day.collection_pct == null ? '-' : `${day.collection_pct}%`} />
+            <Fig label={t('collectionDaily.unpaidToday')} value={<Baht value={day.outstanding_total} />} />
           </div>
           <CollectionStrip figures={day} />
           <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-subtle">
@@ -534,7 +535,7 @@ function TodayCard({ day, onOpen }: { day: CollectionDay; onOpen: () => void }) 
   );
 }
 
-function Fig({ label, value, sub }: { label: string; value: string; sub?: string }) {
+function Fig({ label, value, sub }: { label: string; value: ReactNode; sub?: string }) {
   return (
     <div className="min-w-0">
       <div className="text-xs text-subtle truncate">{label}</div>

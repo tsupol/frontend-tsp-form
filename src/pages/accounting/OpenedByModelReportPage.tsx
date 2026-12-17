@@ -6,7 +6,7 @@ import { ArrowRightFromLine, Package, Keyboard } from 'lucide-react';
 import { apiClient } from '../../lib/api';
 import { useAuth } from '../../contexts/AuthContext';
 import {
-  fmtCurrency, toLocalDateStr, parseLocalDate, makeDateRangePickerFormat,
+  toLocalDateStr, parseLocalDate, makeDateRangePickerFormat,
 } from '../../lib/format';
 import { HBarReport, HBarLegend, type HBarRow } from '../../components/HBarReport';
 import {
@@ -18,6 +18,7 @@ import {
   openedMetricCells,
   type OpenedRow,
 } from '../../components/ContractsOpenedChart';
+import { Baht } from '../../components/Baht';
 
 /* ───────────────────────────────────────────────────────────────────────────
  * รายงานเปิดสัญญาตามรุ่น — opened contracts ranked by product model.
@@ -124,7 +125,7 @@ export function OpenedByModelReportPage() {
       cells.splice(afterDown || cells.length, 0, {
         key: 'agreed',
         label: t('openedByModel.sumAgreed'),
-        value: `฿${fmtCurrency(totals.agreed)}`,
+        value: <Baht value={totals.agreed} />,
       });
     }
     return cells;
@@ -145,7 +146,7 @@ export function OpenedByModelReportPage() {
       endLabel: (
         <span>
           {t('openedByModel.contractsN', { count: r.opened_contracts })}
-          {' · '}฿{fmtCurrency(r.financed_total)}
+          {' · '}<Baht value={r.financed_total} />
           {r.down_pct != null && <span className="text-subtler"> · {t('openedByModel.downPct', { pct: r.down_pct })}</span>}
         </span>
       ),
@@ -163,7 +164,7 @@ export function OpenedByModelReportPage() {
         endLabel: (
           <span>
             {t('openedByModel.contractsN', { count: agg.contracts })}
-            {' · '}฿{fmtCurrency(agg.financed ?? 0)}
+            {' · '}<Baht value={agg.financed ?? 0} />
           </span>
         ),
       });

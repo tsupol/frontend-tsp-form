@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
@@ -9,12 +9,13 @@ import {
 import { apiClient } from '../../lib/api';
 import { useAuth } from '../../contexts/AuthContext';
 import {
-  fmtCurrency, toLocalDateStr, parseLocalDate, makeDateRangePickerFormat, formatDateTime,
+  toLocalDateStr, parseLocalDate, makeDateRangePickerFormat, formatDateTime,
 } from '../../lib/format';
 import { downloadCsv } from '../../lib/csv';
 import { printWithMarker } from '../../lib/printDoc';
 import { HBarReport, type HBarRow } from '../../components/HBarReport';
 import { ServiceFeeByTypeSheet, type ServiceTypeSheetRow } from './ServiceFeeByTypeSheet';
+import { Baht } from '../../components/Baht';
 
 /* ───────────────────────────────────────────────────────────────────────────
  * รายงานค่าบริการแบ่งตามประเภท — service revenue split across the 4 fee types
@@ -147,7 +148,7 @@ export function ServiceFeeByTypeReportPage() {
     endLabel: (
       <span>
         <QtyLabel feeQty={r.fee_qty} refundQty={r.refund_qty} netQty={r.net_qty} t={t} />
-        {' · '}฿{fmtCurrency(r.fee_amount)}
+        {' · '}<Baht value={r.fee_amount} />
         <span className="text-subtler"> ({r.fee_pct}%)</span>
       </span>
     ),
@@ -322,9 +323,9 @@ export function ServiceFeeByTypeReportPage() {
       {/* Summary strip */}
       <div className="flex-none flex items-stretch divide-x divide-line border-b border-line">
         <SummaryCell label={t('serviceFee.sumFeeQty')} value={String(totals.fee_qty)} />
-        <SummaryCell label={t('serviceFee.sumFeeAmount')} value={`฿${fmtCurrency(totals.fee_amount)}`} />
-        <SummaryCell label={t('serviceFee.sumRefundAmount')} value={`฿${fmtCurrency(totals.refund_amount)}`} />
-        <SummaryCell label={t('serviceFee.sumNetAmount')} value={`฿${fmtCurrency(totals.net_amount)}`} />
+        <SummaryCell label={t('serviceFee.sumFeeAmount')} value={<Baht value={totals.fee_amount} />} />
+        <SummaryCell label={t('serviceFee.sumRefundAmount')} value={<Baht value={totals.refund_amount} />} />
+        <SummaryCell label={t('serviceFee.sumNetAmount')} value={<Baht value={totals.net_amount} />} />
       </div>
 
       {/* Bars */}
@@ -385,7 +386,7 @@ function QtyLabel({ feeQty, refundQty, netQty, t }: {
   );
 }
 
-function SummaryCell({ label, value }: { label: string; value: string }) {
+function SummaryCell({ label, value }: { label: string; value: ReactNode }) {
   return (
     <div className="flex-1 px-4 py-2.5 min-w-0">
       <div className="text-xs text-subtle truncate">{label}</div>

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 import { MobileHeader, Select } from 'tsp-form';
@@ -8,10 +8,10 @@ import {
 } from 'recharts';
 import { apiClient } from '../../lib/api';
 import { useAuth } from '../../contexts/AuthContext';
-import { fmtCurrency } from '../../lib/format';
 import { MonthPicker } from '../../components/MonthPicker';
 import { useCollectionContext } from '../collections/useCollectionContext';
 import { CollectionViewTabs } from '../collections/CollectionViewTabs';
+import { Baht } from '../../components/Baht';
 
 /* ───────────────────────────────────────────────────────────────────────────
  * รายงานเรียกเก็บ vs เก็บได้จริง — monthly billed-vs-collected stacked bar.
@@ -328,10 +328,10 @@ export function CollectionMonthlyReportPage() {
 
       {/* Summary strip */}
       <div className="flex-none flex items-stretch divide-x divide-line border-b border-line">
-        <SummaryCell label={t('collectionMonthly.sumExpected')} value={`฿${fmtCurrency(totals.expected)}`} />
-        <SummaryCell label={t('collectionMonthly.sumCollected')} value={`฿${fmtCurrency(totals.collected)}`} />
-        <SummaryCell label={t('collectionMonthly.sumLate')} value={`฿${fmtCurrency(totals.late)}`} hint={t('collectionMonthly.lateHint')} />
-        <SummaryCell label={t('collectionMonthly.sumOutstanding')} value={`฿${fmtCurrency(totals.outstanding)}`} />
+        <SummaryCell label={t('collectionMonthly.sumExpected')} value={<Baht value={totals.expected} />} />
+        <SummaryCell label={t('collectionMonthly.sumCollected')} value={<Baht value={totals.collected} />} />
+        <SummaryCell label={t('collectionMonthly.sumLate')} value={<Baht value={totals.late} />} hint={t('collectionMonthly.lateHint')} />
+        <SummaryCell label={t('collectionMonthly.sumOutstanding')} value={<Baht value={totals.outstanding} />} />
         <SummaryCell label={t('collectionMonthly.overallPct')} value={overallPct != null ? `${overallPct}%` : '—'} />
       </div>
 
@@ -405,7 +405,7 @@ export function CollectionMonthlyReportPage() {
   );
 }
 
-function SummaryCell({ label, value, hint }: { label: string; value: string; hint?: string }) {
+function SummaryCell({ label, value, hint }: { label: string; value: ReactNode; hint?: string }) {
   return (
     <div className="flex-1 px-4 py-2.5 min-w-0">
       <div className="text-xs text-subtle truncate">{label}</div>
@@ -447,19 +447,19 @@ function ChartTooltip({ active, payload, labels }: {
   return (
     <div className="rounded-md border border-line bg-surface shadow-md px-3 py-2 text-xs min-w-48">
       <div className="font-semibold mb-1">{p.monthLabel}</div>
-      <Line label={labels.expected} value={`฿${fmtCurrency(p.expected)}`} strong />
-      <Line label={labels.onTime} value={`฿${fmtCurrency(p.onTime)}`} dot={COLOR_ON_TIME} />
-      <Line label={labels.late} value={`฿${fmtCurrency(p.late)}`} dot={COLOR_LATE} />
-      <Line label={labels.outstanding} value={`฿${fmtCurrency(p.outstanding)}`} dot={COLOR_OUTSTANDING} />
+      <Line label={labels.expected} value={<Baht value={p.expected} />} strong />
+      <Line label={labels.onTime} value={<Baht value={p.onTime} />} dot={COLOR_ON_TIME} />
+      <Line label={labels.late} value={<Baht value={p.late} />} dot={COLOR_LATE} />
+      <Line label={labels.outstanding} value={<Baht value={p.outstanding} />} dot={COLOR_OUTSTANDING} />
       <div className="my-1 border-t border-line" />
-      <Line label={labels.collected} value={`฿${fmtCurrency(p.collected)}`} />
+      <Line label={labels.collected} value={<Baht value={p.collected} />} />
       <Line label={labels.pct} value={p.pct != null ? `${p.pct}%` : '—'} />
       <Line label={labels.installments} value={`${p.paid}/${p.due}`} />
     </div>
   );
 }
 
-function Line({ label, value, strong, dot }: { label: string; value: string; strong?: boolean; dot?: string }) {
+function Line({ label, value, strong, dot }: { label: string; value: ReactNode; strong?: boolean; dot?: string }) {
   return (
     <div className="flex items-center justify-between gap-4">
       <span className="inline-flex items-center gap-1.5 text-subtle">

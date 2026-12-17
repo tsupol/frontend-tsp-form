@@ -9,7 +9,6 @@ import { Calendar, Keyboard, CheckCircle } from 'lucide-react';
 import { MultiImageUploader } from '../../components/MultiImageUploader';
 import { ModalErrorBand } from '../../components/ModalErrorBand';
 import { DateTime } from '../../components/DateTime';
-import { fmtCurrency } from '../../lib/format';
 import { apiClient, ApiError } from '../../lib/api';
 import {
   toLocalDateStr, parseLocalDate, makeDatePickerFormat,
@@ -22,6 +21,7 @@ import {
 import { PaymentMethodChips } from './PaymentMethodChips';
 import type { ExpenseItem, ExpenseEntry, AttachResponse, ExpensePaymentMethod } from './branchExpenseTypes';
 import { translateApiError } from '../../lib/apiErrors';
+import { Baht } from '../../components/Baht';
 
 interface BranchOption { id: number; code: string; name: string }
 
@@ -199,7 +199,7 @@ export function CreateExpenseModal({ open, onClose, onSaved, items, branches, fi
               <div className="flex flex-col items-center gap-3 py-4">
                 <CheckCircle size={40} className="text-success" />
                 <div className="text-2xl font-semibold tabular-nums">
-                  ฿{fmtCurrency(savedEntry.amount)}
+                  <Baht value={savedEntry.amount} />
                 </div>
                 <div className="text-sm text-subtle text-center">
                   {savedEntry.item_name_th ?? `#${savedEntry.item_id}`}

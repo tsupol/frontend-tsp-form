@@ -20,7 +20,7 @@ import { SimWindow } from '../../simulation/SimWindow';
 import { useWindowStack } from '../../simulation/useWindowStack';
 import '../../simulation/simulation.css';
 import {
-  LANES, baht, contactLong, isPromiseLane, queueKey, useDunningQueue,
+  LANES, contactLong, isPromiseLane, queueKey, useDunningQueue,
   type QueueData, type QueueLane, type QueuePerson,
 } from './queueApi';
 import { LaneIcon } from './LaneIcon';
@@ -29,6 +29,7 @@ import { EnergyBoard } from './EnergyBoard';
 import { QueueLegend } from './QueueLegend';
 import { addDays, bkkDay, useDunningEnergy } from './energyApi';
 import './queue.css';
+import { Baht } from '../../../components/Baht';
 
 const LANE_ORDER: QueueLane[] = LANES.map(L => L.lane);
 const FLAG_LEVELS = ['RED', 'ORANGE', 'YELLOW', 'GREEN', 'WHITE'] as const;
@@ -235,7 +236,7 @@ export function DunningQueueView({ isMobile }: { isMobile: boolean }) {
       : isPromiseLane(p.lane)
         ? `${t('dunningQueue.promise')} ${formatDateTime(p.promise_date, i18n.language, false)}${p.promise_time ? ` ${p.promise_time}` : ''}`
         : situationText(t, p.situation_code, p.overdue_days);
-    return [p.code, p.name, state, baht(p.overdue_amount), contactLong(t, p.contact_hours)];
+    return [p.code, p.name, state, <Baht value={Math.round(p.overdue_amount)} muted />, contactLong(t, p.contact_hours)];
   };
 
   // ── Summary numbers: counts of what is on screen (no re-bucketing) ──
@@ -371,7 +372,7 @@ export function DunningQueueView({ isMobile }: { isMobile: boolean }) {
       {/* ── Lane chips: counts of what is on screen; tap = pan to that line ── */}
       {counter && (
         <div className="dq-chips">
-          <span className="dq-total"><b>{t('dunningQueue.peopleN', { n: shown.length })}</b> · {baht(total)}</span>
+          <span className="dq-total"><b>{t('dunningQueue.peopleN', { n: shown.length })}</b> · <Baht value={Math.round(total)} /></span>
           {/* Tap a line's count → the scene pans to that line. */}
           {/* Plain library buttons, the lane's colour only on the icon — same as the flag filter buttons above. */}
           {LANES.map(L => (
@@ -433,7 +434,7 @@ export function DunningQueueView({ isMobile }: { isMobile: boolean }) {
                     <div className="flex items-center gap-2 text-sm">
                       <span className="font-medium">{p.code}</span>
                       <span className="truncate flex-1 min-w-0">{p.name}</span>
-                      <span className="tabular-nums">{baht(p.overdue_amount)}</span>
+                      <span className="tabular-nums"><Baht value={Math.round(p.overdue_amount)} /></span>
                     </div>
                     <div className="text-xs text-subtle flex items-center gap-2">
                       <span>{situationText(t, p.situation_code, p.overdue_days)}</span>

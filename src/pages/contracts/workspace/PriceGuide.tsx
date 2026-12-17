@@ -11,7 +11,7 @@ import { useTranslation } from 'react-i18next';
 import { Badge, Chevron } from 'tsp-form';
 import { Lightbulb } from 'lucide-react';
 import { apiClient, ApiError } from '../../../lib/api';
-import { fmtCurrency } from '../../../lib/format';
+import { Baht } from '../../../components/Baht';
 
 interface PriceGuideRow {
   down_payment: number;
@@ -119,8 +119,8 @@ function PriceGuideBody({ contractId, modelId, isUsedAsset }: Props) {
             <tbody>
               {data.rows.map((r, i) => (
                 <tr key={i} className="border-t border-line" data-testid="price-guide-row" data-current={r.is_current_terms ? 'true' : undefined}>
-                  <td className="py-1.5">฿{fmtCurrency(r.down_payment)}</td>
-                  <td className="py-1.5 text-right">฿{fmtCurrency(r.installment_amount)}</td>
+                  <td className="py-1.5"><Baht value={r.down_payment} /></td>
+                  <td className="py-1.5 text-right"><Baht value={r.installment_amount} /></td>
                   <td className="py-1.5 text-right">{r.value_month}</td>
                   <td className="py-1.5 pl-3">
                     <div className="flex items-center gap-2 justify-end">

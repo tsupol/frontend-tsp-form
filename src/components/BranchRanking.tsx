@@ -21,6 +21,7 @@ import { apiClient } from '../lib/api';
 import { translateApiError } from '../lib/apiErrors';
 import { fmtCurrency } from '../lib/format';
 import { DateTime } from './DateTime';
+import { Baht } from './Baht';
 
 type Dir = 'asc' | 'desc';
 type RankView = 'sales' | 'collect';
@@ -169,7 +170,7 @@ export function BranchRanking({ companyId, companyName, className = '' }: {
     if (v == null) return '-';
     if (fmt === 'pct') return `${v}%`;
     if (fmt === 'count') return fmtCurrency(v);
-    return `฿${fmtCurrency(Math.round(v))}`;
+    return <Baht value={Math.round(v)} />;
   };
 
   const columns = useMemo<ColumnDef<TableRow>[]>(() => [

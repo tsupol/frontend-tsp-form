@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as RMouseEvent, type PointerEvent as RPointerEvent } from 'react';
+import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as RMouseEvent, type PointerEvent as RPointerEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PILE_ICON } from './simulationIcons';
 import { CHAT_COLOR, CHAT_LABEL, HQ_BACK_H, HQ_COLOR, HQ_RW, RW, ShopWorld, planOf, project, zoneLabels, type Hit, type HqMark, type MoreMark, type PilePlace, type ShopRef, type StalePile } from './simulationWorld';
@@ -7,6 +7,7 @@ import { FlightLayer, flightsBetween, snapshotOf, type HqSnapshot } from './simu
 import { SimScore, SimTile } from './SimTile';
 import { ageText, baht, codeOf, compactBaht, stateColor, stateLabel, type SimBranch, type SimHq } from './simulationTypes';
 import { collectorColor, situationColor, situationText } from '../../lib/situation';
+import { Money } from './SimMoney';
 
 // The still picture of the shops (156 §6). One shop per branch, each customer in it is a
 // real contract. simulationWorld draws it; this file owns pan and zoom and the HTML
@@ -385,7 +386,7 @@ export const SimulationScene = forwardRef<SceneHandle, SceneProps>(function Simu
   // What the tapped or pointed-at thing says, placed just above it. A person's note has two
   // lines (owner 11-11): a header in their colour — status, then the contract code — and the
   // details below in the normal text colour; colouring the whole note made it hard to read.
-  let note: { head?: string; code?: string; text: string; color: string; at: { left: number; top: number } } | null = null;
+  let note: { head?: string; code?: string; text: ReactNode; color: string; at: { left: number; top: number } } | null = null;
   if (focus.key?.startsWith('a-')) {
     // Someone in the chat corner (hits carry the contract id negated).
     const c = chatters.find(x => `a-${x.id}` === focus.key);
@@ -421,7 +422,7 @@ export const SimulationScene = forwardRef<SceneHandle, SceneProps>(function Simu
     if (p) note = { text: t('simulation.staleNote', { station: t(`simulation.station.${p.station}`), n: p.n, age: ageText(t, p.oldest) }), color: '#8a6d2b', at: place(p.x, p.y + 0.3, p.z) };
   } else if (focus.key?.startsWith('p')) {
     const p = piles.find(x => `p${x.branchId}:${x.key}` === focus.key);
-    if (p) note = { text: `${t(`simulation.pile.${p.key}`)} ${baht(p.value)}`, color: p.color, at: place(p.x, p.h + 0.2, p.z) };
+    if (p) note = { text: <>{t(`simulation.pile.${p.key}`)} <Money n={p.value} /></>, color: p.color, at: place(p.x, p.h + 0.2, p.z) };
   }
 
   return (

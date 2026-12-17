@@ -14,7 +14,7 @@ import { apiClient } from '../../lib/api';
 import { useAuth } from '../../contexts/AuthContext';
 import { SearchInput } from '../../components/SearchInput';
 import {
-  toLocalDateStr, parseLocalDate, makeDateRangePickerFormat, fmtCurrency,
+  toLocalDateStr, parseLocalDate, makeDateRangePickerFormat,
 } from '../../lib/format';
 import type { ExpenseCategory, ExpenseSummaryRow, ExpenseReportRow } from './branchExpenseTypes';
 import {
@@ -22,6 +22,7 @@ import {
   downloadExpenseReportFlatPdf, downloadExpenseReportFlatXlsx,
   type ExpenseReportMeta,
 } from './expenseReportExport';
+import { Baht } from '../../components/Baht';
 
 interface Branch {
   id: number;
@@ -381,7 +382,7 @@ export function ExpenseSummaryPage() {
       <div className="flex-none flex gap-6 text-sm border-b border-line px-4 py-2">
         <div>
           <span className="text-subtle">{t('branchExpense.totalAmount')}: </span>
-          <span className="font-semibold">฿{fmtCurrency(totalAmount)}</span>
+          <span className="font-semibold"><Baht value={totalAmount} /></span>
         </div>
         <div>
           <span className="text-subtle">{t('branchExpense.totalEntries')}: </span>
@@ -417,7 +418,7 @@ export function ExpenseSummaryPage() {
                 </div>
               </div>
               <div className="text-sm font-semibold tabular-nums shrink-0 text-right">
-                ฿{fmtCurrency(r.total_amount)}
+                <Baht value={r.total_amount} />
               </div>
             </div>
           );

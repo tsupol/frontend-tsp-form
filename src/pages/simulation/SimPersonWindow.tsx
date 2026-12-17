@@ -9,9 +9,10 @@ import { SimWindow } from './SimWindow';
 import type { PersonPick } from './SimulationScene';
 import type { WindowStack } from './useWindowStack';
 import {
-  ageText, assetOf, baht, codeOf, downPct, flagColor, gradeLabel, plainNum, stateColor, stateLabel, termsOf,
+  ageText, assetOf, codeOf, downPct, flagColor, gradeLabel, plainNum, stateColor, stateLabel, termsOf,
   type SimBranch, type SimChat, type SimWaiting,
 } from './simulationTypes';
+import { Money } from './SimMoney';
 
 /** A contract that isn't signed yet, as lines (NOTICE 1635 §1): the same lines as an opened
  *  contract, led by a flag in the person's status colour, ending with how long it has waited.
@@ -21,12 +22,12 @@ export function SimWaitingLines({ w, isFund }: { w: SimWaiting; isFund: boolean 
   const { t } = useTranslation();
   const asset = assetOf(w.asset, w.serial ?? '');
   const grade = w.grade ? gradeLabel(t, w.grade) : '';
-  const financed = isFund && w.financed ? `${t('simulation.financedShort')} ${baht(w.financed)}` : '';
+  const financed = isFund && w.financed ? <>{t('simulation.financedShort')} <Money n={w.financed} /></> : null;
   const terms = termsOf({ code: w.code, months: w.months, down: w.down ?? 0, installment: w.installment ?? 0 });
   return (
     <div className="sim__opened sim__opened--wait" data-testid="sim-waiting-row">
       <b><span className="sim__flag" style={{ background: flagColor(stateColor(w.state)) }}>{stateLabel(t, w.state)}</span>{w.product || '—'}</b>
-      <span>{[grade, financed].filter(Boolean).join(' · ')}</span>
+      <span>{grade}{grade && financed && ' · '}{financed}</span>
       {isFund && !!w.sale_price && (
         <small>{t('simulation.saleUplift', { sale: plainNum(w.sale_price), uplift: plainNum(w.uplift ?? 0) })}</small>
       )}

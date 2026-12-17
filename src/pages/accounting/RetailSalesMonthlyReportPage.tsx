@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
@@ -9,13 +9,13 @@ import {
 } from 'recharts';
 import { apiClient } from '../../lib/api';
 import { useAuth } from '../../contexts/AuthContext';
-import { fmtCurrency } from '../../lib/format';
 import { downloadCsv } from '../../lib/csv';
 import { printWithMarker } from '../../lib/printDoc';
 import { MonthPicker } from '../../components/MonthPicker';
 import {
   RetailSalesMonthlySheet, type RetailMonthlyPrintRow, type RetailMonthlyPrintTotals,
 } from './RetailSalesMonthlySheet';
+import { Baht } from '../../components/Baht';
 
 /* ───────────────────────────────────────────────────────────────────────────
  * รายงานขายปลีก — monthly retail-accessory sales bar chart. One vertical bar
@@ -320,13 +320,13 @@ export function RetailSalesMonthlyReportPage() {
       {/* Summary strip */}
       <div className="flex-none flex items-stretch divide-x divide-line border-b border-line">
         <SummaryCell label={t('retailSales.sumSaleQty')} value={String(totals.sale_qty)} />
-        <SummaryCell label={t('retailSales.sumSaleAmount')} value={`฿${fmtCurrency(totals.sale_amount)}`} />
-        <SummaryCell label={t('retailSales.sumReturnAmount')} value={`฿${fmtCurrency(totals.return_amount)}`} />
+        <SummaryCell label={t('retailSales.sumSaleAmount')} value={<Baht value={totals.sale_amount} />} />
+        <SummaryCell label={t('retailSales.sumReturnAmount')} value={<Baht value={totals.return_amount} />} />
         {/* WO 2055 §4: company first; the holding's share only when it has one this month. */}
-        <SummaryCell label={t('retailSales.sumNetAmount')} value={`฿${fmtCurrency(totals.net_amount)}`}
+        <SummaryCell label={t('retailSales.sumNetAmount')} value={<Baht value={totals.net_amount} />}
           hint={[
-            { label: t('retailSales.owner.company'), value: `฿${fmtCurrency(totals.net_company)}` },
-            ...(totals.net_holding !== 0 ? [{ label: t('retailSales.owner.holding'), value: `฿${fmtCurrency(totals.net_holding)}` }] : []),
+            { label: t('retailSales.owner.company'), value: <Baht value={totals.net_company} /> },
+            ...(totals.net_holding !== 0 ? [{ label: t('retailSales.owner.holding'), value: <Baht value={totals.net_holding} /> }] : []),
           ]} />
         <SummaryCell label={t('retailSales.sumGiftQty')} value={String(totals.gift_qty)} />
       </div>
@@ -400,7 +400,7 @@ export function RetailSalesMonthlyReportPage() {
   );
 }
 
-function SummaryCell({ label, value, hint }: { label: string; value: string; hint?: { label: string; value: string }[] }) {
+function SummaryCell({ label, value, hint }: { label: string; value: ReactNode; hint?: { label: string; value: ReactNode }[] }) {
   return (
     <div className="flex-1 px-4 py-2.5 min-w-0">
       <div className="text-xs text-subtle truncate">{label}</div>
@@ -438,17 +438,17 @@ function ChartTooltip({ active, payload, labels, lang }: {
     <div className="rounded-md border border-line bg-surface shadow-md px-3 py-2 text-xs">
       <div className="font-semibold mb-1">{dateLabel}</div>
       <Line label={labels.saleQty} value={String(p.sale_qty)} />
-      <Line label={labels.sale} value={`฿${fmtCurrency(p.sale_amount)}`} dot={COLOR_SALE} />
-      <Line label={labels.returnAmount} value={`฿${fmtCurrency(p.return_amount)}`} />
-      <Line label={labels.net} value={`฿${fmtCurrency(p.net_amount)}`} dot={COLOR_NET} strong />
-      <Line label={labels.netCompany} value={`฿${fmtCurrency(p.net_company)}`} />
-      {p.net_holding !== 0 && <Line label={labels.netHolding} value={`฿${fmtCurrency(p.net_holding)}`} />}
-      {p.gift_qty > 0 && <Line label={labels.gift} value={`${p.gift_qty} · ฿${fmtCurrency(p.gift_value)}`} />}
+      <Line label={labels.sale} value={<Baht value={p.sale_amount} />} dot={COLOR_SALE} />
+      <Line label={labels.returnAmount} value={<Baht value={p.return_amount} />} />
+      <Line label={labels.net} value={<Baht value={p.net_amount} />} dot={COLOR_NET} strong />
+      <Line label={labels.netCompany} value={<Baht value={p.net_company} />} />
+      {p.net_holding !== 0 && <Line label={labels.netHolding} value={<Baht value={p.net_holding} />} />}
+      {p.gift_qty > 0 && <Line label={labels.gift} value={<>{p.gift_qty} · <Baht value={p.gift_value} /></>} />}
     </div>
   );
 }
 
-function Line({ label, value, strong, dot }: { label: string; value: string; strong?: boolean; dot?: string }) {
+function Line({ label, value, strong, dot }: { label: string; value: ReactNode; strong?: boolean; dot?: string }) {
   return (
     <div className="flex items-center justify-between gap-4">
       <span className="inline-flex items-center gap-1.5 text-subtle">

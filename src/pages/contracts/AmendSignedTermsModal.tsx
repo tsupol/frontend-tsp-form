@@ -14,6 +14,7 @@ import { fmtCurrency } from '../../lib/format';
 import { ModalErrorBand } from '../../components/ModalErrorBand';
 import { downHistoryKey } from './DownPaymentHistory';
 import { BankAccountLine } from '../../components/BankAccountLine';
+import { Baht } from '../../components/Baht';
 
 
 /* ─────────────────────────────────────────────────────────────────────────────
@@ -514,7 +515,6 @@ export function AmendSignedTermsModal({ open, contract, pinRequired, termsEditab
     ? ({ id: contract.id, code: contract.code, code_display: contract.code_display } as ContractMin)
     : null;
 
-  const baht = (n: number | null | undefined) => `฿${fmtCurrency(n ?? 0)}`;
   const methodLabel = (m: string | undefined) => t(`downAdjust.method.${m ?? ''}`, { defaultValue: m ?? '' });
 
   const doneDetailRows: ActionDoneDetailRow[] = result ? [
@@ -536,7 +536,7 @@ export function AmendSignedTermsModal({ open, contract, pinRequired, termsEditab
     { label: t('amendTerms.downLabel'), value: `${fmtCurrency(adjResult.before.down_payment)} → ${fmtCurrency(adjResult.after.down_payment)}`, emphasis: true },
     {
       label: adjResult.kind === 'REDUCE' ? t('downAdjust.refundedLabel') : t('downAdjust.receivedLabel'),
-      value: `${baht(adjResult.money_amount)} · ${adjResult.kind === 'REDUCE' ? doneWhere : methodLabel(adjResult.bill?.payment_method ?? adjResult.payment_method)}`,
+      value: <><Baht value={adjResult.money_amount ?? 0} /> · {adjResult.kind === 'REDUCE' ? doneWhere : methodLabel(adjResult.bill?.payment_method ?? adjResult.payment_method)}</>,
     },
     ...(adjResult.bill ? [{ label: t('downAdjust.billLabel'), value: adjResult.bill.code_display }] : []),
     ...(adjResult.before.installment_amount !== adjResult.after.installment_amount || adjResult.before.value_month !== adjResult.after.value_month
@@ -544,7 +544,7 @@ export function AmendSignedTermsModal({ open, contract, pinRequired, termsEditab
       : []),
     ...(adjResult.next_due_date ? [{
       label: t('downAdjust.nextDueLabel'),
-      value: <><DateTime value={adjResult.next_due_date} showTime={false} /> · {baht(adjResult.next_due_amount)}</>,
+      value: <><DateTime value={adjResult.next_due_date} showTime={false} /> · <Baht value={adjResult.next_due_amount ?? 0} /></>,
     }] : []),
   ] : [];
 

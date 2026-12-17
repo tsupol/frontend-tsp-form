@@ -16,6 +16,7 @@ import { DateTime } from '../DateTime';
 import { EntityCodeLink } from '../EntityCodeLink';
 import { MediaLightboxKeyGallery, MediaThumbButton } from '../MediaLightbox';
 import { useInstallmentPayments, type InstallmentPayment, type PaymentPart } from './installmentPaymentsApi';
+import { Baht } from '../Baht';
 
 const METHOD_ICON: Record<string, typeof Banknote> = {
   CASH: Banknote,
@@ -90,8 +91,8 @@ export function InstallmentPaymentsModal({ installmentId, onClose }: {
             <div className="px-3 py-2 rounded-md bg-surface border border-line text-sm flex flex-wrap items-baseline gap-x-4 gap-y-1" data-testid="installment-payments-summary">
               <span>
                 {t('installmentPayments.paidOf')}{' '}
-                <span className="font-semibold tabular-nums">฿{fmtCurrency(s.paid_total)}</span>
-                <span className="text-subtle"> / ฿{fmtCurrency(inst.due_amount)}</span>
+                <span className="font-semibold tabular-nums"><Baht value={s.paid_total} /></span>
+                <span className="text-subtle"> / <Baht value={inst.due_amount} /></span>
               </span>
               <span className="text-subtle text-xs">{t('installmentPayments.count', { n: s.payment_count })}</span>
               {s.slip_count > 0 && <span className="text-subtle text-xs">{t('installmentPayments.slips', { n: s.slip_count })}</span>}
@@ -154,7 +155,7 @@ function PaymentCard({ payment: p, onOpenSlip }: { payment: InstallmentPayment; 
           <div className="text-xs text-subtle flex flex-wrap gap-x-2">
             <span>{t('installmentPayments.bill')} {p.bill.code_display}</span>
             {p.bill.total_amount !== p.amount && (
-              <span>· {t('installmentPayments.billTotal')} ฿{fmtCurrency(p.bill.total_amount)}</span>
+              <span>· {t('installmentPayments.billTotal')} <Baht value={p.bill.total_amount} /></span>
             )}
             {p.is_reversed && p.reversed_at && (
               <span className="text-danger-fg">· {t('installmentPayments.reversedAt')} <DateTime value={p.reversed_at} /></span>
@@ -162,7 +163,7 @@ function PaymentCard({ payment: p, onOpenSlip }: { payment: InstallmentPayment; 
           </div>
         </div>
         <div className="text-right shrink-0">
-          <div className={`font-semibold tabular-nums ${p.is_reversed ? 'line-through text-subtle' : ''}`}>฿{fmtCurrency(p.amount)}</div>
+          <div className={`font-semibold tabular-nums ${p.is_reversed ? 'line-through text-subtle' : ''}`}><Baht value={p.amount} /></div>
           <div className="text-xs text-subtle">{t('installmentPayments.toThis')}</div>
         </div>
       </div>
@@ -216,7 +217,7 @@ function PartRow({ part, onOpenSlip }: { part: PaymentPart; onOpenSlip: () => vo
       <div className={`min-w-0 flex-1 flex flex-col gap-0.5 text-sm ${part.is_voided ? 'line-through text-subtle' : ''}`}>
         <div className="flex flex-wrap items-baseline gap-x-2">
           <span className="font-medium">{t(`paymentMethod.${part.method}`, { defaultValue: part.method })}</span>
-          <span className="tabular-nums">฿{fmtCurrency(part.amount)}</span>
+          <span className="tabular-nums"><Baht value={part.amount} /></span>
           {channel && <span className="text-xs text-subtle">· {channel}</span>}
         </div>
         {part.slip && (

@@ -35,6 +35,8 @@ For **read-only display** of phone numbers and citizen IDs, use the global forma
 - `formatTel(tel)` → `0xx-xxx-xxxx` or `0x-xxx-xxxx`
 - `formatCid(cid)` → `X-XXXX-XXXXX-XX-X`
 
+Money shown on screen: `<Baht>` (`src/components/Baht.tsx`), never a hand-written ฿.
+
 ## Record IDs (CT-…, BL-…, AT-…, SS-…) — `entity-code`
 
 Every record ID on screen takes the class `entity-code` (`src/app.css`): monospace, weight 400,

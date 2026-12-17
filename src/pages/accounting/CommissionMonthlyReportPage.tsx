@@ -1,13 +1,13 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 import { MobileHeader, Select, Badge } from 'tsp-form';
 import { ArrowRightFromLine, Trophy } from 'lucide-react';
 import { apiClient } from '../../lib/api';
 import { useAuth } from '../../contexts/AuthContext';
-import { fmtCurrency } from '../../lib/format';
 import { MonthPicker } from '../../components/MonthPicker';
 import { HBarReport, type HBarRow } from '../../components/HBarReport';
+import { Baht } from '../../components/Baht';
 
 /* ───────────────────────────────────────────────────────────────────────────
  * รายงานยอดเซลล์ / รายงานยอดสาขา — "who booked how much last month".
@@ -137,7 +137,7 @@ export function CommissionMonthlyReportPage({ kind }: { kind: CommissionReportKi
     endLabel: (
       <span>
         {t('commissionReport.contractsN', { count: r.contract_count })}
-        {' · '}฿{fmtCurrency(r.financed_total)}
+        {' · '}<Baht value={r.financed_total} />
         {r.pct_of_total != null && <span className="text-subtler"> · {r.pct_of_total}%</span>}
       </span>
     ),
@@ -207,7 +207,7 @@ export function CommissionMonthlyReportPage({ kind }: { kind: CommissionReportKi
       {/* Summary strip */}
       <div className="flex-none flex items-stretch divide-x divide-line border-b border-line">
         <SummaryCell label={t('commissionReport.sumContracts')} value={String(totals.contracts)} />
-        <SummaryCell label={t('commissionReport.sumFinanced')} value={`฿${fmtCurrency(totals.financed)}`} />
+        <SummaryCell label={t('commissionReport.sumFinanced')} value={<Baht value={totals.financed} />} />
         {!myRow && (
           <SummaryCell
             label={t(kind === 'branch' ? 'commissionReport.sumBranches' : 'commissionReport.sumPeople')}
@@ -273,14 +273,14 @@ function MyResultCard({ row, t }: { row: CommissionRow; t: ReturnType<typeof use
         </div>
         <div>
           <div className="text-xs text-subtle">{t('commissionReport.sumFinanced')}</div>
-          <div className="text-lg font-semibold tabular-nums">฿{fmtCurrency(row.financed_total)}</div>
+          <div className="text-lg font-semibold tabular-nums"><Baht value={row.financed_total} /></div>
         </div>
       </div>
     </div>
   );
 }
 
-function SummaryCell({ label, value }: { label: string; value: string }) {
+function SummaryCell({ label, value }: { label: string; value: ReactNode }) {
   return (
     <div className="flex-1 px-4 py-2.5 min-w-0">
       <div className="text-xs text-subtle truncate">{label}</div>

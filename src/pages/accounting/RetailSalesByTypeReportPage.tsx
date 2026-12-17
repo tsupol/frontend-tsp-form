@@ -12,7 +12,7 @@ import {
 import { apiClient } from '../../lib/api';
 import { useAuth } from '../../contexts/AuthContext';
 import {
-  fmtCurrency, toLocalDateStr, parseLocalDate, makeDateRangePickerFormat, formatDateTime,
+  toLocalDateStr, parseLocalDate, makeDateRangePickerFormat, formatDateTime,
 } from '../../lib/format';
 import { downloadCsv } from '../../lib/csv';
 import { SegmentBar } from '../../components/SegmentBar';
@@ -20,6 +20,7 @@ import { printWithMarker } from '../../lib/printDoc';
 import {
   RetailSalesByTypeSheet, type TypeSheetRow, type VariantSheetRow, type TypeDrillGroup,
 } from './RetailSalesByTypeSheet';
+import { Baht } from '../../components/Baht';
 
 /* ───────────────────────────────────────────────────────────────────────────
  * รายงานขายปลีกตามประเภท — retail-accessory sales grouped into the 5+1 groups
@@ -576,7 +577,7 @@ function CategoryBar({ row, maxAmount, t }: {
               {' + '}{t('retailSalesByType.giftN', { count: row.gift_qty })}
             </span>
           )}
-          {' · '}฿{fmtCurrency(row.sale_amount)}
+          {' · '}<Baht value={row.sale_amount} />
           <span className="text-subtler"> ({row.sale_pct}%)</span>
         </span>
       </div>
@@ -611,16 +612,16 @@ function TypeDrillPanel({ row, variantParams, showHolding }: {
         <h2 className="text-base font-semibold truncate">{typeLabel}</h2>
         <span className="ml-auto shrink-0 text-xs tabular-nums text-subtle whitespace-nowrap">
           <QtyCell saleQty={row.sale_qty} returnQty={row.return_qty} netQty={row.net_qty} t={t} />
-          {' · '}฿{fmtCurrency(row.sale_amount)}
+          {' · '}<Baht value={row.sale_amount} />
           <span className="text-subtler"> ({row.sale_pct}%)</span>
         </span>
       </div>
 
       {/* WO 2055 §4: the group's net, split by whose money it is — company first. */}
       <div className="flex-none px-4 py-1.5 border-b border-line text-xs tabular-nums text-subtle" data-testid="retail-net-split">
-        {t('retailSales.sumNetAmount')} <span className="font-semibold text-fg">฿{fmtCurrency(row.net_amount)}</span>
-        {' · '}{t('retailSales.owner.company')} <span className="font-semibold text-fg">฿{fmtCurrency(row.net_company)}</span>
-        {showHolding && <>{' · '}{t('retailSales.owner.holding')} <span className="font-semibold text-fg">฿{fmtCurrency(row.net_holding)}</span></>}
+        {t('retailSales.sumNetAmount')} <span className="font-semibold text-fg"><Baht value={row.net_amount} /></span>
+        {' · '}{t('retailSales.owner.company')} <span className="font-semibold text-fg"><Baht value={row.net_company} /></span>
+        {showHolding && <>{' · '}{t('retailSales.owner.holding')} <span className="font-semibold text-fg"><Baht value={row.net_holding} /></span></>}
       </div>
 
       {/* Body — product breakdown */}
@@ -641,7 +642,7 @@ function TypeDrillPanel({ row, variantParams, showHolding }: {
                 <span className="text-sm text-fg truncate min-w-0">{v.product_name}</span>
                 <span className="shrink-0 text-xs tabular-nums text-subtle whitespace-nowrap">
                   <QtyCell saleQty={v.sale_qty} returnQty={v.return_qty} netQty={v.net_qty} t={t} />
-                  {' · '}฿{fmtCurrency(v.sale_amount)}
+                  {' · '}<Baht value={v.sale_amount} />
                   <span className="text-subtler"> ({v.sale_pct}%)</span>
                 </span>
               </div>

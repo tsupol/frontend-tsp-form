@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
@@ -9,13 +9,13 @@ import {
 } from 'recharts';
 import { apiClient } from '../../lib/api';
 import { useAuth } from '../../contexts/AuthContext';
-import { fmtCurrency } from '../../lib/format';
 import { downloadCsv } from '../../lib/csv';
 import { printWithMarker } from '../../lib/printDoc';
 import { MonthPicker } from '../../components/MonthPicker';
 import {
   ServiceFeeMonthlySheet, type ServiceFeePrintRow, type ServiceFeePrintTotals,
 } from './ServiceFeeMonthlySheet';
+import { Baht } from '../../components/Baht';
 
 /* ───────────────────────────────────────────────────────────────────────────
  * รายงานค่าบริการ — monthly service-revenue bar chart. One vertical bar per day
@@ -296,9 +296,9 @@ export function ServiceFeeMonthlyReportPage() {
       {/* Summary strip */}
       <div className="flex-none flex items-stretch divide-x divide-line border-b border-line">
         <SummaryCell label={t('serviceFee.sumFeeQty')} value={String(totals.fee_qty)} />
-        <SummaryCell label={t('serviceFee.sumFeeAmount')} value={`฿${fmtCurrency(totals.fee_amount)}`} />
-        <SummaryCell label={t('serviceFee.sumRefundAmount')} value={`฿${fmtCurrency(totals.refund_amount)}`} />
-        <SummaryCell label={t('serviceFee.sumNetAmount')} value={`฿${fmtCurrency(totals.net_amount)}`} />
+        <SummaryCell label={t('serviceFee.sumFeeAmount')} value={<Baht value={totals.fee_amount} />} />
+        <SummaryCell label={t('serviceFee.sumRefundAmount')} value={<Baht value={totals.refund_amount} />} />
+        <SummaryCell label={t('serviceFee.sumNetAmount')} value={<Baht value={totals.net_amount} />} />
         <SummaryCell label={t('serviceFee.sumNetQty')} value={String(totals.net_qty)} />
       </div>
 
@@ -368,7 +368,7 @@ export function ServiceFeeMonthlyReportPage() {
   );
 }
 
-function SummaryCell({ label, value }: { label: string; value: string }) {
+function SummaryCell({ label, value }: { label: string; value: ReactNode }) {
   return (
     <div className="flex-1 px-4 py-2.5 min-w-0">
       <div className="text-xs text-subtle truncate">{label}</div>
@@ -394,14 +394,14 @@ function ChartTooltip({ active, payload, labels, lang }: {
     <div className="rounded-md border border-line bg-surface shadow-md px-3 py-2 text-xs">
       <div className="font-semibold mb-1">{dateLabel}</div>
       <Line label={labels.feeQty} value={String(p.fee_qty)} />
-      <Line label={labels.fee} value={`฿${fmtCurrency(p.fee_amount)}`} dot={COLOR_FEE} />
-      <Line label={labels.refundAmount} value={`฿${fmtCurrency(p.refund_amount)}`} />
-      <Line label={labels.net} value={`฿${fmtCurrency(p.net_amount)}`} dot={COLOR_NET} strong />
+      <Line label={labels.fee} value={<Baht value={p.fee_amount} />} dot={COLOR_FEE} />
+      <Line label={labels.refundAmount} value={<Baht value={p.refund_amount} />} />
+      <Line label={labels.net} value={<Baht value={p.net_amount} />} dot={COLOR_NET} strong />
     </div>
   );
 }
 
-function Line({ label, value, strong, dot }: { label: string; value: string; strong?: boolean; dot?: string }) {
+function Line({ label, value, strong, dot }: { label: string; value: ReactNode; strong?: boolean; dot?: string }) {
   return (
     <div className="flex items-center justify-between gap-4">
       <span className="inline-flex items-center gap-1.5 text-subtle">

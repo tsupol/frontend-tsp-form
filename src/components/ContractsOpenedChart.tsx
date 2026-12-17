@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Bar, BarChart, CartesianGrid, Cell, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis,
@@ -6,6 +6,7 @@ import {
 import { TrendingUp } from 'lucide-react';
 import { fmtCurrency } from '../lib/format';
 import { DateTime } from './DateTime';
+import { Baht } from './Baht';
 
 /* ───────────────────────────────────────────────────────────────────────────
  * Shared monthly "contracts opened" bar chart — one vertical bar per day.
@@ -160,7 +161,7 @@ export const OPENED_METRICS: OpenedMetricDef[] = [
 ];
 
 export interface OpenedMetricCell {
-  key: string; label: string; value: string; hint?: string; dot?: string;
+  key: string; label: string; value: ReactNode; hint?: string; dot?: string;
   /** Drawn beside the figure, e.g. the down payment's % of the device price — a figure
    *  of its own, so never the faint hint line under it. */
   badge?: React.ReactNode;
@@ -178,11 +179,11 @@ export function openedMetricCells(m: OpenedMoney, t: TFn, opts?: { commission?: 
     if (raw == null) continue;
     const value = def.kind === 'count' ? String(raw)
       : def.kind === 'pct' ? `${raw.toFixed(1)}%`
-      : `฿${fmtCurrency(raw)}`;
+      : <Baht value={raw} />;
     out.push({ key: def.key, label: t(def.label), value, hint: def.hint ? t(def.hint) : undefined, dot: def.dot });
   }
   if (opts?.commission && m.commission != null) {
-    out.push({ key: 'commission', label: t('contractsOpened.sumCommission'), value: `฿${fmtCurrency(m.commission)}` });
+    out.push({ key: 'commission', label: t('contractsOpened.sumCommission'), value: <Baht value={m.commission} /> });
   }
   return out;
 }
@@ -405,7 +406,7 @@ export function DayBreakdown({ point, branchRows, holidays, showCompany, showCom
           <TipLine key={c.key} label={c.label} value={c.value} strong={c.key === 'financed'} dot={c.dot} />
         ))}
         {point.agreed != null && (
-          <TipLine label={t('contractsOpened.sumAgreed')} value={`฿${fmtCurrency(point.agreed)}`} muted />
+          <TipLine label={t('contractsOpened.sumAgreed')} value={<Baht value={point.agreed} muted />} muted />
         )}
       </div>
     );
@@ -455,7 +456,7 @@ export function DayBreakdown({ point, branchRows, holidays, showCompany, showCom
   );
 }
 
-function TipLine({ label, value, strong, muted, dot }: { label: string; value: string; strong?: boolean; muted?: boolean; dot?: string }) {
+function TipLine({ label, value, strong, muted, dot }: { label: string; value: ReactNode; strong?: boolean; muted?: boolean; dot?: string }) {
   return (
     <div className={`flex items-center justify-between gap-4 ${muted ? 'text-subtler' : ''}`}>
       <span className={`inline-flex items-center gap-1.5 ${muted ? '' : 'text-subtle'}`}>

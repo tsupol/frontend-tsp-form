@@ -111,9 +111,9 @@
 }
 @keyframes dq-burst { to { transform: rotate(var(--a)) translateY(-70px); opacity: 0; } }
 .dq-paid b { position: absolute; left: 0; bottom: 40px; transform: translateX(-50%); font-size: 22px; font-weight: 900; color: #2e9e5b; -webkit-text-stroke: 4px #fff; paint-order: stroke fill; white-space: nowrap; animation: dq-rise 2.6s ease-out forwards; }
-.dq-paid span { position: absolute; left: 0; bottom: 20px; transform: translateX(-50%); font-size: 14px; font-weight: 800; color: #1f2d3a; -webkit-text-stroke: 3px #fff; paint-order: stroke fill; white-space: nowrap; animation: dq-rise 2.6s ease-out forwards; }
+.dq-paid > span { position: absolute; left: 0; bottom: 20px; transform: translateX(-50%); font-size: 14px; font-weight: 800; color: #1f2d3a; -webkit-text-stroke: 3px #fff; paint-order: stroke fill; white-space: nowrap; animation: dq-rise 2.6s ease-out forwards; }
 @keyframes dq-rise { 0% { opacity: 0; translate: 0 10px; } 15% { opacity: 1; translate: 0 0; } 80% { opacity: 1; } 100% { opacity: 0; translate: 0 -24px; } }
-@media (prefers-reduced-motion: reduce) { .dq-shout b, .dq-shout i, .dq-paid i, .dq-paid b, .dq-paid span { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .dq-shout b, .dq-shout i, .dq-paid i, .dq-paid b, .dq-paid > span { animation: none; } }
 
 .dq-lanesign {
   position: absolute; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-width: 76px;

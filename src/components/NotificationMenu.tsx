@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { Fragment, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -10,13 +10,14 @@ import {
 } from 'lucide-react';
 import clsx from 'clsx';
 import { apiClient } from '../lib/api';
-import { fmtCurrency, formatDateTime } from '../lib/format';
+import { formatDateTime } from '../lib/format';
 import { approvalPath } from '../lib/approvalLinks';
 import { usePartnerCaseReturnReasons } from '../pages/partner-cases/usePartnerCases';
 import { useSettlementReturnReasons } from '../pages/partner-settlement/usePartnerSettlement';
 import { CALL_TEAM_PATH, forAccountText } from '../voice-call/voiceCall';
 import { useVoiceCall } from '../voice-call/CallProvider';
 import type { Me } from '../voice-call/types';
+import { Baht } from './Baht';
 
 // ── Types ───────────────────────────────────────────────────────────────────
 
@@ -394,10 +395,11 @@ function subtitleFallbackOf(row: NotificationRow, t: ReturnType<typeof useTransl
 
 // An approval request that isn't about a contract (buyback, sell-out): its
 // code, branch and amount — the same line the list shows under the title.
-export function approvalLineOf(row: NotificationRow): string | null {
+export function approvalLineOf(row: NotificationRow): ReactNode {
   const p = row.payload;
-  const amount = p?.amount != null ? `฿${fmtCurrency(Number(p.amount))}` : null;
-  return [p?.po_code || p?.code, p?.branch_name, amount].map(x => x?.trim()).filter(Boolean).join(' · ') || null;
+  const parts: ReactNode[] = [p?.po_code || p?.code, p?.branch_name].map(x => x?.trim()).filter(Boolean);
+  if (p?.amount != null) parts.push(<Baht value={Number(p.amount)} />);
+  return parts.length ? parts.map((x, i) => <Fragment key={i}>{i > 0 && ' · '}{x}</Fragment>) : null;
 }
 
 // Visible placeholder for a missing payload field. Renders "[field_name]" with
@@ -783,7 +785,7 @@ export function NotificationMenuItem({ collapsed, isMobile, unreadCount }: Props
                             <><span className="text-subtle">·</span><span className="text-subtle truncate">{row.payload.branch_name}</span></>
                           )}
                           {row.payload?.amount != null && (
-                            <><span className="text-subtle">·</span><span className="text-subtle tabular-nums shrink-0">฿{fmtCurrency(Number(row.payload.amount))}</span></>
+                            <><span className="text-subtle">·</span><span className="text-subtle tabular-nums shrink-0"><Baht value={Number(row.payload.amount)} /></span></>
                           )}
                         </div>
                       ) : (

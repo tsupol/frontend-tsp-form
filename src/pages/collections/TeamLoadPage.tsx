@@ -8,9 +8,9 @@ import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
 import { MobileHeader, Slider, useSnackbarContext } from 'tsp-form';
 import { ArrowRightFromLine, AlertTriangle, CheckCircle, XCircle } from 'lucide-react';
-import { fmtCurrency } from '../../lib/format';
 import { useAuth } from '../../contexts/AuthContext';
 import { useCollectorLoad, setCollectorCapacity, mgrKeys, type CollectorLoad } from './managerApi';
+import { Baht } from '../../components/Baht';
 
 function CapacityControl({
   row, sharePreview, onCommit, readOnly,
@@ -159,7 +159,7 @@ export function TeamLoadPage() {
                     <div>
                       <div className="text-xs text-subtle">{t('collectionsManager.overdueAmount')}</div>
                       <div className="font-medium">
-                        ฿{fmtCurrency(row.overdue_amount)}
+                        <Baht value={row.overdue_amount} />
                         <span className="text-subtle text-xs ml-1">({row.overdue_amount_share_pct}%)</span>
                       </div>
                     </div>

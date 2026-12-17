@@ -2,9 +2,10 @@ import { useTranslation } from 'react-i18next';
 import { UsersRound } from 'lucide-react';
 import { Button } from 'tsp-form';
 import { DateTime } from '../../components/DateTime';
-import { ageText, baht, type HqCreditDay, type HqPayoutDay, type HqPool, type SimBranch, type SimHq } from './simulationTypes';
+import { ageText, type HqCreditDay, type HqPayoutDay, type HqPool, type SimBranch, type SimHq } from './simulationTypes';
 import { SimWindow } from './SimWindow';
 import type { WindowStack } from './useWindowStack';
+import { Money } from './SimMoney';
 
 // The card a pool room opens in the company building (156 §6h): the room's numbers,
 // its day table, the shops it serves and the documents it is holding. Every figure is
@@ -56,8 +57,8 @@ export function HqPoolCard({ hq, pool, branches, canChat, canStaff, staffOn, onS
         {pool.kind === 'PAYOUT' && (
           <>
             <dt>{t('simulation.hq.waitingPayout')}</dt><dd>{pool.waiting ?? 0}</dd>
-            <dt>{t('simulation.hq.pending')}</dt><dd>{baht(pool.pending)}</dd>
-            <dt>{t('simulation.hq.paidToday')}</dt><dd>{baht(pool.paid)}</dd>
+            <dt>{t('simulation.hq.pending')}</dt><dd><Money n={pool.pending} /></dd>
+            <dt>{t('simulation.hq.paidToday')}</dt><dd><Money n={pool.paid} /></dd>
           </>
         )}
         {pool.kind === 'CUSTOMER_SERVICE' && canChat && pool.unread != null && (
@@ -119,7 +120,7 @@ export function HqPoolCard({ hq, pool, branches, canChat, canStaff, staffOn, onS
             <tbody>
               {(pool.days as HqPayoutDay[]).map(d => (
                 <tr key={d.day || 'older'}>
-                  <td>{dayCell(d.day)}</td><td>{baht(d.pending)}</td><td>{baht(d.paid)}</td>
+                  <td>{dayCell(d.day)}</td><td><Money n={d.pending} /></td><td><Money n={d.paid} /></td>
                 </tr>
               ))}
             </tbody>
@@ -143,7 +144,7 @@ export function HqPoolCard({ hq, pool, branches, canChat, canStaff, staffOn, onS
           <h4 className="sim__sub">{t('simulation.hq.openSettlements')}</h4>
           {held.length === 0 ? <div className="sim__waiter">{t('simulation.hq.none')}</div> : held.map(s => (
             <div key={s.id} className="sim__waiter">
-              {s.code} · {baht(s.amount)} · {t(s.checked ? 'simulation.hq.settlementChecked' : 'simulation.hq.settlementUnchecked')}
+              {s.code} · <Money n={s.amount} /> · {t(s.checked ? 'simulation.hq.settlementChecked' : 'simulation.hq.settlementUnchecked')}
               <small className="sim__waiter-sub">{nameOf(s.branch_id)} · {s.day ? <DateTime value={s.day} showTime={false} /> : ''}</small>
             </div>
           ))}

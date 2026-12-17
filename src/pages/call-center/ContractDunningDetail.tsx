@@ -45,6 +45,7 @@ import { PaySignal } from '../../components/paySignal/PaySignal';
 import { DunningTimeline, useSummaryTail } from './DunningTimeline';
 import { ContactLogForm } from './ContactLogForm';
 import { ContractOccupationRows } from '../../components/occupation/OccupationRows';
+import { Baht } from '../../components/Baht';
 
 type DetailTab = 'overview' | 'installments' | 'contacts' | 'history';
 const TABS: DetailTab[] = ['overview', 'installments', 'contacts', 'history'];
@@ -283,12 +284,12 @@ function OverviewTab({ row, hideLog }: { row: BookRow; hideLog?: boolean }) {
       <div className="grid grid-cols-2 gap-3 text-sm">
         <div>
           <div className="text-xs text-subtle">{t('callCenter.outstanding')}</div>
-          <div className="font-medium">฿{fmtCurrency(row.outstanding)}</div>
+          <div className="font-medium"><Baht value={row.outstanding} /></div>
         </div>
         <div>
           <div className="text-xs text-subtle">{t('callCenter.overdueAmount')}</div>
           <div className="font-medium">
-            ฿{fmtCurrency(row.overdue_amount)}
+            <Baht value={row.overdue_amount} />
             {row.overdue_count > 0 && (
               <span className="text-subtle text-xs ml-1">
                 ({t('callCenter.installmentsOverdue', { count: row.overdue_count })})
@@ -311,7 +312,7 @@ function OverviewTab({ row, hideLog }: { row: BookRow; hideLog?: boolean }) {
             <div className="text-xs text-subtle">{t('callCenter.nextDue')}</div>
             <div className="flex items-center gap-1.5">
               <DateTime value={row.next_due_date} showTime={false} />
-              {row.next_due_amount != null && <span className="text-subtle text-xs">฿{fmtCurrency(row.next_due_amount)}</span>}
+              {row.next_due_amount != null && <span className="text-subtle text-xs"><Baht value={row.next_due_amount} /></span>}
             </div>
           </div>
         )}
@@ -470,9 +471,9 @@ function InstallmentsTab({ contractId }: { contractId: number }) {
               )}
             </div>
             <div className="text-right shrink-0">
-              <div className="font-medium">฿{fmtCurrency(inst.due_amount)}</div>
+              <div className="font-medium"><Baht value={inst.due_amount} /></div>
               {inst.outstanding_amount > 0 && inst.outstanding_amount !== inst.due_amount && (
-                <div className="text-xs text-subtle">{t('callCenter.outstandingAmount')} ฿{fmtCurrency(inst.outstanding_amount)}</div>
+                <div className="text-xs text-subtle">{t('callCenter.outstandingAmount')} <Baht value={inst.outstanding_amount} /></div>
               )}
             </div>
             <Badge size="sm" color={paymentStateColor(inst.payment_state)}>

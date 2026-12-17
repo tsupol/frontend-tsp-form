@@ -10,7 +10,7 @@ import {
 import { apiClient, ApiError } from '../../lib/api';
 import { useAuth } from '../../contexts/AuthContext';
 import { DateTime } from '../../components/DateTime';
-import { fmtCurrency, toLocalDateStr, parseLocalDate, makeDatePickerFormat } from '../../lib/format';
+import { toLocalDateStr, parseLocalDate, makeDatePickerFormat } from '../../lib/format';
 import { normalizeKey } from '../../lib/mediaPath';
 import { MediaLightboxKeyGallery, MediaThumbButton } from '../../components/MediaLightbox';
 import { PaymentMethodChips } from './PaymentMethodChips';
@@ -19,6 +19,7 @@ import type {
 } from './branchExpenseTypes';
 import { EXPENSE_PAYMENT_METHODS } from './branchExpenseTypes';
 import { translateApiError } from '../../lib/apiErrors';
+import { Baht } from '../../components/Baht';
 
 interface Props {
   entryId: number;
@@ -121,7 +122,7 @@ export function ExpenseDetailPanel({ entryId, onClosed }: Props) {
           <div className="grid grid-cols-2 gap-4 text-sm">
             <DetailRow label={t('branchExpense.amount')} value={
               <span className={`font-semibold text-base ${entry.is_voided ? 'line-through text-subtle' : ''}`}>
-                ฿{fmtCurrency(entry.amount)}
+                <Baht value={entry.amount} />
               </span>
             } />
             <DetailRow label={t('branchExpense.paymentMethod')} value={
@@ -341,7 +342,7 @@ function EditEntryModal({
             <div className="modal-content">
               <div className="text-center py-6">
                 <CheckCircle size={40} className="text-success mx-auto mb-3" />
-                <div className="text-lg font-semibold tabular-nums">฿{fmtCurrency(Number(amount))}</div>
+                <div className="text-lg font-semibold tabular-nums"><Baht value={Number(amount)} /></div>
                 <div className="text-sm text-subtle mt-1">{entry.item_name_th}</div>
               </div>
             </div>

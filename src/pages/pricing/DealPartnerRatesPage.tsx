@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef } from 'react';
+import { useState, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { useForm, Controller } from 'react-hook-form';
@@ -24,6 +24,7 @@ import { planTranchesLabel, type PlanTranche } from '../shop-commission/shopComm
 import { CommissionPlanModal } from '../shop-commission/CommissionPlanModal';
 import type { SavedRow as PlanSavedRow } from '../shop-commission/CommissionPlanModal';
 import { ShopCommissionRates } from '../shop-commission/ShopCommissionRates';
+import { Baht } from '../../components/Baht';
 
 type PlanSaved = PlanSavedRow & { branch_id: number };
 
@@ -425,10 +426,10 @@ function PolicyModal({ open, onClose, policy, onSaved }: {
               { label: t('dealPartnerRate.branchDefault'), value: fmtPct(result.branch_rate_default) },
               { label: t('dealPartnerRate.companyDefault'), value: fmtPct(result.company_rate_default) },
               { label: t('dealPartnerRate.totalDefault'), value: fmtPct(result.branch_rate_default + result.company_rate_default), emphasis: true },
-              { label: t('dealPartnerRate.docFeeRange'), value: `${fmtBaht(result.doc_fee_min)} – ${fmtBaht(result.doc_fee_max)}` },
-              { label: t('dealPartnerRate.docFeeDefault'), value: fmtBaht(result.doc_fee_default) },
-              { label: t('dealPartnerRate.guaranteeFeeRange'), value: `${fmtBaht(result.guarantee_return_fee_min)} – ${fmtBaht(result.guarantee_return_fee_max)}` },
-              { label: t('dealPartnerRate.guaranteeFeeDefault'), value: fmtBaht(result.guarantee_return_fee_default) },
+              { label: t('dealPartnerRate.docFeeRange'), value: <><Baht value={result.doc_fee_min} /> – <Baht value={result.doc_fee_max} /></> },
+              { label: t('dealPartnerRate.docFeeDefault'), value: <Baht value={result.doc_fee_default} /> },
+              { label: t('dealPartnerRate.guaranteeFeeRange'), value: <><Baht value={result.guarantee_return_fee_min} /> – <Baht value={result.guarantee_return_fee_max} /></> },
+              { label: t('dealPartnerRate.guaranteeFeeDefault'), value: <Baht value={result.guarantee_return_fee_default} /> },
               { label: t('dealPartnerRate.guaranteeDays'), value: t('dealPartnerRate.daysValue', { days: result.guarantee_days }) },
               { label: t('dealPartnerRate.guaranteeDaysUplift'), value: t('dealPartnerRate.daysValue', { days: result.guarantee_days_uplift }) },
               { label: t('dealPartnerRate.approvedTtlDays'), value: t('dealPartnerRate.daysValue', { days: result.approved_ttl_days }) },
@@ -792,8 +793,8 @@ function BranchConfigModal({ open, onClose, config, warehouses, onSaved, planSav
                 { label: t('dealPartnerRate.totalRate'), value: fmtPct(result.total_rate_percent), emphasis: true },
               ]),
               { label: t('dealPartnerRate.riskParty'), value: riskLabel(result.risk_party) },
-              { label: t('dealPartnerRate.docFeeAmount'), value: fmtBaht(result.doc_fee_amount) },
-              { label: t('dealPartnerRate.guaranteeFeeAmount'), value: fmtBaht(result.guarantee_return_fee_amount) },
+              { label: t('dealPartnerRate.docFeeAmount'), value: <Baht value={result.doc_fee_amount} /> },
+              { label: t('dealPartnerRate.guaranteeFeeAmount'), value: <Baht value={result.guarantee_return_fee_amount} /> },
               { label: t('dealPartnerRate.returnBranch'), value: result.return_to_branch_name ?? '—' },
               { label: t('dealPartnerRate.clawbackCheckDays'), value: t('dealPartnerRate.daysValue', { days: result.clawback_check_days }) },
               { label: t('dealPartnerRate.clawbackTiersLabel'), value: t('dealPartnerRate.clawbackTiersSummary', { count: (result.clawback_tiers ?? []).length }) },
@@ -1187,7 +1188,7 @@ export function DealPartnerRatesPage() {
       header: ({ column }) => <DataTableColumnHeader column={column} title={t('dealPartnerRate.feesColumn')} />,
       cell: ({ row }) => (
         <div className="min-w-0">
-          <div className="text-sm tabular-nums">{fmtBaht(row.original.doc_fee_amount)}</div>
+          <div className="text-sm tabular-nums"><Baht value={row.original.doc_fee_amount} /></div>
           <div className="text-xs text-subtle tabular-nums whitespace-nowrap">
             {t('dealPartnerRate.guaranteeFeeShort', { value: fmtBaht(row.original.guarantee_return_fee_amount) })}
           </div>
@@ -1211,7 +1212,7 @@ export function DealPartnerRatesPage() {
     }] : []),
   ];
 
-  const policyStat = (label: string, value: string, emphasis = false) => (
+  const policyStat = (label: string, value: ReactNode, emphasis = false) => (
     <div className="flex flex-col gap-0.5 min-w-0">
       <span className="text-xs text-subtle truncate">{label}</span>
       <span className={`text-sm tabular-nums ${emphasis ? 'font-semibold' : 'font-medium'}`}>{value}</span>
@@ -1273,8 +1274,8 @@ export function DealPartnerRatesPage() {
                   <Receipt size={12} />{t('dealPartnerRate.docFeeSection')}
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                  {policyStat(t('dealPartnerRate.docFeeRange'), `${fmtBaht(policy.doc_fee_min)} – ${fmtBaht(policy.doc_fee_max)}`)}
-                  {policyStat(t('dealPartnerRate.docFeeDefault'), fmtBaht(policy.doc_fee_default), true)}
+                  {policyStat(t('dealPartnerRate.docFeeRange'), <><Baht value={policy.doc_fee_min} /> – <Baht value={policy.doc_fee_max} /></>)}
+                  {policyStat(t('dealPartnerRate.docFeeDefault'), <Baht value={policy.doc_fee_default} />, true)}
                 </div>
               </div>
               <div className="border-t border-line pt-3">
@@ -1292,8 +1293,8 @@ export function DealPartnerRatesPage() {
                   <ShieldCheck size={12} />{t('dealPartnerRate.guaranteeFeeSection')}
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                  {policyStat(t('dealPartnerRate.guaranteeFeeRange'), `${fmtBaht(policy.guarantee_return_fee_min)} – ${fmtBaht(policy.guarantee_return_fee_max)}`)}
-                  {policyStat(t('dealPartnerRate.guaranteeFeeDefault'), fmtBaht(policy.guarantee_return_fee_default), true)}
+                  {policyStat(t('dealPartnerRate.guaranteeFeeRange'), <><Baht value={policy.guarantee_return_fee_min} /> – <Baht value={policy.guarantee_return_fee_max} /></>)}
+                  {policyStat(t('dealPartnerRate.guaranteeFeeDefault'), <Baht value={policy.guarantee_return_fee_default} />, true)}
                 </div>
               </div>
               <div className="border-t border-line pt-3">
@@ -1378,11 +1379,11 @@ export function DealPartnerRatesPage() {
                     </div>
                     <div className="flex items-center gap-1 text-xs text-subtle mt-1">
                       <Receipt size={12} />
-                      <span>{t('dealPartnerRate.docFeeAmount')} {fmtBaht(row.doc_fee_amount)}</span>
+                      <span>{t('dealPartnerRate.docFeeAmount')} <Baht value={row.doc_fee_amount} /></span>
                     </div>
                     <div className="flex items-center gap-1 text-xs text-subtle mt-1">
                       <ShieldCheck size={12} />
-                      <span>{t('dealPartnerRate.guaranteeFeeAmount')} {fmtBaht(row.guarantee_return_fee_amount)}</span>
+                      <span>{t('dealPartnerRate.guaranteeFeeAmount')} <Baht value={row.guarantee_return_fee_amount} /></span>
                     </div>
                     {row.return_to_branch_name && (
                       <div className="flex items-center gap-1 text-xs text-subtle mt-1">

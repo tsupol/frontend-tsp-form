@@ -13,6 +13,7 @@ import {
   GROUP_COLOR, collectedLabelKey, segmentsOf,
   type CollectionDay, type CollectionFigures, type GroupCode,
 } from '../pages/accounting/collectionDailyTypes';
+import { Baht } from './Baht';
 
 /* ───────────────────────────────────────────────────────────────────────────
  * เก็บค่างวด(รายวัน) bars — ONE bar per day, height = `expected_total`,
@@ -220,13 +221,13 @@ export function CollectionDayTip({ day }: { day: CollectionDay }) {
                 <span className="w-2.5 h-2.5 rounded-sm" style={{ background: r.color }} />
                 <span className="truncate" style={TEXT_SHIFT}>{r.label}</span>
                 <span className="text-right text-subtle" style={TEXT_SHIFT}>{t('collectionDaily.tipInstallments', { count: r.installments })}</span>
-                <span className="text-right" style={TEXT_SHIFT}>฿{fmtCurrency(r.amount)}</span>
+                <span className="text-right" style={TEXT_SHIFT}><Baht value={r.amount} /></span>
               </Fragment>
             ))}
           </div>
           <div className="flex justify-between gap-4 border-t border-line pt-1.5">
             <span className="text-subtle">{t('collectionDaily.expected')}</span>
-            <span className="font-semibold">฿{fmtCurrency(day.expected_total)}</span>
+            <span className="font-semibold"><Baht value={day.expected_total} /></span>
           </div>
         </>
       )}

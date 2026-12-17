@@ -4,7 +4,7 @@
 // counts, repo badges, lane signs, the counter sign and the two fun effects.
 // Lane, place in line and every number come from fn_dunning_queue_live; this file draws only.
 
-import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState, type MouseEvent as RMouseEvent, type PointerEvent as RPointerEvent } from 'react';
+import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState, type MouseEvent as RMouseEvent, type PointerEvent as RPointerEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from 'tsp-form';
 import { Hourglass, House, Minus, Plus, Star } from 'lucide-react';
@@ -36,6 +36,7 @@ const endColor = (p: QueuePerson): string | undefined =>
       : p.chat_unread > 0 ? CHAT_COLOR
         : undefined;
 import { PAID_MS, SHOUT_MS, WALK_MS, type Fx } from './queueGeom';
+import { Baht } from '../../../components/Baht';
 
 export interface Counter {
   key: string;
@@ -64,7 +65,7 @@ export const QueueScene = forwardRef<SceneHandle, {
   onPick: (id: number | null) => void;
   onMore: (lane: QueueLane) => void;
   /** Lines of the hover note (computer only). */
-  tipOf: (p: QueuePerson) => string[];
+  tipOf: (p: QueuePerson) => ReactNode[];
   /** Where the work panel covers the scene right now (scene pixels), or null. */
   blocker: () => { x: number; y: number; w: number; h: number } | null;
 }>(function QueueScene({ counter: c, picked, match, fx, onPick, onMore, tipOf, blocker }, ref) {
@@ -452,7 +453,7 @@ export const QueueScene = forwardRef<SceneHandle, {
           <div key={f.key} className="dq-paid" style={{ ...screen(pos[0], 1.0, pos[1]) }}>
             {Array.from({ length: 14 }, (_, k) => <i key={k} style={{ ['--a' as string]: `${(k / 14) * 360}deg`, ['--c' as string]: ['#f2b544', '#e86aa6', '#3f7fd3', '#2e9e5b', '#f37021', '#9b59b6'][k % 6] }} />)}
             <b>{t('dunningQueue.paidWord')}</b>
-            {f.amount ? <span>{baht(f.amount)}</span> : null}
+            {f.amount ? <span><Baht value={Math.round(f.amount)} muted /></span> : null}
           </div>
         );
       })}

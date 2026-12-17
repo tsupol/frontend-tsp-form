@@ -24,7 +24,6 @@ import {
 } from 'lucide-react';
 import { apiClient, ApiError } from '../../lib/api';
 import { DateTime } from '../../components/DateTime';
-import { fmtCurrency } from '../../lib/format';
 import { FlagPair } from './ccBadges';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { translateApiError } from '../../lib/apiErrors';
@@ -32,6 +31,7 @@ import {
   ccKeys, useFlagLevels, overdueColor, tradeTargets, tradeOffer, tradeRespond, tradeCancel,
   type TradeRow, type TradeInboxRow, type FlagLevelRef, type BookRow,
 } from './callCenterApi';
+import { Baht } from '../../components/Baht';
 
 type Box = 'inbox' | 'outbox';
 
@@ -157,7 +157,7 @@ function TradeCard({ row, box, levels }: {
         </div>
         <div className="shrink-0 text-right">
           {row.overdue_amount > 0 && (
-            <div className="text-sm font-medium tabular-nums">฿{fmtCurrency(row.overdue_amount)}</div>
+            <div className="text-sm font-medium tabular-nums"><Baht value={row.overdue_amount} /></div>
           )}
           <div className="text-[11px] text-subtle inline-flex items-center gap-1 mt-0.5">
             <Clock size={11} />
@@ -239,12 +239,12 @@ export function TransferOfferDetail({ offer, box, onChanged }: {
         <div className="grid grid-cols-2 gap-3 text-sm">
           <div>
             <div className="text-xs text-subtle">{t('callCenter.outstanding')}</div>
-            <div className="font-medium tabular-nums">฿{fmtCurrency(offer.outstanding)}</div>
+            <div className="font-medium tabular-nums"><Baht value={offer.outstanding} /></div>
           </div>
           <div>
             <div className="text-xs text-subtle">{t('callCenter.overdueAmount')}</div>
             <div className="font-medium tabular-nums">
-              ฿{fmtCurrency(offer.overdue_amount)}
+              <Baht value={offer.overdue_amount} />
               <span className="text-subtle text-xs ml-1">({t('callCenter.transfer.overdue', { count: offer.overdue_count })})</span>
             </div>
           </div>

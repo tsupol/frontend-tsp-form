@@ -35,6 +35,7 @@ import { LANES, baht, contactLong, type QueueBranch, type QueuePerson } from './
 import { PaySignal } from '../../../components/paySignal/PaySignal';
 import { REPO_LOOK, REPO_ZONE } from './repoLook';
 import { DunningZoneIcon } from '../../../components/dunningZone/DunningZoneIcon';
+import { Baht } from '../../../components/Baht';
 
 /** Where the customer stands with the repo team (mig 1681). A return shows who sent it back,
  *  when, and the repo team's reason in full — the collector has to read all of it. */
@@ -190,7 +191,7 @@ export function QueuePanel({
             {situationText(t, p.situation_code, p.overdue_days)}
             {p.overdue_count > 0 && <span className="text-subtle">· {t('dunningQueue.installmentsN', { n: p.overdue_count })}</span>}
           </span>
-          <b className="tabular-nums">{baht(p.overdue_amount)}</b>
+          <b className="tabular-nums"><Baht value={Math.round(p.overdue_amount)} /></b>
         </div>
         <div className="flex items-center gap-x-3 gap-y-1 flex-wrap">
           <span className={p.contact_hours == null ? 'text-danger-fg font-medium' : ''}>{contactLong(t, p.contact_hours)}</span>

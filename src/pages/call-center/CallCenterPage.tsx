@@ -10,7 +10,7 @@ import { PageNav, PageNavPanel, MobileHeader, DataTable, Badge, Select, Button, 
 import { ArrowLeft, ArrowRightFromLine, XCircle, CheckCircle, Star, StarOff, Send, Copy, ArrowRightLeft } from 'lucide-react';
 import { apiClient } from '../../lib/api';
 import { DateTime } from '../../components/DateTime';
-import { fmtCurrency, formatRelativeAgo } from '../../lib/format';
+import { formatRelativeAgo } from '../../lib/format';
 import {
   ccKeys, useFlagLevels, focusAdd, focusRemove, overdueColor,
   type BookRow, type TradeRow, type TradeInboxRow,
@@ -22,6 +22,7 @@ import { TransferView, TransferOfferDetail } from './TransferView';
 import { SearchInput } from '../../components/SearchInput';
 import { PaySignal } from '../../components/paySignal/PaySignal';
 import { DunningQueueView } from './queue/DunningQueueView';
+import { Baht } from '../../components/Baht';
 
 type View = 'focus' | 'book' | 'transfer' | 'queue';
 type SortKey =
@@ -536,7 +537,7 @@ export function CallCenterPage() {
                             <DeviceContextBadges inRepair={c.device_in_repair} deposited={c.device_deposited} hasLoaner={c.has_loaner} />
                           </div>
                           {c.overdue_amount > 0 && (
-                            <span className="ml-auto shrink-0 text-sm font-medium tabular-nums">฿{fmtCurrency(c.overdue_amount)}</span>
+                            <span className="ml-auto shrink-0 text-sm font-medium tabular-nums"><Baht value={c.overdue_amount} /></span>
                           )}
                         </div>
 

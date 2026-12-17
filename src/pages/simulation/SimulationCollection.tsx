@@ -5,6 +5,7 @@ import { translateApiError } from '../../lib/apiErrors';
 import { baht, bangkokYearMonth, compactBaht, monthStart, panelTargetKey, type CollectionMonth, type SimPanelTarget } from './simulationTypes';
 import { SimWindow } from './SimWindow';
 import type { WindowStack } from './useWindowStack';
+import { Money } from './SimMoney';
 
 // The collection window (156 §7): 3 months back, this month, 2 ahead for one branch.
 // It floats instead of being a Modal because it must stay open while another
@@ -157,8 +158,8 @@ export function SimulationCollection({ target, generatedAt, stack, onClose }: { 
             {hv && hover != null && (
               <div className="sim__tip" style={{ left: Math.min(CW - 190, Math.max(0, CL + band * hover + band / 2 - 95)) }}>
                 <b>{monthLabel(hv.month)}{isFuture(hv) ? ` · ${t('simulation.collection.future')}` : ''}</b>
-                <span><i style={{ background: EXPECT_FILL }} />{isFuture(hv) ? t('simulation.collection.toCollect') : t('simulation.collection.expected')} {baht(hv.expected_total)}</span>
-                <span><i style={{ background: COLLECT_FILL }} />{isFuture(hv) ? t('simulation.collection.paidAhead') : t('simulation.collection.collected')} {baht(hv.collected_total)}{isFuture(hv) ? '' : ` (${pctText(hv.collection_pct)})`}</span>
+                <span><i style={{ background: EXPECT_FILL }} />{isFuture(hv) ? t('simulation.collection.toCollect') : t('simulation.collection.expected')} <Money n={hv.expected_total} /></span>
+                <span><i style={{ background: COLLECT_FILL }} />{isFuture(hv) ? t('simulation.collection.paidAhead') : t('simulation.collection.collected')} <Money n={hv.collected_total} />{isFuture(hv) ? '' : ` (${pctText(hv.collection_pct)})`}</span>
                 {!isFuture(hv) && <small>{t('simulation.collection.onTime')} {baht(hv.collected_on_time)} · {t('simulation.collection.late')} {baht(hv.collected_late)}</small>}
                 <small>{isFuture(hv)
                   ? t('simulation.collection.futureCount', { due: hv.installments_due, paid: hv.installments_paid })
@@ -183,10 +184,10 @@ export function SimulationCollection({ target, generatedAt, stack, onClose }: { 
                 return (
                   <tr key={m.month} className={future ? 'sim__row-future' : undefined}>
                     <td>{monthLabel(m.month)}{tag(m)}</td>
-                    <td>{baht(m.expected_total)}</td>
-                    <td>{baht(m.collected_total)}</td>
-                    <td>{future ? '—' : baht(m.collected_on_time)}</td>
-                    <td>{future ? '—' : baht(m.collected_late)}</td>
+                    <td><Money n={m.expected_total} /></td>
+                    <td><Money n={m.collected_total} /></td>
+                    <td>{future ? '—' : <Money n={m.collected_on_time} />}</td>
+                    <td>{future ? '—' : <Money n={m.collected_late} />}</td>
                     <td>{future ? '—' : pctText(m.collection_pct)}</td>
                   </tr>
                 );

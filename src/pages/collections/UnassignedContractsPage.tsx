@@ -10,10 +10,10 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MobileHeader, Badge, Button } from 'tsp-form';
 import { ArrowRightFromLine, AlertTriangle } from 'lucide-react';
-import { fmtCurrency } from '../../lib/format';
 import { DateTime } from '../../components/DateTime';
 import { EntityCodeLink } from '../../components/EntityCodeLink';
 import { useUnassignedContracts, type PoolReason } from './managerApi';
+import { Baht } from '../../components/Baht';
 
 /** Tab order: the one that needs action first, then the deliberate waits. */
 const REASONS: { key: PoolReason; label: string; hint: string; danger?: boolean }[] = [
@@ -84,8 +84,8 @@ export function UnassignedContractsPage() {
                   <div className="text-xs text-subtle truncate">{c.customer_name}</div>
                 </div>
                 <div className="text-right shrink-0 text-sm">
-                  <div className="font-medium">฿{fmtCurrency(c.outstanding)}</div>
-                  {c.is_overdue && <div className="text-xs text-danger-fg">฿{fmtCurrency(c.overdue_amount)}</div>}
+                  <div className="font-medium"><Baht value={c.outstanding} /></div>
+                  {c.is_overdue && <div className="text-xs text-danger-fg"><Baht value={c.overdue_amount} muted /></div>}
                 </div>
                 <div className="text-right shrink-0 text-xs">
                   {isNoCollector ? (

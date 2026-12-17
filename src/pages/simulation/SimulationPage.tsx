@@ -19,6 +19,7 @@ import { SimulationOpened } from './SimulationOpened';
 import { SimulationStaff, type StaffTarget } from './SimulationStaff';
 import { BranchRanking } from '../../components/BranchRanking';
 import { HqPoolCard } from './HqPoolCard';
+import { Money } from './SimMoney';
 import { SimWindow } from './SimWindow';
 import { stackProps, useWindowStack } from './useWindowStack';
 import { SimTile } from './SimTile';
@@ -111,7 +112,7 @@ function useClock() {
 }
 
 function Kpi({ label, value, unit, sub, sub2, icon, extra, className, inline }: { label: string; value: ReactNode; unit?: string; sub?: string; sub2?: string; icon?: ReactNode; extra?: ReactNode; className?: string; inline?: boolean }) {
-  const figure = <strong>{value}{unit && <span> {unit}</span>}</strong>;
+  const figure = <strong>{value}{unit && <span className="sim__unit"> {unit}</span>}</strong>;
   return (
     <div className={`sim__kpi${className ? ` ${className}` : ''}`}>
       {/* inline: a full-width figure whose bar sits under it — the figure goes on the label's
@@ -122,12 +123,6 @@ function Kpi({ label, value, unit, sub, sub2, icon, extra, className, inline }: 
       {extra}
     </div>
   );
-}
-
-/** A KPI money figure: the ฿ smaller than the digits (Ton 12-17), so the digits are what the eye reads. */
-function Money({ n }: { n: number | null | undefined }) {
-  const s = baht(n);
-  return <><i className="sim__cur">฿</i>{s.slice(1)}</>;
 }
 
 const PILE_SHADE: Record<PileKey, string> = {
@@ -703,17 +698,17 @@ function SimulationFloor({ ready, isMobile }: { ready: boolean; isMobile: boolea
                   <dt>{t('simulation.kpi.contracts')}</dt><dd>{t('simulation.contractUnit', { n: detail.opened.length, count: detail.opened.length })}</dd>
                   {isFund ? (
                     <>
-                      <dt>{t('simulation.financed')}</dt><dd>{baht(detail.financed)}</dd>
+                      <dt>{t('simulation.financed')}</dt><dd><Money n={detail.financed} /></dd>
                       <dt>{t('simulation.downAvg')}</dt><dd>{detail.down_pct == null ? '—' : t('simulation.downOfPrice', { pct: downPct(detail.down_pct) })}</dd>
-                      <dt>{t('simulation.commission')}</dt><dd>{baht(detail.commission)}</dd>
-                      <dt><PileIcon k="payout" />{t('simulation.kpi.paidOut')}</dt><dd>{baht(detail.payout)}</dd>
-                      <dt><PileIcon k="pending_payout" />{t('simulation.kpi.pendingPayout')}</dt><dd>{baht(detail.pending_payout)}</dd>
-                      {detail.pending_older > 0 && <><dt>{t('simulation.older')}</dt><dd>{baht(detail.pending_older)}</dd></>}
+                      <dt>{t('simulation.commission')}</dt><dd><Money n={detail.commission} /></dd>
+                      <dt><PileIcon k="payout" />{t('simulation.kpi.paidOut')}</dt><dd><Money n={detail.payout} /></dd>
+                      <dt><PileIcon k="pending_payout" />{t('simulation.kpi.pendingPayout')}</dt><dd><Money n={detail.pending_payout} /></dd>
+                      {detail.pending_older > 0 && <><dt>{t('simulation.older')}</dt><dd><Money n={detail.pending_older} /></dd></>}
                       <dt>{t('simulation.allBills')}</dt><dd>{t('simulation.billsReady', { bills: detail.pending_bills, ready: detail.pending_ready, count: detail.pending_bills })}</dd>
-                      {canFuture && <><dt>{t('simulation.kpi.future')}</dt><dd>{baht(detail.future)}</dd></>}
+                      {canFuture && <><dt>{t('simulation.kpi.future')}</dt><dd><Money n={detail.future} /></dd></>}
                       {canProfit && (
                         <>
-                          <dt>{t('simulation.kpi.profit')}</dt><dd>{baht(detail.profit)}</dd>
+                          <dt>{t('simulation.kpi.profit')}</dt><dd><Money n={detail.profit} /></dd>
                           <dt>{t('simulation.kpi.annual')}</dt><dd>{annualPct(detail.profit ?? 0, detail.capital_years ?? 0)}</dd>
                           <dt>{t('simulation.kpi.annualRate')}</dt><dd>{annualAtRate(detail.future ?? 0, detail.investment ?? 0, detail.capital_years ?? 0)}</dd>
                         </>
@@ -721,15 +716,15 @@ function SimulationFloor({ ready, isMobile }: { ready: boolean; isMobile: boolea
                     </>
                   ) : (
                     <>
-                      {canFuture && <><dt>{t('simulation.kpi.future')}</dt><dd>{baht(detail.future)}</dd></>}
-                      {canProfit && <><dt>{t('simulation.kpi.profit')}</dt><dd>{baht(detail.profit)}</dd></>}
-                      <dt>{t('simulation.kpi.retail')}</dt><dd>{baht(detail.retail)}</dd>
-                      <dt>{t('simulation.kpi.service')}</dt><dd>{baht(detail.service)}</dd>
-                      <dt>{t('simulation.kpi.lateFee')}</dt><dd>{detail.late_fee_collected == null ? '-' : baht(detail.late_fee_collected)}</dd>
-                      <dt><PileIcon k="cash" />{t('simulation.pile.cash')}</dt><dd>{baht(detail.cash)}</dd>
-                      <dt><PileIcon k="transfer" />{t('simulation.pile.transfer')}</dt><dd>{baht(detail.transfer)}</dd>
-                      <dt><PileIcon k="wallet" />{t('simulation.pile.wallet')}</dt><dd>{baht(detail.wallet)}</dd>
-                      {detail.other > 0 && <><dt><PileIcon k="other" />{t('simulation.pile.other')}</dt><dd>{baht(detail.other)}</dd></>}
+                      {canFuture && <><dt>{t('simulation.kpi.future')}</dt><dd><Money n={detail.future} /></dd></>}
+                      {canProfit && <><dt>{t('simulation.kpi.profit')}</dt><dd><Money n={detail.profit} /></dd></>}
+                      <dt>{t('simulation.kpi.retail')}</dt><dd><Money n={detail.retail} /></dd>
+                      <dt>{t('simulation.kpi.service')}</dt><dd><Money n={detail.service} /></dd>
+                      <dt>{t('simulation.kpi.lateFee')}</dt><dd>{detail.late_fee_collected == null ? '-' : <Money n={detail.late_fee_collected} />}</dd>
+                      <dt><PileIcon k="cash" />{t('simulation.pile.cash')}</dt><dd><Money n={detail.cash} /></dd>
+                      <dt><PileIcon k="transfer" />{t('simulation.pile.transfer')}</dt><dd><Money n={detail.transfer} /></dd>
+                      <dt><PileIcon k="wallet" />{t('simulation.pile.wallet')}</dt><dd><Money n={detail.wallet} /></dd>
+                      {detail.other > 0 && <><dt><PileIcon k="other" />{t('simulation.pile.other')}</dt><dd><Money n={detail.other} /></dd></>}
                     </>
                   )}
                 </dl>
@@ -744,9 +739,9 @@ function SimulationFloor({ ready, isMobile }: { ready: boolean; isMobile: boolea
                     </thead>
                     <tbody>
                       {detail.payout_days.map(d => (
-                        <tr key={d.day}><td><DateTime value={d.day} showTime={false} /></td><td>{baht(d.pending)}</td><td>{baht(d.paid)}</td></tr>
+                        <tr key={d.day}><td><DateTime value={d.day} showTime={false} /></td><td><Money n={d.pending} /></td><td><Money n={d.paid} /></td></tr>
                       ))}
-                      {detail.pending_before > 0 && <tr><td>{t('simulation.earlier')}</td><td>{baht(detail.pending_before)}</td><td>—</td></tr>}
+                      {detail.pending_before > 0 && <tr><td>{t('simulation.earlier')}</td><td><Money n={detail.pending_before} /></td><td>—</td></tr>}
                     </tbody>
                   </table>
                 )}
@@ -761,7 +756,7 @@ function SimulationFloor({ ready, isMobile }: { ready: boolean; isMobile: boolea
                   return (
                     <div key={o.code} className="sim__opened" data-testid="sim-opened">
                       <b>{o.product || '—'}</b>
-                      <span>{gradeLabel(t, o.grade)}{isFund ? ` · ${t('simulation.financedShort')} ${baht(o.financed)}` : ''}</span>
+                      <span>{gradeLabel(t, o.grade)}{isFund && <> · {t('simulation.financedShort')} <Money n={o.financed} /></>}</span>
                       {isFund && o.sale_price != null && (
                         <small>{t('simulation.saleUplift', { sale: plainNum(o.sale_price), uplift: plainNum(o.uplift ?? 0) })}</small>
                       )}

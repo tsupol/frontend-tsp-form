@@ -5,11 +5,11 @@
 import { useTranslation } from 'react-i18next';
 import { MobileHeader } from 'tsp-form';
 import { ArrowRightFromLine, AlertTriangle } from 'lucide-react';
-import { fmtCurrency } from '../../lib/format';
 import { SegmentBar } from '../../components/SegmentBar';
 import { flagTone } from '../call-center/callCenterApi';
 import { useBranchSummary, type BranchDunningSummary } from './managerApi';
 import { ReportSideTag } from '../../components/ReportSideSelect';
+import { Baht } from '../../components/Baht';
 
 function StatTile({ label, value, sub, danger }: { label: string; value: React.ReactNode; sub?: React.ReactNode; danger?: boolean }) {
   return (
@@ -38,7 +38,7 @@ function MoneyByFlag({ row }: { row: BranchDunningSummary }) {
           <span key={b.code} className="inline-flex items-center gap-1 text-xs">
             <span className="inline-block w-2.5 h-2.5 rounded-full" style={{ backgroundColor: flagTone(b.code).fill }} />
             <span className="text-subtle">{t(`callCenter.flagLevel.${b.code}`, { defaultValue: b.code })}</span>
-            <span>฿{fmtCurrency(b.amount)}</span>
+            <span><Baht value={b.amount} /></span>
           </span>
         ))}
       </div>
@@ -93,9 +93,9 @@ function BranchCard({ row }: { row: BranchDunningSummary }) {
         <StatTile
           label={t('collectionsManager.overdueContracts')}
           value={row.overdue_contracts}
-          sub={`฿${fmtCurrency(row.overdue_amount)}`}
+          sub={<Baht value={row.overdue_amount} />}
         />
-        <StatTile label={t('collectionsManager.outstandingTotal')} value={`฿${fmtCurrency(row.outstanding_total)}`} />
+        <StatTile label={t('collectionsManager.outstandingTotal')} value={<Baht value={row.outstanding_total} />} />
         <StatTile label={t('collectionsManager.waitForRepo')} value={row.wait_for_repo} />
         <StatTile label={t('collectionsManager.waitForLegal')} value={row.wait_for_legal} />
         <StatTile

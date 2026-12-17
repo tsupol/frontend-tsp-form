@@ -10,6 +10,7 @@ import { apiClient } from '../../lib/api';
 import type { CompanyConfig } from './companyConfigTypes';
 import { CompanyConfigDetail } from './CompanyConfigDetailPage';
 import { useNavGuard } from '../../contexts/NavGuardContext';
+import { Baht } from '../../components/Baht';
 
 // ── Company settings — PageNav 2-panel ───────────────────────────────────────
 // Left rail: the companies of this holding. Right panel: that company's
@@ -185,7 +186,7 @@ export function CompanyConfigPage() {
                           {t('settings.config.grace')} {c.grace_period_days}d
                           {' · '}
                           {t('settings.config.draft')} {c.draft_expiry_days}d
-                          {' · '}฿{(c.late_fee_per_day ?? 0).toLocaleString()}
+                          {' · '}<Baht value={c.late_fee_per_day ?? 0} />
                         </span>
                       </button>
                     );

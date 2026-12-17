@@ -45,6 +45,7 @@ import type { PartnerCase } from './partner-cases/partnerCaseTypes';
 import { SHOP_TODO_PATH, shopTodoRowPath } from './contracts/ShopTodoPage';
 import { SimulationLink } from './simulation/SimulationLink';
 import { useShopBuybackSummary, type ShopBuybackSummary } from './partner-return/useShopBuybacks';
+import { Baht } from '../components/Baht';
 
 /** v_partner_my_rank_today — always exactly one row, the shop's own. */
 interface MyRankToday {
@@ -436,7 +437,7 @@ function RankCard({ rank, loading, error, t }: {
             </div>
             <div className="flex-1 px-3 py-2 min-w-0">
               <div className="text-xs text-subtle truncate">{t('partnerDashboard.myFinanced')}</div>
-              <div className="text-base font-semibold tabular-nums">฿{fmtCurrency(rank.financed_total)}</div>
+              <div className="text-base font-semibold tabular-nums"><Baht value={rank.financed_total} /></div>
             </div>
           </div>
         </>
@@ -473,7 +474,7 @@ function CommissionCard({ rank, loading, error, t }: {
       ) : total === 0 ? (
         <div className="text-base font-medium text-subtle">{t('partnerDashboard.commissionNone')}</div>
       ) : (
-        <div className="text-2xl font-semibold tabular-nums">฿{fmtCurrency(total)}</div>
+        <div className="text-2xl font-semibold tabular-nums"><Baht value={total} /></div>
       )}
       {tranche > 0 && (
         <div className="text-xs text-success-fg tabular-nums">
