@@ -4,7 +4,8 @@ import { useTranslation } from 'react-i18next';
 import { useSearchParams, useParams, useNavigate, Link } from 'react-router-dom';
 import { useQuery, useQueryClient, useMutation, keepPreviousData } from '@tanstack/react-query';
 import { PageNav, PageNavPanel, MobileHeader, Badge, Select, Input, Button, Modal, TextArea, DataTable, PopOver, Tooltip, Switch, MaskedInput, InputDatePicker, LabeledCheckbox, FormErrorMessage, useSnackbarContext, IconText } from 'tsp-form';
-import { ArrowLeft, ArrowRightFromLine, Box, SlidersHorizontal, XCircle, ChevronDown, ExternalLink, Wrench, Printer, Plus, CheckCircle, Pencil, Cloud, CloudOff, MoreVertical, Package, Keyboard, AlertTriangle, Lock, RefreshCw } from 'lucide-react';
+import { ArrowLeft, ArrowRightFromLine, Box, SlidersHorizontal, XCircle, ChevronDown, ExternalLink, Wrench, Printer, Plus, CheckCircle, Cloud, CloudOff, MoreVertical, Package, Keyboard, AlertTriangle, Lock, RefreshCw } from 'lucide-react';
+import { EditIconButton } from '../../components/EditIconButton';
 import JsBarcode from 'jsbarcode';
 import { apiClient, ApiError } from '../../lib/api';
 import { DateTime } from '../../components/DateTime';
@@ -913,16 +914,26 @@ export function AssetsPage() {
                 })}
                 renderRow={(row) => {
                   const asset = row.original;
+                  const open = () => { setSelectedId(asset.asset_id); if (isMobile) goTo('detail'); };
+                  const queued = printQueue.ids.has(asset.asset_id);
+                  const queueLabel = queued
+                    ? t('asset.removeFromQueue', { defaultValue: 'Remove from print queue' })
+                    : t('asset.addToQueue', { defaultValue: 'Add to print queue' });
+                  // A div, not a <button>: the row holds the print-queue Button, and a button
+                  // inside a button is invalid HTML (as the FundBills queue rows).
                   return (
-                    <button
+                    <div
                       key={asset.asset_id}
-                      className="w-full text-left px-4 py-3 flex items-center gap-3 transition-colors cursor-pointer"
-                      onClick={() => { setSelectedId(asset.asset_id); if (isMobile) goTo('detail'); }}
+                      role="button"
+                      tabIndex={0}
+                      className="w-full text-left px-4 py-3 block transition-colors cursor-pointer"
+                      onClick={open}
+                      onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); open(); } }}
                     >
-                      {/* Two lines, the same build as the Repairs row: the record and its
-                          state chips, then the product and where it is. Figures sit in the
-                          right column on the baseline of their line. */}
-                      <div className="flex-1 min-w-0 grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1 items-baseline">
+                      {/* Three lines (Ton 2026-12-17), each with its item in the right column:
+                          the record (code, condition, EXT ref) · price; its state badges ·
+                          print-queue button; the product and where it is · date. */}
+                      <div className="min-w-0 grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1 items-baseline">
                         <div className="flex items-baseline gap-x-2 gap-y-1 flex-wrap min-w-0">
                           <span className="entity-code text-small shrink-0">{codeDisplay(asset.asset_code_display, asset.asset_code)}</span>
                           <span className={`text-xs shrink-0 ${getConditionTextColor(asset.condition_grade)}`}>
@@ -933,6 +944,9 @@ export function AssetsPage() {
                               EXT {asset.external_ref}
                             </Badge>
                           )}
+                        </div>
+                        <div className="text-sm font-medium tabular-nums text-right">{fmtCurrency(asset.current_cost_basis)}</div>
+                        <div className="self-center flex items-center gap-x-2 gap-y-1 flex-wrap min-w-0">
                           <Badge size="xs" color={getBucketColor(asset.current_bucket)}>
                             {getBucketLabel(asset.current_bucket, t)}
                           </Badge>
@@ -944,33 +958,27 @@ export function AssetsPage() {
                             return <MdmStoryBadge story={story} showCustomerSees={false} />;
                           })()}
                         </div>
-                        <div className="text-sm font-medium tabular-nums text-right">{fmtCurrency(asset.current_cost_basis)}</div>
+                        {/* Ghost while out of the queue; solid primary while in it (Ton 2026-12-17: outline was hard to see), so queued
+                            rows show at a glance. */}
+                        <div className="self-center justify-self-end">
+                          <Tooltip content={queueLabel}>
+                            <Button
+                              size="xs"
+                              variant={queued ? 'solid' : 'ghost'}
+                              color={queued ? 'primary' : 'default'}
+                              startIcon={<Printer />}
+                              aria-label={queueLabel}
+                              aria-pressed={queued}
+                              onClick={(e) => { e.stopPropagation(); printQueue.toggle(asset); }}
+                            />
+                          </Tooltip>
+                        </div>
                         <div className="text-xs text-subtle truncate">
                           {[asset.product_display_name ?? `${asset.brand_name} ${asset.family_name} · ${asset.variant_name}`, asset.branch_name].filter(Boolean).join(' · ')}
                         </div>
                         <div className="text-xs text-subtle text-right"><DateTime value={asset.created_at} showTime={false} /></div>
                       </div>
-                      <Tooltip content={printQueue.ids.has(asset.asset_id)
-                        ? t('asset.removeFromQueue', { defaultValue: 'Remove from print queue' })
-                        : t('asset.addToQueue', { defaultValue: 'Add to print queue' })}>
-                        <span
-                          role="button"
-                          tabIndex={0}
-                          aria-label={printQueue.ids.has(asset.asset_id)
-                            ? t('asset.removeFromQueue', { defaultValue: 'Remove from print queue' })
-                            : t('asset.addToQueue', { defaultValue: 'Add to print queue' })}
-                          onClick={(e) => { e.stopPropagation(); printQueue.toggle(asset); }}
-                          onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.stopPropagation(); e.preventDefault(); printQueue.toggle(asset); } }}
-                          className={`inline-flex items-center justify-center w-6 h-6 rounded-md border shrink-0 cursor-pointer transition-colors ${
-                            printQueue.ids.has(asset.asset_id)
-                              ? 'bg-primary-soft text-primary-fg border-primary'
-                              : 'border-line text-subtle hover:bg-surface-hover'
-                          }`}
-                        >
-                          <Printer size={13} />
-                        </span>
-                      </Tooltip>
-                    </button>
+                    </div>
                   );
                 }}
                 enablePagination
@@ -1197,25 +1205,12 @@ function AssetDetailPanel({
         <div className="text-xs text-subtle inline-flex items-center gap-2 min-w-0">
           <span className="truncate">{[asset.brand_name, asset.family_name, asset.model_name].filter(Boolean).join(' > ')}</span>
           {modelPreflight && (
-            <Tooltip content={modelPreflight.is_correctable
-              ? t('asset.correctModel.button', { defaultValue: 'Correct model' })
-              : modelBlockReason(modelPreflight, t)}
-            >
-              {/* span: a disabled button fires no hover, so the tooltip hangs on its wrapper */}
-              <span className="inline-flex shrink-0">
-                <button
-                  type="button"
-                  onClick={() => setCorrectModelOpen(true)}
-                  disabled={!modelPreflight.is_correctable}
-                  className={`bg-transparent border-none p-0 inline-flex ${modelPreflight.is_correctable
-                    ? 'text-subtle hover:text-fg cursor-pointer'
-                    : 'text-subtler cursor-not-allowed pointer-events-none'}`}
-                  aria-label={t('asset.correctModel.button', { defaultValue: 'Correct model' })}
-                >
-                  <Pencil size={12} />
-                </button>
-              </span>
-            </Tooltip>
+            <EditIconButton
+              label={t('asset.correctModel.button', { defaultValue: 'Correct model' })}
+              disabled={!modelPreflight.is_correctable}
+              tooltip={modelPreflight.is_correctable ? undefined : modelBlockReason(modelPreflight, t)}
+              onClick={() => setCorrectModelOpen(true)}
+            />
           )}
         </div>
         <div className="font-semibold text-sm">{asset.product_display_name ?? asset.variant_name}</div>
@@ -1228,16 +1223,10 @@ function AssetDetailPanel({
             )}
             <span className="truncate">{t('asset.color')}: {asset.master_color_name_en ?? asset.manufacturer_color ?? asset.variant_name}</span>
             {canCorrectVariant && (
-              <Tooltip content={t('asset.correctVariant.button', { defaultValue: 'Correct colour' })}>
-                <button
-                  type="button"
-                  onClick={() => setCorrectVariantOpen(true)}
-                  className="text-subtle hover:text-fg cursor-pointer bg-transparent border-none p-0 inline-flex shrink-0"
-                  aria-label={t('asset.correctVariant.button', { defaultValue: 'Correct colour' })}
-                >
-                  <Pencil size={12} />
-                </button>
-              </Tooltip>
+              <EditIconButton
+                label={t('asset.correctVariant.button', { defaultValue: 'Correct colour' })}
+                onClick={() => setCorrectVariantOpen(true)}
+              />
             )}
           </div>
           <Button
@@ -1281,14 +1270,10 @@ function AssetDetailPanel({
                 <span className="text-sm font-mono">{id.value}</span>
                 {!id.is_active && <span className="text-xs text-danger">({t('asset.inactive', { defaultValue: 'inactive' })})</span>}
                 {id.is_active && correctAction && (
-                  <Tooltip content={t('identifierCorrect.correct', { ns: 'assetActions', defaultValue: 'Correct value' })}>
-                    <Button
-                      variant="ghost"
-                      size="xs"
-                      startIcon={<Pencil size={12} />}
-                      onClick={() => openCorrect(id)}
-                    />
-                  </Tooltip>
+                  <EditIconButton
+                    label={t('identifierCorrect.correct', { ns: 'assetActions', defaultValue: 'Correct value' })}
+                    onClick={() => openCorrect(id)}
+                  />
                 )}
               </div>
             ))}
@@ -2491,10 +2476,8 @@ function ExternalRefRow({
             <span className="text-sm font-mono">
               {asset.external_ref || <span className="text-subtler italic font-sans">{t('common.none', { defaultValue: '—' })}</span>}
             </span>
-            <Button
-              variant="ghost"
-              size="xs"
-              startIcon={<Pencil size={12} />}
+            <EditIconButton
+              label={t('asset.externalRef', { defaultValue: 'TPA Reference' })}
               onClick={startEdit}
             />
           </>
@@ -2564,12 +2547,9 @@ function BoxRow({
         {asset.has_box && asset.box_branch_name && (
           <span className="text-xs text-subtle truncate">{asset.box_branch_name}</span>
         )}
-        <Button
-          variant="ghost"
-          size="xs"
-          startIcon={<Pencil size={12} />}
+        <EditIconButton
+          label={t('common.edit', { defaultValue: 'Edit' })}
           onClick={() => setEditOpen(true)}
-          aria-label={t('common.edit', { defaultValue: 'Edit' })}
         />
       </div>
       <SetBoxModal
@@ -2730,12 +2710,9 @@ function WarrantyRow({
           <span className="text-sm text-subtler italic">{t('asset.warrantyNone', { defaultValue: 'Not set' })}</span>
         )}
         {canEdit && (
-          <Button
-            variant="ghost"
-            size="xs"
-            startIcon={<Pencil size={12} />}
+          <EditIconButton
+            label={t('asset.editWarranty', { defaultValue: 'Edit warranty date' })}
             onClick={() => setEditOpen(true)}
-            aria-label={t('asset.editWarranty', { defaultValue: 'Edit warranty date' })}
           />
         )}
       </div>

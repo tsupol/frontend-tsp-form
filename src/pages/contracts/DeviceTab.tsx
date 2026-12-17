@@ -1,9 +1,14 @@
 import { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useNavigate } from 'react-router-dom';
+import { ContractAppDeviceLastContact } from '../../components/appDevice/ContractAppDeviceLastContact';
+import { useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Badge, Button, Modal, Input, FormErrorMessage, Tooltip, useSnackbarContext, IconText } from 'tsp-form';
-import { Smartphone, ShieldCheck, ExternalLink, Wrench, ArrowDownToLine, ArrowUpFromLine, Link2, Link2Off, Cloud, CloudOff, CheckCircle, Pencil, XCircle, Loader2, Archive, Undo2, Repeat } from 'lucide-react';
+import { Badge, Button, Modal, Input, FormErrorMessage, Tooltip, useSnackbarContext } from 'tsp-form';
+import { Smartphone, ShieldCheck, Wrench, ArrowDownToLine, ArrowUpFromLine, Link2, Link2Off, Cloud, CloudOff, CheckCircle, Check, X, Loader2, Archive, Undo2, Repeat } from 'lucide-react';
+import { EntityCodeLink } from '../../components/EntityCodeLink';
+import { EditIconButton } from '../../components/EditIconButton';
+import { ConditionBadge } from '../../components/ConditionBadge';
+import { SUB_STATE_COLOR, RESULT_COLOR, type RepairSubState, type RepairResult } from '../inventory/repairTypes';
 import { apiClient, ApiError } from '../../lib/api';
 import { BranchPinInput } from '../../components/BranchPinInput';
 import { DateTime } from '../../components/DateTime';
@@ -82,6 +87,7 @@ interface AssetSummary {
   external_ref: string | null;
   model_name: string;
   variant_name: string;
+  product_display_name: string | null;
   physical_color: string | null;
   master_color_hex: string | null;
   master_color_name_en: string | null;
@@ -95,8 +101,11 @@ interface AssetSummary {
 interface RepairOrder {
   repair_order_id: number;
   repair_no: string;
+  code_display: string | null;
   status: string;
-  result: string | null;
+  // The screen driver (repairTypes.ts): what the Repairs page shows as the status.
+  sub_state: RepairSubState;
+  result: RepairResult | null;
   route_decision: string | null;
   asset_code: string;
   asset_code_display: string | null;
@@ -150,7 +159,7 @@ export function DeviceTab({ contract, onRequestAction }: DeviceTabProps) {
   const { data: loanerAsset } = useQuery({
     queryKey: ['asset-summary', contract.loaner_device_id],
     queryFn: () => apiClient.get<AssetSummary[]>(
-      `/v_assets?asset_id=eq.${contract.loaner_device_id}&select=asset_id,asset_code,asset_code_display,current_bucket,condition_grade,serial_no,imei,external_ref,model_name,variant_name,physical_color,master_color_hex,master_color_name_en,brand_name,branch_id,branch_name,icloud_account_id,icloud_apple_id&limit=1`,
+      `/v_assets?asset_id=eq.${contract.loaner_device_id}&select=asset_id,asset_code,asset_code_display,current_bucket,condition_grade,serial_no,imei,external_ref,model_name,variant_name,product_display_name,physical_color,master_color_hex,master_color_name_en,brand_name,branch_id,branch_name,icloud_account_id,icloud_apple_id&limit=1`,
     ).then(rows => rows[0] ?? null),
     enabled: contract.loaner_device_id != null,
     staleTime: 30 * 1000,
@@ -160,7 +169,7 @@ export function DeviceTab({ contract, onRequestAction }: DeviceTabProps) {
   const { data: primaryAsset } = useQuery({
     queryKey: ['asset-summary', contract.device_id],
     queryFn: () => apiClient.get<AssetSummary[]>(
-      `/v_assets?asset_id=eq.${contract.device_id}&select=asset_id,asset_code,asset_code_display,current_bucket,condition_grade,serial_no,imei,external_ref,model_name,variant_name,physical_color,master_color_hex,master_color_name_en,brand_name,branch_id,branch_name,icloud_account_id,icloud_apple_id&limit=1`,
+      `/v_assets?asset_id=eq.${contract.device_id}&select=asset_id,asset_code,asset_code_display,current_bucket,condition_grade,serial_no,imei,external_ref,model_name,variant_name,product_display_name,physical_color,master_color_hex,master_color_name_en,brand_name,branch_id,branch_name,icloud_account_id,icloud_apple_id&limit=1`,
     ).then(rows => rows[0] ?? null),
     enabled: contract.device_id != null,
     staleTime: 30 * 1000,
@@ -314,106 +323,75 @@ export function DeviceTab({ contract, onRequestAction }: DeviceTabProps) {
           {hasPrimary ? (
             <div className="flex flex-col gap-2">
               <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <div className="text-xs text-subtle">{t('contract.assetCode')}</div>
-                  <div className="flex items-center gap-1.5 flex-wrap">
-                    <Link
-                      to={`/admin/inventory/assets/${contract.device_id}`}
-                      className="text-sm font-medium text-primary-fg hover:underline inline-flex"
-                    >
-                      <IconText endIcon={<ExternalLink />}>{primaryAsset ? codeDisplay(primaryAsset.asset_code_display, primaryAsset.asset_code) : `#${contract.device_id}`}</IconText>
-                    </Link>
-                    {primaryAsset && (
-                      <ExternalRefBadge
-                        assetId={primaryAsset.asset_id}
-                        externalRef={primaryAsset.external_ref}
-                        onSaved={() => queryClient.invalidateQueries({ queryKey: ['asset-summary', contract.device_id] })}
-                      />
-                    )}
-                  </div>
-                </div>
-                <div>
-                  <div className="text-xs text-subtle">{t('contract.deviceModel')}</div>
-                  <div className="text-sm flex items-center gap-1.5 min-w-0">
-                    <span className="w-3 h-3 shrink-0 inline-flex">
-                      {primaryAsset?.physical_color && (primaryAsset.master_color_hex || primaryAsset.master_color_name_en) && (
-                        <ColorSwatch size="sm" hex={primaryAsset.master_color_hex} title={`${primaryAsset.physical_color}${primaryAsset.master_color_name_en ? ` · ${primaryAsset.master_color_name_en}` : ''}`} />
-                      )}
-                    </span>
-                    <span className="truncate">{productName(contract.product_display_name) ?? contract.variant_name ?? contract.model_name ?? '—'}</span>
-                  </div>
-                </div>
+                {/* Full row, as on the Overview tab: the product name is long and must not be cut. */}
+                <DeviceField label={t('contract.deviceModel')} className="col-span-2">
+                  <DeviceName
+                    name={productName(contract.product_display_name) ?? contract.variant_name ?? contract.model_name ?? '—'}
+                    asset={primaryAsset}
+                  />
+                </DeviceField>
+                <DeviceField label={t('contract.assetCode')}>
+                  <EntityCodeLink
+                    to={`/admin/inventory/assets/${contract.device_id}`}
+                    code={primaryAsset ? codeDisplay(primaryAsset.asset_code_display, primaryAsset.asset_code) : null}
+                    fallback={`#${contract.device_id}`}
+                    className="text-sm"
+                  />
+                </DeviceField>
+                {primaryAsset && (
+                  <DeviceField label={t('asset.externalRef', { defaultValue: 'TPA Reference' })}>
+                    <ExternalRefField
+                      assetId={primaryAsset.asset_id}
+                      externalRef={primaryAsset.external_ref}
+                      onSaved={() => queryClient.invalidateQueries({ queryKey: ['asset-summary', contract.device_id] })}
+                    />
+                  </DeviceField>
+                )}
                 {primaryAsset?.imei && (
-                  <div>
-                    <div className="text-xs text-subtle">IMEI</div>
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-sm font-mono">{primaryAsset.imei}</span>
-                      <button
-                        type="button"
-                        className="btn-icon-xs text-subtle hover:text-fg"
-                        aria-label={t('contract.identifierCorrectImei', { defaultValue: 'Correct IMEI' })}
-                        title={t('contract.identifierCorrectImei', { defaultValue: 'Correct IMEI' })}
-                        onClick={() => setFixIdentifier({ type: 'IMEI', oldValue: primaryAsset.imei! })}
-                      >
-                        <Pencil size={12} />
-                      </button>
-                    </div>
-                  </div>
+                  <DeviceField label="IMEI">
+                    <span className="font-mono">{primaryAsset.imei}</span>
+                    <EditIconButton
+                      label={t('contract.identifierCorrectImei', { defaultValue: 'Correct IMEI' })}
+                      onClick={() => setFixIdentifier({ type: 'IMEI', oldValue: primaryAsset.imei! })}
+                    />
+                  </DeviceField>
                 )}
                 {primaryAsset?.serial_no && (
-                  <div>
-                    <div className="text-xs text-subtle">SN</div>
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-sm font-mono">{primaryAsset.serial_no}</span>
-                      <button
-                        type="button"
-                        className="btn-icon-xs text-subtle hover:text-fg"
-                        aria-label={t('contract.identifierCorrectSerial', { defaultValue: 'Correct serial number' })}
-                        title={t('contract.identifierCorrectSerial', { defaultValue: 'Correct serial number' })}
-                        onClick={() => setFixIdentifier({ type: 'SERIAL_NO', oldValue: primaryAsset.serial_no! })}
-                      >
-                        <Pencil size={12} />
-                      </button>
-                    </div>
-                  </div>
+                  <DeviceField label={t('contract.serialNumber', { defaultValue: 'Serial number' })}>
+                    <span className="font-mono">{primaryAsset.serial_no}</span>
+                    <EditIconButton
+                      label={t('contract.identifierCorrectSerial', { defaultValue: 'Correct serial number' })}
+                      onClick={() => setFixIdentifier({ type: 'SERIAL_NO', oldValue: primaryAsset.serial_no! })}
+                    />
+                  </DeviceField>
                 )}
                 {!primaryAsset && contract.device_identifier && (
-                  <div>
-                    <div className="text-xs text-subtle">IMEI / SN</div>
-                    <div className="text-sm font-mono">{contract.device_identifier}</div>
-                  </div>
+                  <DeviceField label="IMEI / SN">
+                    <span className="font-mono">{contract.device_identifier}</span>
+                  </DeviceField>
                 )}
                 {contract.device_condition_grade && (
-                  <div>
-                    <div className="text-xs text-subtle">{t('contract.deviceCondition')}</div>
-                    <div className="text-sm">{contract.device_condition_grade}</div>
-                  </div>
+                  <DeviceField label={t('contract.deviceCondition')}>
+                    <ConditionBadge code={contract.device_condition_grade} />
+                  </DeviceField>
                 )}
+                {/* WO 2053 §2: draws nothing while the company's switch is off. */}
+                <ContractAppDeviceLastContact contractId={contract.id} className="col-span-2" />
               </div>
 
               {/* iCloud — Apple-only */}
-              {primaryAsset?.brand_name === 'Apple' && (
-                <div className="pt-2 border-t border-line mt-2">
-                <div className="flex items-center gap-2">
-                  <div className="flex items-center gap-2 flex-1 min-w-0">
+              {primaryAsset && isAppleBrand(primaryAsset.brand_name) && (
+                <div className="pt-3 border-t border-line mt-2">
+                {/* A field like the ones above (label over value, no row icon), so its
+                    label and value line up with the grid; the buttons sit at its right. */}
+                <div className="flex items-center gap-3">
+                  <DeviceField label="iCloud" className="flex-1">
                     {primaryAsset.icloud_account_id ? (
-                      <>
-                        <Cloud size={14} className="text-success shrink-0" />
-                        <div className="min-w-0">
-                          <div className="text-xs text-subtle">iCloud</div>
-                          <div className="text-sm font-mono truncate">{primaryAsset.icloud_apple_id ?? '—'}</div>
-                        </div>
-                      </>
+                      <span className="font-mono truncate">{primaryAsset.icloud_apple_id ?? '—'}</span>
                     ) : (
-                      <>
-                        <CloudOff size={14} className="text-subtle shrink-0" />
-                        <div>
-                          <div className="text-xs text-subtle">iCloud</div>
-                          <div className="text-sm text-subtle">{t('contract.icloud_notAssigned')}</div>
-                        </div>
-                      </>
+                      <span className="text-subtle">{t('contract.icloud_notAssigned')}</span>
                     )}
-                  </div>
+                  </DeviceField>
                   {/* Gate by device presence, not contract status: iCloud
                       assign/change/release only needs a bound device +
                       permission + branch match (fn_icloud_device_assign has no
@@ -691,49 +669,42 @@ export function DeviceTab({ contract, onRequestAction }: DeviceTabProps) {
         <div className="px-4 py-3">
           {hasLoaner ? (
             <div className="flex flex-col gap-2">
+              {/* The same fields, in the same places, as the primary device above. */}
               <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <div className="text-xs text-subtle">{t('contract.assetCode')}</div>
-                  <div className="flex items-center gap-1.5 flex-wrap">
-                    <Link
-                      to={`/admin/inventory/assets/${contract.loaner_device_id}`}
-                      className="text-sm font-medium text-primary-fg hover:underline inline-flex"
-                    >
-                      <IconText endIcon={<ExternalLink />}>{loanerAsset ? codeDisplay(loanerAsset.asset_code_display, loanerAsset.asset_code) : `#${contract.loaner_device_id}`}</IconText>
-                    </Link>
-                    {loanerAsset && (
-                      <ExternalRefBadge
-                        assetId={loanerAsset.asset_id}
-                        externalRef={loanerAsset.external_ref}
-                        onSaved={() => queryClient.invalidateQueries({ queryKey: ['asset-summary', contract.loaner_device_id] })}
-                      />
-                    )}
-                  </div>
-                </div>
-                {loanerAsset?.variant_name && (
-                  <div>
-                    <div className="text-xs text-subtle">{t('contract.deviceModel')}</div>
-                    <div className="text-sm flex items-center gap-1.5 min-w-0">
-                      <span className="w-3 h-3 shrink-0 inline-flex">
-                        {loanerAsset.physical_color && (loanerAsset.master_color_hex || loanerAsset.master_color_name_en) && (
-                          <ColorSwatch size="sm" hex={loanerAsset.master_color_hex} title={`${loanerAsset.physical_color}${loanerAsset.master_color_name_en ? ` · ${loanerAsset.master_color_name_en}` : ''}`} />
-                        )}
-                      </span>
-                      <span className="truncate">{loanerAsset.variant_name}</span>
-                    </div>
-                  </div>
+                {loanerAsset && (
+                  <DeviceField label={t('contract.deviceModel')} className="col-span-2">
+                    <DeviceName
+                      name={productName(loanerAsset.product_display_name) ?? loanerAsset.variant_name ?? loanerAsset.model_name ?? '—'}
+                      asset={loanerAsset}
+                    />
+                  </DeviceField>
+                )}
+                <DeviceField label={t('contract.assetCode')}>
+                  <EntityCodeLink
+                    to={`/admin/inventory/assets/${contract.loaner_device_id}`}
+                    code={loanerAsset ? codeDisplay(loanerAsset.asset_code_display, loanerAsset.asset_code) : null}
+                    fallback={`#${contract.loaner_device_id}`}
+                    className="text-sm"
+                  />
+                </DeviceField>
+                {loanerAsset && (
+                  <DeviceField label={t('asset.externalRef', { defaultValue: 'TPA Reference' })}>
+                    <ExternalRefField
+                      assetId={loanerAsset.asset_id}
+                      externalRef={loanerAsset.external_ref}
+                      onSaved={() => queryClient.invalidateQueries({ queryKey: ['asset-summary', contract.loaner_device_id] })}
+                    />
+                  </DeviceField>
                 )}
                 {loanerAsset?.imei && (
-                  <div>
-                    <div className="text-xs text-subtle">IMEI</div>
-                    <div className="text-sm font-mono">{loanerAsset.imei}</div>
-                  </div>
+                  <DeviceField label="IMEI">
+                    <span className="font-mono">{loanerAsset.imei}</span>
+                  </DeviceField>
                 )}
                 {loanerAsset?.serial_no && (
-                  <div>
-                    <div className="text-xs text-subtle">SN</div>
-                    <div className="text-sm font-mono">{loanerAsset.serial_no}</div>
-                  </div>
+                  <DeviceField label={t('contract.serialNumber', { defaultValue: 'Serial number' })}>
+                    <span className="font-mono">{loanerAsset.serial_no}</span>
+                  </DeviceField>
                 )}
               </div>
 
@@ -777,30 +748,27 @@ export function DeviceTab({ contract, onRequestAction }: DeviceTabProps) {
       {/* Repair history */}
       {repairOrders.length > 0 && (
         <section className="border border-line rounded-md">
-          <header className="px-4 py-2.5 border-b border-line">
+          <header className="flex items-center gap-2 px-4 py-2.5 border-b border-line">
+            <Wrench size={16} className="text-subtle" />
             <h3 className="text-sm font-semibold">{t('contract.device_recentRepairs')}</h3>
           </header>
           <div className="divide-y divide-line">
             {repairOrders.map(ro => (
               <div key={ro.repair_order_id} className="px-4 py-2.5 flex items-start justify-between gap-3">
                 <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2">
-                    <Link
+                  {/* As a row of the Repairs list: the code, then the sub_state badge and the result. */}
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <EntityCodeLink
                       to={`/admin/inventory/repairs/${ro.repair_order_id}`}
-                      className="text-sm font-medium text-primary-fg hover:underline"
-                    >
-                      {ro.repair_no}
-                    </Link>
-                    <Badge size="xs" color={
-                      ro.status === 'OPEN' ? 'warning'
-                        : ro.status === 'COMPLETED' ? 'success'
-                        : 'default'
-                    }>
-                      {ro.status}
+                      code={ro.code_display ?? ro.repair_no}
+                      className="text-small"
+                    />
+                    <Badge size="xs" color={SUB_STATE_COLOR[ro.sub_state] ?? 'default'}>
+                      {t(`repair.subState_${ro.sub_state}`, { defaultValue: ro.sub_state })}
                     </Badge>
                     {ro.result && (
-                      <Badge size="xs" color={ro.result === 'FIXED' ? 'success' : 'danger'}>
-                        {ro.result}
+                      <Badge size="xs" color={RESULT_COLOR[ro.result] ?? 'default'}>
+                        {t(`repair.result_${ro.result}`, { defaultValue: ro.result })}
                       </Badge>
                     )}
                   </div>
@@ -1036,11 +1004,47 @@ function DepositStateBand({
   );
 }
 
-// External ref (TPA reference) — inline-editable badge next to the asset code.
-// Shows "EXT xxx" (or a subtle "add ref" affordance when empty), swaps to an
-// input on the pencil. Writes via fn_inv_asset_update_external_ref (same RPC the
-// AssetsPage detail uses) and refetches the asset summary on success.
-function ExternalRefBadge({
+// ── The device cards' pieces ───────────────────────────────────────────────
+
+// One field of a device card: a small label over its value, as on the contract's
+// Overview tab. The value line is 14px (the size of a field value in a panel body,
+// tsp-form-guide-here.md "Record IDs"); an edit button sits after the value on it.
+function DeviceField({ label, className = '', children }: {
+  label: string;
+  className?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className={`min-w-0 ${className}`}>
+      <div className="text-xs text-subtle">{label}</div>
+      <div className="text-sm flex items-center gap-1 min-w-0">{children}</div>
+    </div>
+  );
+}
+
+// The product name with its colour dot inside the text (ColorSwatch `cap`), as
+// ContractDeviceName on the Overview tab: wraps instead of being cut.
+function DeviceName({ name, asset }: { name: string; asset: AssetSummary | null | undefined }) {
+  const hasColor = !!asset?.physical_color && !!(asset.master_color_hex || asset.master_color_name_en);
+  return (
+    <div className="min-w-0 break-words">
+      {hasColor && (
+        <ColorSwatch
+          size="cap"
+          hex={asset!.master_color_hex}
+          title={`${asset!.physical_color}${asset!.master_color_name_en ? ` · ${asset!.master_color_name_en}` : ''}`}
+        />
+      )}
+      {name}
+    </div>
+  );
+}
+
+// External ref (TPA reference) — its own field beside the asset code, as on the asset
+// page: the value in mono (— when empty) and a pencil that swaps it for an input.
+// Writes via fn_inv_asset_update_external_ref (the RPC the asset page uses) and
+// refetches the asset summary on success.
+function ExternalRefField({
   assetId, externalRef, onSaved,
 }: {
   assetId: number;
@@ -1061,75 +1065,70 @@ function ExternalRefBadge({
     onSuccess: () => { setEditing(false); setError(''); onSaved(); },
     onError: (err) => {
       if (err instanceof ApiError) {
-        setError(
-          translateApiError(err, t)
-          || err.message,
-        );
+        setError(translateApiError(err, t) || err.message);
       } else {
         setError(String(err));
       }
     },
   });
 
+  const label = t('asset.externalRef', { defaultValue: 'TPA Reference' });
   const startEdit = () => { setValue(externalRef ?? ''); setError(''); setEditing(true); };
   const cancelEdit = () => { setEditing(false); setError(''); setValue(externalRef ?? ''); };
 
   if (editing) {
     return (
-      <span className="inline-flex items-center gap-1">
-        <Input
-          value={value}
-          onChange={(e) => setValue(e.target.value)}
-          size="sm"
-          placeholder={t('asset.externalRef_placeholder', { defaultValue: 'TPA ticket ID' })}
-          className="w-28"
-          autoFocus
-          error={!!error}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') mutation.mutate();
-            if (e.key === 'Escape') cancelEdit();
-          }}
-        />
-        <Button
-          size="xs"
-          color="primary"
-          className="btn-icon-xs"
-          startIcon={mutation.isPending ? <Loader2 size={12} className="animate-spin" /> : <CheckCircle size={12} />}
-          onClick={() => mutation.mutate()}
-          disabled={mutation.isPending}
-          aria-label={t('common.save')}
-        />
-        <Button
-          size="xs"
-          variant="ghost"
-          className="btn-icon-xs"
-          startIcon={<XCircle size={12} />}
-          onClick={cancelEdit}
-          disabled={mutation.isPending}
-          aria-label={t('common.cancel')}
-        />
-      </span>
+      <div className="flex flex-col gap-1 min-w-0 w-full">
+        <div className="flex items-center gap-1 min-w-0">
+          <Input
+            value={value}
+            onChange={(e) => setValue(e.target.value)}
+            size="sm"
+            placeholder={t('asset.externalRef_placeholder', { defaultValue: 'TPA ticket ID' })}
+            className="w-full min-w-0"
+            autoFocus
+            error={!!error}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') mutation.mutate();
+              if (e.key === 'Escape') cancelEdit();
+            }}
+          />
+          <Tooltip content={t('common.save')}>
+            <Button
+              size="sm"
+              variant="ghost"
+              color="primary"
+              className="shrink-0"
+              startIcon={mutation.isPending ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
+              onClick={() => mutation.mutate()}
+              disabled={mutation.isPending}
+              aria-label={t('common.save')}
+            />
+          </Tooltip>
+          <Tooltip content={t('common.cancel')}>
+            <Button
+              size="sm"
+              variant="ghost"
+              className="shrink-0"
+              startIcon={<X size={14} />}
+              onClick={cancelEdit}
+              disabled={mutation.isPending}
+              aria-label={t('common.cancel')}
+            />
+          </Tooltip>
+        </div>
+        <FormErrorMessage error={error ? { message: error } : undefined} />
+      </div>
     );
   }
 
   return (
-    <span className="inline-flex items-center gap-1">
-      {externalRef ? (
-        <span className="text-[10px] font-mono text-subtle bg-surface px-1 py-0.5 rounded border border-line">
-          EXT {externalRef}
-        </span>
-      ) : (
-        <span className="text-[10px] text-subtler italic">{t('asset.externalRef', { defaultValue: 'TPA Reference' })}</span>
-      )}
-      <button
-        type="button"
-        className="btn-icon-xs text-subtle hover:text-fg"
-        aria-label={t('asset.externalRef', { defaultValue: 'TPA Reference' })}
-        onClick={startEdit}
-      >
-        <Pencil size={11} />
-      </button>
-    </span>
+    <>
+      {externalRef
+        ? <span className="font-mono truncate">{externalRef}</span>
+        : <span className="text-subtler">—</span>}
+      <EditIconButton label={label} onClick={startEdit} />
+    </>
   );
 }
 
