@@ -10,8 +10,8 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, Navigate } from 'react-router-dom';
-import { Alert, Badge, Button, DataTable, MobileHeader, PageNav, PageNavPanel, Select, type ColumnDef } from 'tsp-form';
-import { AlertTriangle, ArrowRightFromLine, CalendarClock, ChartLine, Loader2, Lock, RefreshCw, Table2 } from 'lucide-react';
+import { Alert, Badge, Button, DataTable, MobileHeader, PageNav, PageNavPanel, PopOver, type ColumnDef } from 'tsp-form';
+import { AlertTriangle, ArrowRightFromLine, CalendarClock, ChartLine, ChevronDown, Loader2, Lock, RefreshCw, SlidersHorizontal, Table2 } from 'lucide-react';
 import { Area, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { SWATCH_TEXT_SHIFT } from '../../components/CollectionDailyChart';
 import { SegmentBar } from '../../components/SegmentBar';
@@ -456,6 +456,7 @@ export function FundDayBalancePage() {
   const [days, setDays] = useState<RangeDays>(30);
   const [pointed, setPointed] = useState<string | null>(null);
   const [reportView, setReportView] = useState<ReportView>(readView);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const pickView = (v: ReportView) => {
     setPointed(null);
     setReportView(v);
@@ -515,36 +516,56 @@ export function FundDayBalancePage() {
       ))}
     </div>
   );
-  /** On a phone the mode and the range are two dropdowns, so all three controls fit on
-   *  one line (as button groups they took two lines). */
-  const pickOne = <V extends string | number>(label: string, value: V, options: V[], name: (v: V) => string, pick: (v: V) => void, width: string) => (
-    <div className={width}>
-      <Select
-        aria-label={label}
-        options={options.map(o => ({ value: String(o), label: name(o) }))}
-        value={String(value)}
-        onChange={v => { const o = options.find(x => String(x) === v); if (o != null) { setPointed(null); pick(o); } }}
-        size="sm"
-        showChevron
-        searchable={false}
-        placeholder={label}
-      />
-    </div>
+  /** On a phone the mode and the range sit behind one button that says what is shown
+   *  ("มูลค่าต่อหน่วย · 30 วัน"); it opens a popover with both button groups, so the
+   *  header stays one line. A pick applies at once and the popover stays open, so both
+   *  can be changed in one visit; tapping outside closes it. */
+  const settingsPopover = (
+    <PopOver
+      isOpen={settingsOpen}
+      onClose={() => setSettingsOpen(false)}
+      placement="bottom"
+      align="start"
+      triggerClassName="flex-1 min-w-0"
+      trigger={
+        // Reads like a field: left-aligned, what is shown first and strong, the range
+        // after it quieter, the chevron turning while the popover is open.
+        <Button size="sm" variant="outline" className="w-full justify-start" truncate startIcon={<SlidersHorizontal />}
+          endIcon={<ChevronDown className={`transition-transform ${settingsOpen ? 'rotate-180' : ''}`} />}
+          aria-expanded={settingsOpen} onClick={() => setSettingsOpen(o => !o)} data-testid="fund-day-settings">
+          {t(`fundDayBalance.mode.${mode}`)}
+          <span className="text-subtle font-normal"> · {t(`fundDayBalance.range.${days}`)}</span>
+        </Button>
+      }
+    >
+      <div className="p-3 flex flex-col gap-3">
+        <div className="flex flex-col gap-1.5">
+          <span className="text-xs text-subtle">{t('fundDayBalance.modeLabel')}</span>
+          {toggle<Mode>(t('fundDayBalance.modeLabel'), mode, ['nav', 'remainder'], v => t(`fundDayBalance.mode.${v}`), setMode)}
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <span className="text-xs text-subtle">{t('fundDayBalance.rangeLabel')}</span>
+          {toggle<RangeDays>(t('fundDayBalance.rangeLabel'), days, RANGES, v => t(`fundDayBalance.range.${v}`), setDays)}
+        </div>
+      </div>
+    </PopOver>
   );
   const controls = (isMobile: boolean): ReactNode => ready && (
     <div className={`flex items-center gap-2 ${isMobile ? '' : 'flex-wrap'}`}>
-      {isMobile
-        ? pickOne<Mode>(t('fundDayBalance.modeLabel'), mode, ['nav', 'remainder'], v => t(`fundDayBalance.mode.${v}`), setMode, 'flex-1 min-w-0')
-        : toggle<Mode>(t('fundDayBalance.modeLabel'), mode, ['nav', 'remainder'], v => t(`fundDayBalance.mode.${v}`), setMode)}
-      {isMobile
-        ? pickOne<RangeDays>(t('fundDayBalance.rangeLabel'), days, RANGES, v => t(`fundDayBalance.range.${v}`), setDays, 'w-24 shrink-0')
-        : toggle<RangeDays>(t('fundDayBalance.rangeLabel'), days, RANGES, v => t(`fundDayBalance.range.${v}`), setDays)}
+      {isMobile ? settingsPopover : (
+        <>
+          {toggle<Mode>(t('fundDayBalance.modeLabel'), mode, ['nav', 'remainder'], v => t(`fundDayBalance.mode.${v}`), setMode)}
+          {toggle<RangeDays>(t('fundDayBalance.rangeLabel'), days, RANGES, v => t(`fundDayBalance.range.${v}`), setDays)}
+        </>
+      )}
       <div className="btn-group shrink-0" role="group" aria-label={t('fundDayBalance.viewLabel')}>
         {(['chart', 'table'] as const).map(v => (
           <Button key={v} size="sm" variant={v === reportView ? 'solid' : 'outline'} color={v === reportView ? 'primary' : 'default'}
             startIcon={v === 'chart' ? <ChartLine /> : <Table2 />} aria-pressed={v === reportView} aria-label={t(`fundDayBalance.view.${v}`)}
             onClick={() => pickView(v)}>
-            <span className="max-sm:hidden">{t(`fundDayBalance.view.${v}`)}</span>
+            {/* No children on a phone: Button then draws a true icon-only button
+                (a hidden span still counted as content and left space). */}
+            {isMobile ? undefined : t(`fundDayBalance.view.${v}`)}
           </Button>
         ))}
       </div>

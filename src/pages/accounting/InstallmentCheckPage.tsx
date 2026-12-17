@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useQuery, keepPreviousData } from '@tanstack/react-query';
 import {
-  MobileHeader, Select, Badge, Button, InputDateRangePicker,
+  MobileHeader, Select, Badge, Button, InputDateRangePicker, IconText,
 } from 'tsp-form';
 import {
   ArrowRightFromLine, Keyboard, FileSpreadsheet, Loader2, Repeat, Flag,
@@ -16,7 +16,7 @@ import { EntityCodeLink } from '../../components/EntityCodeLink';
 import { MediaLightbox } from '../../components/MediaLightbox';
 import { FilterBar, type FilterBarItem } from '../../components/FilterBar';
 import {
-  fmtCurrency, toLocalDateStr, parseLocalDate, makeDateRangePickerFormat,
+  fmtCurrency, formatTel, toLocalDateStr, parseLocalDate, makeDateRangePickerFormat,
 } from '../../lib/format';
 import type { Branch, InstallmentCheckResult, InstallmentCheckRow } from './accountingTypes';
 import { exportInstallmentCheck } from './dayCloseExport';
@@ -286,66 +286,59 @@ export function InstallmentCheckPage() {
           activeCount={0}
         />
 
-        {/* Channel toggles */}
-        <div className="flex-none flex items-center gap-2 flex-wrap px-3 py-2 border-b border-line">
-          <span className="text-xs font-medium text-subtle shrink-0">{t('accounting.installmentCheck.channels')}</span>
+        {/* Channel toggles — Buttons, like ตรวจเงิน's "from slip only" toggle */}
+        <div className="flex-none flex items-center gap-1.5 flex-wrap px-3 py-2 border-b border-line">
+          <span className="text-xs text-subtle shrink-0 mr-0.5">{t('accounting.installmentCheck.channels')}</span>
           {CHANNEL_OPTIONS.map(c => (
-            <button
+            <Button
               key={c}
-              type="button"
+              size="xs"
+              variant={channelOn(c) ? undefined : 'outline'}
+              color={channelOn(c) ? 'primary' : undefined}
               onClick={() => toggleChannel(c)}
-              className={`text-xs px-2.5 py-1 rounded-full border transition-colors cursor-pointer ${
-                channelOn(c)
-                  ? 'bg-primary-soft border-primary-fg text-primary-fg font-medium'
-                  : 'border-line text-subtle hover:bg-item-hover-bg'
-              }`}
             >
               {c === 'TRANSFER_FRONT' || c === 'TRANSFER_BACK'
                 ? t(`accounting.installmentCheck.channel_${c}`)
                 : t(`paymentMethod.${c}`)}
-            </button>
+            </Button>
           ))}
-          <button
-            type="button"
+          <Button
+            size="xs"
+            variant={selectedChannels === null ? undefined : 'outline'}
+            color={selectedChannels === null ? 'primary' : undefined}
             onClick={setAllChannels}
-            className={`text-xs px-2.5 py-1 rounded-full border transition-colors cursor-pointer ${
-              selectedChannels === null
-                ? 'bg-primary-soft border-primary-fg text-primary-fg font-medium'
-                : 'border-line text-subtle hover:bg-item-hover-bg'
-            }`}
           >
             {t('accounting.installmentCheck.allChannels')}
-          </button>
+          </Button>
         </div>
+
+        {/* The counted total on one baseline line, like ยอดนำส่ง — outside the scroll. */}
+        {data && rows.length > 0 && (
+          <div className="flex-none px-4 py-3 border-b border-line flex flex-wrap items-baseline gap-x-6 gap-y-1 text-sm">
+            <span className="text-lg font-semibold tabular-nums text-primary-fg">
+              {t('accounting.installmentCheck.countedLabel', { count: countedRows.length, amount: fmtCurrency(countedTotal) })}
+            </span>
+            <span className="text-subtle">{t('accounting.installmentCheck.totalLabel', { count: rows.length })}</span>
+            {reversedRows.length > 0 && (
+              <span className="text-danger-fg tabular-nums">
+                {t('accounting.installmentCheck.reversedLabel', { count: reversedRows.length, amount: fmtCurrency(reversedTotal) })}
+              </span>
+            )}
+          </div>
+        )}
 
         <div className={`flex-1 min-h-0 overflow-auto better-scroll ${isFetching ? 'opacity-60 transition-opacity' : 'transition-opacity'}`}>
           {isForbidden ? (
-            <div className="p-8 text-center text-danger">{t('accounting.installmentCheck.forbidden')}</div>
+            <div className="p-8 text-center text-danger-fg">{t('accounting.installmentCheck.forbidden')}</div>
           ) : !branchId ? (
-            <div className="p-8 text-center text-subtler">{t('accounting.reconcile.pickBranch')}</div>
+            <div className="p-8 text-center text-subtle">{t('accounting.reconcile.pickBranch')}</div>
           ) : data && rows.length === 0 ? (
-            <div className="p-8 text-center text-subtler">{t('accounting.installmentCheck.empty')}</div>
+            <div className="p-8 text-center text-subtle">{t('accounting.installmentCheck.empty')}</div>
           ) : data ? (
             <div className="max-w-3xl mx-auto p-4">
-              {/* Summary chips — counted excludes reversed; reversed shown separately. */}
-              <div className="flex items-center gap-x-4 gap-y-1 flex-wrap pb-3 mb-1 border-b border-line">
-                <span className="font-semibold">
-                  {t('accounting.installmentCheck.totalLabel', { count: rows.length })}
-                  {' · '}
-                  <span className="text-primary-fg tabular-nums">
-                    {t('accounting.installmentCheck.countedLabel', { count: countedRows.length, amount: fmtCurrency(countedTotal) })}
-                  </span>
-                  {reversedRows.length > 0 && (
-                    <>
-                      {' · '}
-                      <span className="text-danger tabular-nums font-normal">
-                        {t('accounting.installmentCheck.reversedLabel', { count: reversedRows.length, amount: fmtCurrency(reversedTotal) })}
-                      </span>
-                    </>
-                  )}
-                </span>
-              </div>
-
+              {/* One box of payments, a line between them — the same box as the other pages
+                  of the group. Line 1 is 13px with the amount; the rest 12px. */}
+              <section className="rounded-lg border border-line overflow-hidden bg-bg divide-y divide-line-subtle">
               {rows.map(r => {
                 // Channel label: transfers split front/back on from_slip_submission
                 // (spec ④ — never guess from slip_media_id).
@@ -353,25 +346,23 @@ export function InstallmentCheckPage() {
                   ? t(`accounting.installmentCheck.channel_${r.from_slip_submission ? 'TRANSFER_BACK' : 'TRANSFER_FRONT'}`)
                   : t(`paymentMethod.${r.method}`);
                 const installmentChip = fmtInstallmentNos(r.installment_nos, t);
+                const struck = r.is_reversed ? 'line-through text-subtle' : '';
+                // Payment code → payment-list, filtered to this payment (shows voided/reversed there).
+                const listParams = new URLSearchParams({ q: r.payment_code, from: fromDate, to: toDate });
+                if (!allBranches && branchId) listParams.set('branch_id', branchId);
                 return (
-                <div key={r.payment_id} className="py-3 border-b border-line/70">
-                  {/* Line 1 — payment code + amount + transfer time */}
-                  <div className="flex items-baseline gap-2 flex-wrap">
-                    {r.kind === 'EARLY_PAYOFF'
-                      ? <Flag size={14} className="text-warning-fg shrink-0 self-center" />
-                      : <Repeat size={14} className="text-subtle shrink-0 self-center" />}
-                    {/* Payment code → payment-list, filtered to this payment (shows voided/reversed there). */}
-                    {(() => {
-                      const p = new URLSearchParams({ q: r.payment_code, from: fromDate, to: toDate });
-                      if (!allBranches && branchId) p.set('branch_id', branchId);
-                      return (
-                        <EntityCodeLink
-                          to={`/admin/accounting/payment-list?${p.toString()}`}
-                          code={r.payment_code}
-                          className={`font-mono text-sm font-medium ${r.is_reversed ? 'line-through text-subtler' : ''}`}
-                        />
-                      );
-                    })()}
+                <div key={r.payment_id} className="px-3 py-2.5 flex flex-col gap-1">
+                  {/* Line 1 — kind · payment code · badges · amount */}
+                  <div className="flex items-baseline gap-2 flex-wrap text-small">
+                    <IconText
+                      className={r.kind === 'EARLY_PAYOFF' ? 'text-warning-fg' : 'text-subtle'}
+                      startIcon={r.kind === 'EARLY_PAYOFF' ? <Flag /> : <Repeat />}
+                    />
+                    <EntityCodeLink
+                      to={`/admin/accounting/payment-list?${listParams.toString()}`}
+                      code={r.payment_code}
+                      className={struck}
+                    />
                     <Badge color={r.kind === 'EARLY_PAYOFF' ? 'warning' : 'secondary'} size="xs">
                       {t(`accounting.installmentCheck.kind_${r.kind}`)}
                     </Badge>
@@ -383,11 +374,11 @@ export function InstallmentCheckPage() {
                     {r.is_reversed && (
                       <Badge color="danger" size="xs">{t('accounting.installmentCheck.reversed')}</Badge>
                     )}
-                    <span className={`ml-auto tabular-nums font-semibold ${r.is_reversed ? 'line-through text-subtler' : ''}`}>
+                    <span className={`ml-auto tabular-nums font-semibold ${struck}`}>
                       {fmtCurrency(r.amount)}
                     </span>
                   </div>
-                  <div className="text-xs text-subtle mt-0.5">
+                  <div className="text-xs text-subtle">
                     {channelLabel}
                     {' · '}
                     {r.transfer_at
@@ -399,39 +390,31 @@ export function InstallmentCheckPage() {
                   </div>
 
                   {/* Line 2 — bill · contract · customer (bill + contract link out) */}
-                  <div className="flex items-center gap-1.5 text-xs text-subtle mt-1.5 flex-wrap">
-                    <Receipt size={12} className="shrink-0" />
-                    <EntityCodeLink
-                      to={`/admin/accounting/bills/${r.bill_id}`}
-                      code={r.bill_code}
-                      className="font-mono"
-                    />
-                    <span className="text-line">|</span>
-                    <User size={12} className="shrink-0" />
-                    <EntityCodeLink
-                      to={`/admin/contracts/search/${r.contract_id}`}
-                      code={r.contract_code}
-                      className="font-mono"
-                    />
+                  <div className="flex items-baseline gap-1.5 text-xs text-subtle flex-wrap">
+                    <IconText startIcon={<Receipt />} />
+                    <EntityCodeLink to={`/admin/accounting/bills/${r.bill_id}`} code={r.bill_code} />
+                    <span>·</span>
+                    <IconText startIcon={<User />} />
+                    <EntityCodeLink to={`/admin/contracts/search/${r.contract_id}`} code={r.contract_code} />
                     <span className="text-fg">{r.customer_name}</span>
-                    {r.customer_tel && <span>· {r.customer_tel}</span>}
+                    {r.customer_tel && <span>· {formatTel(r.customer_tel)}</span>}
                   </div>
 
                   {/* Line 3 — device */}
                   {(r.product_display_name || r.device_serial || r.device_imei) && (
-                    <div className="flex items-center gap-1.5 text-xs text-subtle mt-1 flex-wrap">
-                      <Smartphone size={12} className="shrink-0" />
+                    <div className="flex items-baseline gap-1.5 text-xs text-subtle flex-wrap">
+                      <IconText startIcon={<Smartphone />} />
                       {r.product_display_name && <span className="text-fg">{r.product_display_name}</span>}
-                      {r.device_serial && <span>· S/N {r.device_serial}</span>}
-                      {r.device_imei && <span>· IMEI {r.device_imei}</span>}
+                      {r.device_serial && <span>· S/N <span className="font-mono">{r.device_serial}</span></span>}
+                      {r.device_imei && <span>· IMEI <span className="font-mono">{r.device_imei}</span></span>}
                       {r.device_external_ref && <span>· ref {r.device_external_ref}</span>}
                     </div>
                   )}
 
                   {/* Line 4 — transfer origin + slip (transfers only) */}
                   {(r.sender_account_name || r.sender_bank || r.transaction_ref || r.slip_key) && (
-                    <div className="flex items-center gap-1.5 text-xs text-subtle mt-1 flex-wrap">
-                      <Landmark size={12} className="shrink-0" />
+                    <div className="flex items-baseline gap-1.5 text-xs text-subtle flex-wrap">
+                      <IconText startIcon={<Landmark />} />
                       {(r.sender_account_name || r.sender_bank) && (
                         <span>
                           {t('accounting.installmentCheck.from')}{' '}
@@ -444,10 +427,9 @@ export function InstallmentCheckPage() {
                         <button
                           type="button"
                           onClick={() => setSlipImageKey(r.slip_key)}
-                          className="inline-flex items-center gap-1 text-primary-fg hover:underline bg-transparent border-none p-0 cursor-pointer ml-1"
+                          className="text-primary-fg hover:underline bg-transparent border-none p-0 cursor-pointer ml-1"
                         >
-                          <ImageIcon size={12} />
-                          {t('accounting.installmentCheck.viewSlip')}
+                          <IconText startIcon={<ImageIcon />}>{t('accounting.installmentCheck.viewSlip')}</IconText>
                         </button>
                       )}
                     </div>
@@ -455,9 +437,10 @@ export function InstallmentCheckPage() {
                 </div>
                 );
               })}
+              </section>
             </div>
           ) : (
-            <div className="p-8 text-center text-subtler">{t('accounting.reconcile.pickBranch')}</div>
+            <div className="p-8 text-center text-subtle">{t('accounting.reconcile.pickBranch')}</div>
           )}
         </div>
       </div>

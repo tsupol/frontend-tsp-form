@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useQuery, keepPreviousData } from '@tanstack/react-query';
 import {
-  MobileHeader, Badge, InputDateRangePicker, Button,
+  MobileHeader, Badge, InputDateRangePicker, Button, IconText,
 } from 'tsp-form';
 import {
   ArrowRightFromLine, Keyboard, ChevronRight, ChevronDown, Truck, Building2, FileSpreadsheet, Loader2, XCircle,
@@ -62,7 +62,14 @@ export function ReconcileItemPage() {
   const { from: fromDate, to: toDate } = useReconcileDateRange(initial);
 
   const [isTypingRange, setIsTypingRange] = useState(false);
-  const [openGroup, setOpenGroup] = useState<string | null>(null);
+  // Every group starts open (Ton 12-17: ค่าปรับ should show its bills without a click);
+  // only the ones the user folds are remembered.
+  const [closedGroups, setClosedGroups] = useState<Set<string>>(() => new Set());
+  const toggleGroup = (key: string) => setClosedGroups(prev => {
+    const next = new Set(prev);
+    if (next.has(key)) next.delete(key); else next.add(key);
+    return next;
+  });
   const [exporting, setExporting] = useState(false);
 
   const pendingPatchRef = useRef<Record<string, string> | null>(null);
@@ -261,20 +268,25 @@ export function ReconcileItemPage() {
         />
 
         {/* Scope totals — remit total + holding/company split */}
+        {/* One baseline row: every piece is plain text or IconText inside baseline flex,
+            so the words sit on the big figure's baseline (a hand-made inline-flex with a
+            bare svg centred them instead, and they rode high). */}
         {groups.length > 0 && (
-          <div className="flex-none px-4 py-3 border-b border-line flex flex-wrap items-baseline gap-x-5 gap-y-1">
-            <span className="text-sm">
-              <span className="text-subtle">{t('accounting.reconcile.totalRemit')}: </span>
-              <span className="text-lg font-bold tabular-nums text-primary-fg">{fmtCurrency(data?.total_amount ?? 0)}</span>
+          <div className="flex-none px-4 py-3 border-b border-line flex flex-wrap items-baseline gap-x-6 gap-y-1 text-sm">
+            <span className="flex items-baseline gap-2">
+              <span className="text-subtle">{t('accounting.reconcile.totalRemit')}</span>
+              <span className="text-lg font-semibold tabular-nums text-primary-fg">{fmtCurrency(data?.total_amount ?? 0)}</span>
             </span>
-            <span className="text-sm text-subtle inline-flex items-center gap-1.5">
-              <Truck size={14} className="text-primary-fg" />{t('accounting.reconcile.owner_HOLDING')}
-              <span className="tabular-nums font-medium text-fg">{fmtCurrency(data?.holding_total ?? 0)}</span>
-            </span>
-            <span className="text-sm text-subtle inline-flex items-center gap-1.5">
-              <Building2 size={14} className="text-secondary-fg" />{t('accounting.reconcile.owner_COMPANY')}
-              <span className="tabular-nums font-medium text-fg">{fmtCurrency(data?.company_total ?? 0)}</span>
-            </span>
+            {owners.map(owner => (
+              <span key={owner} className="flex items-baseline gap-1.5">
+                <IconText className="text-subtle" startIcon={<OwnerIcon owner={owner} />}>
+                  {t(`accounting.reconcile.owner_${owner}`)}
+                </IconText>
+                <span className="tabular-nums font-medium">
+                  {fmtCurrency((owner === 'HOLDING' ? data?.holding_total : data?.company_total) ?? 0)}
+                </span>
+              </span>
+            ))}
           </div>
         )}
 
@@ -295,45 +307,47 @@ export function ReconcileItemPage() {
           {!errorMessage && groups.length === 0 && (
             <div className="p-8 text-center text-subtler">{t('accounting.reconcile.noData')}</div>
           )}
+          {/* One box per owner, its total in the header (the backend's holding_total /
+              company_total), like the MoneyBox of fund-balance-sheet. The owner used to be a
+              table row with only a name, so its ขาย / คืน / สุทธิ cells sat empty. The groups
+              inside keep three figure columns, which MoneyLine (one figure) can't hold. */}
           {groups.length > 0 && (
-            <div className="max-w-3xl mx-auto">
-              {/* Sub-group header row (columns) — mirrors GroupRow exactly */}
-              <div className="flex items-center pr-4 py-2 text-[11px] font-semibold text-subtle uppercase tracking-wider border-b border-line">
-                <span className="w-8 shrink-0" />
-                <span className="flex-1 min-w-0">{t('accounting.reconcile.group')}</span>
-                <span className="w-24 text-right">{t('accounting.reconcile.sales')}</span>
-                <span className="w-24 text-right">{t('accounting.reconcile.refund')}</span>
-                <span className="w-24 text-right">{t('accounting.reconcile.net')}</span>
-              </div>
-
+            <div className="max-w-3xl mx-auto p-4 flex flex-col gap-4">
               {owners.map(owner => {
                 const ownerGroups = groups.filter(g => g.owner_type === owner);
                 if (ownerGroups.length === 0) return null;
+                const ownerTotal = owner === 'HOLDING' ? data?.holding_total : data?.company_total;
                 return (
-                  <div key={owner}>
-                    {/* Owner section header — icon sits in the chevron column, label aligns with group labels */}
-                    <div className="flex items-center pr-4 py-2 bg-surface-soft border-b border-line">
-                      <span className="w-8 shrink-0 flex items-center justify-center">
-                        {owner === 'HOLDING'
-                          ? <Truck size={15} className="text-primary-fg" />
-                          : <Building2 size={15} className="text-secondary-fg" />}
-                      </span>
-                      <span className="font-semibold text-sm">{t(`accounting.reconcile.owner_${owner}`)}</span>
+                  <section key={owner} className="rounded-lg border border-line overflow-hidden bg-surface">
+                    <div className="flex items-baseline gap-2 px-3 py-2 border-b border-line">
+                      <IconText className="text-sm font-medium flex-1" startIcon={<OwnerIcon owner={owner} />}>
+                        {t(`accounting.reconcile.owner_${owner}`)}
+                      </IconText>
+                      <span className="text-base font-semibold tabular-nums">{fmtCurrency(ownerTotal ?? 0)}</span>
                     </div>
-                    {ownerGroups.map(g => {
-                      const key = groupKey(g.subgroup, g.from_slip);
-                      return (
-                        <GroupRow
-                          key={key}
-                          group={g}
-                          rows={rowsBySubgroup.get(key) ?? []}
-                          open={openGroup === key}
-                          onToggle={() => setOpenGroup(o => o === key ? null : key)}
-                          t={t}
-                        />
-                      );
-                    })}
-                  </div>
+                    {/* Column heads — the same cells as GroupRow */}
+                    <div className="flex items-baseline gap-3 pl-9 pr-3 py-1.5 text-xs text-subtle bg-bg border-b border-line-subtle">
+                      <span className="flex-1 min-w-0">{t('accounting.reconcile.group')}</span>
+                      <span className={FIG_COL}>{t('accounting.reconcile.sales')}</span>
+                      <span className={FIG_COL}>{t('accounting.reconcile.refund')}</span>
+                      <span className={FIG_COL}>{t('accounting.reconcile.net')}</span>
+                    </div>
+                    <div className="bg-bg divide-y divide-line-subtle">
+                      {ownerGroups.map(g => {
+                        const key = groupKey(g.subgroup, g.from_slip);
+                        return (
+                          <GroupRow
+                            key={key}
+                            group={g}
+                            rows={rowsBySubgroup.get(key) ?? []}
+                            open={!closedGroups.has(key)}
+                            onToggle={() => toggleGroup(key)}
+                            t={t}
+                          />
+                        );
+                      })}
+                    </div>
+                  </section>
                 );
               })}
             </div>
@@ -367,46 +381,51 @@ function GroupRow({
   return (
     <div>
       {/* Only the leading chevron is interactive; the row body is not hoverable. */}
-      <div className="flex items-center pr-4 min-h-11 border-b border-line text-sm">
-        <button
-          type="button"
-          onClick={onToggle}
-          className="w-8 shrink-0 self-stretch flex items-center justify-center text-subtle hover:text-fg cursor-pointer bg-transparent border-none transition-colors"
-          aria-label={t('accounting.reconcile.expand', { defaultValue: 'Expand' })}
-        >
-          {open ? <ChevronDown size={18} /> : <ChevronRight size={18} />}
-        </button>
-        <span className="flex-1 inline-flex items-baseline gap-2 min-w-0">
-          <span className="font-medium truncate">{label}</span>
-          <span className="text-xs text-subtler shrink-0">{group.count} {t('accounting.reconcile.items')}</span>
+      <div className="flex items-center pr-3 min-h-10">
+        <span className="w-9 shrink-0 flex items-center justify-center">
+          <Button
+            size="sm"
+            variant="ghost"
+            className="btn-icon-sm"
+            startIcon={open ? <ChevronDown /> : <ChevronRight />}
+            onClick={onToggle}
+            aria-label={t('accounting.reconcile.expand', { defaultValue: 'Expand' })}
+          />
         </span>
-        <span className="w-24 text-right tabular-nums">{fmtCurrency(group.sales)}</span>
-        <span className={`w-24 text-right tabular-nums ${group.refund !== 0 ? 'text-warning-fg' : 'text-subtle'}`}>
-          {group.refund === 0 ? '—' : fmtCurrency(group.refund)}
+        <span className="flex-1 min-w-0 flex items-baseline gap-3 text-small">
+          <span className="flex-1 min-w-0 flex items-baseline gap-2">
+            <span className="font-medium truncate">{label}</span>
+            <span className="text-xs text-subtle shrink-0">{group.count} {t('accounting.reconcile.items')}</span>
+          </span>
+          <span className={FIG_COL}>{fmtCurrency(group.sales)}</span>
+          <span className={`${FIG_COL} ${group.refund !== 0 ? 'text-warning-fg' : 'text-subtle'}`}>
+            {group.refund === 0 ? '—' : fmtCurrency(group.refund)}
+          </span>
+          <span className={`${FIG_COL} font-semibold`}>{fmtCurrency(group.total)}</span>
         </span>
-        <span className="w-24 text-right tabular-nums font-semibold">{fmtCurrency(group.total)}</span>
       </div>
 
-      {open && (
-        <div className="bg-surface-soft border-b border-line">
+      {/* The bills of the group: small, their amount under the สุทธิ column. */}
+      {open && rows.length > 0 && (
+        <div className="pb-1.5">
           {pageRows.map(r => (
-            <div key={r.line_id} className="flex items-center gap-2 pl-8 pr-4 py-2 border-t border-line/60 text-xs">
-              <span className="text-subtler shrink-0 tabular-nums w-28">
+            <div key={r.line_id} className="flex items-baseline gap-2 pl-9 pr-3 py-1 text-xs">
+              <span className="text-subtle shrink-0 tabular-nums whitespace-nowrap w-32">
                 <DateTime value={r.bill_created_at} />
               </span>
               <EntityCodeLink
                 to={`/admin/accounting/bills/${r.bill_id}`}
                 code={r.bill_code}
-                className="font-mono shrink-0"
+                className="shrink-0"
               />
               <span className="flex-1 min-w-0 truncate text-subtle">
                 {r.customer_name?.trim() && <>{r.customer_name} · </>}
                 {r.charge_name_th || r.charge_type}
-                {!r.is_remittable && (
-                  <Badge color="warning" size="xs">{t('accounting.reconcile.notCounted')}</Badge>
-                )}
               </span>
-              <span className={`shrink-0 tabular-nums ${r.remit_amount < 0 ? 'text-danger' : ''}`}>
+              {!r.is_remittable && (
+                <Badge color="warning" size="xs" className="shrink-0">{t('accounting.reconcile.notCounted')}</Badge>
+              )}
+              <span className={`shrink-0 tabular-nums ${r.remit_amount < 0 ? 'text-danger-fg' : ''}`}>
                 {fmtCurrency(r.remit_amount)}
               </span>
             </div>
@@ -416,4 +435,13 @@ function GroupRow({
       )}
     </div>
   );
+}
+
+/** The figure columns of the table: ขาย / คืน / สุทธิ, one width so heads and rows line up. */
+const FIG_COL = 'w-24 shrink-0 text-right tabular-nums';
+
+function OwnerIcon({ owner }: { owner: OwnerType }) {
+  return owner === 'HOLDING'
+    ? <Truck className="text-primary-fg" />
+    : <Building2 className="text-secondary-fg" />;
 }

@@ -109,6 +109,12 @@ Reference: `ContractCapitalStrip` (contract → Money tab, Ohm 2026-12-16), whic
 - **Remembered** in `localStorage` (one key for every record).
 - Not `CollapsiblePanel`: its whole header is the toggle, so a button in the header folds the card too, and its `title` is a plain string.
 
+## Money summary — `MoneySheet`
+
+A page that sums money into sections, sub-sections and their parts (a balance sheet, a fund's cash, a month's money in and out) is built from `src/components/MoneySheet.tsx`: `MoneyBox` (a section, its total in the header) › `MoneyItem` (a sub-section: one line and its parts) › `MoneyLine` + `MoneyParts` (the children, in a bracket), laid out with `MoneyColumns` › `MoneyStack`.
+Approved by Ton on `fund-balance-sheet` (2026-12-17), the reference page. The file's header says what each piece decides and why; read it before using them.
+Never hand-build these rows: every rule in them (figure on the last baseline, badges in one column, colour by gain or loss) fixed a misreading Ton hit.
+
 ## MaskedInput for numeric fields
 
 - **Price/amount fields (THB):** `mask="number" decimalScale={2}` — no prefix, no placeholder

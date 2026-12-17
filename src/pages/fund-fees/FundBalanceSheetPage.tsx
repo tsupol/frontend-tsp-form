@@ -12,11 +12,10 @@
 // ⛔ The words กำไร · ทรัพย์สิน · หนี้สิน never appear (owner: a management
 // statement, not an accounting one).
 
-import { Fragment, useRef, useState, type ReactNode } from 'react';
-import { Link } from 'react-router-dom';
+import { Fragment, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { PageNav, PageNavPanel, MobileHeader, Badge, Button, IconText, Select } from 'tsp-form';
-import { AlertTriangle, ArrowRightFromLine, ExternalLink, Loader2 } from 'lucide-react';
+import { PageNav, PageNavPanel, MobileHeader, Badge, Button, IconText, Select, Tooltip } from 'tsp-form';
+import { AlertTriangle, ArrowRightFromLine, Loader2 } from 'lucide-react';
 import { apiClient } from '../../lib/api';
 import { translateApiError } from '../../lib/apiErrors';
 import { DateTime } from '../../components/DateTime';
@@ -24,124 +23,12 @@ import { useAuth } from '../../contexts/AuthContext';
 import { BankAccountInline } from '../../components/BankAccountLine';
 import { fmtCurrency } from '../../lib/format';
 import { useFundBalanceSheet, useFundFeesInvalidate } from './useFundFees';
+import { MoneyBox, MoneyColumns, MoneyItem, MoneyLine, MoneyParts, MoneyStack, figureCh, moneyTone } from '../../components/MoneySheet';
 import { WhoseCashBar } from './FundCashOwedSummary';
 import { formatFeeMonth, monthOf, type FundCashAccount, type FundMonthFlow, type FundTopup, type MonthAvailable } from './fundFeesTypes';
 import { roleName, useFundAccountRoleRefs } from '../fund-cash/fundTransfer';
 
 const NOW = 'now';
-/** The rows of one group in a box: a faint line under each. */
-const GROUP = 'flex flex-col divide-y divide-line-subtle';
-/** One item of a box — its line and everything under it — framed so the band between
- *  items shows. With only a row line between them, the line after a list of parts read
- *  as the total of that list (Ton 12-17: ลูกหนี้ค่างวด under the cash accounts). */
-const ITEM = `${GROUP} bg-bg border-y border-line first:border-t-0 last:border-b-0`;
-/** The items of a box, a band of the header's colour between them. */
-const ITEMS = 'flex flex-col gap-1.5 bg-surface';
-/** Two stacks side by side when the page's own width fits two 25rem columns (816px: a
- *  1280 screen with both menus open), one under the other below that — the page's width,
- *  not the screen's, so opening or folding a side menu moves them the same way. Each
- *  stack runs its boxes down by their own heights: a grid of rows left a hole beside
- *  every short box (Ton 12-17). The longest line (a fee row with its state) needs ~335px. */
-const COLUMNS = 'grid gap-4 items-start grid-cols-[repeat(auto-fit,minmax(min(25rem,100%),1fr))]';
-const STACK = 'flex flex-col gap-4 min-w-0';
-
-/** One line of a box: label, figure, optional note under it and a way in.
- *  Every way in opens another page, so it carries the ↗ of a link, never a chevron
- *  (a chevron promises the detail opens here). */
-function Line({ label, value, sub, to, badge, note, indent, part, strong, negativeRed, signed }: {
-  label: ReactNode;
-  value?: number | null;
-  sub?: ReactNode;
-  to?: string;
-  /** A state the line is in, one of several: a Badge. */
-  badge?: ReactNode;
-  /** Words where a figure will be, saying why it is not there yet: plain text, not a Badge. */
-  note?: ReactNode;
-  indent?: boolean;
-  /** A line inside <Parts>: small like an indented one, the bracket gives the indent. */
-  part?: boolean;
-  strong?: boolean;
-  negativeRed?: boolean;
-  /** Show a + on a positive figure (a signed bank movement). */
-  signed?: boolean;
-}) {
-  const small = indent || part;
-  // The figure sits on the baseline of the block's LAST line: with a sub under the label
-  // it lines up with the sub's last line, next to the parts below it, not up by the label
-  // (Ton 12-17). Without a sub that is the label's own line.
-  const body = (
-    <div className="flex items-baseline-last gap-2 min-w-0">
-      <div className="flex-1 min-w-0">
-        {/* Baseline, not centre: label and note come in different sizes. */}
-        <div className="flex items-baseline gap-2 min-w-0">
-          <span className={`flex-1 min-w-0 truncate ${strong ? 'text-sm font-medium' : small ? 'text-xs text-subtle' : 'text-sm'}`}>
-            {/* align-baseline: IconText is vertical-align middle, 1.2px off the figure's baseline. */}
-            {to ? <IconText truncate className="align-baseline" endIcon={<ExternalLink />}>{label}</IconText> : label}
-          </span>
-          {badge}
-          {note && <span className="text-xs text-warning-fg shrink-0">{note}</span>}
-        </div>
-        {sub && <div className="text-xs text-subtle mt-0.5">{sub}</div>}
-      </div>
-      {value != null && (
-        <span className={`tabular-nums shrink-0 ${small ? 'text-xs' : strong ? 'text-sm font-semibold' : 'text-sm'} ${negativeRed && value < 0 ? 'text-danger-fg' : small ? 'text-subtle' : ''}`}>
-          {signed && value > 0 ? '+' : ''}{fmtCurrency(value)}
-        </span>
-      )}
-    </div>
-  );
-  const cls = `block px-3 py-1.5 ${indent ? 'pl-6' : ''}`;
-  return to
-    ? <Link to={to} className={`${cls} hover:bg-surface-hover transition-colors`}>{body}</Link>
-    : <div className={cls}>{body}</div>;
-}
-
-/** The parts of the line above it, inside a bracket: a split (บัญชีรับ / บัญชีจ่าย) or
- *  the steps that give it (หัก …). A figure about the line that is not one of its parts
- *  (an estimate, an overdue share) goes in that line's `sub`, never in the figure column
- *  under the parts, where it reads as their total. Renders nothing without children. */
-function Parts({ children, testId, className = '' }: {
-  children: ReactNode;
-  testId?: string;
-  className?: string;
-}) {
-  if (Array.isArray(children) ? children.length === 0 : !children) return null;
-  return (
-    <div
-      className={`ml-6 border-l-2 border-line-subtle flex flex-col divide-y divide-line-subtle ${className}`}
-      data-testid={testId}
-    >
-      {children}
-    </div>
-  );
-}
-
-/** One item of a box: its line and all its parts, a band before the next item. */
-function Item({ children, testId }: { children: ReactNode; testId?: string }) {
-  return <div className={ITEM} data-testid={testId}>{children}</div>;
-}
-
-/** A box: heading with its total, then items, each an <Item>. */
-function Box({ title, total, delta, children }: {
-  title: string;
-  total: number;
-  delta?: ReactNode;
-  children: ReactNode;
-}) {
-  return (
-    <div className="rounded-lg border border-line overflow-hidden flex flex-col">
-      <div className="px-3 py-2 bg-surface border-b border-line">
-        <div className="flex items-baseline gap-2">
-          <span className="text-sm font-medium flex-1">{title}</span>
-          <span className="text-base font-semibold tabular-nums">{fmtCurrency(total)}</span>
-        </div>
-        {delta}
-      </div>
-      {/* A line under every row: the eye crosses a wide box from label to figure. */}
-      <div className={ITEMS}>{children}</div>
-    </div>
-  );
-}
 
 /** "ต้องเติมอีก" — three states, and what is not counted yet. */
 export function TopupCard({ topup }: { topup: FundTopup }) {
@@ -163,10 +50,10 @@ export function TopupCard({ topup }: { topup: FundTopup }) {
         <div className="px-3 py-2 text-sm text-subtle">{t('fundFees.noTarget')}</div>
       ) : (
         <div className="flex flex-col divide-y divide-line-subtle">
-          <Line label={t('fundFees.target')} value={topup.target} />
-          <Line label={t('fundFees.allAccounts')} value={topup.all_accounts_total} negativeRed />
-          <Line label={t('fundFees.lessOwed')} value={topup.payables_total} />
-          <Line label={t('fundFees.usableCash')} value={topup.usable_cash} strong negativeRed />
+          <MoneyLine label={t('fundFees.target')} value={topup.target} />
+          <MoneyLine label={t('fundFees.allAccounts')} value={topup.all_accounts_total} negativeRed />
+          <MoneyLine label={t('fundFees.lessOwed')} value={topup.payables_total} />
+          <MoneyLine label={t('fundFees.usableCash')} value={topup.usable_cash} strong negativeRed />
         </div>
       )}
       {topup.pending_items.length > 0 && (
@@ -184,35 +71,31 @@ export function TopupCard({ topup }: { topup: FundTopup }) {
 
 /** "เงินเข้าออกของเดือน" — a top-up from outside against money moved from a
  *  receiving account, so the owner can tell the two apart. Every figure is the
- *  backend's. No red here: money that came in or went out (a withdrawal, a bank fee)
- *  is an event, not a problem; red on the page is kept for a state to fix (Ton 12-17). */
+ *  backend's. Colours as moneyTone: bank interest is money gained (green),
+ *  a bank fee money lost (red); a top-up, a withdrawal or a transfer is the owners' own
+ *  money moving, no colour. */
 function MonthFlowBox({ flow }: { flow: FundMonthFlow }) {
   const { t, i18n } = useTranslation();
   const tr = flow.transfers;
   const bank = flow.bank_items;
   return (
-    <div className="rounded-lg border border-line overflow-hidden">
-      <div className="px-3 py-2 bg-surface border-b border-line">
-        <span className="text-sm font-medium">{t('fundTransfer.monthFlowTitle', { month: formatFeeMonth(flow.month, i18n.language) })}</span>
-      </div>
-      {/* Four kinds of money that never add up to one figure (the box has no total), so
-          each sits in its own group: a band of the header's colour between groups, a faint
-          line between rows. A row line alone between groups would look like any other row. */}
-      <div className={ITEMS}>
-        <div className={ITEM}>
-        <Line label={t('fundTransfer.capitalInFromOutside', { count: flow.capital_in_docs })} value={flow.capital_in} />
-        <Line label={t('fundTransfer.capitalOut', { count: flow.capital_out_docs })} value={flow.capital_out} />
-        <Line label={t('fundTransfer.capitalNet')} value={flow.capital_net} strong />
-        </div>
-        <div className={ITEM}>
-        <Line
+    // Four kinds of money that never add up to one figure, so the box has no total and
+    // each kind is its own item.
+    <MoneyBox title={t('fundTransfer.monthFlowTitle', { month: formatFeeMonth(flow.month, i18n.language) })}>
+        <MoneyItem>
+        <MoneyLine label={t('fundTransfer.capitalInFromOutside', { count: flow.capital_in_docs })} value={flow.capital_in} />
+        <MoneyLine label={t('fundTransfer.capitalOut', { count: flow.capital_out_docs })} value={flow.capital_out} />
+        <MoneyLine label={t('fundTransfer.capitalNet')} value={flow.capital_net} strong />
+        </MoneyItem>
+        <MoneyItem>
+        <MoneyLine
           label={t('fundTransfer.movedFromReceive')}
           value={tr.amount}
           sub={t('fundTransfer.movedCounts', { docs: tr.docs, reversed: tr.reversed_docs })}
           to="/admin/fund-bills"
         />
         {tr.routes.map(r => (
-          <Line
+          <MoneyLine
             key={`${r.from_account_id}-${r.to_account_id}`}
             indent
             label={`${r.from_account_name ?? '—'} → ${r.to_account_name ?? '—'}`}
@@ -220,12 +103,14 @@ function MonthFlowBox({ flow }: { flow: FundMonthFlow }) {
             sub={t('fundTransfer.movedCounts', { docs: r.docs, reversed: r.reversed_docs })}
           />
         ))}
-        </div>
+        </MoneyItem>
         {/* A shop buying a device back, a customer paying for damage (mig 2048): already in
-            the cash, so only where it came from. No total of its own, never added to one. */}
-        {flow.recoveries?.has_items && <div className={ITEM}>{flow.recoveries.kinds.map(k => (
+            the cash, so only where it came from. No total of its own, never added to one. No colour:
+            it wins back capital already lost, and part of it is the company's to be paid out —
+            not a gain (Ton 12-17). */}
+        {flow.recoveries?.has_items && <MoneyItem>{flow.recoveries.kinds.map(k => (
           <Fragment key={k.kind}>
-            <Line
+            <MoneyLine
               label={i18n.language === 'th' ? k.name_th : t(`fundRecovery.kind.${k.kind}`, { defaultValue: k.name_th })}
               value={k.signed_amount}
               signed
@@ -233,28 +118,29 @@ function MonthFlowBox({ flow }: { flow: FundMonthFlow }) {
                 ? t('fundBankItem.sheetCountsReversed', { docs: k.docs, reversed: k.reversed_docs })
                 : t('fundBankItem.sheetCounts', { docs: k.docs })}
             />
-            {k.parts.length > 0 && <Parts>{k.parts.map(p => (
-              <Line
+            {k.parts.length > 0 && <MoneyParts>{k.parts.map(p => (
+              <MoneyLine
                 key={p.part}
                 part
                 label={i18n.language === 'th' ? p.name_th : t(`fundRecovery.part.${p.part}`, { defaultValue: p.name_th })}
                 value={p.signed_amount}
                 signed
               />
-            ))}</Parts>}
+            ))}</MoneyParts>}
           </Fragment>
-        ))}</div>}
+        ))}</MoneyItem>}
         {/* What the bank itself took or put in this month — only a month that has some
             (owner 11-28). Signed as the account sees it; apart from top-ups and transfers. */}
         {bank?.has_items && (
-          <div className={ITEM}>
-            <Line label={t('fundBankItem.sheetTitle')} strong />
+          <MoneyItem>
+            <MoneyLine label={t('fundBankItem.sheetTitle')} strong />
             {bank.kinds.map(k => (
-              <Line
+              <MoneyLine
                 key={k.kind}
                 indent
                 label={i18n.language === 'th' ? k.name_th : t(`fundBankItem.kind.${k.kind}`, { defaultValue: k.name_th })}
                 value={k.signed_amount}
+                gainLoss
                 signed
                 sub={k.reversed_docs > 0
                   ? t('fundBankItem.sheetCountsReversed', { docs: k.docs, reversed: k.reversed_docs })
@@ -262,12 +148,11 @@ function MonthFlowBox({ flow }: { flow: FundMonthFlow }) {
               />
             ))}
             {bank.kinds.length > 1 && (
-              <Line label={t('fundBankItem.sheetNet')} value={bank.net} signed />
+              <MoneyLine label={t('fundBankItem.sheetNet')} value={bank.net} gainLoss signed />
             )}
-          </div>
+          </MoneyItem>
         )}
-      </div>
-    </div>
+    </MoneyBox>
   );
 }
 
@@ -332,13 +217,17 @@ export function FundBalanceSheetPage() {
   // The key is "BANK:number" — its number part stands in when an account has no number of its own.
   const accountText = (a: FundCashAccount) => (
     <>
-      <BankAccountInline account={{ bank_code: a.bank_code, account_number: a.account_number ?? a.account_key.split(':')[1] ?? a.account_key }} size={14} />
+      {/* The account's name on hover: written out on the line it ran up against the
+          figure and made both hard to read (Ton 12-17). */}
+      <Tooltip content={a.account_name} disabled={!a.account_name}>
+        <BankAccountInline account={{ bank_code: a.bank_code, account_number: a.account_number ?? a.account_key.split(':')[1] ?? a.account_key }} size={14} />
+      </Tooltip>
       {!a.is_company_account && <> · {t('fundFees.shopInstalmentAccount')}</>}
-      {/* The name always shows, last on the line so it is what gets cut (…) when the
-          column is narrow — never on hover only: a phone or iPad has no hover (Ton 12-17). */}
-      {a.account_name && <> · {a.account_name}</>}
     </>
   );
+
+  /** The longest fee figure, in characters: every fee figure takes that width (tabular digits). */
+  const feeCh = figureCh((sheet?.owed.fees.items ?? []).map(f => f.amount));
 
   const feeStateBadge = (state: string) => (
     <Badge size="xs" color={state === 'OPEN' ? 'warning' : state === 'NOT_CAPTURED' ? 'danger' : 'default'}>
@@ -461,23 +350,23 @@ export function FundBalanceSheetPage() {
                       {sheet.check.books_consistent && <Badge color="success" size="sm">{t('fundFees.balanced')}</Badge>}
                     </div>
 
-                    <div className={COLUMNS}>
+                    <MoneyColumns>
                     {/* The cash: whose it is, what can be taken out, what moved this month. */}
-                    <div className={STACK} data-testid="stack-cash">
+                    <MoneyStack testId="stack-cash">
                       <div className="rounded-lg border border-line px-3 py-3">
                         <WhoseCashBar whose={sheet.whose_cash} />
                       </div>
                       {sheet.topup && <TopupCard topup={sheet.topup} />}
                       {sheet.month_flow && <MonthFlowBox flow={sheet.month_flow} />}
-                    </div>
+                    </MoneyStack>
 
                     {/* The sheet itself: has = owed + owners. */}
-                    <div className={STACK} data-testid="stack-sheet">
+                    <MoneyStack testId="stack-sheet">
                       {/* What the fund has. */}
-                      <Box title={t('fundFees.hasTitle')} total={sheet.has.total} delta={delta(sheet.has.total, prev?.has_total)}>
-                        <Item testId="item-cash">
-                          <Line label={t('fundFees.cashInAccounts')} value={sheet.has.cash.total} to="/admin/fund-passbook" negativeRed />
-                          <Parts testId="cash-split">
+                      <MoneyBox title={t('fundFees.hasTitle')} total={sheet.has.total} delta={delta(sheet.has.total, prev?.has_total)}>
+                        <MoneyItem testId="item-cash">
+                          <MoneyLine label={t('fundFees.cashInAccounts')} value={sheet.has.cash.total} to="/admin/fund-passbook" negativeRed />
+                          <MoneyParts testId="cash-split">
                             {[
                               ...(sheet.has.cash.groups
                                 // As of now: the accounts under their type (บัญชีรับ / บัญชีจ่าย), each type's total the backend's.
@@ -493,27 +382,27 @@ export function FundBalanceSheetPage() {
                                       .filter(a => (a.fund_account_role ?? null) === g.fund_account_role);
                                     // One account under its type: one line, not the same figure twice.
                                     if (accounts.length === 1) {
-                                      return <Line key={g.fund_account_role ?? 'none'} part label={<>{role} · {accountText(accounts[0])}</>} value={g.total} negativeRed />;
+                                      return <MoneyLine key={g.fund_account_role ?? 'none'} part label={<>{role} · {accountText(accounts[0])}</>} value={g.total} negativeRed />;
                                     }
                                     return (
                                       <div key={g.fund_account_role ?? 'none'} className="flex flex-col divide-y divide-line-subtle">
-                                        <Line part label={role} value={g.total} negativeRed />
-                                        {accounts.map(a => <Line key={a.account_key} part label={<span className="pl-3">{accountText(a)}</span>} value={a.balance} negativeRed />)}
+                                        <MoneyLine part label={role} value={g.total} negativeRed />
+                                        {accounts.map(a => <MoneyLine key={a.account_key} part label={<span className="pl-3">{accountText(a)}</span>} value={a.balance} negativeRed />)}
                                       </div>
                                     );
                                   })
                                 : (sheet.has.cash.accounts ?? []).map(a => (
-                                    <Line key={a.account_key} part label={accountText(a)} value={a.balance} negativeRed />
+                                    <MoneyLine key={a.account_key} part label={accountText(a)} value={a.balance} negativeRed />
                                   ))),
                               // Paid today, not in an account's balance yet: the last part of the cash total.
                               ...((sheet.has.cash.not_in_accounts_yet ?? 0) !== 0
-                                ? [<Line key="not-in-accounts" part label={t('fundFees.notInAccountsYet')} value={sheet.has.cash.not_in_accounts_yet} />]
+                                ? [<MoneyLine key="not-in-accounts" part label={t('fundFees.notInAccountsYet')} value={sheet.has.cash.not_in_accounts_yet} />]
                                 : []),
                             ]}
-                          </Parts>
-                        </Item>
-                        <Item testId="item-receivables">
-                          <Line
+                          </MoneyParts>
+                        </MoneyItem>
+                        <MoneyItem testId="item-receivables">
+                          <MoneyLine
                             label={t('fundFees.receivables')}
                             value={sheet.has.receivables.face}
                             sub={<>
@@ -531,30 +420,30 @@ export function FundBalanceSheetPage() {
                           {/* The receivable's two parts (mig 1836), both the RPC's own
                               figures — hidden together when the month predates them. */}
                           {sheet.has.receivables.to_collect != null && sheet.has.receivables.slip_pending != null && (
-                            <Parts testId="receivables-split">
-                              <Line part label={t('fundFees.toCollect')} value={sheet.has.receivables.to_collect} />
-                              <Line part label={t('fundFees.slipPending')} value={sheet.has.receivables.slip_pending} />
-                            </Parts>
+                            <MoneyParts testId="receivables-split">
+                              <MoneyLine part label={t('fundFees.toCollect')} value={sheet.has.receivables.to_collect} />
+                              <MoneyLine part label={t('fundFees.slipPending')} value={sheet.has.receivables.slip_pending} />
+                            </MoneyParts>
                           )}
                           {/* A closed month: the same receivable split again, by due month — its own
                               bracket, a gap from the first so the two never read as one list. */}
-                          <Parts testId="receivables-by-month" className="mt-2">
+                          <MoneyParts testId="receivables-by-month" className="mt-2">
                             {(sheet.has.receivables.by_due_month ?? []).map(d => (
-                              <Line
+                              <MoneyLine
                                 key={d.month}
                                 part
                                 label={t('fundFees.dueMonth', { month: formatFeeMonth(d.month, i18n.language), count: d.installments })}
                                 value={d.amount}
                               />
                             ))}
-                          </Parts>
-                        </Item>
-                      </Box>
+                          </MoneyParts>
+                        </MoneyItem>
+                      </MoneyBox>
 
                       {/* What the fund owes others. */}
-                      <Box title={t('fundFees.owedTitle')} total={sheet.owed.total} delta={delta(sheet.owed.total, prev?.owed_total, false)}>
-                        <Item testId="item-shop">
-                          <Line
+                      <MoneyBox title={t('fundFees.owedTitle')} total={sheet.owed.total} delta={delta(sheet.owed.total, prev?.owed_total, false)}>
+                        <MoneyItem testId="item-shop">
+                          <MoneyLine
                             label={t('fundFees.owedShop', { count: sheet.owed.shop.docs })}
                             value={sheet.owed.shop.amount}
                             to="/admin/fund-bills"
@@ -563,64 +452,66 @@ export function FundBalanceSheetPage() {
                               <span className="tabular-nums text-fg">{fmtCurrency(sheet.owed.shop.not_submitted_amount)}</span>
                             </>}
                           />
-                        </Item>
-                        <Item testId="item-fees">
-                          <Line label={t('fundFees.owedFees')} value={sheet.owed.fees.amount} to="/admin/fund-fees" />
-                          <Parts testId="fees-split">{sheet.owed.fees.items.map((f, i) => (
-                            <Line
+                        </MoneyItem>
+                        <MoneyItem testId="item-fees">
+                          <MoneyLine label={t('fundFees.owedFees')} value={sheet.owed.fees.amount} to="/admin/fund-fees" />
+                          {/* The states line up in one column: every figure takes the longest one's width. */}
+                          <MoneyParts testId="fees-split">{sheet.owed.fees.items.map((f, i) => (
+                            <MoneyLine
                               key={`${f.fee_kind}-${f.fee_month}-${i}`}
                               part
                               label={`${f.name_th} · ${formatFeeMonth(f.fee_month, i18n.language)}`}
                               badge={feeStateBadge(f.state)}
                               value={f.amount}
+                              valueCh={feeCh}
                             />
-                          ))}</Parts>
-                        </Item>
+                          ))}</MoneyParts>
+                        </MoneyItem>
                         {sheet.owed.company_book.amount > 0 && (
-                          <Item testId="item-company-book">
-                            <Line label={t('fundFees.owedCompanyBook')} value={sheet.owed.company_book.amount} to="/admin/fund-book" />
-                          </Item>
+                          <MoneyItem testId="item-company-book">
+                            <MoneyLine label={t('fundFees.owedCompanyBook')} value={sheet.owed.company_book.amount} to="/admin/fund-book" />
+                          </MoneyItem>
                         )}
                         {sheet.owed.other_docs.amount > 0 && (
-                          <Item testId="item-other-docs">
-                            <Line label={t('fundFees.owedOtherDocs', { count: sheet.owed.other_docs.docs })} value={sheet.owed.other_docs.amount} to="/admin/fund-bills" />
-                          </Item>
+                          <MoneyItem testId="item-other-docs">
+                            <MoneyLine label={t('fundFees.owedOtherDocs', { count: sheet.owed.other_docs.docs })} value={sheet.owed.other_docs.amount} to="/admin/fund-bills" />
+                          </MoneyItem>
                         )}
                         {sheet.owed.pending.map(p => (
-                          <Item key={p.fee_kind}>
-                            <Line label={p.name_th} note={t('fundFees.notComputedYet')} />
-                          </Item>
+                          <MoneyItem key={p.fee_kind}>
+                            <MoneyLine label={p.name_th} note={t('fundFees.notComputedYet')} />
+                          </MoneyItem>
                         ))}
-                      </Box>
+                      </MoneyBox>
 
                       {/* The owners' share. */}
-                      <Box title={t('fundFees.ownersTitle')} total={sheet.owners.total} delta={delta(sheet.owners.total, prev?.owners_total)}>
-                        <Item testId="item-capital">
-                          <Line label={t('fundFees.capitalIn')} value={sheet.owners.capital_in} to="/admin/fund-book" />
-                        </Item>
-                        <Item testId="item-remainder">
-                          <Line
+                      <MoneyBox title={t('fundFees.ownersTitle')} total={sheet.owners.total} delta={delta(sheet.owners.total, prev?.owners_total)}>
+                        <MoneyItem testId="item-capital">
+                          <MoneyLine label={t('fundFees.capitalIn')} value={sheet.owners.capital_in} to="/admin/fund-book" />
+                        </MoneyItem>
+                        <MoneyItem testId="item-remainder">
+                          <MoneyLine
                             label={t('fundFees.remainder')}
                             value={sheet.owners.remainder}
                             sub={<>
                               {t('fundFees.remainderNotCash')}{' · '}
                               {t('fundFees.ifCollectedAt', { pct: sheet.has.receivables.expected_percent })}{' '}
-                              <span className="tabular-nums text-fg">{fmtCurrency(sheet.owners.remainder_expected)}</span>
+                              <span className={`tabular-nums ${moneyTone(sheet.owners.remainder_expected, { gainLoss: true }) || 'text-fg'}`}>{fmtCurrency(sheet.owners.remainder_expected)}</span>
                             </>}
-                            negativeRed
+                            gainLoss
                           />
                           {/* receivables − sunk − owed = remainder: its steps (หัก …), in the same
                               bracket as every other line's parts (Ton 12-17: without it the steps
                               looked out of place). The estimate at the collect rate is in the sub. */}
-                          <Parts testId="remainder-split">
-                            <Line part label={t('fundFees.ladderReceivables')} value={sheet.owners.remainder_ladder.receivables} />
-                            <Line part label={t('fundFees.ladderSunk')} value={sheet.owners.remainder_ladder.sunk_cash} />
-                            <Line part label={t('fundFees.ladderOwed')} value={sheet.owners.remainder_ladder.owed} />
-                          </Parts>
-                        </Item>
-                      </Box>
-                    </div>
-                    </div>
+                          <MoneyParts testId="remainder-split">
+                            <MoneyLine part label={t('fundFees.ladderReceivables')} value={sheet.owners.remainder_ladder.receivables} />
+                            <MoneyLine part label={t('fundFees.ladderSunk')} value={sheet.owners.remainder_ladder.sunk_cash} />
+                            <MoneyLine part label={t('fundFees.ladderOwed')} value={sheet.owners.remainder_ladder.owed} />
+                          </MoneyParts>
+                        </MoneyItem>
+                      </MoneyBox>
+                    </MoneyStack>
+                    </MoneyColumns>
                   </>
                 )}
               </div>

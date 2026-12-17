@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useQuery, keepPreviousData } from '@tanstack/react-query';
 import {
-  MobileHeader, DataTable, Select, Badge, InputDateRangePicker,
+  MobileHeader, DataTable, Select, Badge, InputDateRangePicker, IconText,
 } from 'tsp-form';
 import {
   ArrowRightFromLine, Keyboard, Wallet, HandCoins,
@@ -18,10 +18,20 @@ import {
 } from '../../lib/format';
 import type { Branch, SettlementTenderLine } from './accountingTypes';
 import { BankAccountInline } from '../../components/BankAccountLine';
+import { MoneyColumns, MoneyBox, MoneyItem, MoneyLine } from '../../components/MoneySheet';
 
 // Methods that can appear in v_settlement_tender_lines, grouped under their tender_class.
 const PHYSICAL_METHODS = ['CASH', 'TRANSFER'] as const;
 const WALLET_METHODS = ['SAVING_WALLET', 'CREDIT_WALLET', 'INSURANCE_WALLET'] as const;
+// In the WALLET class too, but rare: its line shows only when the range has it.
+const OCCASIONAL_WALLET_METHODS = ['HOLDING_BUDGET'] as const;
+
+/** v_settlement_by_tender, the columns the summary reads. */
+interface SettlementByTenderRow {
+  method: string;
+  tender_class: 'PHYSICAL' | 'WALLET';
+  net_amount: number;
+}
 const ALL_METHODS = [...PHYSICAL_METHODS, ...WALLET_METHODS] as const;
 
 const METHOD_COLOR: Record<string, 'success' | 'primary' | 'secondary'> = {
@@ -30,12 +40,6 @@ const METHOD_COLOR: Record<string, 'success' | 'primary' | 'secondary'> = {
   SAVING_WALLET: 'secondary',
   CREDIT_WALLET: 'secondary',
   INSURANCE_WALLET: 'secondary',
-};
-
-const BADGE_TEXT_COLOR: Record<string, string> = {
-  success: 'text-success',
-  primary: 'text-primary-fg',
-  secondary: 'text-secondary-fg',
 };
 
 function defaultRange() {
@@ -118,31 +122,30 @@ export function PaymentsPage() {
   const rows = pageData?.data ?? [];
   const totalCount = pageData?.totalCount ?? 0;
 
-  // Summary — fetch the amount+method+tender_class of every row in range (no method
-  // filter so all channels always show) and roll up net per method client-side.
+  // Summary — the backend's own net per method (v_settlement_by_tender: one row per
+  // day × branch × method × bank account, net_amount = in + refund). It used to add up
+  // every tender line here instead. A range still spans several of those rows, so they
+  // are added per method and per tender_class; the backend's split into classes is kept
+  // (งบ Holding is in WALLET there).
   const summaryParams = new URLSearchParams();
   if (branchId) summaryParams.set('branch_id', `eq.${branchId}`);
   if (fromDate) summaryParams.set('bill_date', `gte.${fromDate}`);
-  if (toDate) summaryParams.append('bill_date', `lt.${toExclusive}`);
-  summaryParams.set('select', 'method,tender_class,direction,amount');
+  if (toDate) summaryParams.append('bill_date', `lte.${toDate}`);
+  summaryParams.set('select', 'method,tender_class,net_amount');
   const { data: summaryRows = [] } = useQuery({
-    queryKey: ['accounting', 'settlement-tender-summary', branchId, fromDate, toDate],
-    queryFn: () => apiClient.get<Pick<SettlementTenderLine, 'method' | 'tender_class' | 'direction' | 'amount'>[]>(
-      `/v_settlement_tender_lines?${summaryParams.toString()}`,
+    queryKey: ['accounting', 'settlement-by-tender', branchId, fromDate, toDate],
+    queryFn: () => apiClient.get<SettlementByTenderRow[]>(
+      `/v_settlement_by_tender?${summaryParams.toString()}`,
     ),
   });
 
-  // amount is already signed (OUT/CREDIT_NOTE negative) → net = Σ amount.
   const summary = useMemo(() => {
-    const byMethod = new Map<string, { net: number; hasRefund: boolean }>();
+    const byMethod = new Map<string, number>();
     let physicalNet = 0;
     let walletNet = 0;
     for (const r of summaryRows) {
-      const amt = Number(r.amount) || 0;
-      const slot = byMethod.get(r.method) ?? { net: 0, hasRefund: false };
-      slot.net += amt;
-      if (r.direction === 'OUT') slot.hasRefund = true;
-      byMethod.set(r.method, slot);
+      const amt = Number(r.net_amount) || 0;
+      byMethod.set(r.method, (byMethod.get(r.method) ?? 0) + amt);
       if (r.tender_class === 'PHYSICAL') physicalNet += amt;
       else walletNet += amt;
     }
@@ -246,33 +249,31 @@ export function PaymentsPage() {
           activeCount={activeFilterCount}
         />
 
-        {/* Channel breakdown — grouped by tender_class → method, net per method */}
-        <div className="flex-none px-4 py-3 border-b border-line">
-          <h3 className="text-xs font-semibold text-subtle uppercase tracking-wider mb-2">
-            {t('accounting.payments.channelTitle')}
-          </h3>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-3">
-            <TenderGroup
-              icon={<HandCoins size={15} className="text-success" />}
+        {/* Channel breakdown — the page's total on one baseline line, then a box per
+            tender class with its net in the header and a line per method (MoneySheet,
+            like ตรวจเงิน's wallet box). Every method shows, 0 included, so the two boxes
+            keep their shape from day to day. */}
+        <div className="flex-none px-4 py-3 border-b border-line flex flex-col gap-3" data-testid="payments-summary">
+          <div className="flex items-baseline gap-2 text-sm">
+            <span className="text-subtle">{t('accounting.payments.totalAmount')}</span>
+            <span className="text-lg font-semibold tabular-nums text-primary-fg">{fmtCurrency(summary.total)}</span>
+          </div>
+          <MoneyColumns>
+            <TenderBox
+              icon={<HandCoins className="text-success-fg" />}
               label={t('accounting.payments.tc_PHYSICAL')}
               net={summary.physicalNet}
               methods={PHYSICAL_METHODS}
               byMethod={summary.byMethod}
             />
-            <TenderGroup
-              icon={<Wallet size={15} className="text-secondary-fg" />}
+            <TenderBox
+              icon={<Wallet className="text-secondary-fg" />}
               label={t('accounting.payments.tc_WALLET')}
               net={summary.walletNet}
-              methods={WALLET_METHODS}
+              methods={[...WALLET_METHODS, ...OCCASIONAL_WALLET_METHODS.filter(m => summary.byMethod.has(m))]}
               byMethod={summary.byMethod}
             />
-          </div>
-          <div className="mt-3 pt-2 border-t border-line flex items-center justify-between">
-            <span className="text-sm font-medium">{t('accounting.payments.totalAmount')}</span>
-            <span className="text-base font-semibold tabular-nums text-primary-fg">
-              {fmtCurrency(summary.total)}
-            </span>
-          </div>
+          </MoneyColumns>
         </div>
 
         {/* Tender lines */}
@@ -284,14 +285,14 @@ export function PaymentsPage() {
             return (
               <div
                 key={p.payment_id}
-                className="w-full px-4 py-3 flex items-center gap-3"
+                className="w-full px-4 py-2.5 flex items-center gap-3"
               >
                 <div className="flex flex-col gap-1 min-w-0 flex-1">
-                  <div className="flex items-center gap-2 min-w-0">
+                  <div className="flex items-baseline gap-2 min-w-0">
                     <EntityCodeLink
                       to={`/admin/accounting/bills/${p.bill_id}`}
                       code={p.bill_code}
-                      className="font-mono text-sm font-medium truncate"
+                      className="text-small truncate"
                     />
                     <Badge color={METHOD_COLOR[p.method] ?? 'default'} size="xs">
                       {t(`accounting.payments.m_${p.method}`, { defaultValue: p.method })}
@@ -305,7 +306,6 @@ export function PaymentsPage() {
                         <> · <EntityCodeLink
                           to={p.contract_id ? `/admin/contracts/search/${p.contract_id}` : null}
                           code={p.contract_code}
-                          className="font-mono"
                         /></>
                       )}
                       {p.bank_name && <> · <BankAccountInline account={p} size={14} /></>}
@@ -315,10 +315,10 @@ export function PaymentsPage() {
                 </div>
 
                 <div className="flex flex-col items-end shrink-0">
-                  <span className={`text-sm font-medium tabular-nums ${isRefund ? 'text-danger' : ''}`}>
+                  <span className={`text-small font-medium tabular-nums ${isRefund ? 'text-danger-fg' : ''}`}>
                     {fmtCurrency(p.amount)}
                   </span>
-                  <span className="text-xs text-subtler">
+                  <span className="text-xs text-subtle">
                     <DateTime value={p.bill_date} showTime={false} />
                   </span>
                 </div>
@@ -332,52 +332,35 @@ export function PaymentsPage() {
           rowCount={totalCount}
           onPageChange={({ pageIndex: pi, pageSize: ps }) => { setPageIndex(pi); setPageSize(ps); }}
           className={`flex-1 min-h-0 padded-datatable ${isFetching ? 'opacity-60 transition-opacity' : 'transition-opacity'}`}
-          noResults={<div className="p-8 text-center text-subtler">{t('accounting.empty')}</div>}
+          noResults={<div className="p-8 text-center text-subtle">{t('accounting.empty')}</div>}
         />
       </div>
     </>
   );
 }
 
-function TenderGroup({
+function TenderBox({
   icon, label, net, methods, byMethod,
 }: {
   icon: ReactNode;
   label: string;
   net: number;
   methods: readonly string[];
-  byMethod: Map<string, { net: number; hasRefund: boolean }>;
+  byMethod: Map<string, number>;
 }) {
   const { t } = useTranslation();
-  const visible = methods.filter(m => byMethod.has(m));
   return (
-    <div>
-      <div className="flex items-center justify-between mb-1.5">
-        <span className="inline-flex items-center gap-1.5 text-sm font-medium">
-          {icon}
-          {label}
-        </span>
-        <span className="text-sm font-semibold tabular-nums">{fmtCurrency(net)}</span>
-      </div>
-      <dl className="pl-6 flex flex-col gap-1">
-        {visible.length === 0 && (
-          <span className="text-xs text-subtler">—</span>
-        )}
-        {visible.map(m => {
-          const s = byMethod.get(m)!;
-          const color = METHOD_COLOR[m] ?? 'secondary';
-          return (
-            <div key={m} className="flex items-center justify-between">
-              <dt className={`text-xs ${BADGE_TEXT_COLOR[color] ?? 'text-fg'}`}>
-                {t(`accounting.payments.m_${m}`)}
-              </dt>
-              <dd className={`text-xs tabular-nums ${s.net < 0 ? 'text-danger' : ''}`}>
-                {fmtCurrency(s.net)}
-              </dd>
-            </div>
-          );
-        })}
-      </dl>
-    </div>
+    <MoneyBox title={<IconText startIcon={icon}>{label}</IconText>} total={net}>
+      <MoneyItem>
+        {methods.map(m => (
+          <MoneyLine
+            key={m}
+            label={t(`accounting.payments.m_${m}`)}
+            value={byMethod.get(m) ?? 0}
+            negativeRed
+          />
+        ))}
+      </MoneyItem>
+    </MoneyBox>
   );
 }
