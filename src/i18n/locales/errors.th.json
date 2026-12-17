@@ -571,6 +571,7 @@
   "SALE.VALIDATION.AMOUNT_MUST_BE_POSITIVE": "จำนวนเงินต้องมากกว่าศูนย์",
   "SALE.STATE.CHARGE_BILL_ALREADY_OPEN": "สัญญานี้มีบิลชนิดนี้รอชำระอยู่แล้ว ({{bill_code_display}}) รับเงินหรือยกเลิกบิลเดิมก่อน",
   "SALE.STATE.CHARGE_BILL_ALREADY_OPEN_basic": "สัญญานี้มีบิลชนิดนี้รอชำระอยู่แล้ว รับเงินหรือยกเลิกบิลเดิมก่อน",
+  "SALE.STATE.FUND_CAPITAL_UNKNOWN": "ยังไม่รู้ทุนของสัญญานี้ ({{contract_code}}) ออกบิลค่าชดใช้ไม่ได้",
   "SALE.VALIDATION.FUND_CONTRACT_ONLY": "ใช้ได้เฉพาะสัญญาของบริษัทกองทุน",
   "SALE.VALIDATION.NOTE_REQUIRED": "ต้องใส่หมายเหตุอย่างน้อย {{min_length}} ตัวอักษร",
   "SALE.VALIDATION.NOTE_REQUIRED_basic": "ต้องใส่หมายเหตุ",

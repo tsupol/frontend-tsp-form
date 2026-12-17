@@ -76,6 +76,5 @@
   "UPDATE_IDENTITY": "อัปเดตข้อมูลลูกค้า",
   "ADD_NOTE": "เพิ่มหมายเหตุ",
   "DAMAGE_BILL_OPEN": "ออกบิลค่าชดใช้ความเสียหาย",
-  "CLOSE_DAMAGE_SETTLED": "ปิดด้วยค่าชดใช้ความเสียหาย",
-  "RECOVERY_FEE_BILL_OPEN": "ออกบิลค่าใช้จ่ายในการติดตามทรัพย์สิน"
+  "CLOSE_DAMAGE_SETTLED": "ปิดด้วยค่าชดใช้ความเสียหาย"
 }

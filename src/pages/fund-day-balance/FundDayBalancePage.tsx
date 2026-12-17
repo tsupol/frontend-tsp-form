@@ -10,9 +10,11 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, Navigate } from 'react-router-dom';
-import { Alert, Badge, Button, DataTable, MobileHeader, PageNav, PageNavPanel, type ColumnDef } from 'tsp-form';
+import { Alert, Badge, Button, DataTable, MobileHeader, PageNav, PageNavPanel, Select, type ColumnDef } from 'tsp-form';
 import { AlertTriangle, ArrowRightFromLine, CalendarClock, ChartLine, Loader2, Lock, RefreshCw, Table2 } from 'lucide-react';
 import { Area, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { SWATCH_TEXT_SHIFT } from '../../components/CollectionDailyChart';
+import { SegmentBar } from '../../components/SegmentBar';
 import { useMyPermissions } from '../../hooks/useMyPermissions';
 import { translateApiError } from '../../lib/apiErrors';
 import { useDateCalendar } from '../../lib/datePref';
@@ -32,11 +34,38 @@ function readView(): ReportView {
   try { return localStorage.getItem(VIEW_KEY) === 'table' ? 'table' : 'chart'; } catch { return 'chart'; }
 }
 
-// One meaning per colour on this page: blue = the owners' share (the line, its value, its
-// bar), amber = owed to others, red = below zero or down, green = up, purple = capital in
-// or out, cyan = now. Everything else is grey.
+// One meaning per colour on this page: blue = the figure the page is read by (the line,
+// its value, its bar), amber = owed to others, red = below zero or down, green = up,
+// purple = capital in or out, cyan = now. Everything else is grey.
 const LINE_COLOR = 'var(--color-primary-fg)';
 const EVENT_COLOR = 'var(--color-secondary-fg)';
+
+/** In baht, the chart also draws what the remainder sits beside (work order
+ *  2026-12-17 fund_day_balance_4_lines). Never stacked: the owners' share already is
+ *  the capital plus the remainder. Listed as they usually lie, top to bottom. */
+const BAHT_LINES = [
+  { key: 'owners_total', color: 'var(--color-fg)', type: 'linear' },
+  { key: 'capital_in', color: EVENT_COLOR, type: 'stepAfter' }, // capital moves in steps, never flows in
+  { key: 'usable_cash', color: 'var(--color-success-fg)', type: 'linear' },
+] as const;
+type BahtLineKey = (typeof BAHT_LINES)[number]['key'];
+
+/** The change of one figure against the day before, under it in the table (work order
+ *  2026-12-17 …table_day_change_2050). The colour says whether it is good for the fund:
+ *  owed to others reads the other way round, and a figure whose rise is neither gain nor
+ *  loss stays grey. Nothing when it did not move. ⛔ The backend's change, never ours. */
+type DeltaTone = 'normal' | 'inverse' | 'neutral';
+type TableFigure = 'cash' | 'receivables' | 'slip_pending' | 'owed_total' | 'usable_cash' | 'owners_total' | 'capital_in' | 'remainder' | 'units';
+const DELTA_TONE: Record<TableFigure, DeltaTone> = {
+  cash: 'normal', receivables: 'normal', slip_pending: 'neutral', owed_total: 'inverse', usable_cash: 'normal',
+  owners_total: 'normal', capital_in: 'neutral', remainder: 'normal', units: 'neutral',
+};
+function DayDelta({ n, tone, fmt = fmtBaht }: { n: number | null | undefined; tone: DeltaTone; fmt?: (n: number) => string }) {
+  if (n == null || n === 0) return null;
+  const good = tone === 'inverse' ? n < 0 : n > 0;
+  const cls = tone === 'neutral' ? 'text-subtle' : good ? 'text-success-fg' : 'text-danger-fg';
+  return <div className={cls} data-testid="fund-day-delta">{n > 0 ? '+' : ''}{fmt(n)}</div>;
+}
 
 /** A figure below zero never looks like the others. */
 const signClass = (n: number, otherwise = '') => (n < 0 ? 'text-danger-fg' : otherwise);
@@ -127,7 +156,28 @@ function Hero({ mode, row, nowFailed, refreshing, onRefresh }: {
 }
 
 /** A stored day stands on the solid line, now on the dashed one; the newest day on both. */
-interface ChartPoint { x: string; row: AnyRow; y?: number; yNow?: number }
+type ChartPoint = { x: string; row: AnyRow; y?: number; yNow?: number } & Partial<Record<BahtLineKey | `${BahtLineKey}Now`, number>>;
+
+/** Which line is which, above the chart in baht: four lines without names can't be read. */
+function BahtLegend() {
+  const { t } = useTranslation();
+  const items = [...BAHT_LINES.map(l => ({ key: l.key, color: l.color })), { key: 'remainder', color: LINE_COLOR }];
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mb-2 text-xs text-subtle" data-testid="fund-day-legend">
+      {items.map(it => (
+        <span key={it.key} className="inline-flex items-center gap-1.5">
+          <span className="w-3 h-0.5 rounded-full shrink-0" style={{ background: it.color }} />
+          <span style={SWATCH_TEXT_SHIFT}>{t(`fundDayBalance.line.${it.key}`)}</span>
+        </span>
+      ))}
+    </div>
+  );
+}
+
+/** The hollow circle on now, at the end of a dashed line; the newest day already has its own. */
+const nowDot = (color: string, r: number) => (p: { cx?: number; cy?: number; payload: ChartPoint }) => (p.payload.x === NOW
+  ? <circle key={NOW} cx={p.cx} cy={p.cy} r={r} fill="var(--color-bg)" stroke={color} strokeWidth={2} data-testid={r === 4 ? 'fund-day-now-dot' : undefined} />
+  : <g key={p.payload.x} />);
 
 /** The small box at the pointer; it also tells the page which day that is. */
 function PointTip({ active, payload, mode, onDay }: {
@@ -144,6 +194,17 @@ function PointTip({ active, payload, mode, onDay }: {
       <div className="text-subtle">{isNow(row) ? t('fundDayBalance.now.at', { time: fmtTime(row.as_of) }) : fmtDayShort(row.snap_date, i18n.language)}</div>
       <div className="font-semibold">{fmtMode(mode, modeValue(mode, row))}</div>
       <Change mode={mode} row={row} />
+      {mode === 'remainder' && (
+        <div className="mt-1 pt-1 border-t border-line flex flex-col gap-0.5">
+          {BAHT_LINES.map(l => (
+            <div key={l.key} className="flex items-center gap-1.5">
+              <span className="w-2 h-0.5 rounded-full shrink-0" style={{ background: l.color }} />
+              <span className="text-subtle flex-1">{t(`fundDayBalance.line.${l.key}`)}</span>
+              <span className={`pl-2 ${signClass(row[l.key])}`}>{fmtBaht(row[l.key])}</span>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
@@ -151,15 +212,27 @@ function PointTip({ active, payload, mode, onDay }: {
 function DayChart({ mode, rows, now, onDay }: { mode: Mode; rows: DayRow[]; now: NowRow | null; onDay: (d: string | null) => void }) {
   const { t, i18n } = useTranslation();
   const eventLabel = useEventLabel();
+  const baht = mode === 'remainder';
   const data = useMemo<ChartPoint[]>(() => {
-    const points: ChartPoint[] = rows.map(r => ({ x: r.snap_date, row: r, y: modeValue(mode, r) }));
+    const points: ChartPoint[] = rows.map(r => {
+      const p: ChartPoint = { x: r.snap_date, row: r, y: modeValue(mode, r) };
+      if (baht) for (const l of BAHT_LINES) p[l.key] = r[l.key];
+      return p;
+    });
     if (!now) return points;
     const last = points[points.length - 1];
-    if (last) last.yNow = last.y;
-    return [...points, { x: NOW, row: now, yNow: modeValue(mode, now) }];
-  }, [rows, now, mode]);
+    if (last) {
+      last.yNow = last.y;
+      if (baht) for (const l of BAHT_LINES) last[`${l.key}Now`] = last[l.key];
+    }
+    const nowPoint: ChartPoint = { x: NOW, row: now, yNow: modeValue(mode, now) };
+    if (baht) for (const l of BAHT_LINES) nowPoint[`${l.key}Now`] = now[l.key];
+    return [...points, nowPoint];
+  }, [rows, now, mode, baht]);
   const tick = { fontSize: 11, fill: 'var(--color-subtle)' };
   return (
+    <>
+    {baht && <BahtLegend />}
     <div className="h-72 sm:h-96 [&_*:focus]:outline-none" role="img"
       aria-label={t('fundDayBalance.chartAria', { mode: t(`fundDayBalance.mode.${mode}`), count: rows.length })}>
       <ResponsiveContainer width="100%" height="100%">
@@ -184,14 +257,17 @@ function DayChart({ mode, rows, now, onDay }: { mode: Mode; rows: DayRow[]; now:
             activeDot={{ r: 5, fill: LINE_COLOR, stroke: 'var(--color-bg)', strokeWidth: 2 }} isAnimationActive={false} />
           {now && (
             <Line type="linear" dataKey="yNow" stroke={LINE_COLOR} strokeWidth={2} strokeDasharray="5 4" isAnimationActive={false}
-              // Hollow, on now only: the newest day already has its own dot.
-              dot={p => (p.payload.x === NOW
-                ? <circle key={NOW} cx={p.cx} cy={p.cy} r={4} fill="var(--color-bg)" stroke={LINE_COLOR} strokeWidth={2} data-testid="fund-day-now-dot" />
-                : <g key={p.payload.x} />)}
-              activeDot={p => (p.payload.x === NOW
-                ? <circle key={NOW} cx={p.cx} cy={p.cy} r={6} fill="var(--color-bg)" stroke={LINE_COLOR} strokeWidth={2} />
-                : <g key={p.payload.x} />)} />
+              dot={nowDot(LINE_COLOR, 4)} activeDot={nowDot(LINE_COLOR, 6)} />
           )}
+          {/* No fill and no day dots on these: four of either is a mess. */}
+          {baht && BAHT_LINES.map(l => (
+            <Line key={l.key} type={l.type} dataKey={l.key} stroke={l.color} strokeWidth={2} dot={false}
+              activeDot={{ r: 4, fill: l.color, stroke: 'var(--color-bg)', strokeWidth: 2 }} isAnimationActive={false} />
+          ))}
+          {baht && now && BAHT_LINES.map(l => (
+            <Line key={`${l.key}Now`} type={l.type} dataKey={`${l.key}Now`} stroke={l.color} strokeWidth={2} strokeDasharray="5 4"
+              isAnimationActive={false} dot={nowDot(l.color, 4)} activeDot={nowDot(l.color, 6)} />
+          ))}
           {data.filter(p => p.row.capital_event).map((p, n) => (
             <ReferenceLine key={p.x} x={p.x} stroke={EVENT_COLOR} strokeDasharray="4 4"
               label={{
@@ -205,6 +281,7 @@ function DayChart({ mode, rows, now, onDay }: { mode: Mode; rows: DayRow[]; now:
         </ComposedChart>
       </ResponsiveContainer>
     </div>
+    </>
   );
 }
 
@@ -221,24 +298,23 @@ function DayStatement({ row: r, mode }: { row: AnyRow; mode: Mode }) {
   const group = 'px-3 py-2 flex flex-col gap-0.5';
   return (
     <div className="rounded-lg border border-line overflow-hidden" data-testid="fund-day-statement" data-day={isNow(r) ? NOW : r.snap_date}>
-      <div className="px-3 py-2 bg-surface border-b border-line flex flex-col gap-0.5">
-        <div className="flex flex-wrap items-center gap-x-2 text-sm font-medium">
-          {isNow(r) ? (
-            <>
-              <span>{t('fundDayBalance.now.at', { time: fmtTime(r.as_of) })} · {fmtDayLong(r.date, i18n.language)}</span>
-              <NotStoredBadge />
-            </>
-          ) : (
-            <>
-              <span>{fmtDayLong(r.snap_date, i18n.language)} · 09:00</span>
-              <SourceBadge row={r} />
-            </>
-          )}
+      {/* Three lines of fixed height whatever day is pointed at, so the statement under
+          them never jumps while the pointer moves along the chart: the day alone on line 1
+          (one line, cut with … if ever too long), the figure on line 2, its change and
+          the source badge on line 3 (kept even when both are absent). */}
+      <div className="px-3 py-2 bg-surface border-b border-line flex flex-col gap-0.5" data-testid="fund-day-statement-head">
+        <div className="text-sm font-medium truncate">
+          {isNow(r)
+            ? <>{t('fundDayBalance.now.at', { time: fmtTime(r.as_of) })} · {fmtDayLong(r.date, i18n.language)}</>
+            : <>{fmtDayLong(r.snap_date, i18n.language)} · 09:00</>}
         </div>
-        <div className="flex flex-wrap items-baseline gap-x-2 text-sm">
+        <div className="flex items-baseline gap-x-2 text-sm whitespace-nowrap">
           <span className={`font-semibold tabular-nums ${signClass(modeValue(mode, r))}`}>{fmtMode(mode, modeValue(mode, r))}</span>
-          <span className="text-xs text-subtle whitespace-nowrap">{t(`fundDayBalance.unit.${mode}`)}</span>
+          <span className="text-xs text-subtle">{t(`fundDayBalance.unit.${mode}`)}</span>
+        </div>
+        <div className="h-5 flex items-center gap-2 whitespace-nowrap overflow-hidden">
           <Change mode={mode} row={r} className="text-xs" />
+          {isNow(r) ? <NotStoredBadge /> : <SourceBadge row={r} />}
         </div>
       </div>
       <div className="divide-y divide-line-subtle">
@@ -246,9 +322,8 @@ function DayStatement({ row: r, mode }: { row: AnyRow; mode: Mode }) {
           {line('has_total', r.has_total)}
           {/* What the fund has = owed to others + the owners' share. Widths only. */}
           {r.has_total > 0 && r.owed_total >= 0 && r.owners_total >= 0 && (
-            <div className="flex gap-0.5 h-1.5 my-1 rounded-full overflow-hidden" aria-hidden data-testid="fund-day-split">
-              <div className="bg-warning" style={{ flexGrow: r.owed_total }} />
-              <div className="bg-primary-fg" style={{ flexGrow: r.owners_total }} />
+            <div className="my-1" data-testid="fund-day-split">
+              <SegmentBar segments={[{ value: r.owed_total, className: 'bg-warning' }, { value: r.owners_total, className: 'bg-primary-fg' }]} />
             </div>
           )}
           {line('cash', r.cash, { level: 1 })}
@@ -298,8 +373,13 @@ function DayTable({ mode, rows, now, refreshing, onRefresh }: {
     header: () => <div className="text-right">{title}</div>,
     cell: ({ row }) => <div className={`text-right tabular-nums whitespace-nowrap ${className}`}>{f(row.original)}</div>,
   });
-  const baht = (key: 'cash' | 'receivables' | 'slip_pending' | 'owed_total' | 'usable_cash' | 'owners_total' | 'capital_in' | 'remainder' | 'units') =>
-    num(key, t(`fundDayBalance.line.${key}`), r => <span className={signClass(r[key], 'text-subtle')}>{fmtBaht(r[key])}</span>);
+  const baht = (key: TableFigure) =>
+    num(key, t(`fundDayBalance.line.${key}`), r => (
+      <>
+        <span className={signClass(r[key], 'text-subtle')}>{fmtBaht(r[key])}</span>
+        <DayDelta n={r.change?.[key]} tone={DELTA_TONE[key]} />
+      </>
+    ));
   const columns: ColumnDef<AnyRow>[] = [
     {
       id: 'date',
@@ -336,7 +416,12 @@ function DayTable({ mode, rows, now, refreshing, onRefresh }: {
     baht('usable_cash'),
     baht('owners_total'),
     baht('capital_in'),
-    mode === 'nav' ? baht('remainder') : num('nav_per_unit', t('fundDayBalance.line.nav_per_unit'), r => fmtNav(r.nav_per_unit), 'text-subtle'),
+    mode === 'nav' ? baht('remainder') : num('nav_per_unit', t('fundDayBalance.line.nav_per_unit'), r => (
+      <>
+        {fmtNav(r.nav_per_unit)}
+        <DayDelta n={r.change?.nav_per_unit} tone="normal" fmt={fmtNav} />
+      </>
+    ), 'text-subtle'),
     baht('units'),
   ];
   return (
@@ -430,11 +515,31 @@ export function FundDayBalancePage() {
       ))}
     </div>
   );
-  const controls: ReactNode = ready && (
-    <div className="flex flex-wrap items-center gap-2">
-      {toggle<Mode>(t('fundDayBalance.modeLabel'), mode, ['nav', 'remainder'], v => t(`fundDayBalance.mode.${v}`), setMode)}
-      {toggle<RangeDays>(t('fundDayBalance.rangeLabel'), days, RANGES, v => t(`fundDayBalance.range.${v}`), setDays)}
-      <div className="btn-group" role="group" aria-label={t('fundDayBalance.viewLabel')}>
+  /** On a phone the mode and the range are two dropdowns, so all three controls fit on
+   *  one line (as button groups they took two lines). */
+  const pickOne = <V extends string | number>(label: string, value: V, options: V[], name: (v: V) => string, pick: (v: V) => void, width: string) => (
+    <div className={width}>
+      <Select
+        aria-label={label}
+        options={options.map(o => ({ value: String(o), label: name(o) }))}
+        value={String(value)}
+        onChange={v => { const o = options.find(x => String(x) === v); if (o != null) { setPointed(null); pick(o); } }}
+        size="sm"
+        showChevron
+        searchable={false}
+        placeholder={label}
+      />
+    </div>
+  );
+  const controls = (isMobile: boolean): ReactNode => ready && (
+    <div className={`flex items-center gap-2 ${isMobile ? '' : 'flex-wrap'}`}>
+      {isMobile
+        ? pickOne<Mode>(t('fundDayBalance.modeLabel'), mode, ['nav', 'remainder'], v => t(`fundDayBalance.mode.${v}`), setMode, 'flex-1 min-w-0')
+        : toggle<Mode>(t('fundDayBalance.modeLabel'), mode, ['nav', 'remainder'], v => t(`fundDayBalance.mode.${v}`), setMode)}
+      {isMobile
+        ? pickOne<RangeDays>(t('fundDayBalance.rangeLabel'), days, RANGES, v => t(`fundDayBalance.range.${v}`), setDays, 'w-24 shrink-0')
+        : toggle<RangeDays>(t('fundDayBalance.rangeLabel'), days, RANGES, v => t(`fundDayBalance.range.${v}`), setDays)}
+      <div className="btn-group shrink-0" role="group" aria-label={t('fundDayBalance.viewLabel')}>
         {(['chart', 'table'] as const).map(v => (
           <Button key={v} size="sm" variant={v === reportView ? 'solid' : 'outline'} color={v === reportView ? 'primary' : 'default'}
             startIcon={v === 'chart' ? <ChartLine /> : <Table2 />} aria-pressed={v === reportView} aria-label={t(`fundDayBalance.view.${v}`)}
@@ -469,9 +574,9 @@ export function FundDayBalancePage() {
               <div className="flex-none px-4 py-2.5 border-b border-line flex flex-col gap-2" data-testid="fund-day-header">
                 <div>
                   <h1 className="heading-2 max-md:hidden">{t('fundDayBalance.title')}</h1>
-                  {data && <div className="text-subtle text-sm">{data.company.name} · {t('fundDayBalance.asOfNine')}</div>}
+                  {data && <div className="text-subtle text-xs md:text-sm truncate">{data.company.name} · {t('fundDayBalance.asOfNine')}</div>}
                 </div>
-                {controls}
+                {controls(isMobile)}
               </div>
 
               {tableOn ? (

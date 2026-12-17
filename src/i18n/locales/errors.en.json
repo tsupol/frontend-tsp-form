@@ -571,6 +571,7 @@
   "SALE.VALIDATION.AMOUNT_MUST_BE_POSITIVE": "Amount must be greater than zero",
   "SALE.STATE.CHARGE_BILL_ALREADY_OPEN": "This contract already has an unpaid bill of this kind ({{bill_code_display}}). Take its payment or cancel it first",
   "SALE.STATE.CHARGE_BILL_ALREADY_OPEN_basic": "This contract already has an unpaid bill of this kind. Take its payment or cancel it first",
+  "SALE.STATE.FUND_CAPITAL_UNKNOWN": "This contract's capital is not known yet ({{contract_code}}), so no damage bill can be opened",
   "SALE.VALIDATION.FUND_CONTRACT_ONLY": "Fund contracts only",
   "SALE.VALIDATION.NOTE_REQUIRED": "A note of at least {{min_length}} characters is required",
   "SALE.VALIDATION.NOTE_REQUIRED_basic": "A note is required",

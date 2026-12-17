@@ -166,6 +166,24 @@ export interface FundMonthFlow {
   /** Bank fees / interest of the month (fund_bank_fee_interest §3.5, mig 1800). Not a
    *  top-up and not a transfer — never added to those figures. Missing = has_items false. */
   bank_items?: FundMonthBankItems;
+  /** Money a shop paid to buy a device back, and damage a customer paid (mig 2048), in
+   *  the month the fund confirmed it. Already inside the cash: never added to any figure. */
+  recoveries?: FundMonthRecoveries;
+}
+
+export interface FundMonthRecoveries {
+  /** false = nothing about it shows (not even 0.00). */
+  has_items: boolean;
+  kinds: {
+    kind: 'SHOP_BUYBACK' | 'CUSTOMER_DAMAGE' | string;
+    name_th: string;
+    /** Minus = more was cancelled than received this month; 0 still shows its row. */
+    signed_amount: number;
+    docs: number;
+    reversed_docs: number;
+    /** Rows under CUSTOMER_DAMAGE; they add up to signed_amount. Empty for a buyback. */
+    parts: { part: 'FUND_CAPITAL' | 'COMPANY_SHARE' | string; name_th: string; signed_amount: number }[];
+  }[];
 }
 
 export interface FundMonthBankItems {

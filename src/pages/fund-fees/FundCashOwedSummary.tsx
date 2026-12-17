@@ -12,9 +12,10 @@
 
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Badge } from 'tsp-form';
-import { ChevronRight } from 'lucide-react';
+import { IconText } from 'tsp-form';
+import { ExternalLink } from 'lucide-react';
 import { fmtCurrency } from '../../lib/format';
+import { SegmentBar } from '../../components/SegmentBar';
 import type { WhoseCash, WhoseCashCode } from './fundFeesTypes';
 
 /** Where "what is owed to them" is worked: shops on the fund documents, fees on the fee screen. */
@@ -42,32 +43,30 @@ export function WhoseCashBar({ whose }: { whose: WhoseCash }) {
     <div className="flex flex-col gap-2">
       <div className="text-sm font-medium">{t('fundFees.whoseTitle')}</div>
       {drawnTotal > 0 && (
-        <div className="flex h-2.5 rounded-full overflow-hidden bg-surface-shallow">
-          {drawn.map(i => (
-            <div
-              key={i.code}
-              className={BAR_COLOR[i.code]}
-              style={{ width: `${(i.amount / drawnTotal) * 100}%` }}
-            />
-          ))}
-        </div>
+        <SegmentBar segments={drawn.map(i => ({ value: i.amount, className: BAR_COLOR[i.code] }))} />
       )}
       <div className="flex flex-col">
         {whose.items.map(i => {
           const link = WHOSE_CASH_LINK[i.code];
+          // Baseline, not centre: the label and the note are two text sizes. The dot
+          // centres on the label's line by itself.
           const label = (
-            <span className="flex items-center gap-2 min-w-0 flex-1">
-              <span className={`size-2.5 rounded-full shrink-0 ${BAR_COLOR[i.code]}`} />
-              <span className="text-sm truncate">{t(`fundFees.whose_${i.code}`, { defaultValue: i.code })}</span>
+            <span className="flex items-baseline gap-2 min-w-0 flex-1">
+              <span className={`size-2.5 rounded-full shrink-0 self-center ${BAR_COLOR[i.code]}`} />
+              {/* A link opens another page: the ↗ says so. */}
+              {link
+                ? <IconText truncate className="text-sm align-baseline" endIcon={<ExternalLink />}>{t(`fundFees.whose_${i.code}`, { defaultValue: i.code })}</IconText>
+                : <span className="text-sm truncate">{t(`fundFees.whose_${i.code}`, { defaultValue: i.code })}</span>}
+              {/* A note on the figure, not a state it can change between: words, not a Badge. */}
               {(i.pending?.length ?? 0) > 0 && (
-                <Badge size="xs" color="warning">{t('fundFees.notComputedYet')}</Badge>
+                <span className="text-xs text-warning-fg shrink-0">{t('fundFees.notComputedYet')}</span>
               )}
             </span>
           );
           return (
-            <div key={i.code} className="flex items-center gap-2 py-1">
+            <div key={i.code} className="flex items-baseline gap-2 py-1">
               {link ? (
-                <Link to={link} className="flex items-center gap-2 min-w-0 flex-1 hover:underline">
+                <Link to={link} className="flex items-baseline gap-2 min-w-0 flex-1 hover:[&_.icon-text-label]:underline">
                   {label}
                 </Link>
               ) : label}
@@ -111,12 +110,13 @@ export function FundCashOwedSummary({
             <span className="tabular-nums">{fmtCurrency(notInAccountsYet)}</span>
           </div>
         )}
-        <Link to="/admin/fund-fees" className="flex items-center gap-2 py-1 group">
-          <span className="text-sm flex-1 group-hover:underline">{t('fundFees.owedToOthers')}</span>
+        <Link to="/admin/fund-fees" className="flex items-center gap-2 py-1 hover:[&_.icon-text-label]:underline">
+          <span className="text-sm flex-1">
+            <IconText className="align-baseline" endIcon={<ExternalLink />}>{t('fundFees.owedToOthers')}</IconText>
+          </span>
           <span className="text-sm tabular-nums">−{fmtCurrency(owedTotal)}</span>
-          <ChevronRight size={14} className="text-subtler shrink-0" />
         </Link>
-        <div className="flex items-center gap-2 py-1.5 mt-1 border-t border-line">
+        <div className="flex items-baseline gap-2 py-1.5 mt-1 border-t border-line">
           <span className="text-sm font-medium flex-1">{t('fundFees.usableCash')}</span>
           <span className={`text-base font-semibold tabular-nums ${usableCash < 0 ? 'text-danger-fg' : ''}`}>
             {fmtCurrency(usableCash)}

@@ -19,6 +19,7 @@ import { apiClient, ApiError } from '../../lib/api';
 import { translateApiError } from '../../lib/apiErrors';
 import { ModalErrorBand } from '../../components/ModalErrorBand';
 import { ActionDoneView } from '../contracts/ActionDoneView';
+import { EntityCodeLink } from '../../components/EntityCodeLink';
 import { usePartnerReturnInvalidate } from './usePartnerReturns';
 import type {
   PartnerReturnCloseBlock,
@@ -205,10 +206,18 @@ export function ReturnCloseModal({ open, detail, closeBlock, onClose }: Props) {
             detailRows={[
               {
                 label: t('partnerReturn.contract'),
-                value: `${detail?.contract_code ?? ''} · ${t(
-                  `contract.state_${result.contract_state}`,
-                  { defaultValue: result.contract_state },
-                )}`,
+                // A link, so whoever closed it can see the contract has ended
+                // instead of hunting for a cancel button (BUG 2026-12-17 §3).
+                value: (
+                  <>
+                    <EntityCodeLink
+                      to={detail ? `/admin/contracts/search/${detail.contract_id}` : null}
+                      code={detail?.contract_code}
+                    />
+                    {' · '}
+                    {t(`contract.state_${result.contract_state}`, { defaultValue: result.contract_state })}
+                  </>
+                ),
                 emphasis: true,
               },
               ...(result.close_reason

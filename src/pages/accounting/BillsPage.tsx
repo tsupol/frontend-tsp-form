@@ -765,20 +765,28 @@ function BillDetailPanel({ billId, onBillChanged }: { billId: number; onBillChan
         </div>
       </div>
 
-      {/* Fund charge bill (mig 1997/1998): say whose money this is before anyone
-          takes it — the owner asked for this so staff don't mix it up with the
-          instalments. Fixed wording per charge type, nothing computed. */}
+      {/* Fund charge bill (mig 1997, split by mig 2047): say whose money each
+          line is before anyone takes it — the owner asked for this so staff
+          don't mix it up with the instalments. A damage bill can carry two lines
+          (the fund's capital + the company's margin), so one sentence per line,
+          with that line's own amount. Fixed wording per charge type. */}
       {(() => {
-        const fundCharge = lines.find(l => l.charge_type === 'DAMAGE_COMPENSATION' || l.charge_type === 'ASSET_RECOVERY_FEE')?.charge_type;
-        if (!fundCharge) return null;
+        const fundLines = lines.filter(l => l.charge_type === 'DAMAGE_COMPENSATION' || l.charge_type === 'ASSET_RECOVERY_FEE');
+        if (fundLines.length === 0) return null;
         return (
           <div className="flex-none px-4 py-2 border-b border-line">
             <div className="alert alert-info mb-0 text-sm" data-testid="fund-charge-banner">
               <Info size={16} />
-              <div className="alert-description">
-                {t('fundChargeBill.bannerLead')}{' '}
-                <span className="font-semibold">{t(`serviceFee.svcType.${fundCharge}`)}</span>
-                {' — '}{t(`fundChargeBill.banner_${fundCharge}`)}
+              <div className="alert-description flex flex-col gap-0.5">
+                <div>{t('fundChargeBill.bannerLead')}</div>
+                {fundLines.map(l => (
+                  <div key={l.line_id}>
+                    <span className="font-semibold">
+                      {t(`serviceFee.svcType.${l.charge_type}`)} {fmtCurrency(l.extended_amount)}
+                    </span>
+                    {' — '}{t(`fundChargeBill.banner_${l.charge_type}`)}
+                  </div>
+                ))}
               </div>
             </div>
           </div>

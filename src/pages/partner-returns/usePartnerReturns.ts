@@ -11,6 +11,7 @@
 import { useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import { useCallback } from 'react';
 import { apiClient } from '../../lib/api';
+import { invalidateEveryContractQuery } from '../contracts/useContractInvalidate';
 import type {
   PartnerReturn,
   PartnerReturnActionsResponse,
@@ -200,17 +201,23 @@ export function useReturnReasonRef() {
  * Refresh everything a return write touches.
  *
  * A return write moves money (the payout gets an adjustment row), the device
- * (bucket and branch) and the contract (it terminates on close) — so the payout
- * and contract caches go with it, not just this document.
+ * (bucket and branch) and the contract (it terminates on close; the footer's
+ * return button follows the document) — so the payout and every contract cache
+ * go with it, not just this document.
  */
 export function usePartnerReturnInvalidate() {
   const queryClient = useQueryClient();
 
   return useCallback((returnId?: number | null) => {
     queryClient.invalidateQueries({ queryKey: ['partner-returns'] });
+    // The contract side's queries (singular key): the open document the
+    // contract footer's button points at, its signing photos and timeline.
+    queryClient.invalidateQueries({ queryKey: ['partner-return'] });
+    queryClient.invalidateQueries({ queryKey: ['partner-return-actions'] });
+    queryClient.invalidateQueries({ queryKey: ['partner-return-timeline'] });
     queryClient.invalidateQueries({ queryKey: ['partner-payouts'] });
     queryClient.invalidateQueries({ queryKey: ['partner-settlements'] });
-    queryClient.invalidateQueries({ queryKey: ['contract'] });
+    invalidateEveryContractQuery(queryClient);
     queryClient.invalidateQueries({ queryKey: ['nav', 'counters'] });
     if (returnId != null) {
       queryClient.invalidateQueries({ queryKey: ['partner-returns', 'detail', returnId] });

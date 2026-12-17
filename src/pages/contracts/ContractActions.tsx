@@ -150,7 +150,6 @@ type ContractAction =
   | 'service_charge'
   | 'late_fee_collect'
   | 'damage_bill_open'
-  | 'recovery_fee_bill_open'
   | 'close_damage_settled'
   | 'reschedule_due_day'
   | 'amend_signed_terms'
@@ -663,9 +662,9 @@ const FE_TO_BACKEND_ACTION: Record<ContractAction, string> = {
   pay_installment: 'PAY_INSTALLMENT',
   service_charge: 'SERVICE_CHARGE',
   late_fee_collect: 'LATE_FEE_COLLECT',
-  // mig 1997/1998: fund contract charge bills — one window, the button fixes the charge type
+  // mig 1997/2047: fund contract damage bill — one amount, the backend splits it
+  // fund/company (RECOVERY_FEE_BILL_OPEN retired by mig 2047)
   damage_bill_open: 'DAMAGE_BILL_OPEN',
-  recovery_fee_bill_open: 'RECOVERY_FEE_BILL_OPEN',
   // mig 2004a: close a fund contract by damage compensation
   close_damage_settled: 'CLOSE_DAMAGE_SETTLED',
   reschedule_due_day: 'RESCHEDULE_DUE_DAY',
@@ -715,7 +714,7 @@ const FOOTER_ACTION_ALLOWLIST: ReadonlySet<string> = new Set([
   // FEE
   'LATE_FEE_COLLECT', 'SERVICE_CHARGE', 'SAVING_DEDUCT',
   // mig 1997/1998: fund contracts only (the evaluator hides them elsewhere)
-  'DAMAGE_BILL_OPEN', 'RECOVERY_FEE_BILL_OPEN',
+  'DAMAGE_BILL_OPEN',
   // mig 2004a: LIFECYCLE, fund contracts only (hidden_actions elsewhere)
   'CLOSE_DAMAGE_SETTLED',
   // DEVICE
@@ -1049,9 +1048,7 @@ export function ContractActionButtons({ contract, onRefresh, requestedAction, on
   const isTransferBranch = activeAction === 'transfer_branch';
   const isServiceCharge = activeAction === 'service_charge';
   const isLateFeeCollect = activeAction === 'late_fee_collect';
-  const fundChargeType = activeAction === 'damage_bill_open' ? 'DAMAGE_COMPENSATION' as const
-    : activeAction === 'recovery_fee_bill_open' ? 'ASSET_RECOVERY_FEE' as const
-    : null;
+  const isDamageBill = activeAction === 'damage_bill_open';
   const isCloseDamage = activeAction === 'close_damage_settled';
   const isReschedule = activeAction === 'reschedule_due_day';
   const isAmendTerms = activeAction === 'amend_signed_terms';
@@ -1165,8 +1162,8 @@ export function ContractActionButtons({ contract, onRefresh, requestedAction, on
         if (a.blocking_reason === 'damage_not_paid' && Array.isArray(p.open_damage_bills)) p.open_damage_bills.forEach(b => add(b, 'DAMAGE'));
         if (a.blocking_reason === 'open_bills_pending' && Array.isArray(p.open_bills)) p.open_bills.forEach(b => add(b, 'OPEN'));
       }
-      if ((a.action_code === 'DAMAGE_BILL_OPEN' || a.action_code === 'RECOVERY_FEE_BILL_OPEN') && a.blocking_reason === 'charge_bill_already_open') {
-        add(p, p.charge_type === 'DAMAGE_COMPENSATION' || a.action_code === 'DAMAGE_BILL_OPEN' ? 'DAMAGE' : 'OPEN');
+      if (a.action_code === 'DAMAGE_BILL_OPEN' && a.blocking_reason === 'charge_bill_already_open') {
+        add(p, 'DAMAGE');
       }
     }
     return [...out.values()];
@@ -1647,8 +1644,7 @@ export function ContractActionButtons({ contract, onRefresh, requestedAction, on
         }}
       />
       <FundChargeBillModal
-        open={!!fundChargeType}
-        chargeType={fundChargeType}
+        open={isDamageBill}
         contract={contract}
         onClose={() => setActiveAction(null)}
         onSuccess={() => {
@@ -1726,7 +1722,7 @@ export function ContractActionButtons({ contract, onRefresh, requestedAction, on
         onNavigateMoney={() => onNavigateTab?.('money')}
       />
       <ContractActionModal
-        open={!!activeAction && !isSavingDeposit && !isCancelSaving && !isEarlyPayoff && !isContinuePay && !isVoidBill && !isPayInstallment && !isComplete && !isTerminate && !isLoanAssign && !isLoanReturn && !isRepairRequest && !isAppointmentCreate && !isAppointmentCancel && !isAppointmentSetKind && !isAppointmentSetReminder && !isTransferBranch && !isServiceCharge && !isLateFeeCollect && !fundChargeType && !isCloseDamage && !isReschedule && !isAmendTerms && !isDepositDevice && !isReturnDeposit && !isPause && !isResume && !isPartnerSlip}
+        open={!!activeAction && !isSavingDeposit && !isCancelSaving && !isEarlyPayoff && !isContinuePay && !isVoidBill && !isPayInstallment && !isComplete && !isTerminate && !isLoanAssign && !isLoanReturn && !isRepairRequest && !isAppointmentCreate && !isAppointmentCancel && !isAppointmentSetKind && !isAppointmentSetReminder && !isTransferBranch && !isServiceCharge && !isLateFeeCollect && !isDamageBill && !isCloseDamage && !isReschedule && !isAmendTerms && !isDepositDevice && !isReturnDeposit && !isPause && !isResume && !isPartnerSlip}
         action={activeAction}
         contract={contract}
         onClose={() => setActiveAction(null)}

@@ -22,6 +22,17 @@ export interface DayChange {
   nav_pct: number | null;
   remainder: number;
   remainder_pct: number | null;
+  /** The change of each line of the statement against the day before (mig 2050). */
+  cash?: number;
+  receivables?: number;
+  to_collect?: number;
+  slip_pending?: number;
+  owed_total?: number;
+  usable_cash?: number;
+  owners_total?: number;
+  capital_in?: number;
+  units?: number;
+  has_total?: number;
 }
 
 export interface DayRow {

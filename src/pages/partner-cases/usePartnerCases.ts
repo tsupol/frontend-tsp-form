@@ -340,7 +340,6 @@ export function usePartnerCaseInvalidate() {
     if (contractId != null) {
       queryClient.invalidateQueries({ queryKey: ['contract-actions', contractId] });
       queryClient.invalidateQueries({ queryKey: ['contract-detail', contractId] });
-      queryClient.invalidateQueries({ queryKey: ['contract', contractId] });
     }
     // The shop's draft/contract lists show contract_state, which every one of
     // these RPCs moves.

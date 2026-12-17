@@ -1107,7 +1107,9 @@ export function useSubmissionReview({
                         )}
                       </div>
                     </div>
-                    <div>
+                    {/* A bank ref runs to 25+ characters: half the card wrapped it onto a
+                        second line (Ton 2026-12-16), so it takes the whole row. */}
+                    <div className="@min-[18rem]:col-span-2">
                       <div className="text-xs text-subtle">{t('paymentSubmissions.transactionRef')}</div>
                       <div className="entity-code text-sm break-all">{row.transaction_ref ?? '—'}</div>
                     </div>
