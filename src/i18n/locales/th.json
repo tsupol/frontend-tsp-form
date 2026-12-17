@@ -887,7 +887,8 @@
         "COMPANY_WALLET_CREDIT": "กระเป๋าเครดิต",
         "COMPANY_RETAIL": "ขายปลีก",
         "COMPANY_FEE": "ค่าธรรมเนียม/บริการ",
-        "COMPANY_OTHER": "อื่นๆ"
+        "COMPANY_OTHER": "อื่นๆ",
+        "COMPANY_LATE_FEE": "ค่าปรับ"
       },
       "system": "ระบบ (net)",
       "counted": "นับได้",
@@ -5234,7 +5235,9 @@
     "partsTask": "อะไหล่เปลี่ยน",
     "partsTaskSub": "รอรับทราบ",
     "noPartsTask": "ไม่มีงานอะไหล่เปลี่ยนรอรับทราบ",
-    "noSilentWatch": "ไม่มีงานเครื่องเงียบที่ยังไม่ตรวจ"
+    "noSilentWatch": "ไม่มีงานเครื่องเงียบที่ยังไม่ตรวจ",
+    "fieldFind": "ตามหาเครื่อง",
+    "fieldFindSub": "งานที่ระบบกำลังตามอยู่ ไม่หยุดเอง"
   },
   "reportSide": {
     "label": "ดูรายงาน",
@@ -7381,7 +7384,8 @@
     "branchRanking": "อันดับสาขา",
     "repoRecovered": "ยึดสำเร็จแล้ว",
     "repoRecoveryReport": "รายงานยึดเครื่อง",
-    "collectionDaily": "เก็บค่างวด(รายวัน)"
+    "collectionDaily": "เก็บค่างวด(รายวัน)",
+    "fieldFind": "ตามหาเครื่อง"
   },
   "nnfApp": {
     "title": "แอป NNF",
@@ -7689,6 +7693,20 @@
       "W_4_6": "4–6 สัปดาห์",
       "W_6_8": "6–8 สัปดาห์",
       "W_8_PLUS": "8 สัปดาห์ขึ้นไป"
+    },
+    "col": {
+      "contracts": "สัญญา",
+      "amount": "ยอดค้าง",
+      "bandWeeks": "ค้างมา (สัปดาห์)"
+    },
+    "bucketShort": {
+      "W_LT1": "< 1",
+      "W_1_2": "1–2",
+      "W_2_3": "2–3",
+      "W_3_4": "3–4",
+      "W_4_6": "4–6",
+      "W_6_8": "6–8",
+      "W_8_PLUS": "8+"
     }
   },
   "ownerConfig": {
@@ -10282,7 +10300,13 @@
       "netAmount": "สุทธิ (฿)",
       "giftQty": "ของแถม (ชิ้น)",
       "giftValue": "มูลค่าของแถม (฿)",
-      "netQty": "สุทธิ (ชิ้น)"
+      "netQty": "สุทธิ (ชิ้น)",
+      "netCompany": "สุทธิ (company)",
+      "netHolding": "สุทธิ (holding)"
+    },
+    "owner": {
+      "company": "company",
+      "holding": "holding"
     }
   },
   "retailSalesByType": {
@@ -12841,7 +12865,9 @@
       "annualRate": "ต่อปี อัตราเก็บ 90%",
       "retail": "ยอดขายปลีก",
       "service": "ค่าบริการ",
-      "dunning": "ทีมทวงวันนี้"
+      "dunning": "ทีมทวงวันนี้",
+      "lateFee": "ค่าปรับ",
+      "lateFeeSub": "เก็บได้จริง หลังหักยกเว้น"
     },
     "state": {
       "DRAFT": "กำลังทำสัญญา",
@@ -12948,7 +12974,13 @@
     },
     "ranking": {
       "open": "อันดับ"
-    }
+    },
+    "withHolding": "รวมส่วนของ holding",
+    "retailCompanyOnly": "เฉพาะส่วนของ company",
+    "retailSplit": "company {{company}} · holding {{holding}}",
+    "kpisTitle": "ตัวเลขวันนี้",
+    "kpisFolded": "สัญญา {{contracts}} · ในร้าน {{people}} คน",
+    "kpisFoldedHolding": "รวม holding"
   },
   "deviceLocation": {
     "button": "ดูตำแหน่ง",
@@ -13811,6 +13843,45 @@
       "titleNoDays": "สัญญานี้ไม่มียอดค้างชำระ",
       "body": "ถ้ากดต่อ เครื่องของลูกค้าจะถูกล็อกและเก็บพิกัดทันที",
       "refused": "สัญญานี้ค้าง {{days}} วัน — ปุ่มติดตามใช้ได้เมื่อค้างตั้งแต่ {{min}} วัน"
+    },
+    "list": {
+      "title": "งานตามหาเครื่อง",
+      "intro": "ทุกเครื่องที่สั่งให้ระบบตามหาอยู่ ระบบไม่หยุดเอง ดูว่าเครื่องยังตอบอยู่ไหมแล้วตัดสินใจว่าจะตามต่อหรือหยุด",
+      "introStop": "หยุดได้ที่หน้าเครื่อง: กดแถว แล้วกดหยุดที่กล่องตามหาเครื่อง",
+      "verdict": {
+        "good": "เครื่องยังตอบอยู่",
+        "watch": "เครื่องเงียบไป",
+        "bad": "ขาดการติดต่อ",
+        "waiting": "รอเครื่องตอบ",
+        "neverAnswered": "เครื่องไม่ตอบเลย"
+      },
+      "lockOn": "จอล็อกแล้ว",
+      "lockOff": "จอยังไม่ล็อก",
+      "lockUnknown": "ไม่รู้ว่าจอล็อกหรือยัง",
+      "reload": "โหลดใหม่",
+      "countOpen": "ทั้งหมด",
+      "countWaiting": "รอเครื่อง",
+      "countTracking": "กำลังได้ตำแหน่ง",
+      "empty": "ไม่มีงานตามหาเครื่องที่กำลังทำอยู่",
+      "startedToday": "เริ่มวันนี้",
+      "runningDays": "ตามมาแล้ว {{d}} วัน",
+      "runningMonths": "ตามมาแล้ว {{m}} เดือน",
+      "runningMonthsDays": "ตามมาแล้ว {{m}} เดือน {{d}} วัน",
+      "state": {
+        "WAITING_PHONE": "รอเครื่องติดต่อกลับ",
+        "FAST": "กำลังตามถี่",
+        "SLOW": "ตามทุก 2 ชม."
+      },
+      "mode": {
+        "FIND": "ไม่มีเสียง",
+        "FIND_SOUND": "มีเสียง"
+      },
+      "noContract": "เครื่องสต๊อก ไม่มีสัญญา",
+      "lastSeen": "เครื่องติดต่อล่าสุด",
+      "neverSeen": "เครื่องยังไม่ติดต่อเลย",
+      "lastFix": "ได้ตำแหน่งล่าสุด",
+      "noFix": "ยังไม่ได้ตำแหน่ง",
+      "startedBy": "กดโดย {{user}}"
     }
   },
   "energy": {
@@ -14345,7 +14416,10 @@
       "collectedPct": "เก็บได้ (%)",
       "due": "ครบกำหนด",
       "collected": "เก็บได้ (บาท)",
-      "uncollected": "ยังเก็บไม่ได้"
+      "uncollected": "ยังเก็บไม่ได้",
+      "retailCompany": "ขายปลีก (company)",
+      "retailHolding": "ขายปลีก (holding)",
+      "lateFee": "ค่าปรับ"
     },
     "total": "รวม {{name}}",
     "empty": "ไม่มีข้อมูลในช่วงนี้",
@@ -14490,6 +14564,7 @@
     "collector": "คนทวง",
     "dueAmount": "ควรเก็บ",
     "paidAmount": "เก็บได้",
+    "paidInFull": "เก็บครบแล้ว",
     "remainingAmount": "เหลือ",
     "all_shop": "ทุกร้าน",
     "all_branch": "ทุกสาขา",
@@ -15662,5 +15737,17 @@
     "bannerLead": "บิลนี้มี",
     "banner_DAMAGE_COMPENSATION": "คืนทุนกองทุน · ไม่ตัดค่างวด",
     "banner_ASSET_RECOVERY_FEE": "ส่วนที่เกินทุน เป็นรายได้ company · กองทุนจะค้างจ่าย company เท่ายอดนี้ในใบค่าธรรมเนียมของเดือนที่รับเงิน · ไม่ตัดค่างวด"
+  },
+  "appDevice": {
+    "result": {
+      "CONTRACT_DEVICE": "เครื่องในสัญญา",
+      "OTHER_CONTRACT_DEVICE": "เครื่องของสัญญาอื่น · {{asset}}",
+      "OUR_DEVICE_NO_CONTRACT": "เครื่องของเรา ไม่ได้อยู่ในสัญญา · {{asset}}",
+      "NOT_CONTRACT_DEVICE": "ไม่ได้มาจากเครื่องในสัญญา",
+      "NOT_PROVEN": "ยังยืนยันไม่ได้"
+    },
+    "lastContact": "เครื่องในสัญญาติดต่อล่าสุด",
+    "by": "โดย {{name}}",
+    "noData": "ยังไม่มีข้อมูล"
   }
 }

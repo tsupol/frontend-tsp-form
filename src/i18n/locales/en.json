@@ -887,7 +887,8 @@
         "COMPANY_WALLET_CREDIT": "Credit wallet",
         "COMPANY_RETAIL": "Retail",
         "COMPANY_FEE": "Fee / service",
-        "COMPANY_OTHER": "Other"
+        "COMPANY_OTHER": "Other",
+        "COMPANY_LATE_FEE": "Late fee"
       },
       "system": "System (net)",
       "counted": "Counted",
@@ -5243,7 +5244,9 @@
     "partsTask": "Parts changed",
     "partsTaskSub": "Waiting for acknowledgement",
     "noPartsTask": "No parts-change tasks waiting",
-    "noSilentWatch": "No unchecked silent devices"
+    "noSilentWatch": "No unchecked silent devices",
+    "fieldFind": "Finding devices",
+    "fieldFindSub": "Jobs still running; they never stop by themselves"
   },
   "reportSide": {
     "label": "Show reports for",
@@ -7391,7 +7394,8 @@
     "branchRanking": "Branch ranking",
     "repoRecovered": "Recovered",
     "repoRecoveryReport": "Recovery report",
-    "collectionDaily": "Installment collection (daily)"
+    "collectionDaily": "Installment collection (daily)",
+    "fieldFind": "Find jobs"
   },
   "nnfApp": {
     "title": "NNF App",
@@ -7703,6 +7707,20 @@
       "W_4_6": "4–6 weeks",
       "W_6_8": "6–8 weeks",
       "W_8_PLUS": "8+ weeks"
+    },
+    "col": {
+      "contracts": "Contracts",
+      "amount": "Overdue",
+      "bandWeeks": "Overdue (weeks)"
+    },
+    "bucketShort": {
+      "W_LT1": "< 1",
+      "W_1_2": "1–2",
+      "W_2_3": "2–3",
+      "W_3_4": "3–4",
+      "W_4_6": "4–6",
+      "W_6_8": "6–8",
+      "W_8_PLUS": "8+"
     }
   },
   "ownerConfig": {
@@ -10323,7 +10341,13 @@
       "netAmount": "Net (฿)",
       "giftQty": "Gift pieces",
       "giftValue": "Gift value (฿)",
-      "netQty": "Net pieces"
+      "netQty": "Net pieces",
+      "netCompany": "Net (company)",
+      "netHolding": "Net (holding)"
+    },
+    "owner": {
+      "company": "company",
+      "holding": "holding"
     }
   },
   "retailSalesByType": {
@@ -12908,7 +12932,9 @@
       "annualRate": "Annual at 90% collection",
       "retail": "Retail sales",
       "service": "Service fees",
-      "dunning": "Collectors today"
+      "dunning": "Collectors today",
+      "lateFee": "Late fees",
+      "lateFeeSub": "Collected, after waivers"
     },
     "state": {
       "DRAFT": "Drafting",
@@ -13016,7 +13042,13 @@
     },
     "ranking": {
       "open": "Ranking"
-    }
+    },
+    "withHolding": "Include the holding's share",
+    "retailCompanyOnly": "Company's share only",
+    "retailSplit": "company {{company}} · holding {{holding}}",
+    "kpisTitle": "Today's figures",
+    "kpisFolded": "{{contracts}} contracts · {{people}} in shop",
+    "kpisFoldedHolding": "incl. holding"
   },
   "deviceLocation": {
     "button": "View location",
@@ -13879,6 +13911,45 @@
       "titleNoDays": "This contract has nothing overdue",
       "body": "If you go on, the customer's phone is locked and its location collected right away",
       "refused": "This contract is {{days}} days overdue — the find buttons work from {{min}} days"
+    },
+    "list": {
+      "title": "Device find jobs",
+      "intro": "Every device the system has been told to find. A job never stops by itself: check whether the device still answers and decide whether to keep it or stop it.",
+      "introStop": "Stop it on the device page: tap the row, then Stop in its find box.",
+      "verdict": {
+        "good": "Still answering",
+        "watch": "Gone quiet",
+        "bad": "Lost contact",
+        "waiting": "Waiting for the device",
+        "neverAnswered": "Never answered"
+      },
+      "lockOn": "Screen locked",
+      "lockOff": "Screen not locked",
+      "lockUnknown": "Lock not known yet",
+      "reload": "Reload",
+      "countOpen": "All",
+      "countWaiting": "Waiting",
+      "countTracking": "Getting locations",
+      "empty": "No find jobs running",
+      "startedToday": "Started today",
+      "runningDays": "Running {{d}} days",
+      "runningMonths": "Running {{m}} months",
+      "runningMonthsDays": "Running {{m}} months {{d}} days",
+      "state": {
+        "WAITING_PHONE": "Waiting for the device",
+        "FAST": "Tracking often",
+        "SLOW": "Every 2 hours"
+      },
+      "mode": {
+        "FIND": "No sound",
+        "FIND_SOUND": "With sound"
+      },
+      "noContract": "Stock device, no contract",
+      "lastSeen": "Device last seen",
+      "neverSeen": "Device not seen yet",
+      "lastFix": "Last location",
+      "noFix": "No location yet",
+      "startedBy": "Started by {{user}}"
     }
   },
   "energy": {
@@ -14416,7 +14487,10 @@
       "collectedPct": "Collected (%)",
       "due": "Due",
       "collected": "Collected (฿)",
-      "uncollected": "Not collected"
+      "uncollected": "Not collected",
+      "retailCompany": "Retail (company)",
+      "retailHolding": "Retail (holding)",
+      "lateFee": "Late fees"
     },
     "total": "Total {{name}}",
     "empty": "No data for this period",
@@ -14561,6 +14635,7 @@
     "collector": "Collector",
     "dueAmount": "Due",
     "paidAmount": "Paid",
+    "paidInFull": "Collected in full",
     "remainingAmount": "Left",
     "all_shop": "All shops",
     "all_branch": "All branches",
@@ -15742,5 +15817,17 @@
     "bannerLead": "This bill holds",
     "banner_DAMAGE_COMPENSATION": "the fund's capital back · does not pay instalments",
     "banner_ASSET_RECOVERY_FEE": "above the capital, company income · the fund will owe the company this amount on the fee statement of the month it is received · does not pay instalments"
+  },
+  "appDevice": {
+    "result": {
+      "CONTRACT_DEVICE": "Contract device",
+      "OTHER_CONTRACT_DEVICE": "Another contract's device · {{asset}}",
+      "OUR_DEVICE_NO_CONTRACT": "Our device, not in a contract · {{asset}}",
+      "NOT_CONTRACT_DEVICE": "Not from the contract device",
+      "NOT_PROVEN": "Not confirmed yet"
+    },
+    "lastContact": "Contract device last in touch",
+    "by": "by {{name}}",
+    "noData": "No data yet"
   }
 }
