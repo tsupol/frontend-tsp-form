@@ -8,6 +8,8 @@ Read `D:\dev\frontend-tsp-form\.claude\done-file-workflow.md` IN FULL, then exec
 ## Trigger "done" (no args, or anything other than "send")
 
 Stage 3–4 of the loop:
+- One DONE covers the whole day, not just this session's work: Ton sends one DONE a day. Find the day's work orders first: in LINE chat "OHM . NARAPAT", find the last DONE message we sent, and list every work order Ohm sent after it. Other sessions work in this same checkout, so their test logs are in `outbox/` too.
+- For each listed work order with no test log, check the sessions that are not archived (`list_sessions`). The day's sessions are usually still open, so don't search old transcripts. Tell Ton which ones are done and which aren't before drafting; never drop one silently.
 - Generate ONE draft covering every work order with a test log in `outbox/`, under its final filename (`YYYY-MM-DD_DONE_batch.md`): one table row per work order (file · DEV user ✅ · a phrase only if BE must know something), then a "ต้องให้ BE ทำ / ตอบ" list. Sources: git commits since each log's start hash + each log's latest green run. Show the draft in chat.
 - A missing or empty test log means the tests are NOT citable — a subagent's final report does not count. Run a real verification round-trip now, log it in the test log, then draft from that.
 - On corrections: fix, retest (log grows), regenerate the draft from scratch. Never patch sentences or narrate iterations.
