@@ -1,12 +1,12 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
-import { MobileHeader, Select } from 'tsp-form';
+import { MobileHeader, Select, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from 'tsp-form';
 import { ArrowRightFromLine, Hourglass, Info } from 'lucide-react';
 import { apiClient } from '../../lib/api';
 import { useAuth } from '../../contexts/AuthContext';
-import { fmtCurrency } from '../../lib/format';
-import { HBarReport, type HBarRow } from '../../components/HBarReport';
+import { SegmentBar } from '../../components/SegmentBar';
+import { Baht } from '../../components/Baht';
 import { useCollectionContext } from './useCollectionContext';
 import { CollectionViewTabs } from './CollectionViewTabs';
 
@@ -263,7 +263,10 @@ export function OverdueAgingReportPage() {
   );
 
   return (
-    <div className="flex flex-col h-dvh">
+    // Phone: the whole page scrolls and only the mobile header (sticky) stays. Tabs, pickers and
+    // the 2 × 2 strip held still took 275 of 650px and left less than one panel (UBI 124).
+    // From md the panels scroll on their own under a fixed header and strip.
+    <div className="flex flex-col h-dvh better-scroll md:overflow-y-hidden">
       <MobileHeader className="mobile-header-bordered md:hidden">
         <div className="mobile-header-start">
           <button
@@ -304,9 +307,15 @@ export function OverdueAgingReportPage() {
       </div>
 
       {/* Summary strip */}
-      <div className="flex-none flex items-stretch divide-x divide-line border-b border-line">
+      {/* 2 × 2 on a phone (4 across cut ฿1,139,940 to ฿1,13…), one row from sm up. The 1px gap over
+          a line-coloured backing draws the dividers either way. */}
+      {/* An odd cell out on a phone (my book has 3) spans the row, so no empty slot shows the backing. */}
+      <div
+        className="flex-none grid grid-cols-2 sm:grid-flow-col sm:auto-cols-fr gap-px bg-line border-b border-line max-sm:[&>:last-child:nth-child(odd)]:col-span-2"
+        data-testid="aging-summary"
+      >
         <SummaryCell label={t('overdueAging.sumContracts')} value={String(totals.contracts)} />
-        <SummaryCell label={t('overdueAging.sumAmount')} value={`฿${fmtCurrency(totals.amount)}`} />
+        <SummaryCell label={t('overdueAging.sumAmount')} value={<Baht value={totals.amount} />} />
         <SummaryCell
           label={t('overdueAging.sumSlips')}
           value={String(totals.slips)}
@@ -317,22 +326,26 @@ export function OverdueAgingReportPage() {
         )}
       </div>
 
-      {/* Bars */}
-      <div className={`flex-1 min-h-0 overflow-auto better-scroll p-4 ${isFetching ? 'opacity-60 transition-opacity' : 'transition-opacity'}`}>
+      {/* Panels */}
+      <div className={`flex-1 min-h-0 overflow-auto better-scroll max-md:min-h-auto max-md:overflow-visible p-4 ${isFetching ? 'opacity-60 transition-opacity' : 'transition-opacity'}`}>
         {!hasData ? (
           <div className="h-full flex flex-col items-center justify-center gap-2 text-subtler">
             <Hourglass size={32} strokeWidth={1.5} />
             <span className="text-sm">{t('overdueAging.noData')}</span>
           </div>
         ) : (
-          <div className="max-w-4xl mx-auto flex flex-col gap-6">
+          // One panel per branch / member, as many columns as the pane fits (a container
+          // query: the side menu and sub-nav eat a different share at each width).
+          <div className="@container flex flex-col gap-3">
             <p className="text-xs text-subtle flex items-start gap-1.5">
               <Info size={13} className="shrink-0 mt-0.5" />
               <span>{t('overdueAging.freshnessNote')}</span>
             </p>
-            {groups.map((g) => (
-              <AgingGroupBlock key={g.key} group={g} />
-            ))}
+            <div className="grid grid-cols-1 @2xl:grid-cols-2 @6xl:grid-cols-3 gap-3 items-start" data-testid="overdue-aging-panels">
+              {groups.map((g) => (
+                <AgingGroupBlock key={g.key} group={g} />
+              ))}
+            </div>
           </div>
         )}
       </div>
@@ -342,54 +355,68 @@ export function OverdueAgingReportPage() {
 
 function AgingGroupBlock({ group }: { group: AgingGroup }) {
   const { t } = useTranslation();
-
-  const rows: HBarRow[] = group.buckets.map((b) => ({
-    key: b.bucket_code,
-    label: t(`overdueAging.bucket.${b.bucket_code}`),
-    value: b.contract_count,
-    segments: [{
-      value: b.contract_count,
-      color: b.bucket_code === SEVERE_BUCKET ? COLOR_BAR_SEVERE : COLOR_BAR,
-    }],
-    endLabel: (
-      <span>
-        {t('overdueAging.contractsN', { count: b.contract_count })}
-        {' · '}฿{fmtCurrency(b.overdue_amount)}
-        {b.slip_pending_count > 0 && (
-          <span className="text-subtler"> · {t('overdueAging.slipsN', { count: b.slip_pending_count })}</span>
-        )}
-      </span>
-    ),
-  }));
+  // Bars count contracts and are scaled to this panel's biggest band, on a track to that length.
+  const max = Math.max(1, ...group.buckets.map(b => b.contract_count));
 
   return (
-    <div className="flex flex-col gap-2">
+    <section className="rounded-lg border border-line overflow-hidden" data-testid="overdue-aging-panel" data-key={group.key}>
       {group.title && (
-        <div className="flex items-baseline justify-between gap-3 border-b border-line pb-1">
-          <span className={`text-sm font-medium ${group.isPark ? 'text-warning-fg' : ''}`}>
-            {group.title}
+        <header className="flex items-baseline justify-between gap-3 px-3 py-2 border-b border-line">
+          <span className={`text-sm font-semibold truncate ${group.isPark ? 'text-warning-fg' : ''}`}>{group.title}</span>
+          <span className="text-sm tabular-nums whitespace-nowrap">
+            <span className="text-subtle">{t('overdueAging.contractsN', { count: group.totalContracts })} · </span>
+            <Baht value={group.totalAmount} className="font-semibold" />
           </span>
-          <span className="text-xs text-subtle tabular-nums whitespace-nowrap">
-            {t('overdueAging.contractsN', { count: group.totalContracts })}
-            {' · '}฿{fmtCurrency(group.totalAmount)}
-          </span>
-        </div>
+        </header>
       )}
       {group.totalContracts === 0 ? (
-        <p className="text-xs text-subtler italic">{t('overdueAging.groupEmpty')}</p>
+        <p className="px-3 py-3 text-sm text-subtler">{t('overdueAging.groupEmpty')}</p>
       ) : (
-        <HBarReport rows={rows} />
+        <Table className="text-sm tabular-nums">
+          <TableHeader>
+            <TableRow>
+              {/* Spans the band and its bar, so the header doesn't widen the short band column. */}
+              <TableHead colSpan={2} className="whitespace-nowrap">{t('overdueAging.col.bandWeeks')}</TableHead>
+              {/* Fixed widths: the figures line up from one panel to the next. */}
+              <TableHead className="text-right whitespace-nowrap ">{t('overdueAging.col.contracts')}</TableHead>
+              <TableHead className="text-right whitespace-nowrap min-w-24">{t('overdueAging.col.amount')}</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {group.buckets.map((b) => {
+              const empty = b.contract_count === 0;
+              return (
+                <TableRow key={b.bucket_code} data-bucket={b.bucket_code} className="last:border-b-0">
+                  <TableCell className={`whitespace-nowrap ${empty ? 'text-subtle' : ''}`}>
+                    {t(`overdueAging.bucketShort.${b.bucket_code}`)}
+                    {b.slip_pending_count > 0 && (
+                      <div className="text-xs text-subtle">{t('overdueAging.slipsN', { count: b.slip_pending_count })}</div>
+                    )}
+                  </TableCell>
+                  <TableCell className="w-full">
+                    <SegmentBar max={max} segments={[{
+                      value: b.contract_count,
+                      color: b.bucket_code === SEVERE_BUCKET ? COLOR_BAR_SEVERE : COLOR_BAR,
+                    }]} />
+                  </TableCell>
+                  <TableCell className={`text-right ${empty ? 'text-subtler' : 'font-semibold'}`}>{b.contract_count}</TableCell>
+                  <TableCell className={`text-right ${empty ? 'text-subtler' : ''}`}><Baht value={b.overdue_amount} muted={empty} /></TableCell>
+                </TableRow>
+              );
+            })}
+          </TableBody>
+        </Table>
       )}
-    </div>
+    </section>
   );
 }
 
-function SummaryCell({ label, value, hint }: { label: string; value: string; hint?: string }) {
+function SummaryCell({ label, value, hint }: { label: string; value: ReactNode; hint?: string }) {
   return (
-    <div className="flex-1 px-4 py-2.5 min-w-0">
+    <div className="bg-bg px-4 py-2.5 min-w-0">
       <div className="text-xs text-subtle truncate">{label}</div>
       <div className="text-lg font-semibold tabular-nums truncate">{value}</div>
-      {hint && <div className="text-[10px] text-subtler truncate">{hint}</div>}
+      {hint && <div className="text-xs text-subtler truncate">{hint}</div>}
     </div>
   );
 }

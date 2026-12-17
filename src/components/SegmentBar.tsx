@@ -88,8 +88,11 @@ export function SegmentBar({ segments, max, track = true, height = 6, className 
     const r = hDev / 2 / dpr;
     const showTrack = track && (max != null || segs.length === 0);
     body = (
+      // Out of flow, so its px width never feeds the box's own width. In flow, inside a table
+      // cell it was the cell's min-content: the table could only shrink one device px per
+      // ResizeObserver pass, and a resize crawled over dozens of frames (Ton 2026-12-18).
       <div
-        className="flex"
+        className="flex absolute left-0 top-0"
         style={{
           transform: `translate(${shiftX / dpr}px, ${shiftY / dpr}px)`,
           width: (showTrack ? totalDev : runDev) / dpr, height: hDev / dpr,
@@ -113,5 +116,5 @@ export function SegmentBar({ segments, max, track = true, height = 6, className 
       </div>
     );
   }
-  return <div ref={ref} aria-hidden data-segment-bar className={`w-full ${className}`} style={{ height: hDev / dpr }}>{body}</div>;
+  return <div ref={ref} aria-hidden data-segment-bar className={`relative w-full ${className}`} style={{ height: hDev / dpr }}>{body}</div>;
 }

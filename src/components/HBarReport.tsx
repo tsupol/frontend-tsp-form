@@ -69,12 +69,11 @@ export function HBarReport({
                 {row.endLabel}
               </div>
             </div>
-            {/* Bar track — deliberately slim. A ranked list is read down the
-                labels; a tall bar turns each row into a block and the page
-                stops scanning as a list. */}
+            {/* Slim bar on a grey track out to the biggest row (Ton 2026-12-17: a bar always
+                has its track). A ranked list is read down the labels; a tall bar
+                turns each row into a block and the page stops scanning as a list. */}
             <SegmentBar
               max={max}
-              track={false}
               segments={row.segments && row.segments.length > 0
                 ? row.segments.map(seg => ({ value: seg.value, color: seg.color }))
                 : [{ value: row.value, color: muted ? 'var(--color-subtler)' : barColor }]}
