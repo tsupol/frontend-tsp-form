@@ -20,6 +20,8 @@ interface ChatWsPayload {
   sender_id?: number;
   message_type?: 'TEXT' | 'IMAGE';
   created_at?: string;
+  /** chat_message_changed only: EDIT · UNSEND · PHOTO_ADDED. */
+  change?: string;
 }
 
 const RECENT_MS = 5_000;
@@ -115,7 +117,10 @@ export function useChatRealtimeSnackbars() {
       const payload = raw as ChatWsPayload;
       // Status / note changes refresh the chat page's list (ChatPage holds the
       // same channels); only new messages concern the notifier.
-      if (payload?.type !== 'chat_message') return;
+      // A photo joining a customer's card turns a read room unread again (PHOTO_ADDED), so it
+      // moves the counter too, with no pop-up: the card's first photo already had one.
+      const photoAdded = payload?.type === 'chat_message_changed' && payload.change === 'PHOTO_ADDED';
+      if (payload?.type !== 'chat_message' && !photoAdded) return;
 
       if (!countersTimer) {
         countersTimer = setTimeout(() => {
@@ -124,7 +129,7 @@ export function useChatRealtimeSnackbars() {
         }, COUNTERS_DEBOUNCE_MS);
       }
 
-      if (payload.sender_type !== 'CUSTOMER' || payload.contract_id == null) return;
+      if (photoAdded || payload.sender_type !== 'CUSTOMER' || payload.contract_id == null) return;
       const contractId = payload.contract_id;
 
       // The user is reading this exact room.

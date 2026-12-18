@@ -69,6 +69,8 @@ export interface SubmissionRow {
   /** WO 2053: which phone an APP slip came from (null = draw nothing). */
   app_device_result?: string | null;
   app_device_asset?: string | null;
+  /** mig 2058: for the link to the asset; null = the code is plain text. */
+  app_device_asset_id?: number | null;
   transfer_at: string | null;
   sender_account_name: string | null;
   sender_bank: string | null;
@@ -1142,7 +1144,7 @@ export function useSubmissionReview({
                     )}
                     {/* WO 2053: beside the sender, only for a slip sent from the app. */}
                     {row.submit_channel === 'APP' && (
-                      <AppDeviceBadge result={row.app_device_result} asset={row.app_device_asset} />
+                      <AppDeviceBadge result={row.app_device_result} asset={row.app_device_asset} assetId={row.app_device_asset_id} />
                     )}
                   </span>
                 </DetailRow>

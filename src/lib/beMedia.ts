@@ -345,7 +345,9 @@ export async function beMediaUrl(key: string): Promise<string> {
 export function beMediaCanPresign(key: string): boolean {
   const k = key.replace(/^\//, '');
   return (
-    /^private\/contracts\/\d+\/(chat|slip|signature|evidence)-/.test(k) ||
+    // captured- = taken with the camera in the customer's NNF App (mig 2036c). Same shape
+    // as the backend's, so a key it refuses is refused here too.
+    /^private\/contracts\/\d+\/(chat|slip|signature|evidence|captured)-[A-Za-z0-9_-]+\.[a-z0-9]{2,4}$/.test(k) ||
     // repo album (mig 807 shape A2 — any staff in the holding).
     /^private\/contracts\/\d+\/repo-/.test(k) ||
     // a user's own signature (mig 1357 — presigns holding-wide).

@@ -39,6 +39,15 @@ export interface PhotoPoint {
   /** WO 2053: which phone an APP photo came from (null on QR, or the switch off). */
   app_device_result?: string | null;
   app_device_asset?: string | null;
+  /** mig 2058: for the link to the asset; null = the code is plain text. */
+  app_device_asset_id?: number | null;
+  /** mig 2036/2038, APP photos only (null on QR): who took it, with which camera, and
+   *  whether iOS says the location was simulated (null = it didn't say). */
+  taken_by_customer_id?: number | null;
+  taken_by_role?: string | null;
+  taken_by_name?: string | null;
+  location_simulated?: boolean | null;
+  camera?: string | null;
   entity_media_id: number;
   media_id: number;
   usage_type: string;

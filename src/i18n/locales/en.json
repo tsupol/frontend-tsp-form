@@ -3627,6 +3627,43 @@
       "historyEmpty": "This message has not been changed.",
       "historyNoText": "(no text)",
       "historyLoadFailed": "Couldn't load the history"
+    },
+    "shortcut": {
+      "button": "Send the customer a button",
+      "title": "Send a button for the customer to press",
+      "label": {
+        "PHOTO_SHORTCUT": "Take photos",
+        "SLIP_SHORTCUT": "Send a slip",
+        "CONTRACT_SHORTCUT": "Amount due and where to pay",
+        "INSTALLMENTS_SHORTCUT": "Installments",
+        "RECEIPTS_SHORTCUT": "Receipts"
+      },
+      "does": {
+        "PHOTO_SHORTCUT": "Opens the camera in the customer's NNF App",
+        "SLIP_SHORTCUT": "Lets the customer pick a slip photo to send",
+        "CONTRACT_SHORTCUT": "Shows the next installment and the account to pay into",
+        "INSTALLMENTS_SHORTCUT": "Shows the list of installments",
+        "RECEIPTS_SHORTCUT": "Shows the list of receipts"
+      },
+      "reason": {
+        "APP_TOO_OLD": "The customer is still on an old app ({{app}}).",
+        "NO_APP": "The customer is not signed in to the app",
+        "OTHER": "This button can't be sent right now"
+      },
+      "needsVersion": "Needs {{version}} or later",
+      "note": "Message (optional)",
+      "notePlaceholder": {
+        "PHOTO_SHORTCUT": "e.g. Please take a photo of the phone for us"
+      },
+      "sent": "Sent the customer the “{{label}}” button"
+    },
+    "photoBatch": {
+      "title_one": "{{name}} sent {{count}} photo",
+      "title_other": "{{name}} sent {{count}} photos",
+      "simulatedAny": "A photo's location may be simulated",
+      "photoNo": "Photo {{list}}",
+      "open": "Open photo {{n}}",
+      "more": "See {{count}} more"
     }
   },
   "collectionMonthly": {
@@ -4869,7 +4906,7 @@
     "summaryMissing": "{{count}} group(s) missing",
     "summaryOthers": "Other:",
     "lockedSection": "Locked — can't be changed",
-    "linkOnly": "Only photos the customer takes through the link · can't be removed or moved",
+    "linkOnly": "Only photos the customer takes through the link or the app · can't be removed or moved",
     "handoverTitle": "Handover photos",
     "draftNotePartner": "Taken at signing and handover · must be complete before the shop submits close-out to get paid — not part of the credit approval",
     "pinnedEmpty": "Photos taken on the phone arrive here — then drag them into a group below.",
@@ -15639,7 +15676,13 @@
     "approxNote": "Address and workplace distances are approximate, sub-district level (to the sub-district centre, off by about ±4 km)",
     "viaCustomerLink": "Taken through a link sent to the customer",
     "viaStaffQr": "Taken through a staff QR",
-    "issuedBy": "issued by {{name}}"
+    "issuedBy": "issued by {{name}}",
+    "viaApp": "Taken by the customer in the app",
+    "simulated": "Location may be simulated",
+    "camera": {
+      "BACK": "Back camera",
+      "FRONT": "Front camera"
+    }
   },
   "captureLinks": {
     "title": "Photo links issued",
@@ -15902,8 +15945,8 @@
   "appDevice": {
     "result": {
       "CONTRACT_DEVICE": "Contract device",
-      "OTHER_CONTRACT_DEVICE": "Another contract's device · {{asset}}",
-      "OUR_DEVICE_NO_CONTRACT": "Our device, not in a contract · {{asset}}",
+      "OTHER_CONTRACT_DEVICE": "Another contract's device",
+      "OUR_DEVICE_NO_CONTRACT": "Our device, not in a contract",
       "NOT_CONTRACT_DEVICE": "Not from the contract device",
       "NOT_PROVEN": "Not confirmed yet"
     },

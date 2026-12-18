@@ -28,7 +28,10 @@ import { SubmissionReviewModal } from '../../components/SubmissionReviewModal';
 import { submissionStatusColor, slipShortLabel, type SubmissionRow } from '../../components/SubmissionReviewPanel';
 import { SlipPayoffBadge } from '../../components/SlipPayoff';
 import { buildChatTimeline, type ChatTimelineItem } from './chatTimeline';
-import type { ChatInboxRow, ChatMessage, ChatReplyTo, ChatRoomAccess } from './chatTypes';
+import type { ChatCustomerApp, ChatInboxRow, ChatMessage, ChatReplyTo, ChatRoomAccess } from './chatTypes';
+import { ChatShortcutButton } from './ChatShortcutButton';
+import { ChatPhotoBatchCard } from './ChatPhotoBatchCard';
+import { isKnownShortcut, shortcutIcon, shortcutReasonText } from './chatShortcuts';
 import { DunningZoneMark } from '../../components/dunningZone/DunningZoneMark';
 import { HomePin } from '../../components/homePin/HomePin';
 import { AppDeviceBadge, isKnownAppDevice } from '../../components/appDevice/AppDeviceBadge';
@@ -448,6 +451,9 @@ export function ChatThreadPanel({
         }
         refreshChangedMessage(changedId);
         queryClient.invalidateQueries({ queryKey: ['chat-inbox'] });
+        // A photo joined a customer's photo card (WO 2026-12-16 §4.3): the card went back
+        // to unread, and it is being looked at now, like a new customer message.
+        if (p.change === 'PHOTO_ADDED') markRead();
         return;
       }
 
@@ -706,6 +712,23 @@ export function ChatThreadPanel({
     return translateApiError(err, t);
   };
 
+  /** Something of ours went into the room: show its end and pull the new row in. */
+  const afterSend = () => {
+    setSendError('');
+    // Our own message always lands at the bottom, wherever the user was.
+    // The bump re-runs the scroll effect, whose deps would otherwise not
+    // change until the new row arrives from setQueryData.
+    forceScrollBottom.current = true;
+    stickToBottom.current = true;
+    // Sending jumps us to the bottom, so nothing is left unseen below.
+    setPendingBelow(null);
+    setSendTick(n => n + 1);
+    // Pull our own message in too — the WS echo may not come back to the
+    // sender, and invalidating would refetch every loaded page.
+    refreshNewestMessages().catch(err => console.warn('[chat] refresh failed', err));
+    queryClient.invalidateQueries({ queryKey: ['chat-inbox'] });
+  };
+
   const sendMutation = useMutation({
     mutationFn: async (payload: { text: string; mediaId: number | null; replyToId: number | null }) => {
       return apiClient.rpc('staff_chat_send', {
@@ -718,24 +741,12 @@ export function ChatThreadPanel({
     },
     onSuccess: () => {
       setComposer('');
-      setSendError('');
       setReplyTo(null);
       setPendingImage(prev => {
         if (prev) URL.revokeObjectURL(prev.preview);
         return null;
       });
-      // Our own message always lands at the bottom, wherever the user was.
-      // The bump re-runs the scroll effect, whose deps would otherwise not
-      // change until the new row arrives from setQueryData.
-      forceScrollBottom.current = true;
-      stickToBottom.current = true;
-      // Sending jumps us to the bottom, so nothing is left unseen below.
-      setPendingBelow(null);
-      setSendTick(n => n + 1);
-      // Pull our own message in too — the WS echo may not come back to the
-      // sender, and invalidating would refetch every loaded page.
-      refreshNewestMessages().catch(err => console.warn('[chat] refresh failed', err));
-      queryClient.invalidateQueries({ queryKey: ['chat-inbox'] });
+      afterSend();
     },
     onError: (err, vars) => {
       if (closeRoomIfDenied(err)) return;
@@ -753,6 +764,35 @@ export function ChatThreadPanel({
     // the composer — typing the next message must not need a click.
     onSettled: () => {
       requestAnimationFrame(() => textareaRef.current?.focus());
+    },
+  });
+
+  // A shortcut button for the customer to press (WO 2026-12-16 §3). It is a message of its own:
+  // whatever is being typed, quoted or edited in the composer stays there.
+  const shortcutMutation = useMutation({
+    mutationFn: (payload: { kind: string; note: string }) =>
+      apiClient.rpc<{ message_id: number }>('staff_chat_send_shortcut', {
+        p_contract_id: contractId,
+        p_kind: payload.kind,
+        p_note: payload.note || null,
+      }),
+    onSuccess: afterSend,
+    onError: (err) => {
+      if (closeRoomIfDenied(err)) return;
+      const code = err instanceof ApiError ? err.code : undefined;
+      // The customer's app or the offer changed since the room was opened: say why, and
+      // read the access again so the button greys out.
+      if (code === 'CHAT.SHORTCUT_APP_NOT_SUPPORTED' || code === 'CHAT.SHORTCUT_NOT_AVAILABLE') {
+        queryClient.invalidateQueries({ queryKey: ['chat-room-access', contractId] });
+      }
+      if (err instanceof ApiError && code === 'CHAT.SHORTCUT_APP_NOT_SUPPORTED') {
+        const params = err.messageParams as {
+          reason?: string; customer_app?: ChatCustomerApp | null; min_app_version?: string;
+        } | undefined;
+        setSendError(shortcutReasonText(t, params?.reason, params?.customer_app, params?.min_app_version));
+        return;
+      }
+      setSendError(chatErrorText(err));
     },
   });
 
@@ -1332,6 +1372,8 @@ export function ChatThreadPanel({
                 const prev = timeline[i - 1];
                 if (
                   prev?.kind === 'message'
+                  // A photo card names its own sender inside: the next bubble starts over.
+                  && !isPhotoCard(prev.data)
                   && prev.data.sender_type === item.data.sender_type
                   && prev.data.sender_id === item.data.sender_id
                   && (item.timestamp.getTime() - prev.timestamp.getTime()) < 5 * 60_000
@@ -1523,6 +1565,15 @@ export function ChatThreadPanel({
               >
                 <EmojiPicker onPick={handleEmojiPick} />
               </PopOver>
+              {/* Keyed by room: a note typed for one customer never follows into another's. */}
+              <ChatShortcutButton
+                key={contractId}
+                access={access}
+                disabled={composerBusy || !canSend}
+                pending={shortcutMutation.isPending}
+                onOpen={() => queryClient.invalidateQueries({ queryKey: ['chat-room-access', contractId] })}
+                onSend={(kind, note) => shortcutMutation.mutateAsync({ kind, note })}
+              />
             </div>
             <div className="flex items-center gap-2">
               {uploading && (
@@ -1573,7 +1624,12 @@ export function ChatThreadPanel({
           <>
             {lastUnsendTarget.current && (
               <span className="block mb-2 bg-surface border border-line rounded-lg px-3 py-2 whitespace-pre-wrap break-words line-clamp-4">
-                {lastUnsendTarget.current.message_type === 'IMAGE'
+                {isKnownShortcut(lastUnsendTarget.current.action_kind)
+                  ? [
+                    lastUnsendTarget.current.action_note?.trim(),
+                    t('chat.shortcut.sent', { label: t(`chat.shortcut.label.${lastUnsendTarget.current.action_kind}`) }),
+                  ].filter(Boolean).join('\n')
+                  : lastUnsendTarget.current.message_type === 'IMAGE'
                   ? (lastUnsendTarget.current.message_text?.trim() || t('chat.msg.image'))
                   : (lastUnsendTarget.current.message_text ?? '')}
               </span>
@@ -1651,6 +1707,10 @@ interface MessageActions {
   onHistory: (m: ChatMessage) => void;
   onJumpTo: (messageId: number) => void;
 }
+
+/** Drawn as the customer's photo card rather than a bubble. */
+const isPhotoCard = (m: ChatMessage) =>
+  m.sender_type === 'CUSTOMER' && m.action_kind === 'PHOTO_BATCH' && !!m.photo_batch && !m.is_unsent;
 
 /** The quote shape for a message we hold in full (the reply bar above the composer). */
 function quoteOf(m: ChatMessage): ChatReplyTo {
@@ -1805,6 +1865,22 @@ function TimelineRow({ item, showSender, showDevice = false, currentUserId, lang
   }
 
   const m = item.data;
+
+  // Centred like a slip. The card names its sender and shows the phone itself, so there is no
+  // label above it and no device badge under it.
+  if (isPhotoCard(m)) {
+    return (
+      <div data-chat-message-id={m.id} className="@container">
+        {/* The left padding matches the menu's width on a wide thread, so the card stays centred
+            under the slip cards; a narrow one gives the card that space instead. */}
+        <div className={`group flex justify-center gap-1.5 ${messageActions.canReply ? '@[34rem]:pl-[28px]' : ''}`}>
+          <ChatPhotoBatchCard message={m} batch={m.photo_batch!} lang={lang} />
+          <MessageMenu message={m} isStaff={false} actions={messageActions} />
+        </div>
+      </div>
+    );
+  }
+
   const isStaff = m.sender_type === 'STAFF';
   const isOwn = isStaff && currentUserId === m.sender_id;
   const align = isStaff ? 'items-end' : 'items-start';
@@ -1905,7 +1981,7 @@ function TimelineRow({ item, showSender, showDevice = false, currentUserId, lang
       </div>
       {/* WO 2053: under the bubble, only when the phone differs from this customer's last message. */}
       {showDevice && !isStaff && (
-        <div className="px-1"><AppDeviceBadge result={m.app_device_result} asset={m.app_device_asset} /></div>
+        <div className="px-1"><AppDeviceBadge result={m.app_device_result} asset={m.app_device_asset} assetId={m.app_device_asset_id} /></div>
       )}
     </div>
   );
@@ -2113,6 +2189,28 @@ function Bubble({ message, isStaff, currentUserId, onOpenImage, onOpenHistory, o
       onPrimary={isStaff}
     />
   ) : null;
+
+  // A shortcut button we sent (WO 2026-12-16 §4.1): the staff member's words, then which button
+  // went out. message_text holds the fallback for old apps, so it is not shown.
+  if (isStaff && isKnownShortcut(message.action_kind)) {
+    const Icon = shortcutIcon(message.action_kind)!;
+    const note = message.action_note?.trim();
+    return (
+      <div
+        className={`min-w-0 rounded-2xl px-2 py-2 text-sm ${bubbleClass}`}
+        title={formatDateTime(message.created_at, i18n.language, true)}
+        data-chat-bubble
+        data-testid="chat-shortcut-sent"
+      >
+        {note && <div className="px-1 mb-1.5 whitespace-pre-wrap break-words">{note}</div>}
+        <div className="rounded-lg bg-primary-active px-2 py-1.5 text-xs">
+          <IconText startIcon={<Icon />}>
+            {t('chat.shortcut.sent', { label: t(`chat.shortcut.label.${message.action_kind}`) })}
+          </IconText>
+        </div>
+      </div>
+    );
+  }
 
   if (message.message_type === 'IMAGE' && storageKey) {
     // An image may carry a caption — same row, message_text alongside media_id.

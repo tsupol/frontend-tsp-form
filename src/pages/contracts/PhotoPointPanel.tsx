@@ -2,11 +2,12 @@
 // under the photo in the viewer. Work order §5: the screen never judges — no
 // red/green by distance; it shows the numbers and place names and staff decide.
 import { useTranslation } from 'react-i18next';
-import { IconText } from 'tsp-form';
+import { Badge, IconText } from 'tsp-form';
 import { ExternalLink, MapPin } from 'lucide-react';
 import { DateTime } from '../../components/DateTime';
 import type { PhotoPoint } from './captureEvidence';
 import { AppDeviceBadge } from '../../components/appDevice/AppDeviceBadge';
+import { lesseeRoleLabel } from '../chat/chatStatus';
 
 const place = (...parts: (string | null)[]) => parts.filter(Boolean).join(', ');
 
@@ -31,7 +32,17 @@ export function PhotoPointPanel({ point }: { point: PhotoPoint }) {
         <span className="text-xs text-subtle shrink-0 tabular-nums"><DateTime value={point.uploaded_at} /></span>
       </div>
       {/* WO 2053: which phone took it, for a photo from the customer's app only. */}
-      {point.channel === 'APP' && <AppDeviceBadge result={point.app_device_result} asset={point.app_device_asset} />}
+      {point.channel === 'APP' && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs empty:hidden">
+          <AppDeviceBadge result={point.app_device_result} asset={point.app_device_asset} assetId={point.app_device_asset_id} />
+          {/* iOS's own word on the location (WO 2026-12-16 §5): shown, never judged. */}
+          {point.location_simulated === true && (
+            <Badge size="xs" color="warning" startIcon={<MapPin />} data-testid="photo-point-simulated">
+              {t('photoPoint.simulated')}
+            </Badge>
+          )}
+        </div>
+      )}
 
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
         <span className="text-subtle tabular-nums">
@@ -67,6 +78,23 @@ export function PhotoPointPanel({ point }: { point: PhotoPoint }) {
       </dl>
       <div className="text-xs text-subtle">{t('photoPoint.approxNote')}</div>
 
+      {/* An app photo has no link or session behind it: the line names who took it, and the
+          name is not grey, because who took it is what staff look for. */}
+      {point.channel === 'APP' && (
+        <div className="text-xs text-subtle" data-testid="photo-point-taken-by">
+          {t('photoPoint.viaApp')}
+          {point.taken_by_name && (
+            <>
+              {' · '}
+              <span className="text-fg">
+                {point.taken_by_name}
+                {point.taken_by_role && ` (${lesseeRoleLabel(point.taken_by_role, t)})`}
+              </span>
+            </>
+          )}
+          {point.camera && ` · ${t(`photoPoint.camera.${point.camera}`, { defaultValue: point.camera })}`}
+        </div>
+      )}
       {point.session_id != null && (
         <div className="text-xs text-subtle">
           {point.customer_link ? t('photoPoint.viaCustomerLink') : t('photoPoint.viaStaffQr')}

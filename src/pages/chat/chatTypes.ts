@@ -13,6 +13,25 @@ export interface ChatRoomAccess {
   can_send: boolean;
   reason: string;
   code_display: string | null;
+  /** WO 2026-12-16 §3 (mig 2042/2043): the shortcut buttons staff may send into this room,
+   *  in drawing order. [] = may not send. `can_send` is the only gate — the screen never
+   *  compares app versions. */
+  shortcuts?: ChatShortcut[] | null;
+  /** The oldest app on the contract's phones; null = nobody is signed in to the app. */
+  customer_app?: ChatCustomerApp | null;
+}
+
+export interface ChatShortcut {
+  code: string;
+  can_send: boolean;
+  /** Why not: APP_TOO_OLD · NO_APP. null when can_send. */
+  reason: string | null;
+  min_app_version: string | null;
+}
+
+export interface ChatCustomerApp {
+  platform: string | null;
+  version: string | null;
 }
 export type ChatSenderType = 'STAFF' | 'CUSTOMER';
 
@@ -204,6 +223,44 @@ export interface ChatMessage {
    *  (switch off, staff message). See components/appDevice/AppDeviceBadge. */
   app_device_result?: string | null;
   app_device_asset?: string | null;
+  /** mig 2058: the asset's id, for the link. null = the code is plain text. */
+  app_device_asset_id?: number | null;
+
+  /** WO 2026-12-16 §4: null = an ordinary message · a shortcut code (staff) ·
+   *  PHOTO_BATCH (customer). One this screen doesn't know is drawn as plain text. */
+  action_kind?: string | null;
+  /** The words staff typed with a shortcut. */
+  action_note?: string | null;
+  photo_batch?: ChatPhotoBatch | null;
+}
+
+/** Photos one person took with the NNF App camera. The card grows: a photo within an hour of
+ *  that person's last one joins it while nothing else was said (PHOTO_ADDED). */
+export interface ChatPhotoBatch {
+  count: number;
+  first_at: string;
+  last_at: string;
+  taken_by_customer_id: number;
+  taken_by_role: LesseeRole | string | null;
+  /** iOS says at least one photo's location was simulated. Staff judge; never hide a photo. */
+  any_location_simulated: boolean | null;
+  photos: ChatBatchPhoto[];
+}
+
+export interface ChatBatchPhoto {
+  photo_id: number;
+  media_id: number;
+  lg: string | null;
+  /** May be missing → use lg. Its file number differs from lg's: never derive one from the other. */
+  sm: string | null;
+  received_at: string;
+  camera: 'BACK' | 'FRONT' | string | null;
+  accuracy_m: number | null;
+  /** null = iOS didn't say. */
+  location_simulated: boolean | null;
+  app_device_result?: string | null;
+  app_device_asset?: string | null;
+  app_device_asset_id?: number | null;
 }
 
 /** v_branch_chat_messages.reply_to (mig 1985a): the quoted message as it is now. */
