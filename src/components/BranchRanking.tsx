@@ -15,7 +15,7 @@
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { Button, DataTable, DataTableColumnHeader, type ColumnDef } from 'tsp-form';
+import { Button, DataTable, DataTableColumnHeader, Switch, type ColumnDef } from 'tsp-form';
 import { BarChart3 } from 'lucide-react';
 import { apiClient } from '../lib/api';
 import { translateApiError } from '../lib/apiErrors';
@@ -125,18 +125,25 @@ function periodRange(p: RankPeriod): { from: string; to: string } {
 
 type TableRow = BranchRankRow & { __total?: boolean };
 
-export function BranchRanking({ companyId, companyName, className = '' }: {
+export function BranchRanking({ companyId, companyName, className = '', fill = false, holdingToggle = false }: {
   /** Sent as p_company_id — a holding user picks one; company and branch users' JWT wins anyway. */
   companyId: number | null;
   /** For the total row: "รวม {name}". */
   companyName: string;
   className?: string;
+  /** Fill the parent's height (a flex column): the table's frame takes what is left and
+   *  scrolls both ways inside it, so its sideways scrollbar and total row stay in view. */
+  fill?: boolean;
+  /** "Retail (holding)" hidden behind a switch, off by default — the Simulation's window is
+   *  short of width (Ohm 2026-12-18). Not remembered across openings. */
+  holdingToggle?: boolean;
 }) {
   const { t } = useTranslation();
   const [view, setView] = useState<RankView>('sales');
   // Opens on everything since the start — the owner opened "this month" and asked why so few.
   const [period, setPeriod] = useState<RankPeriod>('all');
   const [order, setOrder] = useState(VIEWS.sales.first);
+  const [showHolding, setShowHolding] = useState(false);
 
   // The collection ranking does not depend on dates — none are sent.
   const range = view === 'sales' ? periodRange(period) : { from: '', to: '' };
@@ -157,7 +164,11 @@ export function BranchRanking({ companyId, companyName, className = '' }: {
   const rows = q.data ?? [];
   const head = rows[0];
   const V = VIEWS[view];
-  const cols = V.cols.filter(c => !c.hideWhenZero || ((head?.[c.total] as number | null) ?? 0) !== 0);
+  const hasTotal = (c: RankCol) => ((head?.[c.total] as number | null) ?? 0) !== 0;
+  // The switch only shows where the holding has a share (else the column is hidden anyway).
+  const holdingCol = V.cols.find(c => c.key === 'retail_net_holding');
+  const canToggleHolding = holdingToggle && view === 'sales' && !!holdingCol && hasTotal(holdingCol);
+  const cols = V.cols.filter(c => (!c.hideWhenZero || hasTotal(c)) && !(holdingToggle && c.key === 'retail_net_holding' && !showHolding));
   // The arrow follows what the RPC says it used, not what was asked.
   const by = head?.order_by ?? order.by;
   const dir = head?.order_dir ?? order.dir;
@@ -165,6 +176,11 @@ export function BranchRanking({ companyId, companyName, className = '' }: {
   const ranked = rows.some(r => r.rank_no != null);
 
   const pickView = (v: RankView) => { setView(v); setOrder(VIEWS[v].first); };
+  // Hiding the column the table is sorted by goes back to the view's first order.
+  const toggleHolding = (on: boolean) => {
+    setShowHolding(on);
+    if (!on && by === 'retail_net_holding') setOrder(VIEWS.sales.first);
+  };
 
   const show = (fmt: Fmt, v: number | null | undefined) => {
     if (v == null) return '-';
@@ -184,7 +200,7 @@ export function BranchRanking({ companyId, companyName, className = '' }: {
       ) : (
         <span className="flex items-baseline gap-2 min-w-0">
           {ranked && <span className="w-6 shrink-0 text-right tabular-nums font-semibold text-subtle">{row.original.rank_no ?? ''}</span>}
-          <span className="min-w-0 break-words">{row.original.branch_name}</span>
+          <span className="min-w-0 break-words text-small">{row.original.branch_name}</span>
         </span>
       )),
     },
@@ -213,7 +229,7 @@ export function BranchRanking({ companyId, companyName, className = '' }: {
   const err = q.error ? translateApiError(q.error, t) : null;
 
   return (
-    <div className={`flex flex-col gap-3 min-w-0 ${className}`} data-testid="branch-ranking" data-view={view}>
+    <div className={`flex flex-col gap-3 min-w-0 ${fill ? 'flex-1 min-h-0' : ''} ${className}`} data-testid="branch-ranking" data-view={view}>
       <div className="flex flex-wrap items-center gap-2">
         <div className="btn-group" role="group" aria-label={t('branchRanking.title')}>
           {(['sales', 'collect'] as RankView[]).map(v => (
@@ -223,8 +239,14 @@ export function BranchRanking({ companyId, companyName, className = '' }: {
             </Button>
           ))}
         </div>
+        {canToggleHolding && (
+          <label className="inline-flex items-center gap-1.5 text-xs text-subtle cursor-pointer ml-auto">
+            <Switch size="sm" checked={showHolding} onChange={e => toggleHolding(e.target.checked)} data-testid="branch-ranking-holding" />
+            {t('branchRanking.showHolding')}
+          </label>
+        )}
         {view === 'sales' && (
-          <div className="btn-group ml-auto" role="group" aria-label={t('branchRanking.periodLabel')}>
+          <div className={`btn-group ${canToggleHolding ? '' : 'ml-auto'}`} role="group" aria-label={t('branchRanking.periodLabel')}>
             {PERIODS.map(p => (
               <Button key={p} size="sm" variant={period === p ? 'solid' : 'outline'} color={period === p ? 'primary' : 'default'}
                 onClick={() => setPeriod(p)} data-testid={`branch-ranking-period-${p}`} aria-pressed={period === p}>
@@ -261,8 +283,9 @@ export function BranchRanking({ companyId, companyName, className = '' }: {
       {err ? (
         <div className="alert alert-danger"><div className="alert-description">{err}</div></div>
       ) : (
-        <div className={q.isFetching ? 'opacity-60 transition-opacity' : 'transition-opacity'}>
+        <div className={`${q.isFetching ? 'opacity-60' : ''} transition-opacity ${fill ? 'flex-1 min-h-0 flex flex-col' : ''}`}>
           <DataTable<TableRow>
+            className={fill ? 'flex-1 min-h-0' : undefined}
             data={tableData}
             columns={columns}
             enableSorting

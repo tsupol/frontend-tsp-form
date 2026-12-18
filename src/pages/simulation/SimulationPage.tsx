@@ -19,15 +19,17 @@ import { SimulationOpened } from './SimulationOpened';
 import { SimulationStaff, type StaffTarget } from './SimulationStaff';
 import { BranchRanking } from '../../components/BranchRanking';
 import { HqPoolCard } from './HqPoolCard';
+import { HqTeamCard } from './HqTeamCard';
+import { SimColorPanel } from './SimColorPanel';
 import { Money } from './SimMoney';
 import { SimWindow } from './SimWindow';
 import { stackProps, useWindowStack } from './useWindowStack';
-import { SimTile } from './SimTile';
+import { SimNum, SimTile } from './SimTile';
 import { HQ_COLOR, trafficCounts } from './simulationWorld';
 import { flightSvg, type FlightKind } from './simulationFlights';
 import {
   AMBER, BLUE, FLOOR, GREEN, PILES, PURPLE, SIMULATION_PERMISSION, SOLD_EDGE,
-  ageText, annualAtRate, chatterText, annualPct, assetOf, baht, bangkokClock, codeOf, companyEdge, downPct, downPctOf, gradeLabel, plainNum, stateColor, stateLabel, termsOf,
+  ageText, annualAtRate, chatterText, annualPct, assetOf, baht, bangkokClock, codeOf, companyEdge, downPct, downPctOf, gradeLabel, hqRoomsOf, plainNum, stateColor, stateLabel, termsOf,
   type PileKey, type SimBranch, type SimPanelTarget,
 } from './simulationTypes';
 import { SITUATION_ORDER, situationColor, situationText } from '../../lib/situation';
@@ -135,7 +137,25 @@ function Folder({ color, edge }: { color: string; edge?: string }) {
 
 /** A legend swatch: the envelope or bank note that flies (fixed SVG, no data in it). */
 function Flight({ k }: { k: FlightKind }) {
-  return <span className="sim__legend-flight" dangerouslySetInnerHTML={{ __html: flightSvg(k) }} />;
+  return <span className={`sim__legend-flight sim__legend-flight--${k}`} dangerouslySetInnerHTML={{ __html: flightSvg(k) }} />;
+}
+
+/** A legend line: its symbol in a box of one size, then its words, so every line's words start at
+ *  the same distance. `fly` (the company's lines) = the envelope or bank note, in a box after the
+ *  folder's. `wide` = two columns. Not IconText: that one never wraps, and a line must in a narrow box. */
+function LegendItem({ mark, fly, wide, className, children, ...rest }: { mark?: ReactNode; fly?: ReactNode; wide?: boolean; className?: string; children: ReactNode; 'data-testid'?: string }) {
+  return (
+    <div className={`sim__legend-item${wide ? ' sim__legend-item--wide' : ''}${className ? ` ${className}` : ''}`} {...rest}>
+      {mark && <span className="sim__legend-mark">{mark}</span>}
+      {fly && <span className="sim__legend-mark sim__legend-mark--fly">{fly}</span>}
+      <span className="sim__legend-text">{children}</span>
+    </div>
+  );
+}
+
+/** A legend note: muted words, its figures in the text colour (figures are never grey). */
+function LegendNote({ text }: { text: string }) {
+  return <>{text.split(/(\d+)/).map((part, i) => (i % 2 ? <span key={i} className="sim__val">{part}</span> : part))}</>;
 }
 
 function PileIcon({ k, size = 14 }: { k: PileKey; size?: number }) {
@@ -185,8 +205,7 @@ export function SimulationPage() {
 
 // The row scrolls sideways when the companies don't fit. Its edge fades only on a side
 // that has more, so a tab cut by the edge reads as "there is more" and not as broken.
-function CompanyTabs({ children, activeId, onMinimize }: { children: ReactNode; activeId: number; onMinimize: () => void }) {
-  const { t } = useTranslation();
+function CompanyTabs({ children, activeId }: { children: ReactNode; activeId: number }) {
   const row = useRef<HTMLDivElement>(null);
   const [more, setMore] = useState({ left: false, right: false });
   const measure = () => {
@@ -209,13 +228,10 @@ function CompanyTabs({ children, activeId, onMinimize }: { children: ReactNode; 
     measure();
   }, [activeId]);
   return (
-    <div className="sim__card sim__companies-wrap">
-      <div ref={row} className="sim__companies hidden-scroll" role="tablist" onScroll={measure}
-        onWheel={e => { if (row.current && e.deltaY && !e.deltaX) row.current.scrollLeft += e.deltaY; }}
-        style={{ '--sim-fade-left': more.left ? '36px' : '0px', '--sim-fade-right': more.right ? '36px' : '0px' } as CSSProperties}>
-        {children}
-      </div>
-      <button type="button" className="sim__tabs-toggle" aria-label={t('simulation.companiesHide')} aria-expanded onClick={onMinimize}><ChevronLeft size={16} /></button>
+    <div ref={row} className="sim__companies hidden-scroll" role="tablist" onScroll={measure}
+      onWheel={e => { if (row.current && e.deltaY && !e.deltaX) row.current.scrollLeft += e.deltaY; }}
+      style={{ '--sim-fade-left': more.left ? '36px' : '0px', '--sim-fade-right': more.right ? '36px' : '0px' } as CSSProperties}>
+      {children}
     </div>
   );
 }
@@ -309,7 +325,10 @@ function SimulationFloor({ ready, isMobile }: { ready: boolean; isMobile: boolea
   }, [chat]);
   // The company building (§2f): the flag alone decides; false = no building, no room kept for it.
   const hq = data?.can_see_hq ? data.hq ?? null : null;
-  const hqPool = hq && pickedHq != null ? hq.pools[pickedHq] ?? null : null;
+  // pickedHq is a room index: hq.pools first, then hq.teams (mig 2059).
+  const hqRoom = pickedHq != null ? hqRoomsOf(hq)[pickedHq] ?? null : null;
+  const hqPool = hqRoom?.kind === 'pool' ? hqRoom.pool : null;
+  const hqTeam = hqRoom?.kind === 'team' ? hqRoom.team : null;
 
   // Tap a branch: tapping the same one again deselects and closes the collection
   // window; an open window follows the new selection (§7).
@@ -345,7 +364,9 @@ function SimulationFloor({ ready, isMobile }: { ready: boolean; isMobile: boolea
   // Tapping the open room again closes its card, and its window with it.
   const pickHq = (i: number) => {
     const next = pickedHq === i ? null : i;
-    const pool = next == null ? null : hq?.pools[next] ?? null;
+    // Only a pool room has a staff window; a collection / repo / legal room closes it (WO 2059).
+    const room = next == null ? null : hqRoomsOf(hq)[next] ?? null;
+    const pool = room?.kind === 'pool' ? room.pool : null;
     setPickedHq(next);
     setPicked(null);
     setWin(w => (w?.scope === 'company' ? w
@@ -427,38 +448,48 @@ function SimulationFloor({ ready, isMobile }: { ready: boolean; isMobile: boolea
 
       <div className="sim__stack">
         <div className="sim__top">
-          {data && !empty && (showTabs && !tabsClosed ? (
-            <CompanyTabs activeId={data.company_id} onMinimize={() => setTabsClosed(true)}>
-              {companies.map(c => {
-                const on = c.id === data.company_id;
-                return (
-                  <button key={c.id} type="button" role="tab" aria-selected={on} className={`sim__company${on ? ' sim__company--on' : ''}`}
-                    style={on ? { background: companyEdge(c.company_type) } : undefined} onClick={() => switchCompany(c.id)}>
-                    {c.name}
-                    <small><i style={{ background: companyEdge(c.company_type) }} />{t(`simulation.companyType.${c.company_type}`)} · {t('simulation.branchCount', { n: c.branch_count, count: c.branch_count })}</small>
-                    <em>{t('simulation.openedToday', { n: c.opened_today })}</em>
-                  </button>
-                );
-              })}
-            </CompanyTabs>
-          ) : showTabs && current ? (
-            <button type="button" className="sim__card sim__company-label sim__company-min" aria-label={t('simulation.companiesShow')} aria-expanded={false} onClick={() => setTabsClosed(false)}>
-              <span>
-                <b>{current.name}</b>
-                <small><i style={{ background: companyEdge(current.company_type) }} />{t(`simulation.companyType.${current.company_type}`)} · {t('simulation.branchCount', { n: current.branch_count, count: current.branch_count })}</small>
-              </span>
-              <i className="sim__tabs-toggle"><ChevronRight size={16} /></i>
-            </button>
-          ) : current && (
-            <div className="sim__card sim__company-label">
-              <b>{current.name}</b>
-              <small><i style={{ background: companyEdge(current.company_type) }} />{t(`simulation.companyType.${current.company_type}`)} · {t('simulation.branchCount', { n: current.branch_count, count: current.branch_count })}</small>
+          {/* One box, one height, folded or open (Ton 12-18): the scene's buttons stand in a column
+              on the left, the fold chevron at the right end, so opening it only grows it to the right. */}
+          {data && !empty && (
+            <div className={`sim__card sim__corner${showTabs && !tabsClosed ? ' sim__corner--open' : ''}`} data-testid="sim-corner">
+              <div className="sim__zoom">
+                <Button variant="ghost" size="sm" startIcon={<Plus size={14} />} aria-label={t('simulation.zoomIn')} onClick={() => scene.current?.zoom(1.2)} />
+                <Button variant="ghost" size="sm" startIcon={<Minus size={14} />} aria-label={t('simulation.zoomOut')} onClick={() => scene.current?.zoom(0.83)} />
+                <Button variant="ghost" size="sm" startIcon={<House size={14} />} aria-label={t('simulation.zoomFit')} onClick={() => scene.current?.fit()} />
+              </div>
+              {showTabs && !tabsClosed ? (
+                <CompanyTabs activeId={data.company_id}>
+                  {companies.map(c => {
+                    const on = c.id === data.company_id;
+                    return (
+                      <button key={c.id} type="button" role="tab" aria-selected={on} className={`sim__company${on ? ' sim__company--on' : ''}`}
+                        style={on ? { background: companyEdge(c.company_type) } : undefined} onClick={() => switchCompany(c.id)}>
+                        <span>{c.name}</span>
+                        <small><i style={{ background: companyEdge(c.company_type) }} />{t(`simulation.companyType.${c.company_type}`)} · <SimNum n={c.branch_count} label={n => t('simulation.branchCount', { n, count: c.branch_count })} /></small>
+                        <em>{t('simulation.openedToday', { n: c.opened_today })}</em>
+                      </button>
+                    );
+                  })}
+                </CompanyTabs>
+              ) : current && (
+                <div className={`sim__company-label${showTabs ? ' sim__company-label--opens' : ''}`} onClick={showTabs ? () => setTabsClosed(false) : undefined}>
+                  <b>{current.name}</b>
+                  <small><i style={{ background: companyEdge(current.company_type) }} />{t(`simulation.companyType.${current.company_type}`)}</small>
+                  <small><SimNum n={current.branch_count} label={n => t('simulation.branchCount', { n, count: current.branch_count })} /></small>
+                </div>
+              )}
+              {showTabs && (
+                <button type="button" className="sim__tabs-toggle" data-testid="sim-corner-toggle" aria-expanded={!tabsClosed}
+                  aria-label={t(tabsClosed ? 'simulation.companiesShow' : 'simulation.companiesHide')} onClick={() => setTabsClosed(!tabsClosed)}>
+                  {tabsClosed ? <ChevronRight size={16} /> : <ChevronLeft size={16} />}
+                </button>
+              )}
             </div>
-          ))}
+          )}
           <div className="sim__card sim__clock">
             <b className={failed ? 'sim__dot sim__dot--bad' : 'sim__dot'} />
             <strong>{bangkokClock(now)}</strong>
-            <small>{data ? t('simulation.lastData', { time: bangkokClock(new Date(data.generated_at)) }) : '…'}</small>
+            <small>{data ? <SimNum n={bangkokClock(new Date(data.generated_at))} label={time => t('simulation.lastData', { time })} /> : '…'}</small>
           </div>
         </div>
 
@@ -476,12 +507,6 @@ function SimulationFloor({ ready, isMobile }: { ready: boolean; isMobile: boolea
 
         {data && !empty && (
           <>
-            <div className="sim__zoom">
-              <Button variant="ghost" size="sm" startIcon={<Plus size={14} />} aria-label={t('simulation.zoomIn')} onClick={() => scene.current?.zoom(1.2)} />
-              <Button variant="ghost" size="sm" startIcon={<Minus size={14} />} aria-label={t('simulation.zoomOut')} onClick={() => scene.current?.zoom(0.83)} />
-              <Button variant="ghost" size="sm" startIcon={<House size={14} />} aria-label={t('simulation.zoomFit')} onClick={() => scene.current?.fit()} />
-            </div>
-
             <aside className={`sim__card sim__panel${panelClosed ? ' sim__panel--closed' : ''}${kpisClosed ? ' sim__panel--kpis-closed' : ''}`} {...stackProps(stack, 'panel')}>
               {/* Open: the strip is a title bar (a press only brings the panel to the front, like
                   a window's); only the chevron folds it. Folded: the whole strip opens it. */}
@@ -505,7 +530,9 @@ function SimulationFloor({ ready, isMobile }: { ready: boolean; isMobile: boolea
                 <span>{t('simulation.kpisTitle')}</span>
                 {kpisClosed && (
                   <small>
-                    {t('simulation.kpisFolded', { contracts: openedRows.length, people: standing })}
+                    {/* The two counts in the text colour, the words muted. */}
+                    {t('simulation.kpisFolded', { contracts: openedRows.length, people: standing }).split(/(\d+)/).map((part, i) =>
+                      i % 2 ? <span key={i} className="sim__val">{part}</span> : part)}
                     {withHolding && holdingRetail > 0 && ` · ${t('simulation.kpisFoldedHolding')}`}
                   </small>
                 )}
@@ -671,7 +698,7 @@ function SimulationFloor({ ready, isMobile }: { ready: boolean; isMobile: boolea
             </aside>
 
             {detail && (
-              <SimWindow id="shop" stack={stack} onClose={() => pick(detail.id)} className="sim__detail" data-testid="sim-shop-card"
+              <SimWindow id="shop" openWidth={300} stack={stack} onClose={() => pick(detail.id)} className="sim__detail" data-testid="sim-shop-card"
                 head={<h3>{detail.name}<small>{detail.code}{detail.day_closed ? ` · ${t('simulation.dayClosed')}` : ''}</small></h3>}>
                 {/* เปิดสัญญา for everyone, เก็บค่างวด when can_see_collection — side by side,
                     the open one filled; pressing it again closes it. */}
@@ -799,15 +826,19 @@ function SimulationFloor({ ready, isMobile }: { ready: boolean; isMobile: boolea
                 canStaff={canStaff} staffOn={win?.kind === 'staff' && win.scope === 'pool' && win.id === hqPool.id}
                 onStaff={() => toggleWin('staff', 'pool', hqPool.id)} />
             )}
+            {hqTeam && (
+              <HqTeamCard key={hqTeam.key} team={hqTeam} branches={branches} stack={stack} onClose={closeHq} />
+            )}
 
             {winTarget && (winTarget.scope === 'branch' || canProfit) && win?.kind === 'collect' && canCollect && (
               <SimulationCollection target={winTarget} generatedAt={data.generated_at} stack={stack} onClose={() => setWin(null)} />
             )}
             {winTarget?.scope === 'company' && canProfit && win?.kind === 'ranking' && (
-              <SimWindow id="ranking" stack={stack} onClose={() => setWin(null)} className="sim__collect sim__ranking-win"
+              <SimWindow id="ranking" openWidth={880} resizable maximizable stack={stack} onClose={() => setWin(null)} className="sim__collect sim__ranking-win"
                 role="dialog" aria-label={`${t('branchRanking.title')} ${winTarget.name}`} data-testid="sim-ranking-window"
                 head={<h3>{t('branchRanking.title')} · {winTarget.name}</h3>}>
-                <BranchRanking companyId={winTarget.companyId} companyName={winTarget.name} />
+                {/* The window has the table header's own colour, so the header takes the darker one to show (Ton 2026-12-18). */}
+                <BranchRanking companyId={winTarget.companyId} companyName={winTarget.name} fill holdingToggle className="[--color-table-header-bg:var(--color-surface-shallow)]" />
               </SimWindow>
             )}
             {staffTarget && win?.kind === 'staff' && (staffTarget.scope === 'company' ? canStaffCompany : canStaff) && (
@@ -816,6 +847,9 @@ function SimulationFloor({ ready, isMobile }: { ready: boolean; isMobile: boolea
             {winTarget && (winTarget.scope === 'branch' || canProfit) && win?.kind === 'opened' && (
               <SimulationOpened target={winTarget} generatedAt={data.generated_at} stack={stack} onClose={() => setWin(null)} />
             )}
+
+            {/* Ton's colour-tuning tool: never in the live build. */}
+            {import.meta.env.DEV && <SimColorPanel stack={stack} />}
 
             {/* What the picture's colours and things mean, in three groups. Folds down to its bar
                 like the overview panel folds up; minimized by default, remembered per browser. */}
@@ -831,53 +865,62 @@ function SimulationFloor({ ready, isMobile }: { ready: boolean; isMobile: boolea
                   <button type="button" className="sim__fold" aria-expanded={true} aria-label={t('simulation.legend.hide')} onClick={() => setLegendClosed(true)}><ChevronRight size={16} className="sim__disclosure sim__disclosure--open" /></button>
                 </div>
               )}
-              {!legendClosed && <div className="sim__legend-groups">
+              {/* A band per group: its name on the left, its lines in columns that are the same for every
+                  group (subgrid), so symbols and words line up down the whole box. The box is wide and
+                  short on purpose (Ton 12-18): it covers less of the picture. */}
+              {!legendClosed && <div className="sim__legend-body better-scroll"><div className="sim__legend-groups">
                 <div className="sim__legend-group">
                   <h4>{t('simulation.legend.groupCustomers')}</h4>
-                  {LEGEND_STATES.map(s => (
-                    <span key={s}><i style={{ background: stateColor(s) }} />{stateLabel(t, s)}</span>
-                  ))}
-                  {canChat && <span className="sim__legend-wide"><i className="sim__chat-dot" />{t('simulation.legend.chat', { n: chat.length })}</span>}
-                  {canChat && (
-                    // The bubble over a chat customer's head takes their situation colour (owner 11-11).
-                    <span className="sim__legend-wide sim__sitmix">
-                      {t('simulation.legend.bubble')}
-                      {(['OVERDUE', 'IN_GRACE', 'DUE_TODAY', 'CURRENT'] as const).map(k => (
-                        <span key={k}><i className="sim__sit-dot" style={{ background: situationColor(k) }} />{situationText(t, k)}</span>
-                      ))}
-                      <span><i className="sim__sit-dot" style={{ background: situationColor(null) }} />{t('simulation.legend.bubbleOther')}</span>
-                    </span>
-                  )}
-                  {canChat && <span className="sim__legend-wide"><svg className="sim__legend-held" width={13} height={13} viewBox="-7.5 -7.5 15 15" aria-hidden="true"><circle r={6.5} fill="#fff" stroke="#d64541" strokeWidth={1.3} /><circle cy={-1.9} r={1.9} fill="#d64541" /><path d="M-3.3 3.6 a3.3 2.8 0 0 1 6.6 0z" fill="#d64541" /></svg>{t('simulation.legend.held')}</span>}
-                  <span className="sim__legend-wide">{t('simulation.legend.outside')}</span>
-                  <span className="sim__legend-wide"><Folder color="#e3d3a8" />{t('simulation.legend.stale')}</span>
-                  <small className="sim__legend-wide">{t('simulation.legend.customersNote')}</small>
+                  <div className="sim__legend-items">
+                    {LEGEND_STATES.map(s => (
+                      <LegendItem key={s} mark={<i style={{ background: stateColor(s) }} />}>{stateLabel(t, s)}</LegendItem>
+                    ))}
+                    {canChat && <LegendItem wide mark={<i className="sim__chat-dot" />}>{t('simulation.legend.chat', { n: chat.length })}</LegendItem>}
+                    <LegendItem wide mark={<Folder color="#e3d3a8" />}>{t('simulation.legend.stale')}</LegendItem>
+                    <LegendItem wide>{t('simulation.legend.outside')}</LegendItem>
+                    <LegendItem wide className="sim__legend-item--note"><LegendNote text={t('simulation.legend.customersNote')} /></LegendItem>
+                  </div>
                 </div>
+                {/* The bubble over a chat customer's head takes their situation colour (owner 11-11). */}
+                {canChat && <div className="sim__legend-group">
+                  <h4>{t('simulation.legend.bubble')}</h4>
+                  <div className="sim__legend-items">
+                    {(['OVERDUE', 'IN_GRACE', 'DUE_TODAY', 'CURRENT'] as const).map(k => (
+                      <LegendItem key={k} mark={<i className="sim__sit-dot" style={{ background: situationColor(k) }} />}>{situationText(t, k)}</LegendItem>
+                    ))}
+                    <LegendItem className="sim__legend-item--long" mark={<i className="sim__sit-dot" style={{ background: situationColor(null) }} />}>{t('simulation.legend.bubbleOther')}</LegendItem>
+                    <LegendItem className="sim__legend-item--long" mark={<svg width={14} height={14} viewBox="-7.5 -7.5 15 15" aria-hidden="true"><circle r={6.5} fill="#fff" stroke="#d64541" strokeWidth={1.3} /><circle cy={-1.9} r={1.9} fill="#d64541" /><path d="M-3.3 3.6 a3.3 2.8 0 0 1 6.6 0z" fill="#d64541" /></svg>}>{t('simulation.legend.held')}</LegendItem>
+                  </div>
+                </div>}
                 <div className="sim__legend-group">
                   <h4>{t('simulation.legend.groupShops')}</h4>
-                  <span><Folder color={FLOOR.sold} edge={SOLD_EDGE} />{t('simulation.legend.sold')}</span>
-                  <span><Folder color={FLOOR.guest} edge="#e2c98f" />{t('simulation.legend.guest')}</span>
-                  {isFund && PILES.FINANCIER.map(p => (
-                    <span key={p.key}><PileIcon k={p.key} />{t(`simulation.legend.${p.key}`)}</span>
-                  ))}
-                  <span className="sim__legend-wide" data-testid="sim-legend-cars"><CarFront size={13} />{t('simulation.legend.cars', { n: openedToday })}</span>
-                  {/* A fund has no retail or service figures, so neither line nor traffic. */}
-                  {!isFund && <span className="sim__legend-wide" data-testid="sim-legend-motos"><Bike size={13} />{t('simulation.legend.motos', { n: traffic.motos })}</span>}
-                  {!isFund && <span className="sim__legend-wide" data-testid="sim-legend-walkers"><PersonStanding size={13} />{t('simulation.legend.walkers', { n: traffic.walkers })}</span>}
+                  <div className="sim__legend-items">
+                    <LegendItem mark={<Folder color={FLOOR.sold} edge={SOLD_EDGE} />}>{t('simulation.legend.sold')}</LegendItem>
+                    <LegendItem mark={<Folder color={FLOOR.guest} edge="#e2c98f" />}>{t('simulation.legend.guest')}</LegendItem>
+                    {isFund && PILES.FINANCIER.map(p => (
+                      <LegendItem key={p.key} mark={<PileIcon k={p.key} />}>{t(`simulation.legend.${p.key}`)}</LegendItem>
+                    ))}
+                    <LegendItem wide data-testid="sim-legend-cars" mark={<CarFront size={14} />}>{t('simulation.legend.cars', { n: openedToday })}</LegendItem>
+                    {/* A fund has no retail or service figures, so neither line nor traffic. */}
+                    {!isFund && <LegendItem wide data-testid="sim-legend-motos" mark={<Bike size={14} />}>{t('simulation.legend.motos', { n: traffic.motos })}</LegendItem>}
+                    {!isFund && <LegendItem wide data-testid="sim-legend-walkers" mark={<PersonStanding size={14} />}>{t('simulation.legend.walkers', { n: traffic.walkers })}</LegendItem>}
+                  </div>
                 </div>
                 {hq && <div className="sim__legend-group">
                   <h4>{t('simulation.legend.groupCompany')}</h4>
-                  <span><Folder color={HQ_COLOR.waiting} /><Flight k="submit" />{t('simulation.legend.hqWaiting')}</span>
-                  <span><Folder color={HQ_COLOR.approved} /><Flight k="approve" />{t('simulation.legend.hqApproved')}</span>
-                  <span><Folder color={HQ_COLOR.returned} /><Flight k="return" />{t('simulation.legend.hqReturned')}</span>
-                  <span><Flight k="withdraw" />{t('simulation.legend.flightWithdraw')}</span>
-                  <span><Folder color={HQ_COLOR.checked} />{t('simulation.legend.hqChecked')}</span>
-                  <span><Folder color={HQ_COLOR.inPayout} />{t('simulation.legend.hqInPayout')}</span>
-                  <span><Folder color={HQ_COLOR.money} /><Flight k="money" />{t('simulation.legend.hqMoney')}</span>
-                  <span className="sim__legend-wide">{t('simulation.legend.hqDesks')}</span>
-                  <small className="sim__legend-wide">{t('simulation.legend.hqNote')}</small>
+                  <div className="sim__legend-items">
+                    <LegendItem mark={<Folder color={HQ_COLOR.waiting} />} fly={<Flight k="submit" />}>{t('simulation.legend.hqWaiting')}</LegendItem>
+                    <LegendItem mark={<Folder color={HQ_COLOR.approved} />} fly={<Flight k="approve" />}>{t('simulation.legend.hqApproved')}</LegendItem>
+                    <LegendItem mark={<Folder color={HQ_COLOR.returned} />} fly={<Flight k="return" />}>{t('simulation.legend.hqReturned')}</LegendItem>
+                    <LegendItem mark={<Folder color={HQ_COLOR.money} />} fly={<Flight k="money" />}>{t('simulation.legend.hqMoney')}</LegendItem>
+                    <LegendItem wide fly={<Flight k="withdraw" />}>{t('simulation.legend.flightWithdraw')}</LegendItem>
+                    <LegendItem mark={<Folder color={HQ_COLOR.checked} />}>{t('simulation.legend.hqChecked')}</LegendItem>
+                    <LegendItem mark={<Folder color={HQ_COLOR.inPayout} />}>{t('simulation.legend.hqInPayout')}</LegendItem>
+                    <LegendItem wide>{t('simulation.legend.hqDesks')}</LegendItem>
+                    <LegendItem wide className="sim__legend-item--note"><LegendNote text={t('simulation.legend.hqNote')} /></LegendItem>
+                  </div>
                 </div>}
-              </div>}
+              </div></div>}
             </section>
           </>
         )}

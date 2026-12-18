@@ -78,7 +78,7 @@ export function SimPersonWindow({ person, waiting, chat, branches, isFund, stack
   );
 
   return (
-    <SimWindow id="person" stack={stack} onClose={onClose} className="sim__person" data-testid="sim-person-window"
+    <SimWindow id="person" openWidth={300} stack={stack} onClose={onClose} className="sim__person" data-testid="sim-person-window"
       head={<h3>{code}{branch && <small>{branch.name}</small>}</h3>}>
       {gone && <p className="sim__person-gone">{t(person.kind === 'chat' ? 'simulation.person.goneChat' : 'simulation.person.goneWait')}</p>}
 

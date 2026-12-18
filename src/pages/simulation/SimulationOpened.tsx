@@ -88,7 +88,8 @@ export function SimulationOpened({ target, generatedAt, stack, onClose }: { targ
     : `${target.name} · ${t('simulation.wholeCompany', { count: target.branchIds.length })}`;
 
   return (
-    <SimWindow id="opened" stack={stack} onClose={onClose} className="sim__collect sim__opened-win"
+    // 720: 4 month cards a row, so the 8 a fund sees fit in 2 rows (§7b).
+    <SimWindow id="opened" openWidth={720} resizable maximizable stack={stack} onClose={onClose} className="sim__collect sim__opened-win"
       role="dialog" aria-label={`${t('simulation.opened.title')} ${name}`} data-testid="sim-opened-window" data-scope={target.scope}
       head={<h3>{t('simulation.opened.title')} · {name}</h3>}>
       {/* The month sits at the top of the body, right-aligned (owner 11-10: not in the title bar). */}
@@ -99,7 +100,7 @@ export function SimulationOpened({ target, generatedAt, stack, onClose }: { targ
       {error && <div className="alert alert-danger">{error}</div>}
       {!error && q.isLoading && <p className="sim__muted">{t('common.loading')}</p>}
       {!error && q.data && (
-        <div className={q.isFetching ? 'opacity-60 transition-opacity' : 'transition-opacity'}>
+        <div className={`sim__opened-body transition-opacity${q.isFetching ? ' opacity-60' : ''}`}>
           <div className="mb-3">
             <OpenedMetricStrip cells={cells} framed size="md" />
           </div>
@@ -113,7 +114,7 @@ export function SimulationOpened({ target, generatedAt, stack, onClose }: { targ
                 hideDown={totals.down == null}
               />
               <div className="sim__opened-chart better-scroll">
-                <div className="h-[240px] min-w-[520px]">
+                <div className="h-full min-w-[520px]">
                   <ContractsOpenedChart points={points} branchRowsByDay={wide ? byDay : undefined} showCommission={showCommission} countLabels />
                 </div>
               </div>

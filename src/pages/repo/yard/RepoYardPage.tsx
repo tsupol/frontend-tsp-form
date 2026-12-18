@@ -134,7 +134,7 @@ function RepoYardView() {
     );
     const body = <YardCard job={job} gone={!live} />;
     return wide ? (
-      <SimWindow id="repo-yard-job" stack={stack} head={head} headClassName="dq-win-head" onClose={() => setPicked(null)} className="dq-win dq-panelbox">{body}</SimWindow>
+      <SimWindow id="repo-yard-job" openWidth={440} stack={stack} head={head} headClassName="dq-win-head" onClose={() => setPicked(null)} className="dq-win dq-panelbox">{body}</SimWindow>
     ) : (
       <QueueSheet head={head} onClose={() => setPicked(null)} onResized={() => sceneRef.current?.show(job.contract_id)}>{body}</QueueSheet>
     );

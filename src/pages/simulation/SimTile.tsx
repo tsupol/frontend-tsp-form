@@ -26,6 +26,13 @@ export function SimTile({ n, kind, label }: { n: number; kind: TileKind; label: 
   );
 }
 
+/** A number inside a muted line ("฿0 · 0 คน"): the number takes the text colour, the words stay
+ *  muted (owner 12-18: counts and money are never grey). Same split as SimTile. */
+export function SimNum({ n, label }: { n: number | string; label: (n: string) => string }) {
+  const [before, after] = splitAround(label);
+  return <>{before && `${before} `}<span className="sim__val">{n}</span>{after && ` ${after}`}</>;
+}
+
 /** B · the contract count as a fixed-width score column on a shop tag's left edge. */
 export function SimScore({ n, label }: { n: number; label: (n: string) => string }) {
   const [before, after] = splitAround(label);

@@ -18,11 +18,13 @@ type BranchType = SimBranch['type'];
 // point has one fixed place on screen (project), and pan and zoom are only the
 // orthographic frustum sliding and scaling over it.
 
-export const RW = 12;
-export const RD = 10.2;
-const GAP = 2.6;
-const PAD = 1.8;
+// Shops, the space between them and the plot's margin are all whole paving tiles, so every
+// shop's walls stand on the joints of the ground (Ton 12-18). Keep them multiples of PAVE_CELL.
 const PAVE_CELL = 1.5;
+export const RW = PAVE_CELL * 8;
+export const RD = PAVE_CELL * 7;
+const GAP = PAVE_CELL * 2;
+const PAD = PAVE_CELL;
 const FOOT = PAVE_CELL; // footpath, exactly one paving cell wide, on both sides of the road
 const ROAD_D = 5.4;
 const LOT_Y = 0.05;
@@ -130,7 +132,8 @@ const STATION_ORDER: Station[] = ['desk', 'wait', 'sign', 'pay'];
 // Today's customers past a station's own seats AND queue: out of the door, a line along the
 // shop front facing in, like a shop with a queue outside — a crowd you see from afar.
 // Two lines from the door leftwards; past those, a "+n" at the end of the line.
-const OUTSIDE: [number, number][] = [RD + 0.65, RD + 1.3].flatMap(z => Array.from({ length: 13 }, (_, i): [number, number] => [8.0 - i * 0.62, z]));
+// Both lines stand inside the plot's margin (PAD), clear of the footpath.
+const OUTSIDE: [number, number][] = [RD + 0.55, RD + 1.15].flatMap(z => Array.from({ length: 13 }, (_, i): [number, number] => [8.0 - i * 0.62, z]));
 
 // Contracts created before today are not people in the shop: they are files left at their
 // step — a stack of folders, one per contract, with the count over it.
@@ -222,8 +225,9 @@ export const CHAT_LABEL: [number, number, number] = [CHAT_PATCH.x + CHAT_PATCH.w
 // ── Layout ───────────────────────────────────────────────────────────────────
 export interface ShopRef { id: number; type: BranchType }
 export interface RoomPlace extends ShopRef { ox: number; oz: number }
-/** The company building (156 §6h): its lot and one room per pool, in hq.pools order. */
-export interface HqPlace { x: number; z: number; w: number; d: number; rooms: { ox: number; oz: number }[] }
+/** The company building (156 §6h): its lot and one room per hq.pools row, then per hq.teams row
+ *  (mig 2059), in that order. `row` is the room's row, back (0) to front. */
+export interface HqPlace { x: number; z: number; w: number; d: number; rows: number; rooms: { ox: number; oz: number; row: number }[] }
 export interface Plan {
   fw: number;
   fd: number;
@@ -233,8 +237,10 @@ export interface Plan {
   extent: { x1: number; z0: number; z1: number };
 }
 
-// The company building: rooms side by side along x, at most three a row; past three it
-// gets a second row. Across a walkway on the right of the shops, set at the middle of
+// The company building: rooms side by side along x in rows, back to front. The pools' rooms
+// fill the back row(s), three a row; the collection / repo / legal rooms (mig 2059) start a
+// row of their own in front, four a row. Kept apart because their tags hang differently
+// (SimulationScene) and because the old three rooms stay where Ton knows them. Across a walkway on the right of the shops, set at the middle of
 // the plot's depth and never past its front, so the road in front stays clear.
 export const HQ_RW = 9;
 export const HQ_RD = 6.4;
@@ -243,23 +249,29 @@ const HQ_GAP = 0.5;
 const HQ_WALK = 6;
 export const HQ_BACK_H = 2.6;
 
-export function planOf(shops: ShopRef[], hqRooms = 0): Plan {
+/** Rooms per building row for `pools` pool rooms and `teams` team rooms (see above). */
+export function hqRowsOf(pools: number, teams: number): number[] {
+  const chunk = (n: number, per: number) => Array.from({ length: Math.ceil(n / per) }, (_, i) => Math.min(per, n - i * per));
+  return [...chunk(pools, 3), ...chunk(teams, 4)];
+}
+
+export function planOf(shops: ShopRef[], hqRows: number[] = []): Plan {
   const n = shops.length;
   const cols = Math.max(1, Math.min(5, Math.ceil(Math.sqrt(n))));
   const rows = Math.max(1, Math.ceil(n / cols));
   const fw = cols * RW + (cols - 1) * GAP + PAD * 2;
   const fd = rows * RD + (rows - 1) * GAP + PAD * 2;
   let hq: HqPlace | null = null;
-  if (hqRooms > 0) {
-    const hc = Math.min(3, hqRooms);
-    const hr = Math.ceil(hqRooms / hc);
+  if (hqRows.length > 0) {
+    const hc = Math.max(...hqRows);
+    const hr = hqRows.length;
     const w = hc * HQ_RW + (hc - 1) * HQ_GAP + HQ_PAD * 2;
     const d = hr * HQ_RD + (hr - 1) * HQ_GAP + HQ_PAD * 2;
     const z = d <= fd ? (fd - d) / 2 : fd - d;
     const x = fw + HQ_WALK;
     hq = {
-      x, z, w, d,
-      rooms: Array.from({ length: hqRooms }, (_, i) => ({ ox: x + HQ_PAD + (i % hc) * (HQ_RW + HQ_GAP), oz: z + HQ_PAD + Math.floor(i / hc) * (HQ_RD + HQ_GAP) })),
+      x, z, w, d, rows: hr,
+      rooms: hqRows.flatMap((n, row) => Array.from({ length: n }, (_, i) => ({ ox: x + HQ_PAD + i * (HQ_RW + HQ_GAP), oz: z + HQ_PAD + row * (HQ_RD + HQ_GAP), row }))),
     };
   }
   return {
@@ -271,9 +283,11 @@ export function planOf(shops: ShopRef[], hqRooms = 0): Plan {
 
 // ── Colours: an illustration with its own palette in both app themes ─────────
 const C = {
-  grass: '#65b779', lot: '#cfcbc1', lotLine: '#c2bdb2', foot: '#e0dbd0', footLine: '#cdc8bb', kerb: '#aaa69b', road: '#7c848b', dash: '#e6e9eb',
+  grass: '#65956f', lot: '#cfcec9', lotLine: '#a09898', foot: '#bfbab0', footLine: '#6b6b6b', kerb: '#aaa69b', road: '#5f6163', dash: '#a3a3a3',
   wall: '#e6e9eb', slabSide: '#cdd4d8', seat: '#aac4e6', seatBase: '#8ba9d0', desk: '#ecdcb6', screen: '#59677a', stand: '#c5ccd2', paper: '#ffffff',
-  coat: '#f6f8f9', pot: '#c9a27c', leaf: ['#37945f', '#2e8654', '#42a06a'], trunk: '#8a6a4a', mat: '#b8bfc4',
+  coat: '#f6f8f9', pot: '#c9a27c', leaf: ['#6fb734', '#458109', '#2b7e20'], trunk: '#8a6a4a', mat: '#b8bfc4',
+  // Floors indoors: a shop's tiles and their joints (tinted by its state, FLOOR), a company building room.
+  floor: '#d9d9d9', floorLine: '#ebebeb', hqFloor: '#f7f8fa',
   skin: ['#f1cdb0', '#e7b996', '#d9a67f'], hair: ['#3b2d24', '#5a4232', '#26211e', '#6b5a48'],
   cars: ['#e8ecef', '#5f7f9e', '#c9544d', '#3f4750', '#d9b44a', '#8fa3ad'], glass: '#6d8091', tyre: '#23272b', hub: '#aeb5ba',
   shelf: '#d9c7a3', phone: '#2f3640', awning: '#ffffff',
@@ -281,6 +295,11 @@ const C = {
   motos: ['#c9544d', '#2f5d8a', '#e8ecef', '#3f4750', '#d9b44a', '#4f8a5b'], helmet: '#f2f4f5', trousers: '#3c4a5c',
   shirts: ['#e07a5f', '#3d85c6', '#81b29a', '#f2cc8f', '#9c89b8', '#5c677d'],
 };
+
+// For the colour-tuning tool (simulationColors.ts, dev build only): it writes picks into C and
+// calls repaint(). The copy is taken here, before any pick, so a reset always finds these values.
+export const SIM_PALETTE = C;
+export const SIM_PALETTE_ORIGINAL = structuredClone(C);
 
 const pick = <T,>(list: T[], n: number) => list[Math.abs(Math.floor(n)) % list.length];
 /** A slightly darker tone, so stacked folders read as separate sheets. */
@@ -449,6 +468,8 @@ export interface HqMark {
 
 // Folder colours: waiting yellow, approved/paid green, returned red, checked blue, in a payout run purple.
 export const HQ_COLOR = { waiting: '#e9c46a', approved: '#4aa25e', returned: '#d1495b', checked: '#4d8ed2', inPayout: '#9478c9', money: '#3f9153' };
+/** Waiting folders of a collection room that doesn't serve the picked shop. */
+const HQ_DIM_FOLDER = '#d3d6d9';
 const FOLDER_H = 0.05;
 const FOLDER_CAP = 24; // a taller stack says nothing more; the number over it does
 const HQ_DESKS = 8;
@@ -486,6 +507,10 @@ export class ShopWorld {
   private scene = new Scene();
   private camera = new OrthographicCamera(-1, 1, 1, -1, 40, 420);
   private live = new Group();
+  /** What repaint() needs to draw the same picture again in other colours. */
+  private still: Group;
+  private lastLive: LiveState | null = null;
+  private selectedId: number | null = null;
   private lambert = new MeshLambertMaterial({ color: '#ffffff' });
   private crown = new MeshLambertMaterial({ color: '#ffffff', flatShading: true });
   private floors = new Map<number, MeshLambertMaterial>();
@@ -530,10 +555,10 @@ export class ShopWorld {
   private hqData: SimHq | null = null;
   private onRestored = () => { this.renderer.shadowMap.needsUpdate = true; this.render(); };
 
-  constructor(canvas: HTMLCanvasElement, shops: ShopRef[], type: CompanyType | undefined, hqRooms = 0) {
+  constructor(canvas: HTMLCanvasElement, shops: ShopRef[], type: CompanyType | undefined, hqRows: number[] = []) {
     this.canvas = canvas;
     this.type = type;
-    this.plan = planOf(shops, hqRooms);
+    this.plan = planOf(shops, hqRows);
     this.renderer = new WebGLRenderer({ canvas, antialias: true });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.setClearColor(C.grass);
@@ -547,7 +572,8 @@ export class ShopWorld {
     this.camera.lookAt(0, 0, 0);
 
     this.lights();
-    this.scene.add(this.buildStatic());
+    this.still = this.buildStatic();
+    this.scene.add(this.still);
     this.scene.add(this.live);
   }
 
@@ -597,11 +623,17 @@ export class ShopWorld {
     this.owned.push(shadowCatcher.geometry, shadowCatcher.material);
 
     // The plot, then footpath, road, footpath along its front. Slabs meet edge to edge, never overlap.
+    // All paving shares one grid, counted from the plot's front left corner, so joints run straight on
+    // from slab to slab. `front` = where its rows start counting, for a slab that touches no other.
     const span = reach;
     const spanStart = fw / 2 - span / 2;
-    const slab = (x: number, z: number, w: number, d: number, h: number, line: string, base: string, side: string) => {
+    const slab = (x: number, z: number, w: number, d: number, h: number, line: string, base: string, side: string, front = fd) => {
       const tex = tileTexture(line, base, 2);
       tex.repeat.set(w / (PAVE_CELL * 2), d / (PAVE_CELL * 2));
+      // A higher slab is seen shifted by its step up: the camera's angle is fixed, so moving its
+      // joints by that much makes them meet the plot's on screen.
+      const step = ((h - LOT_Y) * DIR.x) / DIR.y;
+      tex.offset.set((x - step) / (PAVE_CELL * 2), (front - z - d) / (PAVE_CELL * 2));
       const top = new MeshLambertMaterial({ map: tex });
       const edge = new MeshLambertMaterial({ color: side });
       const mesh = new Mesh(new BoxGeometry(w, h, d), [edge, edge, top, edge, edge, edge]);
@@ -613,7 +645,7 @@ export class ShopWorld {
     const roadZ = fd + FOOT;
     slab(0, 0, fw, fd, LOT_Y, C.lotLine, C.lot, C.kerb);
     slab(spanStart, fd, span, FOOT, FOOT_Y, C.footLine, C.foot, C.kerb);
-    slab(spanStart, roadZ + ROAD_D, span, FOOT, FOOT_Y, C.footLine, C.foot, C.kerb);
+    slab(spanStart, roadZ + ROAD_D, span, FOOT, FOOT_Y, C.footLine, C.foot, C.kerb, roadZ + ROAD_D + FOOT);
     box(boxes, spanStart, 0, roadZ, span, 0.04, ROAD_D, C.road);
     for (let x = spanStart; x < spanStart + span; x += 5) box(boxes, x, 0.04, roadZ + ROAD_D / 2 - 0.07, 2.6, 0.012, 0.14, C.dash);
     // Traffic starts and ends at the two ends of the drawn road, the edges of the map: ending
@@ -639,7 +671,9 @@ export class ShopWorld {
       // Clear of the company building and the walkway to it.
       const h = this.plan.hq;
       if (h && tx > fw - 1 && tx < h.x + h.w + 1.5 && tz > h.z - 1.5 && tz < h.z + h.d + 1.5) continue;
-      tree(tx, tz, s, i);
+      // i % 3 is the side of the plot, so i alone gave each side a single green: counted along
+      // the side instead, the three greens are mixed everywhere (Ton 12-18).
+      tree(tx, tz, s, Math.floor(i / 3) + side);
     }
     rooms.forEach((r, i) => {
       const onRight = r.ox + RW + GAP < fw;
@@ -652,8 +686,10 @@ export class ShopWorld {
       }
     });
 
-    const floorTex = tileTexture('#dfe3e5', '#ffffff', 2);
-    floorTex.repeat.set(RW / 2, RD / 2);
+    const floorTex = tileTexture(C.floorLine, C.floor, 2);
+    // The same tiles as outside, on the same joints (shifted by the floor's step up, as in slab).
+    floorTex.repeat.set(RW / (PAVE_CELL * 2), RD / (PAVE_CELL * 2));
+    floorTex.offset.x = -(SLAB * DIR.x) / DIR.y / (PAVE_CELL * 2);
     const slabSide = new MeshLambertMaterial({ color: C.slabSide });
     const slabGeo = new BoxGeometry(RW, SLAB, RD);
     this.owned.push(floorTex, slabSide, slabGeo);
@@ -692,8 +728,10 @@ export class ShopWorld {
     const { fw } = this.plan;
     const y = LOT_Y + SLAB;
     slab(h.x, h.z, h.w, h.d, LOT_Y, C.lotLine, C.lot, C.kerb);
-    // Walkway between the plot and the building, half-way down the building's depth.
-    const wz = h.z + h.d / 2 - FOOT;
+    // Walkway between the plot and the building, half-way down the building's depth, moved to the
+    // nearest joint of the plot's tiles so its two tiles across are whole and meet theirs.
+    const { fd } = this.plan;
+    const wz = fd - Math.round((fd - (h.z + h.d / 2 - FOOT)) / PAVE_CELL) * PAVE_CELL;
     slab(fw, wz, h.x - fw, FOOT * 2, FOOT_Y, C.footLine, C.foot, C.kerb);
     // Zebra across the walkway's middle: stripes ON the footpath, lifted clear of its top.
     const stripes = 5;
@@ -703,7 +741,7 @@ export class ShopWorld {
     const side = new MeshLambertMaterial({ color: C.slabSide });
     this.owned.push(floorGeo, side);
     h.rooms.forEach(r => {
-      const top = new MeshLambertMaterial({ color: '#f7f8fa' });
+      const top = new MeshLambertMaterial({ color: C.hqFloor });
       this.owned.push(top);
       const floor = new Mesh(floorGeo, [side, side, top, side, side, side]);
       floor.position.set(r.ox + HQ_RW / 2, LOT_Y + SLAB / 2, r.oz + HQ_RD / 2);
@@ -999,7 +1037,9 @@ export class ShopWorld {
   }
 
   /** Called when an answer arrives or the selection changes. */
-  setLive({ branches, customers, picked, showChat = false, chatters = [], hq = null, stale = [] }: LiveState) {
+  setLive(state: LiveState) {
+    this.lastLive = state;
+    const { branches, customers, picked, showChat = false, chatters = [], hq = null, stale = [] } = state;
     const traffic = trafficCounts(branches);
     this.setCount('car', traffic.cars);
     this.setCount('moto', traffic.motos);
@@ -1214,7 +1254,7 @@ export class ShopWorld {
 
     this.hqMarkList = [];
     this.hqData = hq;
-    if (hq && this.plan.hq) this.drawHq(hq);
+    if (hq && this.plan.hq) this.drawHq(hq, picked);
 
     this.renderer.shadowMap.needsUpdate = true;
   }
@@ -1226,7 +1266,7 @@ export class ShopWorld {
   // What sits in each pool's room (156 par. 6h). Counted things are the real numbers: a desk per
   // member, someone at it for each who acted today, a folder per document, a bubble per
   // unread message. Past what fits, the number over it carries the rest.
-  private drawHq(hq: SimHq) {
+  private drawHq(hq: SimHq, picked: number | null) {
     const place = this.plan.hq!;
     const y = LOT_Y + SLAB;
     const things = new Batch(UNIT_BOX, this.lambert);
@@ -1240,14 +1280,11 @@ export class ShopWorld {
       return base + k * FOLDER_H;
     };
 
-    hq.pools.forEach((pool, ri) => {
-      const r = place.rooms[ri];
-      if (!r) return;
-      const { ox, oz } = r;
-
-      // Desks along the back wall, staff facing the viewer.
-      const desks = Math.min(pool.members, HQ_DESKS);
-      const active = Math.min(pool.active_today, desks);
+    // Desks along the back wall, staff facing the viewer: a desk per member, someone at it
+    // for each who acted today; past HQ_DESKS the "+n" carries the rest.
+    const staff = (ri: number, ox: number, oz: number, members: number, activeToday: number) => {
+      const desks = Math.min(members, HQ_DESKS);
+      const active = Math.min(activeToday, desks);
       for (let j = 0; j < desks; j++) {
         const cx = ox + 0.75 + j * 1.05;
         box(things, cx - 0.42, y, oz + 0.95, 0.84, 0.7, 0.5, C.desk);
@@ -1255,7 +1292,15 @@ export class ShopWorld {
         this.seat(things, cx, oz + 0.62, 'front');
         if (j < active) this.person(bodies, balls, cx, y + 0.42, oz + 0.6, SIT_H, C.coat, ri * 11 + j);
       }
-      if (pool.members > HQ_DESKS) mark({ room: ri, x: ox + 0.75 + (HQ_DESKS - 1) * 1.05, y: 1.4, z: oz + 1.2, kind: 'deskMore', value: pool.members - HQ_DESKS });
+      if (members > HQ_DESKS) mark({ room: ri, x: ox + 0.75 + (HQ_DESKS - 1) * 1.05, y: 1.4, z: oz + 1.2, kind: 'deskMore', value: members - HQ_DESKS });
+    };
+
+    hq.pools.forEach((pool, ri) => {
+      const r = place.rooms[ri];
+      if (!r) return;
+      const { ox, oz } = r;
+
+      staff(ri, ox, oz, pool.members, pool.active_today);
 
       // The tray of documents waiting to be checked, on the left.
       if (pool.waiting != null) {
@@ -1302,6 +1347,21 @@ export class ShopWorld {
         mark({ room: ri, x: ox + HQ_RW / 2, y: 0.12, z: oz + 5.2, kind: 'clear', value: 0 });
       }
     });
+
+    // The collection / repo / legal rooms (mig 2059), after the pools' rooms: desks and people
+    // as above, a folder per waiting contract on the tray. No day columns on the floor — the
+    // card has the day table. A collection room whose shops don't include the picked shop
+    // greys its folders (repo / legal serve the whole company and never do).
+    (hq.teams ?? []).forEach((team, ti) => {
+      const ri = hq.pools.length + ti;
+      const r = place.rooms[ri];
+      if (!r) return;
+      const { ox, oz } = r;
+      staff(ri, ox, oz, team.members, team.active_today);
+      box(things, ox + 0.55, y, oz + 2.05, 1.0, 0.45, 0.8, C.shelf);
+      const dim = team.kind === 'COLLECTION' && picked != null && !team.branch_ids.includes(picked);
+      stack(ox + 0.8, oz + 2.14, team.waiting, dim ? HQ_DIM_FOLDER : HQ_COLOR.waiting, 0.5, 0.62, y + 0.45);
+    });
     if (things.size) things.build(this.live);
     if (bodies.size) bodies.build(this.live);
     if (balls.size) balls.build(this.live);
@@ -1347,6 +1407,7 @@ export class ShopWorld {
    *  contract id, negated for someone waiting for a chat reply (as in customerIds). Call again
    *  after setLive: the person may have moved, or left the picture (the ring goes). */
   setSelected(id: number | null) {
+    this.selectedId = id;
     const at = id == null ? undefined : this.floorById.get(id);
     if (!at) {
       if (this.selRing?.visible) { this.selRing.visible = false; this.render(); }
@@ -1495,6 +1556,24 @@ export class ShopWorld {
   /** The numbers a probe reads to check the scene, not the formula that built it. */
   stats() {
     return { frames: this.renderer.info.render.frame, calls: this.renderer.info.render.calls, triangles: this.renderer.info.render.triangles, near: this.camera.near, far: this.camera.far, piles: this.pileList.length, customers: this.customerIds.length, cars: this.fleets.car?.items.length ?? 0, carsDrawn: this.fleets.car?.meshes[0]?.count ?? 0, motos: this.fleets.moto?.items.length ?? 0, walkers: this.fleets.walker?.items.length ?? 0 };
+  }
+
+  /** Draws everything again in the palette's current colours. Its colours are baked into
+   *  textures and instances when the world is built, so the still part is built anew; the
+   *  view, the people and the selection stay as they were. */
+  repaint() {
+    this.renderer.setClearColor(C.grass);
+    this.scene.remove(this.still);
+    this.still.traverse(o => { if (o instanceof InstancedMesh) o.dispose(); });
+    this.selRing?.removeFromParent();
+    this.selRing = null;
+    this.owned.forEach(o => o.dispose());
+    this.owned = [];
+    this.still = this.buildStatic();
+    this.scene.add(this.still);
+    if (this.lastLive) this.setLive(this.lastLive);
+    this.setSelected(this.selectedId);
+    this.render();
   }
 
   dispose() {

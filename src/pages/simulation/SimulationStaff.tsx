@@ -10,6 +10,7 @@ import { DatePicker } from '../../components/DatePicker';
 import { MonthPicker } from '../../components/MonthPicker';
 import { DateTime } from '../../components/DateTime';
 import { panelTargetKey, type SimPanelTarget } from './simulationTypes';
+import { useBoxSize } from '../../hooks/useBoxSize';
 import { SimWindow } from './SimWindow';
 import type { WindowStack } from './useWindowStack';
 
@@ -108,7 +109,8 @@ const heatStep = (min: number) => Math.min(4, Math.floor(min / 120));
 
 // Timeline geometry. Both charts get the same width, name column and summary column, so an
 // hour in the timeline sits exactly over the same hour in the per-hour bars below it.
-const W = 880;
+// They widen with the window; below this they scroll sideways.
+const MIN_W = 880;
 const NAME_W = 176;
 const SUM_W = 124;
 const ROW_H = 28;
@@ -171,6 +173,8 @@ function DayView({ res, wide }: { res: DayRes; wide: boolean }) {
   const notRecorded = !res.recorded;
   const before = !notRecorded && people.length === 0 && (!res.recorded_since || res.date < bkkDate(res.recorded_since));
   const normal = !notRecorded && !before;
+  const [widthBox, box] = useBoxSize({ w: MIN_W, h: 0 });
+  const W = Math.max(MIN_W, box.w);
   const plotW = W - NAME_W - SUM_W;
 
   // One shape per row: the bar spans the whole window [lo, hi], so its x/width ARE the hour
@@ -310,7 +314,7 @@ function DayView({ res, wide }: { res: DayRes; wide: boolean }) {
       )}
       {normal && people.length > 0 && (
         <>
-          <div className="sim__staff-scroll better-scroll [&_*:focus]:outline-none" data-testid="staff-timeline" role="img" aria-label={t('staffOnline.timelineLabel')}>
+          <div ref={widthBox} className="sim__staff-scroll better-scroll [&_*:focus]:outline-none" data-testid="staff-timeline" role="img" aria-label={t('staffOnline.timelineLabel')}>
             <BarChart layout="vertical" data={rows} width={W} height={AXIS_H + rows.length * ROW_H + 4}
               margin={{ top: 0, right: 0, bottom: 4, left: 0 }} barCategoryGap={0}>
               <CartesianGrid horizontal={false} stroke="var(--color-line)" strokeDasharray="3 3" />
@@ -591,7 +595,8 @@ export function SimulationStaff({ target, stack, onClose, onForbidden }: {
     : `${target.name} · ${t('simulation.wholeCompany', { count: target.branchIds.length })}`;
 
   return (
-    <SimWindow id="staff" stack={stack} onClose={onClose} className="sim__collect sim__staff-win"
+    // 920: the timeline and per-hour charts are 880px wide.
+    <SimWindow id="staff" openWidth={920} resizable maximizable stack={stack} onClose={onClose} className="sim__collect sim__staff-win"
       role="dialog" aria-label={`${t('staffOnline.title')} ${name}`} data-testid="sim-staff-window" data-scope={target.scope}
       head={<h3>{t('staffOnline.title')} · {name}</h3>}>
       <div className="sim__staff-toolbar">

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { apiClient } from '../../lib/api';
 import { translateApiError } from '../../lib/apiErrors';
 import { baht, bangkokYearMonth, compactBaht, monthStart, panelTargetKey, type CollectionMonth, type SimPanelTarget } from './simulationTypes';
+import { useBoxSize } from '../../hooks/useBoxSize';
 import { SimWindow } from './SimWindow';
 import type { WindowStack } from './useWindowStack';
 import { Money } from './SimMoney';
@@ -12,13 +13,14 @@ import { Money } from './SimMoney';
 // branch is picked — the window follows the selection.
 const EXPECT_FILL = '#a3a9ae';
 const COLLECT_FILL = '#2a78d6';
-const CW = 560;
-const CH = 230;
+// The chart fills its box, which follows the window's size; below this width it scrolls sideways.
+const MIN_CW = 460;
+const MIN_CH = 230;
+const SCROLLBAR = 12;
 const CL = 56;
 const CR = 12;
 const CT = 24;
 const CB = 30;
-const BAR = 22;
 
 function niceMax(v: number) {
   if (v <= 0) return 1;
@@ -59,6 +61,9 @@ export function SimulationCollection({ target, generatedAt, stack, onClose }: { 
   const [rows, setRows] = useState<CollectionMonth[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [hover, setHover] = useState<number | null>(null);
+  const [chartBox, box] = useBoxSize({ w: 560, h: MIN_CH });
+  const CW = Math.max(MIN_CW, box.w);
+  const CH = box.h - (box.w < MIN_CW ? SCROLLBAR : 0);
 
   const { year, month } = bangkokYearMonth(generatedAt);
   const thisMonth = monthStart(year, month, 0);
@@ -96,13 +101,14 @@ export function SimulationCollection({ target, generatedAt, stack, onClose }: { 
   const months = useMemo(() => rows ?? [], [rows]);
   const top = niceMax(Math.max(0, ...months.map(m => Math.max(m.expected_total, m.collected_total))));
   const band = (CW - CL - CR) / Math.max(1, months.length);
+  const BAR = Math.min(48, Math.round(band * 0.27));
   const yOf = (v: number) => CT + (CH - CT - CB) * (1 - v / top);
   const hv = hover == null ? null : months[hover];
   const firstFuture = months.findIndex(isFuture);
   const hasAny = months.some(m => m.expected_total > 0);
 
   return (
-    <SimWindow id="collect" stack={stack} onClose={onClose} className="sim__collect" role="dialog" aria-label={`${t('simulation.collection.title')} ${name}`}
+    <SimWindow id="collect" openWidth={820} resizable maximizable stack={stack} onClose={onClose} className="sim__collect sim__collect-win" role="dialog" aria-label={`${t('simulation.collection.title')} ${name}`}
       data-testid="sim-collect-window" data-scope={target.scope}
       head={<h3>
         {t('simulation.collection.title')} · {name}
@@ -119,53 +125,55 @@ export function SimulationCollection({ target, generatedAt, stack, onClose }: { 
             <span><i style={{ background: COLLECT_FILL }} />{t('simulation.collection.collected')}</span>
             <span><i className="sim__swatch-future" />{t('simulation.collection.futureLegend')}</span>
           </div>
-          <div className="sim__chart better-scroll">
-            <svg width={CW} height={CH} viewBox={`0 0 ${CW} ${CH}`} onPointerLeave={e => e.pointerType === 'mouse' && setHover(null)}>
-              {[0, 0.5, 1].map(k => (
-                <g key={k}>
-                  <line x1={CL} x2={CW - CR} y1={yOf(top * k)} y2={yOf(top * k)} stroke="var(--color-line)" />
-                  <text x={CL - 6} y={yOf(top * k) + 4} textAnchor="end" className="sim__axis">{compactBaht(top * k)}</text>
-                </g>
-              ))}
-              {firstFuture > 0 && (
-                <g>
-                  <line x1={CL + band * firstFuture} x2={CL + band * firstFuture} y1={CT - 14} y2={yOf(0)} stroke="var(--color-subtler)" strokeDasharray="4 3" />
-                  <text x={CL + band * firstFuture + 6} y={CT - 6} className="sim__axis">{t('simulation.collection.future')}</text>
-                </g>
-              )}
-              {months.map((m, i) => {
-                const cx = CL + band * i + band / 2;
-                const future = isFuture(m);
-                const got = m.collected_total;
-                return (
-                  <g key={m.month} style={{ cursor: 'pointer' }} data-month={m.month}
-                    onPointerEnter={e => e.pointerType === 'mouse' && setHover(i)}
-                    onPointerUp={e => e.pointerType !== 'mouse' && setHover(h => (h === i ? null : i))}>
-                    <rect x={CL + band * i} y={CT - 18} width={band} height={CH - CT - CB + 18} fill={hover === i ? 'rgba(42,120,214,.08)' : 'transparent'} />
-                    {m.expected_total > 0 && (
-                      <path d={barPath(cx - BAR - 1, yOf(m.expected_total), BAR, yOf(0) - yOf(m.expected_total))} fill={EXPECT_FILL}
-                        fillOpacity={future ? 0.4 : 1} stroke={future ? EXPECT_FILL : 'none'} strokeDasharray={future ? '3 2' : undefined} />
-                    )}
-                    {got > 0 && <path d={barPath(cx + 1, yOf(got), BAR, yOf(0) - yOf(got))} fill={COLLECT_FILL} />}
-                    {future
-                      ? m.expected_total > 0 && <text x={cx - 1 - BAR / 2} y={yOf(m.expected_total) - 6} textAnchor="middle" className="sim__pct">{compactBaht(m.expected_total)}</text>
-                      : m.collection_pct != null && <text x={cx + 1 + BAR / 2} y={yOf(got) - 6} textAnchor="middle" className="sim__pct">{pctText(m.collection_pct)}</text>}
-                    <text x={cx} y={CH - 10} textAnchor="middle" className="sim__axis">{monthLabel(m.month)}{tag(m)}</text>
+          <div ref={chartBox} className="sim__chart">
+            <div className="sim__chart-scroll better-scroll">
+              <svg width={CW} height={CH} viewBox={`0 0 ${CW} ${CH}`} onPointerLeave={e => e.pointerType === 'mouse' && setHover(null)}>
+                {[0, 0.5, 1].map(k => (
+                  <g key={k}>
+                    <line x1={CL} x2={CW - CR} y1={yOf(top * k)} y2={yOf(top * k)} stroke="var(--color-line)" />
+                    <text x={CL - 6} y={yOf(top * k) + 4} textAnchor="end" className="sim__axis">{compactBaht(top * k)}</text>
                   </g>
-                );
-              })}
-            </svg>
-            {hv && hover != null && (
-              <div className="sim__tip" style={{ left: Math.min(CW - 190, Math.max(0, CL + band * hover + band / 2 - 95)) }}>
-                <b>{monthLabel(hv.month)}{isFuture(hv) ? ` · ${t('simulation.collection.future')}` : ''}</b>
-                <span><i style={{ background: EXPECT_FILL }} />{isFuture(hv) ? t('simulation.collection.toCollect') : t('simulation.collection.expected')} <Money n={hv.expected_total} /></span>
-                <span><i style={{ background: COLLECT_FILL }} />{isFuture(hv) ? t('simulation.collection.paidAhead') : t('simulation.collection.collected')} <Money n={hv.collected_total} />{isFuture(hv) ? '' : ` (${pctText(hv.collection_pct)})`}</span>
-                {!isFuture(hv) && <small>{t('simulation.collection.onTime')} {baht(hv.collected_on_time)} · {t('simulation.collection.late')} {baht(hv.collected_late)}</small>}
-                <small>{isFuture(hv)
-                  ? t('simulation.collection.futureCount', { due: hv.installments_due, paid: hv.installments_paid })
-                  : t('simulation.collection.paidCount', { due: hv.installments_due, paid: hv.installments_paid })}</small>
-              </div>
-            )}
+                ))}
+                {firstFuture > 0 && (
+                  <g>
+                    <line x1={CL + band * firstFuture} x2={CL + band * firstFuture} y1={CT - 14} y2={yOf(0)} stroke="var(--color-subtler)" strokeDasharray="4 3" />
+                    <text x={CL + band * firstFuture + 6} y={CT - 6} className="sim__axis">{t('simulation.collection.future')}</text>
+                  </g>
+                )}
+                {months.map((m, i) => {
+                  const cx = CL + band * i + band / 2;
+                  const future = isFuture(m);
+                  const got = m.collected_total;
+                  return (
+                    <g key={m.month} style={{ cursor: 'pointer' }} data-month={m.month}
+                      onPointerEnter={e => e.pointerType === 'mouse' && setHover(i)}
+                      onPointerUp={e => e.pointerType !== 'mouse' && setHover(h => (h === i ? null : i))}>
+                      <rect x={CL + band * i} y={CT - 18} width={band} height={CH - CT - CB + 18} fill={hover === i ? 'rgba(42,120,214,.08)' : 'transparent'} />
+                      {m.expected_total > 0 && (
+                        <path d={barPath(cx - BAR - 1, yOf(m.expected_total), BAR, yOf(0) - yOf(m.expected_total))} fill={EXPECT_FILL}
+                          fillOpacity={future ? 0.4 : 1} stroke={future ? EXPECT_FILL : 'none'} strokeDasharray={future ? '3 2' : undefined} />
+                      )}
+                      {got > 0 && <path d={barPath(cx + 1, yOf(got), BAR, yOf(0) - yOf(got))} fill={COLLECT_FILL} />}
+                      {future
+                        ? m.expected_total > 0 && <text x={cx - 1 - BAR / 2} y={yOf(m.expected_total) - 6} textAnchor="middle" className="sim__pct">{compactBaht(m.expected_total)}</text>
+                        : m.collection_pct != null && <text x={cx + 1 + BAR / 2} y={yOf(got) - 6} textAnchor="middle" className="sim__pct">{pctText(m.collection_pct)}</text>}
+                      <text x={cx} y={CH - 10} textAnchor="middle" className="sim__axis">{monthLabel(m.month)}{tag(m)}</text>
+                    </g>
+                  );
+                })}
+              </svg>
+              {hv && hover != null && (
+                <div className="sim__tip" style={{ left: Math.min(CW - 190, Math.max(0, CL + band * hover + band / 2 - 95)) }}>
+                  <b>{monthLabel(hv.month)}{isFuture(hv) ? ` · ${t('simulation.collection.future')}` : ''}</b>
+                  <span><i style={{ background: EXPECT_FILL }} />{isFuture(hv) ? t('simulation.collection.toCollect') : t('simulation.collection.expected')} <Money n={hv.expected_total} /></span>
+                  <span><i style={{ background: COLLECT_FILL }} />{isFuture(hv) ? t('simulation.collection.paidAhead') : t('simulation.collection.collected')} <Money n={hv.collected_total} />{isFuture(hv) ? '' : ` (${pctText(hv.collection_pct)})`}</span>
+                  {!isFuture(hv) && <small>{t('simulation.collection.onTime')} {baht(hv.collected_on_time)} · {t('simulation.collection.late')} {baht(hv.collected_late)}</small>}
+                  <small>{isFuture(hv)
+                    ? t('simulation.collection.futureCount', { due: hv.installments_due, paid: hv.installments_paid })
+                    : t('simulation.collection.paidCount', { due: hv.installments_due, paid: hv.installments_paid })}</small>
+                </div>
+              )}
+            </div>
           </div>
           <table className="sim__days">
             <thead className="table-header">

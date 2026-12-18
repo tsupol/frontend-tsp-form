@@ -33,7 +33,7 @@ export function HqPoolCard({ hq, pool, branches, canChat, canStaff, staffOn, onS
   const held = hq.settlements.filter(s => s.pool_id === pool.id && (s.status === 'CLOSE_SUBMITTED' || s.status === 'IN_PAYOUT'));
 
   return (
-    <SimWindow id="hq" stack={stack} onClose={onClose} className="sim__detail" data-testid="sim-hq-card"
+    <SimWindow id="hq" openWidth={300} stack={stack} onClose={onClose} className="sim__detail" data-testid="sim-hq-card"
       head={<h3>{pool.name}<small>{t(`simulation.hq.kind_${pool.kind}`)}</small></h3>}>
       {canStaff && (
         <div className="sim__actions mb-2">

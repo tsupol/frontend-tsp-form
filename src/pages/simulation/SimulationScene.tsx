@@ -1,13 +1,14 @@
 import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as RMouseEvent, type PointerEvent as RPointerEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PILE_ICON } from './simulationIcons';
-import { CHAT_COLOR, CHAT_LABEL, HQ_BACK_H, HQ_COLOR, HQ_RW, RW, ShopWorld, planOf, project, zoneLabels, type Hit, type HqMark, type MoreMark, type PilePlace, type ShopRef, type StalePile } from './simulationWorld';
+import { CHAT_COLOR, CHAT_LABEL, HQ_BACK_H, HQ_COLOR, HQ_RD, HQ_RW, RW, ShopWorld, hqRowsOf, planOf, project, zoneLabels, type Hit, type HqMark, type MoreMark, type PilePlace, type ShopRef, type StalePile } from './simulationWorld';
 import type { Chatter, Customer } from './useCustomers';
 import { FlightLayer, flightsBetween, snapshotOf, type HqSnapshot } from './simulationFlights';
-import { SimScore, SimTile } from './SimTile';
-import { ageText, baht, codeOf, compactBaht, stateColor, stateLabel, type SimBranch, type SimHq } from './simulationTypes';
+import { SimNum, SimScore, SimTile } from './SimTile';
+import { ageText, baht, codeOf, compactBaht, stateColor, stateLabel, teamName, type HqTeam, type SimBranch, type SimHq } from './simulationTypes';
 import { collectorColor, situationColor, situationText } from '../../lib/situation';
 import { Money } from './SimMoney';
+import { onColorsChanged } from './simulationColors';
 
 // The still picture of the shops (156 §6). One shop per branch, each customer in it is a
 // real contract. simulationWorld draws it; this file owns pan and zoom and the HTML
@@ -89,12 +90,16 @@ export const SimulationScene = forwardRef<SceneHandle, SceneProps>(function Simu
   const customers = useMemo(() => all.filter(c => !c.stale), [all]);
   const stale = useMemo(() => all.filter(c => c.stale).map(c => ({ branchId: c.branchId, station: c.station, age: c.age })), [all]);
   // The building's room count is part of the static scene: a new pool rebuilds it.
-  const hqRooms = hq?.pools.length ?? 0;
-  const idKey = `${branches.map(b => `${b.id}:${b.type}`).join(',')}|hq${hqRooms}`;
+  // Pools' rooms, then the collection / repo / legal rooms (mig 2059); a repo or legal room
+  // comes and goes with its team, so the count rebuilds the building.
+  const hqRowsKey = hqRowsOf(hq?.pools.length ?? 0, hq?.teams?.length ?? 0).join(',');
+  const idKey = `${branches.map(b => `${b.id}:${b.type}`).join(',')}|hq${hqRowsKey}`;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const hqRows = useMemo(() => (hqRowsKey ? hqRowsKey.split(',').map(Number) : []), [hqRowsKey]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const shops = useMemo<ShopRef[]>(() => branches.map(b => ({ id: b.id, type: b.type })), [idKey]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const plan = useMemo(() => planOf(shops, hqRooms), [shops, hqRooms]);
+  const plan = useMemo(() => planOf(shops, hqRows), [shops, hqRows]);
   const { fw, fd, rooms, extent } = plan;
   const byId = useMemo(() => new Map(branches.map(b => [b.id, b])), [branches]);
   const companyType = branches[0]?.company_type;
@@ -143,7 +148,7 @@ export const SimulationScene = forwardRef<SceneHandle, SceneProps>(function Simu
     canvas.current = el;
     let w: ShopWorld;
     try {
-      w = new ShopWorld(el, shops, companyType, hqRooms);
+      w = new ShopWorld(el, shops, companyType, hqRows);
     } catch {
       el.remove();
       setNoGl(true);
@@ -153,10 +158,12 @@ export const SimulationScene = forwardRef<SceneHandle, SceneProps>(function Simu
     if (!flights.current && flightHost.current) flights.current = new FlightLayer(flightHost.current);
     w.setFlights(flights.current);
     if (import.meta.env.DEV) (window as unknown as { __simWorld?: ShopWorld }).__simWorld = w;
+    const offColors = import.meta.env.DEV ? onColorsChanged(() => w.repaint()) : undefined;
     setReady(true);
     return () => {
       world.current = null;
       setReady(false);
+      offColors?.();
       w.dispose();
       el.remove();
     };
@@ -479,21 +486,21 @@ export const SimulationScene = forwardRef<SceneHandle, SceneProps>(function Simu
         // Owner 11-07 (§6a): the tag leads with today's contract count; no chat chip — the
         // chatters seated in the corner already show it. Money + people move to a small line 2.
         const deals = b.opened.length;
-        const money = b.company_type === 'FINANCIER' ? `${t('simulation.financed')} ${baht(b.financed)}`
-          : showProfit ? `${t('simulation.profitShort')} ${baht(b.profit)}` : null;
+        const money = b.company_type === 'FINANCIER' ? <>{t('simulation.financed')} <span className="sim__val">{baht(b.financed)}</span></>
+          : showProfit ? <>{t('simulation.profitShort')} <span className="sim__val">{baht(b.profit)}</span></> : null;
         // People in the shop go green above 0 (owner 11-09): shops about to sell stand out
         // the way the green contract count marks shops that sold.
         const sub = (
           <>
             {money && <>{money} · </>}
-            <span className={n > 0 ? 'sim__people--on' : undefined}>{t('simulation.peopleCount', { n: n, count: n })}</span>
+            <span className={n > 0 ? 'sim__people--on' : undefined}><SimNum n={n} label={v => t('simulation.peopleCount', { n: v, count: n })} /></span>
             {b.day_closed && <> · {t('simulation.dayClosed')}</>}
           </>
         );
         return (
           <button key={r.id} type="button" className={`sim__tag sim__tag--shop${picked === b.id ? ' sim__tag--on' : ''}`} style={{ ...at, '--sim-tag-scale': tagScale } as CSSProperties}
             data-room={b.id} onClick={() => onPick(b.id)}>
-            <SimScore n={deals} label={v => t('simulation.contractCount', { n: v, count: deals })} />
+            <SimScore n={deals} label={v => t('simulation.scoreUnit', { n: v })} />
             <span className="sim__tag-body">
               <span className="sim__tag-row">
                 <b>{b.name}</b>
@@ -512,6 +519,11 @@ export const SimulationScene = forwardRef<SceneHandle, SceneProps>(function Simu
           <span className="sim__hq-sign" style={at}>
             {t('simulation.hq.office', { company: companyName })}
             {hq.no_pool > 0 && <i className="sim__hq-warn">{t('simulation.hq.noPool', { n: hq.no_pool, count: hq.no_pool })}</i>}
+            {(hq.collection_no_pool ?? 0) > 0 && (
+              <i className="sim__hq-warn" data-testid="sim-hq-collection-no-pool">
+                {t('simulation.hq.collectionNoPool', { n: hq.collection_no_pool, count: hq.collection_no_pool })}
+              </i>
+            )}
           </span>
         ) : null;
       })()}
@@ -533,6 +545,29 @@ export const SimulationScene = forwardRef<SceneHandle, SceneProps>(function Simu
                 : <SimTile kind="wait" n={p.waiting ?? 0} label={v => t('simulation.hq.waitingChip', { n: v })} />}
             </span>
             <small className="sim__tag-sub">{hqTagLine(t, p)} · {t('simulation.hq.people', { a: p.active_today, m: p.members })}</small>
+          </button>
+        );
+      })}
+      {plan.hq && hq?.teams?.map((team, ti) => {
+        const i = hq.pools.length + ti;
+        const r = plan.hq!.rooms[i];
+        if (!r) return null;
+        // Behind another row, a tag on the back wall sits level with the next row's tags and
+        // runs into them: a room with a row behind it hangs its tag off its front edge instead.
+        const at = r.row > 0
+          ? place(r.ox + HQ_RW * 0.35, 0.15, r.oz + HQ_RD + 0.35)
+          : place(r.ox + HQ_RW * 0.35, HQ_BACK_H + 0.15, r.oz);
+        const tagScale = Math.max(0.74, Math.min(1, view.k / 0.8));
+        // A collection room serves its own shops; picked another shop, it fades (repo / legal never).
+        const dim = team.kind === 'COLLECTION' && picked != null && !team.branch_ids.includes(picked);
+        return (
+          <button key={`team${team.key}`} type="button" className={`sim__tag sim__tag--hq${pickedHq === i ? ' sim__tag--on' : ''}${dim ? ' sim__tag--dim' : ''}`}
+            style={{ ...at, '--sim-tag-scale': tagScale } as CSSProperties} data-team={team.key} onClick={() => onPickHq(i)}>
+            <span className="sim__tag-row">
+              <b>{teamName(t, team)}</b>
+              <SimTile kind="wait" n={team.waiting} label={v => t(`simulation.hq.waitingChip_${team.kind}`, { n: v })} />
+            </span>
+            <small className="sim__tag-sub">{teamTagLine(t, team)} · {t('simulation.hq.people', { a: team.active_today, m: team.members })}</small>
           </button>
         );
       })}
@@ -599,6 +634,20 @@ function hqTagLine(t: Tr, p: SimHq['pools'][number]): string {
   return p.unread_threads
     ? t('simulation.hq.serviceLine', { n: p.unread_threads, age: ageText(t, p.oldest_unread_min ?? 0) })
     : t('simulation.hq.clear');
+}
+
+/** The room tag's small line (WO 2059 §2), numbers as the RPC gives them. Collection: contacted
+ *  today, then what went on to repo / legal — each only when above 0. */
+function teamTagLine(t: Tr, team: HqTeam): string {
+  if (team.kind === 'COLLECTION') {
+    return [
+      t('simulation.hq.contactedLine', { n: team.done_today }),
+      (team.with_repo ?? 0) > 0 && t('simulation.hq.sentRepo', { n: team.with_repo }),
+      (team.with_legal ?? 0) > 0 && t('simulation.hq.sentLegal', { n: team.with_legal }),
+    ].filter(Boolean).join(' · ');
+  }
+  if (team.kind === 'REPO') return t('simulation.hq.repoLine', { p: team.picked ?? 0, d: team.done_today });
+  return t('simulation.hq.legalLine', { n: team.done_today });
 }
 
 /** The unread count over a chatter's head: one speech-bubble outline, body and tail drawn

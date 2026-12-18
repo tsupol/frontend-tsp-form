@@ -120,6 +120,34 @@ export interface HqSettlement {
   age_min: number;
 }
 
+export type HqTeamKind = 'COLLECTION' | 'REPO' | 'LEGAL';
+
+/** hq.teams[] (mig 2059, WO 2026-12-18): a room per collection pool, then repo, then legal,
+ *  after the hq.pools rooms. `id` is a collection pool's own number (another set from
+ *  hq.pools[].id), null for repo / legal — never send it as p_pool_id. */
+export interface HqTeam {
+  /** "COLLECTION:<id>" · "REPO" · "LEGAL" — the React key. */
+  key: string;
+  id: number | null;
+  kind: HqTeamKind;
+  /** The pool's own name; null = the kind's word. */
+  name: string | null;
+  members: number;
+  active_today: number;
+  /** COLLECTION: overdue contracts of its shops · REPO: to repossess · LEGAL: with legal. */
+  waiting: number;
+  /** COLLECTION only: of `waiting`, sent on to repo / legal. */
+  with_repo: number | null;
+  with_legal: number | null;
+  /** REPO only: to repossess, someone has picked it. */
+  picked: number | null;
+  done_today: number;
+  /** One row per hq.days; `done` means what done_today means, on that day. */
+  days: { day: string; done: number }[];
+  /** COLLECTION: its shops · REPO / LEGAL: [] (the whole company). */
+  branch_ids: number[];
+}
+
 export interface SimHq {
   /** The last 4 days, oldest → today. */
   days: string[];
@@ -128,7 +156,18 @@ export interface SimHq {
   pools: HqPool[];
   cases: HqCase[];
   settlements: HqSettlement[];
+  /** mig 2059 — absent from an older answer: no extra rooms, no error. */
+  teams?: HqTeam[];
+  /** mig 2059 — overdue contracts of shops in no collection pool; > 0 → a warning. */
+  collection_no_pool?: number;
 }
+
+/** Every room of the building in drawing order: hq.pools, then hq.teams. A room's index is its
+ *  place here, so a pool's index is still its index in hq.pools (seats, flights rely on it). */
+export type HqRoom = { kind: 'pool'; pool: HqPool } | { kind: 'team'; team: HqTeam };
+export const hqRoomsOf = (hq: SimHq | null | undefined): HqRoom[] => (hq
+  ? [...hq.pools.map(pool => ({ kind: 'pool' as const, pool })), ...(hq.teams ?? []).map(team => ({ kind: 'team' as const, team }))]
+  : []);
 
 export interface SimPayoutDay {
   day: string;
@@ -316,6 +355,9 @@ export const downPctOf = (down: number, devicePrice: number) =>
 
 // ── Wording: the DB sends codes, the screen owns the words (§8) ──────────────
 type T = (key: string, opts?: Record<string, unknown>) => string;
+
+/** A collection / repo / legal room's name: the pool's own, else the kind's word (WO 2059 §1). */
+export const teamName = (t: T, team: HqTeam) => team.name || t(`simulation.hq.kind_${team.kind}`);
 
 export const stateLabel = (t: T, state: string) => t(`simulation.state.${state}`, { defaultValue: state });
 

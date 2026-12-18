@@ -4,7 +4,7 @@ import {
 } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from 'tsp-form';
-import { GripVertical, X } from 'lucide-react';
+import { GripVertical, Maximize2, Minimize2, X } from 'lucide-react';
 import type { WindowStack } from './useWindowStack';
 
 // The windows floating over the picture (shop card, HQ room card, collection, opened
@@ -15,13 +15,59 @@ import type { WindowStack } from './useWindowStack';
 // scene's pan; not dnd-kit (no drop target, nothing sortable). Trial here first; moves into
 // tsp-form as FloatingWindow once it has settled. Below 1024px (portrait iPad) the CSS
 // layout rules: nothing moves, remembered spots are ignored.
+// `openWidth` is required: how wide the window is when it opens (Ton 12-18: one opened too narrow
+// and had to be resized every time). Don't guess it. Open the window with real data and take the
+// width at which every column shows with no sideways scroll and names stay on one line, in both
+// languages and every tab of the window, then add about 40px. Set it here, never in the CSS.
+// Windows that show a chart or a table get `resizable maximizable`; the 300px cards (shop, team,
+// person) stay fixed. What is inside must use the room: a chart drawn in pixels takes useBoxSize.
+// `resizable` adds a grip on the bottom-right corner (wide screens only): drag it to size the
+// window, remembered per kind like the spot; double-click on the title bar puts both back.
+// `maximizable` adds a button beside ✕ that fills the whole picture area with the window and
+// back, like a desktop window (wide screens only, remembered per kind). On such a window the
+// title bar's double-click does the same, as on Windows / macOS, instead of putting it back.
 
 const WIDE = '(min-width: 1024px)';
 const DRAG_START = 3; // px before a press becomes a drag, so a tap on the title stays a tap
 const NO_DRAG = 'button, input, select, textarea, a, [data-no-drag]';
 const keyOf = (id: string) => `nnf.simulation.win.${id}`;
+const sizeKeyOf = (id: string) => `nnf.simulation.win.${id}.size`;
+const maxKeyOf = (id: string) => `nnf.simulation.win.${id}.max`;
+const MIN_W = 360;
+const MIN_H = 240;
 
 type Pos = { x: number; y: number };
+type Size = { w: number; h: number };
+
+// A size is kept with the openWidth it was dragged from: change openWidth and the old size is
+// dropped, so the new opening width reaches people who had resized the window before.
+function readSize(id: string, openWidth: number): Size | null {
+  try {
+    const v = localStorage.getItem(sizeKeyOf(id));
+    if (!v) return null;
+    const p = JSON.parse(v);
+    return p?.from === openWidth && Number.isFinite(p?.w) && Number.isFinite(p?.h) ? { w: p.w, h: p.h } : null;
+  } catch {
+    return null;
+  }
+}
+function saveSize(id: string, s: Size | null, openWidth: number) {
+  try {
+    if (s) localStorage.setItem(sizeKeyOf(id), JSON.stringify({ ...s, from: openWidth }));
+    else localStorage.removeItem(sizeKeyOf(id));
+  } catch {
+    /* no storage: the window just opens at openWidth next time */
+  }
+}
+
+// Never bigger than the body, never smaller than MIN (unless the body itself is).
+function clampSize(s: Size, el: HTMLElement): Size {
+  const body = el.parentElement!;
+  return {
+    w: Math.round(Math.max(Math.min(MIN_W, body.clientWidth), Math.min(s.w, body.clientWidth))),
+    h: Math.round(Math.max(Math.min(MIN_H, body.clientHeight), Math.min(s.h, body.clientHeight))),
+  };
+}
 
 function readPos(id: string): Pos | null {
   try {
@@ -67,12 +113,18 @@ type Props = Omit<HTMLAttributes<HTMLDivElement>, 'title'> & {
   stack: WindowStack;
   /** Title bar content (the h3, anything beside it); the close button is added after it. */
   head: ReactNode;
+  /** Width in px when it opens; capped to the screen. Measure it with real data, see the top of this file. */
+  openWidth: number;
+  /** A grip on the bottom-right corner sizes the window (wide screens only). */
+  resizable?: boolean;
+  /** A button beside ✕ fills the picture area with the window, and back (wide screens only). */
+  maximizable?: boolean;
   headClassName?: string;
   onClose: () => void;
   children: ReactNode;
 };
 
-export function SimWindow({ id, stack, head, headClassName, onClose, className, style, children, ...rest }: Props) {
+export function SimWindow({ id, stack, head, openWidth, headClassName, resizable = false, maximizable = false, onClose, className, style, children, ...rest }: Props) {
   const { t } = useTranslation();
   const wide = useWide();
   const el = useRef<HTMLDivElement>(null);
@@ -81,6 +133,23 @@ export function SimWindow({ id, stack, head, headClassName, onClose, className, 
   posRef.current = pos;
   const drag = useRef<{ px: number; py: number; x: number; y: number; on: boolean } | null>(null);
   const [dragging, setDragging] = useState(false);
+  const [size, setSize] = useState<Size | null>(() => (resizable ? readSize(id, openWidth) : null));
+  const sizeRef = useRef(size);
+  sizeRef.current = size;
+  const sizing = useRef<{ px: number; py: number; w: number; h: number } | null>(null);
+  const [resizing, setResizing] = useState(false);
+  const [maxed, setMaxed] = useState(() => {
+    if (!maximizable) return false;
+    try { return localStorage.getItem(maxKeyOf(id)) === '1'; } catch { return false; }
+  });
+  const max = maximizable && wide && maxed;
+  const toggleMax = () => setMaxed(m => {
+    try {
+      if (m) localStorage.removeItem(maxKeyOf(id));
+      else localStorage.setItem(maxKeyOf(id), '1');
+    } catch { /* no storage: it just opens restored next time */ }
+    return !m;
+  });
   const { raise } = stack;
 
   // Opening brings the window to the front.
@@ -91,11 +160,18 @@ export function SimWindow({ id, stack, head, headClassName, onClose, className, 
   useLayoutEffect(() => {
     const node = el.current;
     if (!node || !wide) return;
-    const fix = () => setPos(p => {
-      if (!p) return p;
-      const c = clampPos(p, node);
-      return c.x === p.x && c.y === p.y ? p : c;
-    });
+    const fix = () => {
+      setSize(s => {
+        if (!s) return s;
+        const c = clampSize(s, node);
+        return c.w === s.w && c.h === s.h ? s : c;
+      });
+      setPos(p => {
+        if (!p) return p;
+        const c = clampPos(p, node);
+        return c.x === p.x && c.y === p.y ? p : c;
+      });
+    };
     fix();
     const ro = new ResizeObserver(fix);
     ro.observe(node.parentElement!);
@@ -103,7 +179,7 @@ export function SimWindow({ id, stack, head, headClassName, onClose, className, 
   }, [wide]);
 
   const onDown = (e: ReactPointerEvent<HTMLDivElement>) => {
-    if (!wide || e.button !== 0 || !el.current) return;
+    if (!wide || max || e.button !== 0 || !el.current) return;
     if ((e.target as HTMLElement).closest(NO_DRAG)) return; // the close button, the month picker…
     const body = el.current.parentElement!.getBoundingClientRect();
     const r = el.current.getBoundingClientRect();
@@ -133,11 +209,52 @@ export function SimWindow({ id, stack, head, headClassName, onClose, className, 
     if (posRef.current) savePos(id, posRef.current);
   };
 
-  // Double-click the title bar: back to where the CSS puts it, and forget the saved spot.
+  // The corner grip. A window the CSS still centres is pinned where it stands first, so the
+  // corner follows the pointer (a centred box grows both ways, at half the pointer's speed).
+  const onSizeDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (!wide || e.button !== 0 || !el.current) return;
+    e.stopPropagation();
+    const body = el.current.parentElement!.getBoundingClientRect();
+    const r = el.current.getBoundingClientRect();
+    if (!posRef.current) setPos({ x: Math.round(r.left - body.left), y: Math.round(r.top - body.top) });
+    sizing.current = { px: e.clientX, py: e.clientY, w: r.width, h: r.height };
+    setResizing(true);
+    e.currentTarget.setPointerCapture(e.pointerId);
+  };
+  const onSizeMove = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const s = sizing.current;
+    const node = el.current;
+    if (!s || !node) return;
+    const body = node.parentElement!;
+    const at = posRef.current ?? { x: 0, y: 0 };
+    // Grows up to the body's far edges from where the window sits.
+    const w = Math.min(s.w + e.clientX - s.px, body.clientWidth - at.x);
+    const h = Math.min(s.h + e.clientY - s.py, body.clientHeight - at.y);
+    setSize(clampSize({ w, h }, node));
+  };
+  const onSizeUp = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (!sizing.current) return;
+    sizing.current = null;
+    setResizing(false);
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
+    if (sizeRef.current) saveSize(id, sizeRef.current, openWidth);
+    if (posRef.current) savePos(id, posRef.current);
+  };
+
+  // Double-click the title bar: back to where and how big the CSS makes it; forget both.
+  // A maximizable window maximizes / restores instead, as desktop windows do.
   const onDoubleClick = (e: ReactMouseEvent<HTMLDivElement>) => {
     if ((e.target as HTMLElement).closest(NO_DRAG)) return;
+    if (maximizable) {
+      if (wide) toggleMax();
+      return;
+    }
     setPos(null);
     savePos(id, null);
+    if (resizable) {
+      setSize(null);
+      saveSize(id, null, openWidth);
+    }
   };
 
   // Until it is moved, a window sits where its CSS puts it (centred, bottom-left…); a moved
@@ -145,13 +262,20 @@ export function SimWindow({ id, stack, head, headClassName, onClose, className, 
   const placed: CSSProperties | undefined = wide && pos
     ? { left: pos.x, top: pos.y, right: 'auto', bottom: 'auto', transform: 'none' }
     : undefined;
+  const sized: CSSProperties | undefined = wide && resizable && size
+    ? { width: size.w, height: size.h, maxWidth: 'none', maxHeight: 'none' }
+    : undefined;
+  // Maximized: the whole picture area, whatever spot and size it had (both kept for restore).
+  const filled: CSSProperties | undefined = max
+    ? { left: 0, top: 0, right: 'auto', bottom: 'auto', transform: 'none', width: '100%', height: '100%', maxWidth: 'none', maxHeight: 'none' }
+    : undefined;
 
   return (
     <div
       ref={el}
       {...rest}
-      className={`sim__card sim__win${dragging ? ' sim__win--dragging' : ''}${className ? ` ${className}` : ''}`}
-      style={{ ...style, ...placed, zIndex: stack.z(id) }}
+      className={`sim__card sim__win${dragging ? ' sim__win--dragging' : ''}${resizing ? ' sim__win--resizing' : ''}${max ? ' sim__win--max' : ''}${className ? ` ${className}` : ''}`}
+      style={{ '--sim-win-w': `${openWidth}px`, ...style, ...placed, ...sized, ...filled, zIndex: stack.z(id) } as CSSProperties}
       onPointerDownCapture={() => raise(id)}
     >
       {/* The title bar: the same strip as the overview panel's and the legend's, so every
@@ -166,9 +290,22 @@ export function SimWindow({ id, stack, head, headClassName, onClose, className, 
       >
         <GripVertical size={14} className="sim__win-grip" aria-hidden />
         {head}
+        {maximizable && wide && (
+          <Button variant="ghost" size="sm" className="sim__win-close sim__win-max" startIcon={max ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
+            aria-label={t(max ? 'simulation.winRestore' : 'simulation.winMaximize')} title={t(max ? 'simulation.winRestore' : 'simulation.winMaximize')}
+            data-testid="sim-win-max" onClick={toggleMax} />
+        )}
         <Button variant="ghost" size="sm" className="sim__win-close" startIcon={<X size={14} />} aria-label={t('common.close')} onClick={onClose} />
       </div>
       <div className="sim__win-body better-scroll">{children}</div>
+      {resizable && wide && !max && (
+        <div className="sim__win-resize" role="separator" aria-label={t('simulation.winResize')} data-testid="sim-win-resize"
+          onPointerDown={onSizeDown} onPointerMove={onSizeMove} onPointerUp={onSizeUp} onPointerCancel={onSizeUp}>
+          <svg viewBox="0 0 10 10" width="10" height="10" aria-hidden="true">
+            <path d="M9 3 L3 9 M9 6.5 L6.5 9" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
+          </svg>
+        </div>
+      )}
     </div>
   );
 }

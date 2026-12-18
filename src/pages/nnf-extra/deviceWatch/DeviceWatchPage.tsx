@@ -306,7 +306,7 @@ function DeviceWatchView() {
         )}
 
         {card && (wide ? (
-          <SimWindow id="device-watch-person" stack={stack} head={card.head} headClassName="dq-win-head" onClose={() => setPicked(null)} className="dq-win dq-panelbox">
+          <SimWindow id="device-watch-person" openWidth={440} stack={stack} head={card.head} headClassName="dq-win-head" onClose={() => setPicked(null)} className="dq-win dq-panelbox">
             {card.body}
           </SimWindow>
         ) : (

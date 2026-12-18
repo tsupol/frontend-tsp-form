@@ -469,7 +469,7 @@ export function DunningQueueView({ isMobile }: { isMobile: boolean }) {
             />
           );
           return wide ? (
-            <SimWindow id="dunning-energy" stack={stack} head={head} headClassName="dq-win-head" onClose={() => setBoardOpen(false)} className="dq-win dq-energy">
+            <SimWindow id="dunning-energy" openWidth={360} stack={stack} head={head} headClassName="dq-win-head" onClose={() => setBoardOpen(false)} className="dq-win dq-energy">
               {body}
             </SimWindow>
           ) : (
@@ -493,7 +493,7 @@ export function DunningQueueView({ isMobile }: { isMobile: boolean }) {
             />
           );
           return wide ? (
-            <SimWindow id="dunning-person" stack={stack} head={title} headClassName="dq-win-head" onClose={() => setPicked(null)} className="dq-win dq-panelbox">
+            <SimWindow id="dunning-person" openWidth={440} stack={stack} head={title} headClassName="dq-win-head" onClose={() => setPicked(null)} className="dq-win dq-panelbox">
               {content}
             </SimWindow>
           ) : (

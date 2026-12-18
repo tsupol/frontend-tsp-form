@@ -167,7 +167,7 @@
 /* ── Work panel ──
    Wide: SimWindow (.sim__card.sim__win from the simulation) — right side, almost full height until
    it is dragged; the simulation remembers where it was put. Narrow: .dq-sheet from the bottom. */
-.dq-win { --sim-win-pad: 12px; position: absolute; right: 12px; top: 12px; width: clamp(340px, 48%, 440px); height: calc(100% - 24px); max-height: calc(100% - 24px); font-size: 13px; }
+.dq-win { --sim-win-pad: 12px; position: absolute; right: 12px; top: 12px; width: clamp(340px, 48%, var(--sim-win-w)); height: calc(100% - 24px); max-height: calc(100% - 24px); font-size: 13px; }
 .dq-win-head { min-height: 44px; }
 .dq-title { flex: 1; min-width: 0; margin: 0; display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 400; white-space: nowrap; overflow: hidden; }
 .dq-panel-content { display: flex; flex-direction: column; gap: 12px; }
@@ -219,7 +219,7 @@
 /* In the counter sign: under the name line, the sign's full width. */
 .dq-countersign .eb { margin-top: 5px; min-width: 210px; }
 /* The "พลังวันนี้" window: top-left, beside the zoom buttons (where the "+N" list opens). */
-.dq-energy { left: 64px; right: auto; top: 12px; width: 360px; height: auto; max-height: calc(100% - 24px); }
+.dq-energy { left: 64px; right: auto; top: 12px; width: var(--sim-win-w); height: auto; max-height: calc(100% - 24px); }
 .dq-energy-body { display: flex; flex-direction: column; gap: 10px; }
 .dq-energy-team, .dq-energy-row {
   display: grid; grid-template-columns: 96px minmax(0, 1fr); column-gap: 8px; row-gap: 2px; align-items: center;

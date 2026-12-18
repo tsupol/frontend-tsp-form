@@ -83,6 +83,7 @@ import { useSilentWatchCan } from './pages/nnf-extra/silentWatch/silentWatchApi'
 import { usePartsTaskCan } from './pages/nnf-extra/partsTask/partsApi';
 import { useAuth } from './contexts/AuthContext';
 import { filterSideNavForShop } from './lib/shopMenu';
+import { isRepoMenuRole } from './lib/repoMenu';
 import { SHOP_STAGES, SHOP_STAGE_GROUP_LABEL } from './lib/shopStages';
 import { STAFF_CONTRACT_MENU, STAFF_CONTRACT_GROUP_LABEL } from './lib/staffContractMenu';
 import { stageDestination } from './lib/stagePick';
@@ -355,7 +356,7 @@ export const AppSideNav = () => {
     && ['COMPANY_ACCOUNTANT', 'COMPANY_CREDIT', 'COMPANY_ADMIN', 'HOLDING_ADMIN', 'SYSTEM_DEV'].includes(role);
   // Repo/legal access is grant-based at the DB, but nav visibility is by role:
   // repo staff + admins see the section (DB returns empty rows for anyone without a grant).
-  const isRepoRole = ['COMPANY_REPO', 'HOLDING_REPO', 'COMPANY_ADMIN', 'HOLDING_ADMIN', 'SYSTEM_DEV'].includes(role);
+  const isRepoRole = isRepoMenuRole(role);
   // Setting repo/legal permissions is a company admin's job alone: the backend
   // reads the company from the caller's login and only company admins hold the
   // permission (a holding admin is refused "no company in token"). Same rule
