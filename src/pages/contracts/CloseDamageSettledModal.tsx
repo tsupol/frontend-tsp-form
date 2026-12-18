@@ -2,13 +2,17 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Alert, Badge, Button, IconText, Modal, TextArea } from 'tsp-form';
+import { Alert, Badge, Button, IconText, LabeledCheckbox, Modal, TextArea } from 'tsp-form';
 import { AlertTriangle, ArrowLeft, ArrowRight, ExternalLink, Info, Loader2, Smartphone, XCircle, XOctagon } from 'lucide-react';
 import { apiClient, ApiError } from '../../lib/api';
 import { fmtCurrency } from '../../lib/format';
 import { blockingReasonText, translateApiErrorNoRaw } from '../../lib/apiErrors';
 import { getBucketLabel } from '../inventory/inventoryUtils';
 import { ModalErrorBand } from '../../components/ModalErrorBand';
+import { ModalSubjectTitle } from '../../components/ModalSubjectTitle';
+import { EntityCodeLink } from '../../components/EntityCodeLink';
+import { DateTime } from '../../components/DateTime';
+import { Baht } from '../../components/Baht';
 import { ActionDoneView, type ActionDoneDetailRow } from './ActionDoneView';
 import { TerminateBlacklistQuestion, type TerminateOptions, type BlacklistDecision } from './TerminateBlacklistQuestion';
 import { useBlacklistInvalidation } from '../customers/BlacklistModals';
@@ -115,11 +119,16 @@ export function CloseDamageSettledModal({ open, contract, onClose, onSuccess, on
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<CloseResult | null>(null);
   const [confirmClose, setConfirmClose] = useState(false);
+  // "The customer has paid all that was agreed, no next round" (damage-close last-round
+  // warning, 2026-12-18): closing ends the contract, after which no further damage
+  // bill can be issued. Never ticked when the window opens.
+  const [noNextRound, setNoNextRound] = useState(false);
 
   useEffect(() => {
     if (!open) return;
     setView('what'); setBlDecision(null); setBlReason(null); setBlNote(''); setBlBad(false);
     setNote(''); setBusy(false); setError(null); setResult(null); setConfirmClose(false); setChanged(false);
+    setNoNextRound(false);
   }, [open]);
 
   const previewQuery = useQuery({
@@ -157,7 +166,7 @@ export function CloseDamageSettledModal({ open, contract, onClose, onSuccess, on
   };
 
   const submit = async () => {
-    if (!preview?.ready || !blAnswered) return;
+    if (!preview?.ready || !blAnswered || !noNextRound) return;
     setBusy(true);
     setError(null);
     try {
@@ -183,7 +192,8 @@ export function CloseDamageSettledModal({ open, contract, onClose, onSuccess, on
         // §C5: failed midway, nothing written — its own sentence + the trace id to quote.
         if (err.code === 'SYSTEM.INTERNAL.UNEXPECTED') text = t('closeDamage.unexpected') + (err.traceId ? ` (${err.traceId})` : '');
         if (BLACKLIST_CODES.has(err.code)) setBlBad(true);
-        else if (STEP_CODES.has(err.code)) { setView('what'); void previewQuery.refetch(); }
+        // The figures may have moved: the tick no longer answers what is now on screen.
+        else if (STEP_CODES.has(err.code)) { setView('what'); setNoNextRound(false); void previewQuery.refetch(); }
         else if (err.code === 'SALE.STATE.NOT_ACTIVE') { void previewQuery.refetch(); setChanged(true); invalidateContract(); }
       }
       setError(text);
@@ -207,12 +217,52 @@ export function CloseDamageSettledModal({ open, contract, onClose, onSuccess, on
     return lines;
   })() : [];
 
-  const recordBox = (
-    <div className="px-3 py-2.5 rounded-md bg-surface border border-line">
-      <div className="font-semibold text-sm">{code}</div>
-      {options?.customer && <div className="text-xs text-subtle mt-0.5">{options.customer.customer_name}</div>}
+  // The rounds of damage compensation received so far: closing ends the contract, so
+  // a round not yet billed can never be billed after it. Every figure is the
+  // preview's own (capital_unrecovered — never worked out here).
+  const paidBills = summary?.damage_bills.filter(b => b.bill_status === 'PAID') ?? [];
+  const stillShort = (summary?.capital_unrecovered ?? 0) > 0;
+  // One block that owns the fund's money once the contract can close: where the fund
+  // stands, the rounds behind it, then the decision. The decision row is the block's
+  // last row, so the tick sits with the sentence it answers (the bordered-row tick of
+  // IssueTerminationNoticeModal: soft primary once ticked).
+  const roundsBox = summary && preview?.ready ? (
+    <div className="mt-2 rounded-md border border-line overflow-hidden" data-testid="close-damage-rounds" data-still-short={stillShort}>
+      <div className="px-4 py-3 flex flex-col gap-1">
+        <div className={`text-lg font-semibold ${stillShort ? 'text-danger-fg' : ''}`}>
+          {stillShort
+            ? <>{t('closeDamage.roundsShort')} <Baht value={summary.capital_unrecovered} /></>
+            : t('closeDamage.roundsRecovered')}
+        </div>
+        <div className="text-sm text-subtle">
+          {/* Grey label, figure in the text colour — a figure is never grey (Ton 2026-12-18). */}
+          {t('closeDamage.capitalOutShort')} <span className="text-fg"><Baht value={summary.capital_out} /></span>
+          {' · '}
+          {t('closeDamage.capitalBackShort')} <span className="text-fg"><Baht value={summary.capital_recovered} /></span>
+        </div>
+      </div>
+      <div className="px-4 py-3 border-t border-line flex flex-col gap-1.5" data-testid="close-damage-round-bills">
+        <div className="text-sm font-medium">{t('closeDamage.roundsCount', { count: paidBills.length })}</div>
+        {paidBills.map((b, i) => (
+          <div key={b.bill_id} className="grid grid-cols-[auto_auto_1fr_auto] items-baseline gap-x-3 text-sm">
+            <span className="text-subtle">{t('closeDamage.roundNo', { n: i + 1 })}</span>
+            <EntityCodeLink to={`/admin/accounting/bills/${b.bill_id}`} code={b.bill_code_display} />
+            <span className="text-subtle"><DateTime value={b.bill_date} showTime={false} /></span>
+            <Baht value={b.total_amount} className="tabular-nums text-right" />
+          </div>
+        ))}
+      </div>
+      <div className={`px-4 py-3 border-t border-line flex flex-col gap-2.5 ${noNextRound ? 'bg-primary-soft' : 'bg-warning-soft'}`}>
+        <div className="text-sm font-semibold text-warning-fg">{t('closeDamage.noMoreRounds')}</div>
+        <LabeledCheckbox
+          label={<span className="font-medium">{t('closeDamage.noNextRound')}</span>}
+          checked={noNextRound}
+          onChange={(e) => setNoNextRound(e.target.checked)}
+          data-testid="close-damage-no-next-round"
+        />
+      </div>
     </div>
-  );
+  ) : null;
 
   // ── Done ──
   const mdm = result?.mdm_release ?? null;
@@ -244,9 +294,11 @@ export function CloseDamageSettledModal({ open, contract, onClose, onSuccess, on
     <>
       <Modal open={open} onClose={handleClose} maxWidth="34rem" width="100%" ariaLabel={t('closeDamage.title')}>
         <div className="flex flex-col overflow-hidden" style={{ maxHeight: '90dvh' }} data-testid="close-damage-settled">
-          <div className="modal-header">
-            <h2 className="modal-title">{t('closeDamage.title')}</h2>
-            <button type="button" className="modal-close-btn" onClick={handleClose} aria-label="Close">×</button>
+          <div className="modal-header items-start">
+            <ModalSubjectTitle title={t('closeDamage.title')} code={code} to={`/admin/contracts/search/${contract.id}`}>
+              {options?.customer && <span>{options.customer.customer_name}</span>}
+            </ModalSubjectTitle>
+            <button type="button" className="modal-close-btn shrink-0" onClick={handleClose} aria-label="Close">×</button>
           </div>
 
           {view === 'done' && result ? (
@@ -306,17 +358,19 @@ export function CloseDamageSettledModal({ open, contract, onClose, onSuccess, on
                   )
                 ) : view === 'what' ? (
                   <>
-                    {recordBox}
                     {summary && (
                       <div className="flex flex-col gap-2 text-sm" data-testid="close-damage-what">
                         <div className="font-medium">{t('closeDamage.whatLead')}</div>
                         <ul className="m-0 pl-5 list-disc flex flex-col gap-1.5">
-                          <li>
-                            {t('closeDamage.damagePaidLine', { amount: fmtCurrency(summary.damage_paid_total) })}{' '}
-                            {summary.damage_bills.map((b, i) => (
-                              <span key={b.bill_id}>{i > 0 && ', '}{billLink(b.bill_id, b.bill_code_display)}</span>
-                            ))}
-                          </li>
+                          {/* ready: the money paid and the capital are roundsBox's, below — said once. */}
+                          {!preview.ready && (
+                            <li>
+                              {t('closeDamage.damagePaidLine', { amount: fmtCurrency(summary.damage_paid_total) })}{' '}
+                              {paidBills.map((b, i) => (
+                                <span key={b.bill_id}>{i > 0 && ', '}{billLink(b.bill_id, b.bill_code_display)}</span>
+                              ))}
+                            </li>
+                          )}
                           {summary.recovery_fee_paid_total > 0 && (
                             <li>{t('closeDamage.recoveryFeeLine', { amount: fmtCurrency(summary.recovery_fee_paid_total) })}</li>
                           )}
@@ -325,13 +379,15 @@ export function CloseDamageSettledModal({ open, contract, onClose, onSuccess, on
                               {t('closeDamage.cancelLine', { n: summary.installments_to_terminate, amount: fmtCurrency(summary.outstanding_to_cancel) })}
                             </span>
                           </li>
-                          <li>
-                            {t('closeDamage.capitalLine', {
-                              out: fmtCurrency(summary.capital_out),
-                              back: fmtCurrency(summary.capital_recovered),
-                              lost: fmtCurrency(summary.capital_unrecovered),
-                            })}
-                          </li>
+                          {!preview.ready && (
+                            <li>
+                              {t('closeDamage.capitalLine', {
+                                out: fmtCurrency(summary.capital_out),
+                                back: fmtCurrency(summary.capital_recovered),
+                                lost: fmtCurrency(summary.capital_unrecovered),
+                              })}
+                            </li>
+                          )}
                           {summary.device && (
                             <li>{t('closeDamage.deviceLine', { code: summary.device.asset_code_display })}</li>
                           )}
@@ -352,10 +408,10 @@ export function CloseDamageSettledModal({ open, contract, onClose, onSuccess, on
                         </div>
                       </div>
                     )}
+                    {roundsBox}
                   </>
                 ) : (
                   <>
-                    {recordBox}
                     {options && blMode && (
                       <div className={blBad ? 'rounded-md ring-2 ring-danger' : undefined}>
                         <TerminateBlacklistQuestion
@@ -393,13 +449,20 @@ export function CloseDamageSettledModal({ open, contract, onClose, onSuccess, on
               <div className="modal-footer">
                 {view === 'what' ? (
                   <>
-                    <Button variant="ghost" size="sm" onClick={handleClose}>{t('common.cancel')}</Button>
+                    {/* Ready to close: the way out says why one would leave — another round is coming. */}
+                    {preview?.ready ? (
+                      <Button variant="outline" size="sm" onClick={handleClose} data-action="CLOSE_DAMAGE_NEXT_ROUND">
+                        {t('closeDamage.hasNextRound')}
+                      </Button>
+                    ) : (
+                      <Button variant="ghost" size="sm" onClick={handleClose}>{t('common.cancel')}</Button>
+                    )}
                     <Button
                       color="danger" size="sm" endIcon={<ArrowRight size={14} />}
-                      disabled={!preview?.ready}
+                      disabled={!preview?.ready || !noNextRound}
                       onClick={() => { setError(null); setView('blacklist'); }}
                       data-action="CLOSE_DAMAGE_NEXT"
-                      data-blocked-reason={!preview ? 'loading' : !preview.ready ? (preview.block?.reason ?? 'unavailable') : undefined}
+                      data-blocked-reason={!preview ? 'loading' : !preview.ready ? (preview.block?.reason ?? 'unavailable') : !noNextRound ? 'next_round_unconfirmed' : undefined}
                     >
                       {t('closeDamage.next')}
                     </Button>
@@ -411,7 +474,7 @@ export function CloseDamageSettledModal({ open, contract, onClose, onSuccess, on
                     </Button>
                     <Button
                       color="danger" size="sm"
-                      disabled={busy || !preview?.ready || !blAnswered}
+                      disabled={busy || !preview?.ready || !blAnswered || !noNextRound}
                       startIcon={busy ? <Loader2 size={14} className="animate-spin" /> : undefined}
                       onClick={() => { void submit(); }}
                       data-action="CLOSE_DAMAGE_CONFIRM"
