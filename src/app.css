@@ -1490,3 +1490,13 @@ div:has(> .checkbox-hidden) {
 /* Fund NET table (ContractFundNetModal): a row of money going out leans red; money in
    stays the normal text colour. Never faded, so it never reads like a pending line. */
 .fund-net-out { color: color-mix(in oklch, var(--color-fg) 60%, var(--color-danger-fg)); }
+
+/* Baht (src/components/Baht.tsx): the ฿ is the figure's own colour, faded — a red figure gets a
+   pale red sign, never a grey one (Ton 2026-12-18). The share is set per theme so that on a
+   plain figure the sign lands on --color-subtle (dark: #edeef0 at 60% over the panel ≈ #999;
+   light: #1c2024 at 75% over white ≈ #555), i.e. it looks as it did before on plain text.
+   Light first: [data-theme="dark"] also matches :root, so the later rule wins. */
+:root { --baht-sign-share: 75%; }
+[data-theme="dark"] { --baht-sign-share: 60%; }
+[data-baht-sign] { color: color-mix(in srgb, currentColor var(--baht-sign-share), transparent); }
+[data-baht-sign][data-baht-muted] { color: inherit; }

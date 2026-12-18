@@ -36,6 +36,8 @@ For **read-only display** of phone numbers and citizen IDs, use the global forma
 - `formatCid(cid)` → `X-XXXX-XXXXX-XX-X`
 
 Money shown on screen: `<Baht>` (`src/components/Baht.tsx`), never a hand-written ฿.
+Its ฿ is the figure's own colour, faded (a red figure gets a pale red sign), so colour the figure's
+parent and pass nothing else; `muted` is only for a figure that is itself already muted.
 
 ## Record IDs (CT-…, BL-…, AT-…, SS-…) — `entity-code`
 

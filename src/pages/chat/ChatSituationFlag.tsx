@@ -88,7 +88,7 @@ export function ChatOverdueLine({ row, t, className = '' }: { row: ChatInboxRow;
     <span className={`font-medium ${className}`} style={{ color: situationColor(row.situation_code) }} data-testid="chat-overdue-line">
       {t('chat.overdueLine.count', { count: row.overdue_count ?? 0 })}
       {row.overdue_days ? <>{' · '}{t('chat.overdueLine.days', { count: row.overdue_days })}</> : null}
-      {' · '}<Baht value={row.overdue_amount ?? 0} muted />
+      {' · '}<Baht value={row.overdue_amount ?? 0} />
     </span>
   );
 }

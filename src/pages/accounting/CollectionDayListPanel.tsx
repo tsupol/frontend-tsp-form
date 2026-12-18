@@ -219,7 +219,7 @@ export function CollectionDayListPanel({
               >
                 <span className="whitespace-nowrap">
                   {t(`collectionDaily.group.${g.code}`)} {g.installments}
-                  {g.remaining > 0 && <span className="opacity-80 tabular-nums"> · <Baht value={g.remaining} muted /></span>}
+                  {g.remaining > 0 && <span className="opacity-80 tabular-nums"> · <Baht value={g.remaining} /></span>}
                 </span>
               </Button>
             ))}

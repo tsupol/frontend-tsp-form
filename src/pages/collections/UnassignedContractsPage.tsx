@@ -85,7 +85,7 @@ export function UnassignedContractsPage() {
                 </div>
                 <div className="text-right shrink-0 text-sm">
                   <div className="font-medium"><Baht value={c.outstanding} /></div>
-                  {c.is_overdue && <div className="text-xs text-danger-fg"><Baht value={c.overdue_amount} muted /></div>}
+                  {c.is_overdue && <div className="text-xs text-danger-fg"><Baht value={c.overdue_amount} /></div>}
                 </div>
                 <div className="text-right shrink-0 text-xs">
                   {isNoCollector ? (

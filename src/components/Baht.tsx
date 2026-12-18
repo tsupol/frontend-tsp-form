@@ -2,40 +2,42 @@
 // number (Ton 2026-12-18, overdue-aging report; the same ask as the Simulation KPIs 12-17).
 //
 // The sign is 0.75em of the figure, never under 12px (the app's smallest text), regular weight,
-// in the muted colour. A figure that is itself muted (a zero row) passes `muted`: the sign then
-// keeps the figure's colour instead of turning darker than it.
+// in the figure's own colour, faded (`[data-baht-sign]` in src/app.css): a red figure gets a
+// pale red sign, a plain one a grey sign (Ton 2026-12-18 — a fixed grey sign on a red figure
+// read as a different thing). A figure that is itself muted (a zero row) passes `muted`: the
+// sign then takes the figure's colour as it is, so it never turns fainter than an already
+// faint figure.
 //
-// Baseline (Ton 2026-12-18): Noto Sans Thai draws ฿ with its bowl 0.033em above the baseline
-// (only the stem reaches below), so unmoved it floats over the digits' feet. At 12–14px that is
-// ~0.4px, and text lands on whole device px. Measured on the pixels: at 1.25× and 1.5× the bowl
-// ends ~0.7 device px above the digits' feet, so the sign moves down one device px (it then ends
-// ~0.3 below). At 1× the gap is under half a pixel, and at 2× the bowl already sits on the line
-// (any nudge there moved it 2 device px down), so neither moves. An em nudge does not work:
-// 0.033em was rounded away.
+// A negative figure reads -฿500, the minus before the sign (fmtCurrency alone would give ฿-500).
+// A value that is not a number shows — like a missing one, never NaN.
+//
+// Baseline: the sign sits on the digits' baseline as the font draws it, never nudged (Ton
+// 2026-12-18: a hand-set 1px drop at 1.25×/1.5× zoom looked too low).
 
 import { fmtCurrency } from '../lib/format';
 
 type Props = {
   value: number | string | null | undefined;
-  /** The figure is already muted (text-subtler etc.): the sign inherits its colour. */
+  /** The figure is already muted (text-subtler etc.): the sign takes its colour unfaded. */
   muted?: boolean;
   className?: string;
 };
 
 export function Baht({ value, muted = false, className }: Props) {
-  if (value === null || value === undefined || value === '') return <span className={className}>—</span>;
-  const dpr = typeof window === 'undefined' ? 1 : window.devicePixelRatio || 1;
-  const nudge = dpr > 1 && dpr < 2 ? 1 / dpr : 0;
+  const n = value === null || value === undefined || value === '' ? NaN : Number(value);
+  if (!Number.isFinite(n)) return <span className={className}>—</span>;
   return (
     <span className={`whitespace-nowrap ${className ?? ''}`}>
+      {n < 0 && '-'}
       <span
         data-baht-sign
-        className={`font-normal ${muted ? '' : 'text-subtle'}`}
-        style={{ fontSize: 'max(12px, 0.75em)', marginRight: '0.08em', position: 'relative', top: nudge }}
+        data-baht-muted={muted || undefined}
+        className="font-normal"
+        style={{ fontSize: 'max(12px, 0.75em)', marginRight: '0.08em' }}
       >
         ฿
       </span>
-      {fmtCurrency(Number(value))}
+      {fmtCurrency(Math.abs(n))}
     </span>
   );
 }

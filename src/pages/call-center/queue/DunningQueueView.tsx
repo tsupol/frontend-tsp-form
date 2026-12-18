@@ -236,7 +236,7 @@ export function DunningQueueView({ isMobile }: { isMobile: boolean }) {
       : isPromiseLane(p.lane)
         ? `${t('dunningQueue.promise')} ${formatDateTime(p.promise_date, i18n.language, false)}${p.promise_time ? ` ${p.promise_time}` : ''}`
         : situationText(t, p.situation_code, p.overdue_days);
-    return [p.code, p.name, state, <Baht value={Math.round(p.overdue_amount)} muted />, contactLong(t, p.contact_hours)];
+    return [p.code, p.name, state, <Baht value={Math.round(p.overdue_amount)} />, contactLong(t, p.contact_hours)];
   };
 
   // ── Summary numbers: counts of what is on screen (no re-bucketing) ──

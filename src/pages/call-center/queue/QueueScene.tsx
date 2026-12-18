@@ -453,7 +453,7 @@ export const QueueScene = forwardRef<SceneHandle, {
           <div key={f.key} className="dq-paid" style={{ ...screen(pos[0], 1.0, pos[1]) }}>
             {Array.from({ length: 14 }, (_, k) => <i key={k} style={{ ['--a' as string]: `${(k / 14) * 360}deg`, ['--c' as string]: ['#f2b544', '#e86aa6', '#3f7fd3', '#2e9e5b', '#f37021', '#9b59b6'][k % 6] }} />)}
             <b>{t('dunningQueue.paidWord')}</b>
-            {f.amount ? <span><Baht value={Math.round(f.amount)} muted /></span> : null}
+            {f.amount ? <span><Baht value={Math.round(f.amount)} /></span> : null}
           </div>
         );
       })}
