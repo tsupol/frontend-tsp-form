@@ -9,13 +9,12 @@
 //
 // No target → plain text (a code with nowhere to go is not a link). Inside a
 // clickable row, pass stopPropagation so the link wins the click. Inside a modal it
-// opens in a new tab (modalLinkTargetRef).
-import type { ReactNode, MouseEvent } from 'react';
+// opens in a new tab.
+import { useCallback, useState, type ReactNode, type MouseEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { ExternalLink } from 'lucide-react';
 import { IconText } from 'tsp-form';
 import { formatEntityCode } from '../lib/format';
-import { modalLinkTargetRef } from '../lib/modalLinkTarget';
 
 interface EntityCodeLinkProps {
   /** Where the code opens. Null renders the code as plain text. */
@@ -43,6 +42,13 @@ export function EntityCodeLink({
   const label = code ? formatEntityCode(code) : fallback;
   const end = icon === undefined ? <ExternalLink /> : icon;
 
+  // Passed as <Link>'s `target` prop, not set on the element: the router reads only the
+  // prop, so with the attribute alone a plain click still left the modal.
+  const [inModal, setInModal] = useState(false);
+  const findModal = useCallback((el: HTMLAnchorElement | null) => {
+    if (el) setInModal(el.closest('.modal-panel') != null);
+  }, []);
+
   if (!to || !code) {
     return <span className={`entity-code ${className ?? ''}`}>{label}</span>;
   }
@@ -53,7 +59,9 @@ export function EntityCodeLink({
   return (
     <Link
       to={to}
-      ref={modalLinkTargetRef}
+      ref={findModal}
+      target={inModal ? '_blank' : undefined}
+      rel={inModal ? 'noopener noreferrer' : undefined}
       onClick={stopPropagation ? (e: MouseEvent) => e.stopPropagation() : undefined}
       className={`entity-code text-primary-fg no-underline hover:underline ${className ?? ''}`}
     >
