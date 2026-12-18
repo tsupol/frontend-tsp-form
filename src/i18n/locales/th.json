@@ -5937,6 +5937,9 @@
     "viewInstallments": "ดูค่างวด",
     "editPrice": "แก้ราคา",
     "setPrice": "ตั้งราคา",
+    "addOn": "บวกได้",
+    "policyShort": "ค่ากลาง",
+    "updated": "อัปเดต",
     "col": {
       "brand": "แบรนด์",
       "family": "รุ่นหลัก",
@@ -5946,7 +5949,9 @@
       "uplift": "บวกราคาได้",
       "used": "มือสอง",
       "usedUplift": "บวกราคาได้ (มือสอง)",
-      "updatedAt": "อัปเดตล่าสุด"
+      "updatedAt": "อัปเดตล่าสุด",
+      "newDevice": "เครื่องใหม่",
+      "usedDevice": "เครื่องมือสอง"
     },
     "export": {
       "label": "Export",

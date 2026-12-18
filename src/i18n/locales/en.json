@@ -5946,6 +5946,9 @@
     "viewInstallments": "Installments",
     "editPrice": "Edit price",
     "setPrice": "Set price",
+    "addOn": "Add-on",
+    "policyShort": "default",
+    "updated": "Updated",
     "col": {
       "brand": "Brand",
       "family": "Family",
@@ -5955,7 +5958,9 @@
       "uplift": "Add-on allowed",
       "used": "Used price",
       "usedUplift": "Add-on allowed (used)",
-      "updatedAt": "Last updated"
+      "updatedAt": "Last updated",
+      "newDevice": "New device",
+      "usedDevice": "Used device"
     },
     "export": {
       "label": "Export",

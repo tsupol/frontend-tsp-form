@@ -3,11 +3,11 @@ import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  Badge, Button, DataTable, DataTableColumnHeader, MobileHeader, PageNav, PageNavPanel, PopOver, Select,
+  Badge, Button, DataTable, IconText, MobileHeader, PageNav, PageNavPanel, PopOver, Select,
   Tooltip, type ColumnDef,
 } from 'tsp-form';
 import {
-  ArrowRightFromLine, CalendarClock, Check, ChevronDown, Download, FileSpreadsheet, FileText, Info, Loader2, Pencil,
+  ArrowRightFromLine, CalendarClock, Check, ChevronDown, Download, FileSpreadsheet, FileText, Loader2, Pencil,
   Table2, Tags, XCircle,
 } from 'lucide-react';
 import { apiClient } from '../../lib/api';
@@ -15,6 +15,7 @@ import { translateApiError } from '../../lib/apiErrors';
 import { fmtCurrency, formatDateTime } from '../../lib/format';
 import { DateTime } from '../../components/DateTime';
 import { FilterBar } from '../../components/FilterBar';
+import { InfoHint } from '../../components/InfoHint';
 import { SearchInput } from '../../components/SearchInput';
 import {
   applyFilters, EMPTY_FILTERS, type Fin1PriceFilters, type Fin1PriceRow, type PriceState,
@@ -45,6 +46,14 @@ function loadFilters(): Fin1PriceFilters {
   }
 }
 
+// The line under the header belongs to the header cells, so it stays when rows scroll under
+// the sticky header, at the same 1px as the lines between rows (Ton 2026-12-18). The library's
+// is a 2px row border: borders collapse into the table, so it scrolls away with the first row.
+const HEADER_LINE = '[&_.table-header_.table-row]:border-b-0 [&_.table-head]:shadow-[inset_0_-1px_0_var(--color-line)]';
+
+// First lines of a row share a baseline (13px name, 14px price); the buttons stay centred.
+const ROW_BASELINE = '[&_.table-cell:not(:last-child)]:align-baseline';
+
 /** An on/off filter in the filter row — off shows everything. */
 function FilterChip({ on, label, onToggle }: { on: boolean; label: string; onToggle: () => void }) {
   return (
@@ -61,15 +70,13 @@ function FilterChip({ on, label, onToggle }: { on: boolean; label: string; onTog
   );
 }
 
-/** Column heading with a short explanation on hover. */
-function HintHeader({ title, hint }: { title: string; hint: string }) {
+/** Column heading with an ⓘ that says what the shop may do with the two figures under it. */
+function HintHeader({ title, hint, lines }: { title: string; hint: string; lines?: string[] }) {
   return (
-    <Tooltip content={<div className="max-w-64">{hint}</div>} placement="top">
-      <span className="inline-flex items-center gap-1 text-xs cursor-help">
-        {title}
-        <Info size={12} className="text-subtler" />
-      </span>
-    </Tooltip>
+    <span className="inline-flex items-center gap-1">
+      {title}
+      <InfoHint title={hint} lines={lines} align="end" size={12} />
+    </span>
   );
 }
 
@@ -169,13 +176,12 @@ export function Fin1PriceTablePage() {
 
   const upcomingLabel = (r: Fin1PriceRow) => r.has_upcoming && r.next_effective_from && (
     <Tooltip content={<div className="max-w-72">{t('fin1PriceTable.upcomingHint')}</div>} placement="top">
-      <span className="inline-flex items-center gap-1 text-xs text-warning-fg cursor-help whitespace-nowrap">
-        <CalendarClock size={12} />
+      <IconText startIcon={<CalendarClock />} className="text-xs text-warning-fg cursor-help whitespace-normal">
         {t('fin1PriceTable.upcomingLabel', {
           price: fmtCurrency(r.next_retail_price),
           date: formatDateTime(r.next_effective_from, i18n.language, false),
         })}
-      </span>
+      </IconText>
     </Tooltip>
   );
 
@@ -200,17 +206,18 @@ export function Fin1PriceTablePage() {
     ? (upliftText(r.used_uplift_min, r.used_uplift_max, t) ?? '—')
     : <span className="text-subtler">—</span>);
 
+  const installmentsLink = (r: Fin1PriceRow) => (
+    <Link
+      to={`/admin/price-check/finance-rates?pick=f:${r.family_id}`}
+      className="text-xs text-primary-fg hover:underline inline-flex"
+    >
+      <IconText startIcon={<Table2 />}>{t('fin1PriceTable.viewInstallments')}</IconText>
+    </Link>
+  );
+
   const rowActions = (r: Fin1PriceRow) => (
     <div className="flex items-center justify-end gap-2">
-      {r.has_price && (
-        <Link
-          to={`/admin/price-check/finance-rates?pick=f:${r.family_id}`}
-          className="text-xs text-primary-fg hover:underline inline-flex items-center gap-1 whitespace-nowrap"
-        >
-          <Table2 size={12} />
-          {t('fin1PriceTable.viewInstallments')}
-        </Link>
-      )}
+      {r.has_price && installmentsLink(r)}
       {r.can_edit && (
         <Button size="sm" variant="outline" startIcon={<Pencil size={14} />} onClick={() => setEditRow(r)}>
           {r.has_price ? t('fin1PriceTable.editPrice') : t('fin1PriceTable.setPrice')}
@@ -219,67 +226,113 @@ export function Fin1PriceTablePage() {
     </div>
   );
 
+  // ── Table cells ─────────────────────────────────────────────────────────────
+  // Two lines a row: what the column is about, then a small line that belongs to it.
+  // No sorting: rows stay in the backend's order (sort_rank).
+
+  const addOnLine = (min: number | null, max: number | null, isPolicy = false): ReactNode => {
+    const text = upliftText(min, max, t);
+    if (text == null) return null;
+    // "No add-on" already says what it is; a range needs its label.
+    const line = min === 0 && max === 0 ? text : (
+      <>
+        {t('fin1PriceTable.addOn')}{isPolicy && ` (${t('fin1PriceTable.policyShort')})`}{' '}
+        <span className="text-fg">{text}</span>
+      </>
+    );
+    return (
+      <div className="text-xs text-subtle">
+        {isPolicy
+          ? <Tooltip content={t('fin1PriceTable.policyHint')} placement="top"><span className="cursor-help">{line}</span></Tooltip>
+          : line}
+      </div>
+    );
+  };
+
   const columns = useMemo<ColumnDef<Fin1PriceRow>[]>(() => [
     {
-      accessorKey: 'product_display_name',
-      header: ({ column }) => <DataTableColumnHeader column={column} title={t('fin1PriceTable.col.model')} />,
+      id: 'model',
+      header: () => t('fin1PriceTable.col.model'),
       cell: ({ row }) => {
         const r = row.original;
         return (
-          <div className="flex flex-col gap-0.5 min-w-0">
-            <span className={`text-sm font-medium ${r.has_price ? '' : 'text-subtler'}`}>{r.product_display_name}</span>
-            {!r.has_price && <span><Badge size="xs" color="warning">{t('fin1PriceTable.unpriced')}</Badge></span>}
+          <div className="flex flex-col gap-0.5">
+            <span className="text-small">{r.product_display_name}</span>
+            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 text-xs">
+              {r.has_price ? (
+                <span className="text-subtle whitespace-nowrap">
+                  {t('fin1PriceTable.updated')}{' '}
+                  <DateTime value={r.price_updated_at} showTime={false} className="text-fg tabular-nums" />
+                </span>
+              ) : <Badge size="xs" color="warning">{t('fin1PriceTable.unpriced')}</Badge>}
+              {upcomingLabel(r)}
+            </div>
           </div>
         );
       },
     },
     {
-      accessorKey: 'retail_price',
-      header: ({ column }) => <DataTableColumnHeader column={column} title={t('fin1PriceTable.col.retailPrice')} />,
+      id: 'new',
+      header: () => <HintHeader title={t('fin1PriceTable.col.newDevice')} hint={t('fin1PriceTable.upliftHint')} />,
       cell: ({ row }) => {
         const r = row.original;
+        if (!r.has_price) return <span className="text-sm text-subtler">—</span>;
         return (
-          <div className="flex flex-col items-end gap-0.5">
-            <span className="text-sm tabular-nums font-semibold">{r.has_price ? fmtCurrency(r.retail_price) : <span className="text-subtler font-normal">—</span>}</span>
-            {upcomingLabel(r)}
+          <div className="flex flex-col items-end gap-0.5 tabular-nums whitespace-nowrap">
+            <span className="text-sm font-semibold">{fmtCurrency(r.retail_price)}</span>
+            {addOnLine(r.uplift_min, r.uplift_max, r.uplift_source === 'POLICY')}
           </div>
         );
       },
-      className: 'text-right',
-    },
-    {
-      id: 'uplift',
-      header: () => <HintHeader title={t('fin1PriceTable.col.uplift')} hint={t('fin1PriceTable.upliftHint')} />,
-      cell: ({ row }) => <span className="text-sm tabular-nums whitespace-nowrap">{upliftCell(row.original)}</span>,
-      enableSorting: false,
       className: 'text-right',
     },
     {
       id: 'used',
-      header: () => <HintHeader title={t('fin1PriceTable.col.used')} hint={t('fin1PriceTable.usedHint')} />,
-      cell: ({ row }) => <span className="text-sm tabular-nums whitespace-nowrap">{usedCell(row.original)}</span>,
-      enableSorting: false,
+      header: () => (
+        <HintHeader
+          title={t('fin1PriceTable.col.usedDevice')}
+          hint={t('fin1PriceTable.usedHint')}
+          lines={[`${t('fin1PriceTable.addOn')}: ${t('fin1PriceTable.usedUpliftHint')}`]}
+        />
+      ),
+      cell: ({ row }) => {
+        const r = row.original;
+        return (
+          <div className="flex flex-col items-end gap-0.5 tabular-nums whitespace-nowrap">
+            <span className="text-sm">{usedCell(r)}</span>
+            {r.accepts_used && addOnLine(r.used_uplift_min, r.used_uplift_max)}
+          </div>
+        );
+      },
       className: 'text-right',
-    },
-    {
-      id: 'used_uplift',
-      header: () => <HintHeader title={t('fin1PriceTable.col.usedUplift')} hint={t('fin1PriceTable.usedUpliftHint')} />,
-      cell: ({ row }) => <span className="text-sm tabular-nums whitespace-nowrap">{usedUpliftCell(row.original)}</span>,
-      enableSorting: false,
-      className: 'text-right',
-    },
-    {
-      accessorKey: 'price_updated_at',
-      header: ({ column }) => <DataTableColumnHeader column={column} title={t('fin1PriceTable.col.updatedAt')} />,
-      cell: ({ row }) => (row.original.has_price
-        ? <DateTime value={row.original.price_updated_at} showTime={false} className="text-sm tabular-nums whitespace-nowrap" />
-        : <span className="text-subtler">—</span>),
     },
     {
       id: 'actions',
       header: () => null,
-      cell: ({ row }) => rowActions(row.original),
-      enableSorting: false,
+      cell: ({ row }) => {
+        const r = row.original;
+        // A narrow table (iPad portrait, menu open) stacks the two, so the model name keeps its room.
+        return (
+          <div className="flex items-center justify-end gap-2 @max-2xl:flex-col @max-2xl:items-end @max-2xl:gap-1">
+            {r.has_price && installmentsLink(r)}
+            {r.can_edit && (r.has_price ? (
+              <Tooltip content={t('fin1PriceTable.editPrice')} placement="top">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  startIcon={<Pencil />}
+                  aria-label={t('fin1PriceTable.editPrice')}
+                  onClick={() => setEditRow(r)}
+                />
+              </Tooltip>
+            ) : (
+              <Button size="sm" variant="outline" startIcon={<Pencil />} className="whitespace-nowrap" onClick={() => setEditRow(r)}>
+                {t('fin1PriceTable.setPrice')}
+              </Button>
+            ))}
+          </div>
+        );
+      },
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
   ], [t, i18n.language]);
@@ -470,7 +523,7 @@ export function Fin1PriceTablePage() {
                   outlined
                   data={rows}
                   columns={columns}
-                  className={`flex-1 min-h-0 ${isFetching && !allRows ? 'opacity-60' : ''} transition-opacity`}
+                  className={`@container flex-1 min-h-0 ${HEADER_LINE} ${ROW_BASELINE} ${isFetching && !allRows ? 'opacity-60' : ''} transition-opacity`}
                   noResults={allRows ? emptyState : <div className="p-8 text-center text-subtler text-sm">{t('common.loading')}</div>}
                 />
               ) : (
@@ -480,7 +533,7 @@ export function Fin1PriceTablePage() {
                       {rows.map(r => (
                         <div key={r.model_id} className="px-4 py-3 flex flex-col gap-1.5">
                           <div className="flex items-start justify-between gap-3 min-w-0">
-                            <div className={`text-sm font-medium min-w-0 ${r.has_price ? '' : 'text-subtler'}`}>{r.product_display_name}</div>
+                            <div className="text-small min-w-0">{r.product_display_name}</div>
                             {r.has_price
                               ? <span className="shrink-0 text-lg font-semibold tabular-nums">{fmtCurrency(r.retail_price)}</span>
                               : <Badge size="xs" color="warning">{t('fin1PriceTable.unpriced')}</Badge>}
