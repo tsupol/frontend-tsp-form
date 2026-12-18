@@ -1209,6 +1209,7 @@
     "allBrands": "All brands",
     "allFamilies": "All families",
     "selectToView": "Select an asset to view details",
+    "outOfScope": "Asset not found, or you don't have access to it.",
     "search": "Search code, serial, IMEI...",
     "searchByIdentifier": "Code / Serial / IMEI",
     "legacyCode": "Legacy code",

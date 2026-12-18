@@ -1209,6 +1209,7 @@
     "allBrands": "ทุกแบรนด์",
     "allFamilies": "ทุกตระกูล",
     "selectToView": "เลือกสินทรัพย์เพื่อดูรายละเอียด",
+    "outOfScope": "ไม่พบสินทรัพย์นี้ในสิทธิ์ของคุณ",
     "search": "ค้นหารหัส, serial, IMEI...",
     "searchByIdentifier": "รหัส / Serial / IMEI",
     "legacyCode": "รหัสเดิม",

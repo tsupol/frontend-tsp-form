@@ -591,13 +591,16 @@ export function AssetsPage() {
   };
 
   // Fallback fetch so direct deep-links (id not on current page) still resolve.
-  const { data: detailFallback } = useQuery({
+  const { data: detailFallback, isLoading: detailLoading } = useQuery({
     queryKey: ['asset-detail-fallback', selectedId],
     queryFn: () => apiClient.get<Asset[]>(`/v_assets?asset_id=eq.${selectedId}`).then(r => r[0] ?? null),
     enabled: !!selectedId && !list.find(a => a.asset_id === selectedId),
   });
 
   const selectedAsset = list.find(a => a.asset_id === selectedId) ?? detailFallback ?? null;
+  // null = the view answered with no row (another company's asset, or no such id).
+  // A failed request leaves it undefined, so an error never reads as "not found".
+  const assetOutOfScope = !!selectedId && !selectedAsset && detailFallback === null;
 
   const invalidate = () => {
     queryClient.invalidateQueries({ queryKey: ['assets'] });
@@ -624,7 +627,7 @@ export function AssetsPage() {
                 )}
               </div>
               <div className="mobile-header-title mobile-header-title-truncate">
-                {isRoot ? t('nav.assets') : codeDisplay(selectedAsset?.asset_code_display, selectedAsset?.asset_code)}
+                {isRoot || assetOutOfScope ? t('nav.assets') : codeDisplay(selectedAsset?.asset_code_display, selectedAsset?.asset_code)}
               </div>
               <div className="mobile-header-end w-12 flex items-center justify-center">
                 {isRoot && (
@@ -1001,6 +1004,15 @@ export function AssetsPage() {
                   onRefresh={invalidate}
                   addSnackbar={addSnackbar}
                 />
+              ) : assetOutOfScope ? (
+                <div className="h-full p-4" data-testid="asset-out-of-scope">
+                  <div className="alert alert-warning">
+                    <Lock size={16} />
+                    <div>{t('asset.outOfScope')}</div>
+                  </div>
+                </div>
+              ) : detailLoading ? (
+                <div className="p-8 text-center text-subtler">{t('common.loading')}</div>
               ) : (
                 <div className="flex-1 h-full flex items-center justify-center text-subtler">
                   <div className="text-center">
