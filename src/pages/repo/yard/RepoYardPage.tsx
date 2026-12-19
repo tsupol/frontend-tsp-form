@@ -6,8 +6,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, MobileHeader, PageNav, PageNavPanel, PopOver, Tooltip } from 'tsp-form';
-import { AlertTriangle, ArrowRightFromLine, CircleHelp, Lock, MapPin, Maximize2, Minimize2, RefreshCw, Sparkles } from 'lucide-react';
+import { Button, IconText, MobileHeader, PageNav, PageNavPanel, Tooltip } from 'tsp-form';
+import { AlertTriangle, ArrowRightFromLine, Maximize2, Minimize2, RefreshCw } from 'lucide-react';
 import { EntityCodeLink } from '../../../components/EntityCodeLink';
 import { SimWindow } from '../../simulation/SimWindow';
 import { useWindowStack } from '../../simulation/useWindowStack';
@@ -18,12 +18,18 @@ import './yard.css';
 import { useRepoYard, type YardData, type YardJob } from './yardApi';
 import { YardScene, type YardSceneHandle } from './YardScene';
 import { YardCard } from './YardCard';
-import { UpdatedStatus } from '../../call-center/queue/UpdatedStatus';
-import { BAND_TONE, LANE_TONE } from './yardWorld';
+import { YardChips, type YardChip } from './YardChips';
+import { YardInfo } from './YardInfo';
 
 const WIDE = '(min-width: 1024px)';
-/** One colour per shop, in the order the RPC lists them (most jobs first). */
-const SHOP_COLORS = ['#b91c1c', '#1d4ed8', '#b45309', '#7c3aed', '#0f766e', '#be185d', '#4d7c0f', '#0369a1', '#a16207', '#6d28d9'];
+/** One colour per shop — the dot over a head is the only sign of the shop there, so shops on
+    screen together must not share one. Past 16 shops they repeat. */
+const SHOP_COLORS = [
+  '#dc2626', '#2563eb', '#f97316', '#7c3aed', '#0d9488', '#ec4899', '#84cc16', '#38bdf8',
+  '#eab308', '#78350f', '#166534', '#1e3a8a', '#c084fc', '#64748b', '#fda4af', '#111827',
+];
+const BY_SHOP_KEY = 'repoYard.byShop';
+const readByShop = () => { try { return localStorage.getItem(BY_SHOP_KEY) === '1'; } catch { return false; } };
 
 export function RepoYardPage() {
   const { t } = useTranslation();
@@ -62,7 +68,11 @@ function RepoYardView() {
 
   const [companyId, setCompanyId] = useState<number | null>(null);
   const [branchId, setBranchId] = useState<number | null>(null);
-  const { data, error, isFetching, isLoading, dataUpdatedAt, refetch } = useRepoYard(companyId, branchId);
+  const { data, error, isFetching, isLoading, isPlaceholderData, refetch } = useRepoYard(companyId, branchId);
+  // What the picture shows: after a filter tap the last answer stays up until the new one is in,
+  // and the scene fits itself to the jobs it has, so it hears of the change only then.
+  const shownScope = useRef('');
+  if (data && !isPlaceholderData) shownScope.current = `${companyId ?? 'all'}|${branchId ?? 'all'}`;
 
   // The company list comes from the all-companies answer (the filtered one lists only itself);
   // the shop list from the answer before a shop is picked.
@@ -75,14 +85,22 @@ function RepoYardView() {
     () => (branchesRef.current.key === String(companyId) ? branchesRef.current.list : (data?.branches ?? [])),
     [data, companyId],
   );
+  // A shop keeps its colour as long as the page is open: counts reorder the list, and picking a
+  // company shortens it. Handed out company by company, so one company's shops all differ.
+  const shopColors = useRef(new Map<number, string>());
   const colorOf = useMemo(() => {
-    const m = new Map<number, string>();
-    branches.forEach((b, i) => m.set(b.branch_id, SHOP_COLORS[i % SHOP_COLORS.length]));
+    const m = shopColors.current;
+    [...branches].sort((a, b) => a.company_id - b.company_id || a.branch_id - b.branch_id)
+      .forEach(b => { if (!m.has(b.branch_id)) m.set(b.branch_id, SHOP_COLORS[m.size % SHOP_COLORS.length]); });
     return (id: number) => m.get(id) ?? '#52616b';
   }, [branches]);
 
+  const [byShop, setByShop] = useState(readByShop);
+  const pickByShop = (on: boolean) => {
+    setByShop(on);
+    try { localStorage.setItem(BY_SHOP_KEY, on ? '1' : '0'); } catch { /* private mode */ }
+  };
   const [picked, setPicked] = useState<number | null>(null);
-  const [legendOpen, setLegendOpen] = useState(false);
   const [full, setFull] = useState(false);
   const [wide, setWide] = useState(() => window.matchMedia(WIDE).matches);
   useEffect(() => {
@@ -93,12 +111,17 @@ function RepoYardView() {
   }, []);
   useEffect(() => {
     if (!full) return;
+    // Esc with a popover open closes the popover only. The popover's own listener runs before
+    // this one, so what was open is noted on the way down.
+    let popover = false;
+    const onDown = () => { popover = !!document.querySelector('[data-popover-mount] .popover'); };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || e.defaultPrevented || document.body.classList.contains('has-modal-open')) return;
+      if (e.key !== 'Escape' || e.defaultPrevented || popover || document.body.classList.contains('has-modal-open')) return;
       setFull(false);
     };
+    window.addEventListener('keydown', onDown, true);
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    return () => { window.removeEventListener('keydown', onDown, true); window.removeEventListener('keydown', onKey); };
   }, [full]);
 
   // The open job — kept after it leaves the yard so the card can say so.
@@ -125,6 +148,12 @@ function RepoYardView() {
     : companyId != null ? companies.find(c => c.company_id === companyId)?.name ?? '' : t('repoYard.allCompanies');
   const sub = data ? t('repoYard.sub', { n: data.job_count, free: data.free_count, fix: data.with_fix_count }) : '';
 
+  const companyChips: YardChip[] = [
+    { id: null, name: t('repoYard.allCompanies') },
+    ...companies.map(c => ({ id: c.company_id, name: c.name, count: c.count })),
+  ];
+  const shopChips: YardChip[] = branches.map(b => ({ id: b.branch_id, name: b.name, count: b.count, color: colorOf(b.branch_id) }));
+
   const card = job && (() => {
     const head = (
       <h3 className="dq-title">
@@ -146,76 +175,39 @@ function RepoYardView() {
         <h1 className="heading-3 max-md:hidden shrink-0">{t('repoYard.title')}</h1>
         {/* All companies together, or one company (owner 11-15). */}
         {companies.length > 1 && (
-          <div className="flex flex-wrap gap-2" role="group" aria-label={t('repoYard.companyPick')}>
-            <Button size="sm" variant={companyId == null ? 'solid' : 'outline'} color={companyId == null ? 'primary' : 'default'} aria-pressed={companyId == null}
-              onClick={() => { setCompanyId(null); setBranchId(null); setPicked(null); }}>
-              {t('repoYard.allCompanies')}
-            </Button>
-            {companies.map(c => (
-              <Button key={c.company_id} size="sm" variant={companyId === c.company_id ? 'solid' : 'outline'} color={companyId === c.company_id ? 'primary' : 'default'} aria-pressed={companyId === c.company_id}
-                onClick={() => { setCompanyId(c.company_id); setBranchId(null); setPicked(null); }}>
-                {c.name} <b className="ml-1">{c.count}</b>
-              </Button>
-            ))}
-          </div>
+          <YardChips chips={companyChips} value={companyId} label={t('repoYard.companyPick')} moreLabel={n => t('repoYard.moreCompanies', { n })} storeKey="repoYard.companiesOpen"
+            onPick={id => { setCompanyId(id); setBranchId(null); setPicked(null); }} />
         )}
-        <Tooltip content={full ? t('dunningQueue.exitFullHint') : t('dunningQueue.fullHint')}>
-          <Button size="sm" variant={full ? 'solid' : 'outline'} color={full ? 'primary' : 'default'} aria-pressed={full}
-            startIcon={full ? <Minimize2 size={14} /> : <Maximize2 size={14} />} onClick={() => setFull(v => !v)}>
-            {full ? t('dunningQueue.exitFull') : t('dunningQueue.full')}
-          </Button>
-        </Tooltip>
-        <PopOver
-          isOpen={legendOpen}
-          onClose={() => setLegendOpen(false)}
-          placement="bottom"
-          align="end"
-          trigger={<Button size="sm" variant="ghost" startIcon={<CircleHelp size={14} />} onClick={() => setLegendOpen(v => !v)}>{t('dunningQueue.legend')}</Button>}
-        >
-          <div className="dq-legend">
-            <div>{t('repoYard.legend.overHead')}</div>
-            <div>{t('repoYard.legend.red')}</div>
-            <div><b className="dq-ring" style={{ borderColor: '#16a34a' }} />{t('repoYard.legend.mine')}<b className="dq-ring" style={{ borderColor: '#64748b' }} />{t('repoYard.legend.others')}</div>
-            <div><i className="dq-tag-repo" style={{ background: BAND_TONE.NEW }}><Sparkles size={9} /></i>{t('repoYard.band.NEW', { d: data?.rules.new_days ?? 0 })}<i className="dq-tag-repo" style={{ background: LANE_TONE.FIX_RECENT }}><MapPin size={9} /></i>{t('repoYard.markFix')}<i className="dq-tag-repo" style={{ background: '#dc2626' }}><Lock size={9} /></i>{t('repoYard.markLocked')}</div>
-            <div>{t('repoYard.legend.attempts')}</div>
-            <div>{t('repoYard.legend.lanes')}</div>
-          </div>
-        </PopOver>
-        <UpdatedStatus
-          error={!!error}
-          fetching={isFetching}
-          updatedAt={dataUpdatedAt}
-          extra={(
-            <Tooltip content={t('silentWatch.reload')}>
-              <Button size="sm" variant="ghost" aria-label={t('silentWatch.reload')} startIcon={<RefreshCw size={14} className={isFetching ? 'animate-spin' : ''} />}
-                onClick={() => { void refetch(); void qc.invalidateQueries({ queryKey: ['repo', 'actions'] }); }} />
-            </Tooltip>
-          )}
-        />
+        <div className="yd-tools">
+          <YardInfo data={data} failed={!!error} byShop={byShop} shopColor={branches[0] ? colorOf(branches[0].branch_id) : SHOP_COLORS[0]} />
+          <Tooltip content={t('silentWatch.reload')}>
+            <Button size="sm" variant="ghost" aria-label={t('silentWatch.reload')} startIcon={<RefreshCw className={isFetching ? 'animate-spin' : ''} />}
+              onClick={() => { void refetch(); void qc.invalidateQueries({ queryKey: ['repo', 'actions'] }); }} />
+          </Tooltip>
+          <Tooltip content={full ? t('dunningQueue.exitFullHint') : t('dunningQueue.fullHint')}>
+            <Button size="sm" variant={full ? 'solid' : 'ghost'} color={full ? 'primary' : 'default'} aria-pressed={full} aria-label={t('dunningQueue.full')}
+              startIcon={full ? <Minimize2 /> : <Maximize2 />} onClick={() => setFull(v => !v)} />
+          </Tooltip>
+        </div>
       </div>
 
       {/* Counts of what is on screen — the RPC's numbers — and the shops the jobs came from (tap = only that shop). */}
       {data && (
         <div className="dq-chips">
-          <span className="dq-total"><b>{t('repoYard.jobsN', { n: data.job_count })}</b></span>
+          {error && <IconText startIcon={<AlertTriangle />} className="yd-count text-warning-fg">{t('dunningQueue.refreshFailed')}</IconText>}
+          <span className="yd-count">{t('repoYard.jobs')} <b>{data.job_count}</b></span>
           <span className="yd-count">{t('repoYard.band.NEW', { d: data.rules.new_days })} <b>{band('NEW')}</b></span>
-          <span className="yd-count text-danger-fg">{t('repoYard.nobodyPicked')} <b>{data.free_count}</b></span>
+          <span className="yd-count">{t('repoYard.nobodyPicked')} <b className={data.free_count ? 'text-danger-fg' : undefined}>{data.free_count}</b></span>
           <span className="yd-count">{t('repoYard.pickedN')} <b>{data.picked_count}</b></span>
           <span className="yd-count">{t('repoYard.band.WORKED')} <b>{band('WORKED')}</b></span>
           <span className="yd-count">{t('repoYard.withFix')} <b>{data.with_fix_count}</b></span>
-          <span className="yd-count text-subtle">{t('repoYard.bySystem')} <b>{data.sent_by_system_count}</b></span>
+          <span className="yd-count">{t('repoYard.bySystem')} <b>{data.sent_by_system_count}</b></span>
         </div>
       )}
       {branches.length > 0 && (
-        <div className="dq-chips" role="group" aria-label={t('repoYard.shops')}>
-          <span className="text-sm text-subtle">{t('repoYard.shops')}</span>
-          {branches.map(b => (
-            <Button key={b.branch_id} size="sm" variant={branchId === b.branch_id ? 'solid' : 'outline'} color={branchId === b.branch_id ? 'primary' : 'default'} aria-pressed={branchId === b.branch_id}
-              startIcon={<i className="dq-swatch" style={{ background: colorOf(b.branch_id) }} />}
-              onClick={() => { setBranchId(cur => (cur === b.branch_id ? null : b.branch_id)); setPicked(null); }}>
-              {b.name} <b>{b.count}</b>
-            </Button>
-          ))}
+        <div className="dq-chips">
+          <YardChips chips={shopChips} value={branchId} label={t('repoYard.shops')} lead={t('repoYard.shops')} moreLabel={n => t('repoYard.moreShops', { n })} storeKey="repoYard.shopsOpen"
+            onPick={id => { setBranchId(cur => (cur === id ? null : id)); setPicked(null); }} />
         </div>
       )}
 
@@ -223,11 +215,13 @@ function RepoYardView() {
         {data && (
           <YardScene
             ref={sceneRef}
-            sceneKey={`${companyId ?? 'all'}|${branchId ?? 'all'}`}
+            sceneKey={shownScope.current}
             data={data}
             title={`${t('repoYard.title')} · ${scopeName}`}
             sub={sub}
             branchColor={colorOf}
+            byShop={byShop}
+            onByShop={pickByShop}
             picked={picked}
             onPick={pick}
             blocker={blocker}

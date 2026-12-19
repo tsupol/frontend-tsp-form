@@ -1,8 +1,50 @@
 /* ลานงานยึด — on top of the dunning queue's styles (queue.css: stage, head tags, signs, zoom,
    window, sheet). The picture keeps its own light palette in both themes, like the queue. */
 
-/* The shop that sent the job, first in the head tag, in the shop's colour; long names cut. */
-.dq-tag-top > .yd-shop { max-width: 84px; overflow: hidden; text-overflow: ellipsis; margin-right: 2px; }
+/* The head tag: square corners and the app's grey border, no shadow (Ton 2026-12-20). The grey is
+   --color-line of the light theme, since the picture is light in both. */
+.yd .dq-tag-top { padding: 0 4px; border-radius: 5px; overflow: hidden; box-shadow: 0 0 0 1px rgba(26, 26, 26, .12); }
+
+/* The shop that sent the job: a strip in its colour down the left side of the head tag (Ton
+   2026-12-20, was a dot), and once zoomed in its full name — never cut (Ton 2026-12-19: a cut
+   name may lose the part that tells shops apart). */
+.yd .dq-tag-top.yd-strip, .yd-lg-strip {
+  padding-left: 10px;
+  background: linear-gradient(90deg, var(--shop) 6px, rgba(255, 255, 255, .95) 6px);
+}
+/* A mark at the end fills the tag's corner. */
+.yd .dq-tag-top:has(> .dq-tag-repo:last-child, > .dq-tag-chat:last-child) { padding-right: 0; }
+.yd .dq-tag-top > .dq-tag-repo, .yd .dq-tag-top > .dq-tag-chat { border-radius: 0; }
+.yd .dq-tag-top > span + .dq-tag-repo, .yd .dq-tag-top > span + .dq-tag-chat { margin-left: 2px; }
+.dq-tag-top > .yd-shop { margin-right: 2px; }
+
+/* Grouped by shop: the sign over a block, clear of the first person's own tag (6 + 16 + 5). */
+.yd-shopsign {
+  position: absolute; transform: translate(-35%, calc(-100% - 27px)); z-index: 3; display: flex; align-items: center; gap: 5px;
+  padding: 0 7px; border: 1.5px solid; border-radius: 8px; background: #fff; color: #1f2d3a;
+  font-size: 12px; font-weight: 600; line-height: 20px; white-space: nowrap; pointer-events: none;
+  box-shadow: 0 2px 5px rgba(20, 40, 50, .3);
+}
+.yd-shopsign > b { font-size: 13px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.yd-shopsign > span, .yd-shopsign > b { transform: translateY(var(--text-shift-y, 0px)); }
+
+/* Hover: the shop, the contract and the days stand out; the customer's name and the words step
+   back (Ton 2026-12-20). The box is dark in both themes, so its greys are its own. */
+.dq-tip.yd-tip { z-index: 5; }
+.yd-tip-shop { display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 700; }
+.yd-tip-shop > .yd-dot { box-shadow: 0 0 0 1px rgba(255, 255, 255, .6); }
+.yd-tip-line { display: flex; align-items: center; gap: 8px; margin-top: 2px; }
+.yd-tip-dim { color: #a3b1bd; }
+.yd-tip-dim b { color: #fff; font-weight: 600; }
+
+/* A lane with nobody in it: one line, so the lanes with work get the width. */
+.yd-lane-empty { flex-direction: row; gap: 6px; min-width: 0; padding: 2px 8px; border-width: 1.5px; border-radius: 8px; font-size: 12px; }
+.yd-lane-empty > span { font-size: 13px; }
+
+/* The zoom and the grouping button in one bar, lying down (Ton 2026-12-20). */
+.dq-zoom.yd-bar { flex-direction: row; align-items: center; }
+.yd-bar-line { align-self: stretch; width: 1px; margin: 3px 4px; background: var(--color-line); }
+@media (pointer: coarse) { .dq-zoom.yd-bar .yd-byshop { width: auto; } }
 
 /* Under a lane sign's count: how many nobody has picked. */
 .yd-sign-note { font-size: 11px; font-weight: 600; color: #52616b; }
@@ -19,15 +61,56 @@
 /* The person under the mouse: hand cursor, and their head tag lifts a little and comes forward. */
 .yd-on-person { cursor: pointer; }
 .dq-tag.yd-hover { z-index: 4; }
-.dq-tag.yd-hover > .dq-tag-top {
-  transform: translateX(-50%) translateY(-3px) scale(1.12); background: #fff;
+.yd .dq-tag.yd-hover > .dq-tag-top {
+  transform: translateX(-50%) translateY(-3px) scale(1.12);
   box-shadow: 0 0 0 1.5px #2563eb, 0 2px 6px rgba(20, 40, 50, .3);
   transition: transform .12s ease-out;
 }
 
-/* Counts row. */
+/* Counts row: grey words, the numbers stand out (Ton 2026-12-20). */
 .yd-count { font-size: 13px; white-space: nowrap; }
-.yd-count b { font-variant-numeric: tabular-nums; }
+.yd-count:not(.text-warning-fg) { color: var(--color-subtle); }
+.yd-count b { margin-left: 3px; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.yd-count b:not([class]) { color: var(--color-fg); }
 
 /* "No jobs" sits over the empty picture without catching the drag. */
 .yd-empty { pointer-events: none; align-items: flex-start; padding-top: 18%; }
+
+/* ── Header ── every rule under .yd, so the queue and device-watch bars keep their own look.
+   The tools stay at the end of the first line; the companies wrap inside their own column. */
+.yd .dq-bar { flex-wrap: nowrap; align-items: flex-start; gap: 6px 10px; padding: 6px 8px; }
+.yd .dq-bar > h1 { line-height: 28px; }
+.yd .dq-chips { gap: 2px 18px; padding: 5px 8px; }
+.yd-tools { flex: none; display: flex; align-items: center; gap: 2px; margin-left: auto; }
+
+/* Filter chips (YardChips.tsx decides the size and how many show). */
+.yd-chips { position: relative; flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; }
+.yd-chips--roomy { --yd-chip-h: 24px; --yd-chip-px: 8px; gap: 6px; font-size: 13px; }
+.yd-chips--tight { --yd-chip-h: 21px; --yd-chip-px: 6px; gap: 4px; font-size: 12px; }
+.yd-chips-lead { color: var(--color-subtle); white-space: nowrap; margin-right: 2px; }
+.yd-chip.btn {
+  position: relative; max-width: 100%; min-width: 0; min-height: var(--yd-chip-h); height: var(--yd-chip-h);
+  padding: 0 var(--yd-chip-px); gap: 5px; font-size: inherit; line-height: 1.2; white-space: nowrap;
+}
+.yd-chip b { margin-left: 5px; font-variant-numeric: tabular-nums; }
+/* In the toolbar the first row's middle = the 28px title's and tools' middle. */
+.yd .dq-bar > .yd-chips--roomy { padding-top: 2px; }
+.yd .dq-bar > .yd-chips--tight { padding-top: 3.5px; }
+/* Short chips, full-size target: taps in the gap around a chip still land on it. */
+.yd-chip::after { content: ''; position: absolute; inset: -3px; }
+/* The shop's colour, the same as its name in the scene. Ringed on the picked (blue) chip. */
+.yd-dot { display: block; flex: none; width: 7px; height: 7px; border-radius: 50%; }
+/* The darkest shop colours would sink into a dark button. */
+[data-theme="dark"] .yd-chip .yd-dot { box-shadow: 0 0 0 1px rgba(255, 255, 255, .45); }
+.btn-primary > .btn-icon-slot > .yd-dot { box-shadow: 0 0 0 1.5px currentColor; }
+/* Copies laid out only to be measured: no room, not seen, not reachable. */
+.yd-rails { position: absolute; left: 0; top: 0; width: 0; height: 0; overflow: hidden; visibility: hidden; pointer-events: none; }
+.yd-rail { display: flex; width: max-content; }
+
+/* The "?" popover (portalled out of .yd): the queue's legend, with a lane sign's frame as a sample. */
+.yd-legend { line-height: 1.4; }
+.yd-legend .dq-lg-tag { border-radius: 5px; overflow: hidden; box-shadow: 0 0 0 1px rgba(26, 26, 26, .12); }
+.yd-legend .dq-tag-repo, .yd-legend .dq-tag-chat { border-radius: 0; }
+.yd-legend .dq-lg-sample > .dq-tag-repo { border-radius: 5px; }
+.yd-lg-lane { display: inline-block; width: 22px; height: 14px; border: 2px solid; border-radius: 4px; background: #fff; }
+.yd-lg-ends { gap: 4px; padding-right: 0; }

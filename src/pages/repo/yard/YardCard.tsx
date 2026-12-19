@@ -15,7 +15,9 @@ import { translateApiError } from '../../../lib/apiErrors';
 import { fmtCurrency, formatTel } from '../../../lib/format';
 import { DateTime } from '../../../components/DateTime';
 import { DetailLine, DetailSection } from '../../../components/DetailLine';
+import { EntityCodeLink } from '../../../components/EntityCodeLink';
 import { fetchRepoActions, invalidateRepoQueries, type RepoAction, type RepoActionCode } from '../repoApi';
+import { ContractDeviceName } from '../../contracts/ContractDeviceName';
 import { RepoLogAttemptModal } from '../RepoLogAttemptModal';
 import { RepoGiveUpModal } from '../RepoGiveUpModal';
 import { RepoNoteActionModal, type NoteActionConfig } from '../RepoNoteActionModal';
@@ -33,6 +35,19 @@ export function YardCard({ job: j, gone }: { job: YardJob; gone: boolean }) {
     queryFn: () => fetchRepoActions(j.contract_id),
     staleTime: 15_000,
     enabled: !gone,
+  });
+  // Not in the yard row: the IMEI, and the variant sold (its colour stands in until a device is bound).
+  const { data: imei } = useQuery({
+    queryKey: ['asset-imei', j.asset_id],
+    queryFn: () => apiClient.get<{ imei: string | null }[]>(`/v_assets?asset_id=eq.${j.asset_id}&select=imei&limit=1`).then(rows => rows[0]?.imei ?? null),
+    enabled: j.asset_id != null,
+    staleTime: 30_000,
+  });
+  const { data: variantId = null } = useQuery({
+    queryKey: ['contract-variant', j.contract_id],
+    queryFn: () => apiClient.get<{ variant_id: number | null }[]>(`/v_contracts?id=eq.${j.contract_id}&select=variant_id&limit=1`).then(rows => rows[0]?.variant_id ?? null),
+    enabled: j.asset_id == null,
+    staleTime: 5 * 60_000,
   });
   const [logOpen, setLogOpen] = useState(false);
   const [giveUpOpen, setGiveUpOpen] = useState(false);
@@ -78,7 +93,7 @@ export function YardCard({ job: j, gone }: { job: YardJob; gone: boolean }) {
         <DetailLine label={t('repoYard.card.pickedBy')}>
           {j.pickers.length
             ? <span className="flex flex-col gap-0.5">{j.pickers.map(p => <span key={p.user_id}>{p.username} <span className="text-xs text-subtle"><DateTime value={p.picked_at} /></span></span>)}</span>
-            : <span className="text-danger-fg font-medium">{t('repoYard.nobodyPicked')}</span>}
+            : <Badge size="xs" color="danger">{t('repoYard.nobodyPicked')}</Badge>}
         </DetailLine>
         <DetailLine label={t('repoYard.card.attempts')}>
           <span>{t('repoYard.attemptsN', { n: j.attempt_count })}</span>
@@ -99,13 +114,18 @@ export function YardCard({ job: j, gone }: { job: YardJob; gone: boolean }) {
       </DetailSection>
 
       <DetailSection icon={<Smartphone size={14} />} title={t('repoYard.card.device')}>
-        <DetailLine label={t('repoYard.card.product')}>
-          <span className="flex flex-col gap-0.5 min-w-0">
-            <span className="font-medium">{j.product_display_name ?? '—'}</span>
-            {(j.asset_code_display || j.serial_no) && <span className="text-xs text-subtle font-mono">{[j.asset_code_display, j.serial_no].filter(Boolean).join(' · ')}</span>}
-          </span>
+        {/* The device as the contract page shows it: colour dot + name, then its code and numbers (Ton 2026-12-20). */}
+        <DetailLine label={t('contract.deviceModel')}>
+          <ContractDeviceName deviceId={j.asset_id} variantId={variantId} name={j.product_display_name ?? '—'} className="font-medium" />
           {j.is_loaner && <Badge size="xs" color="warning">{t('repoYard.loaner')}</Badge>}
         </DetailLine>
+        {j.asset_id != null && (
+          <DetailLine label={t('contract.assetCode')}>
+            <EntityCodeLink to={`/admin/inventory/assets/${j.asset_id}`} code={j.asset_code_display} fallback={`#${j.asset_id}`} className="text-sm" />
+          </DetailLine>
+        )}
+        {j.serial_no && <DetailLine label={t('contract.serialNumber')}><span className="font-mono">{j.serial_no}</span></DetailLine>}
+        {imei && <DetailLine label="IMEI"><span className="font-mono">{imei}</span></DetailLine>}
         <DetailLine label="MDM">
           {!j.has_mdm
             ? <span className="text-subtle">{t('repoYard.noMdm')}</span>

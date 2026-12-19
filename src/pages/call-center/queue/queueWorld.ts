@@ -148,7 +148,7 @@ const HITTABLE: Part[] = ['torso', 'head', 'hair', 'hips', 'thighL', 'thighR', '
 
 // ── Small helpers ───────────────────────────────────────────────────────────
 const pick = <T,>(list: T[], n: number) => list[Math.abs(Math.floor(n)) % list.length];
-const smooth = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
+export const smooth = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 const tmpM = new Matrix4();
 const tmpQ = new Quaternion();
 const tmpE = new Euler();
@@ -178,7 +178,7 @@ interface Figure {
   wash: number;
   // motion
   x: number; z: number; tx: number; tz: number;
-  fromX: number; fromZ: number; walkT0: number; walkDur: number;
+  fromX: number; fromZ: number; walkT0: number; walkDur: number; eased: boolean;
   facing: number;
   born: number; leaving: number; // ms timestamps, 0 = not
   shoutUntil: number; // this customer is being shouted at
@@ -379,8 +379,9 @@ export class QueueWorld {
   }
 
   // ── People ──
-  /** Everyone who should be on the floor now. New ones appear, moved ones walk, gone ones shrink away. */
-  setPeople(list: { id: number; x: number; z: number; gender: 'M' | 'F' | ''; ring: string | null; focused: boolean; wash: number; staff?: boolean }[]) {
+  /** Everyone who should be on the floor now. New ones appear, moved ones walk, gone ones shrink away.
+   *  `together` = everybody takes exactly this many ms, easing in and out, to move as one with the floor. */
+  setPeople(list: { id: number; x: number; z: number; gender: 'M' | 'F' | ''; ring: string | null; focused: boolean; wash: number; staff?: boolean }[], together?: number) {
     const now = performance.now();
     const seen = new Set<number>();
     for (const it of list) {
@@ -389,7 +390,7 @@ export class QueueWorld {
       if (!f) {
         f = {
           id: it.id, staff: !!it.staff, gender: it.gender, seed: Math.abs(it.id), ring: it.ring, focused: it.focused, wash: it.wash,
-          x: it.x, z: it.z, tx: it.x, tz: it.z, fromX: it.x, fromZ: it.z, walkT0: 0, walkDur: 0, facing: FACE_CAMERA,
+          x: it.x, z: it.z, tx: it.x, tz: it.z, fromX: it.x, fromZ: it.z, walkT0: 0, walkDur: 0, eased: false, facing: FACE_CAMERA,
           born: this.motion ? now : 0, leaving: 0, shoutUntil: 0, task: null, phase: (Math.abs(it.id) * 2.399) % (Math.PI * 2),
         };
         this.byId.set(it.id, f);
@@ -397,7 +398,7 @@ export class QueueWorld {
       } else {
         f.leaving = 0;
         f.gender = it.gender; f.ring = it.ring; f.focused = it.focused; f.wash = it.wash;
-        if (!f.task && (Math.abs(f.tx - it.x) > 0.01 || Math.abs(f.tz - it.z) > 0.01)) this.walkTo(f, it.x, it.z, now);
+        if (!f.task && (Math.abs(f.tx - it.x) > 0.01 || Math.abs(f.tz - it.z) > 0.01)) this.walkTo(f, it.x, it.z, now, together);
         else if (f.task) { f.task.homeX = it.x; f.task.homeZ = it.z; }
       }
     }
@@ -407,11 +408,12 @@ export class QueueWorld {
     this.start();
   }
 
-  private walkTo(f: Figure, x: number, z: number, now: number) {
+  private walkTo(f: Figure, x: number, z: number, now: number, together?: number) {
     f.fromX = f.x; f.fromZ = f.z; f.tx = x; f.tz = z;
     const d = Math.hypot(x - f.x, z - f.z);
     f.walkT0 = now;
-    f.walkDur = this.motion ? Math.min(3200, (d / WALK_SPEED) * 1000) : 0;
+    f.walkDur = !this.motion ? 0 : together ?? Math.min(3200, (d / WALK_SPEED) * 1000);
+    f.eased = together != null;
   }
 
   /** Per-instance colours: shirt by gender, washed toward the floor when faded or filtered out. */
@@ -471,7 +473,8 @@ export class QueueWorld {
   }
 
   setView(k: number, x: number, y: number, width: number, height: number) {
-    this.renderer.setSize(width, height, false);
+    // Only on a real change: setting the size wipes the canvas, a blink on every frame of a pan.
+    if (!this.sized || width !== this.view.w || height !== this.view.h) this.renderer.setSize(width, height, false);
     this.view = { k, x, y, w: width, h: height };
     const s = k * PX;
     this.camera.left = -x / s;
@@ -504,15 +507,22 @@ export class QueueWorld {
 
   // ── Frame loop: idle sway, walking, effects ──
   protected start() {
-    if (this.raf) return;
-    const frame = (t: number) => {
-      this.raf = 0;
-      const busy = this.step(t);
-      this.render();
-      this.onFrame?.();
-      if (busy) this.raf = requestAnimationFrame(frame);
-    };
-    this.raf = requestAnimationFrame(frame);
+    if (!this.raf) this.raf = requestAnimationFrame(this.frame);
+  }
+
+  private frame = (t: number) => {
+    this.raf = 0;
+    const busy = this.step(t);
+    this.render();
+    this.onFrame?.();
+    if (busy) this.start();
+  };
+
+  /** Draw this frame now, for a caller that moves the view itself: the picture and its HTML
+   *  labels then land in the same frame. */
+  drawNow(t: number) {
+    cancelAnimationFrame(this.raf);
+    this.frame(t);
   }
 
   private render() {
@@ -580,7 +590,8 @@ export class QueueWorld {
         }
         busy = true;
       } else if (f.walkDur > 0 && now - f.walkT0 < f.walkDur) {
-        const u = (now - f.walkT0) / f.walkDur;
+        const part = Math.max(0, (now - f.walkT0) / f.walkDur);
+        const u = f.eased ? smooth(part) : part;
         f.x = f.fromX + (f.tx - f.fromX) * u;
         f.z = f.fromZ + (f.tz - f.fromZ) * u;
         walking = true; travelDx = f.tx - f.fromX; travelDz = f.tz - f.fromZ;
