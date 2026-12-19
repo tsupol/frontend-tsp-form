@@ -207,6 +207,7 @@ import { DevModalBackdropPage } from './pages/dev/DevModalBackdropPage';
 import { DevLoginPage } from './pages/dev/DevLoginPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { isLocalDev } from './lib/devEnv';
+import { useMdmEnabled } from './hooks/useMdmEnabled';
 
 const CallSettingsPage = lazy(() => import('./voice-call/CallSettingsPage'));
 const CallTeamPage = lazy(() => import('./voice-call/CallTeamPage'));
@@ -216,6 +217,13 @@ function ProtectedRoute({ children }: { children: ReactNode }) {
   const { isAuthenticated } = useAuth();
   if (!isAuthenticated) return <Navigate to="/login" replace />;
   return <>{children}</>;
+}
+
+/** A page that is only about MDM. Its menu entry is already gone for a company without
+ *  MDM; this catches the address itself (a bookmark, an old notification). */
+function MdmRoute({ children }: { children: ReactNode }) {
+  if (!useMdmEnabled()) return <Navigate to="/admin" replace />;
+  return <ProtectedRoute>{children}</ProtectedRoute>;
 }
 
 /** The strips above an admin page take room from it: pages are one screen tall
@@ -518,11 +526,11 @@ function App() {
       <Route
         path="/admin/settings/branch-wallpaper"
         element={
-          <ProtectedRoute>
+          <MdmRoute>
             <AdminLayout>
               <SettingsLayout><BranchWallpaperPage /></SettingsLayout>
             </AdminLayout>
-          </ProtectedRoute>
+          </MdmRoute>
         }
       />
 
@@ -1535,21 +1543,21 @@ function App() {
       <Route
         path="/admin/nnf-extra/mdm"
         element={
-          <ProtectedRoute>
+          <MdmRoute>
             <AdminLayout>
               <NnfExtraLayout><NnfMdmPage /></NnfExtraLayout>
             </AdminLayout>
-          </ProtectedRoute>
+          </MdmRoute>
         }
       />
       <Route
         path="/admin/nnf-extra/mdm-devices"
         element={
-          <ProtectedRoute>
+          <MdmRoute>
             <AdminLayout>
               <NnfExtraLayout><MdmDevicesPage /></NnfExtraLayout>
             </AdminLayout>
-          </ProtectedRoute>
+          </MdmRoute>
         }
       />
       <Route
@@ -1565,51 +1573,51 @@ function App() {
       <Route
         path="/admin/nnf-extra/silent-watch/:episodeId?"
         element={
-          <ProtectedRoute>
+          <MdmRoute>
             <AdminLayout>
               <NnfExtraLayout><SilentWatchPage /></NnfExtraLayout>
             </AdminLayout>
-          </ProtectedRoute>
+          </MdmRoute>
         }
       />
       <Route
         path="/admin/nnf-extra/parts-task/:taskId?"
         element={
-          <ProtectedRoute>
+          <MdmRoute>
             <AdminLayout>
               <NnfExtraLayout><PartsTaskPage /></NnfExtraLayout>
             </AdminLayout>
-          </ProtectedRoute>
+          </MdmRoute>
         }
       />
       <Route
         path="/admin/nnf-extra/field-find"
         element={
-          <ProtectedRoute>
+          <MdmRoute>
             <AdminLayout>
               <NnfExtraLayout><FieldFindListPage /></NnfExtraLayout>
             </AdminLayout>
-          </ProtectedRoute>
+          </MdmRoute>
         }
       />
       <Route
         path="/admin/nnf-extra/lost-mode-stuck"
         element={
-          <ProtectedRoute>
+          <MdmRoute>
             <AdminLayout>
               <NnfExtraLayout><LostModeStuckPage /></NnfExtraLayout>
             </AdminLayout>
-          </ProtectedRoute>
+          </MdmRoute>
         }
       />
       <Route
         path="/admin/nnf-extra/device-watch"
         element={
-          <ProtectedRoute>
+          <MdmRoute>
             <AdminLayout>
               <NnfExtraLayout><DeviceWatchPage /></NnfExtraLayout>
             </AdminLayout>
-          </ProtectedRoute>
+          </MdmRoute>
         }
       />
       <Route
@@ -1875,11 +1883,11 @@ function App() {
       <Route
         path="/admin/company/abm-otp"
         element={
-          <ProtectedRoute>
+          <MdmRoute>
             <AdminLayout>
               <CompanyLayout><AbmOtpPage /></CompanyLayout>
             </AdminLayout>
-          </ProtectedRoute>
+          </MdmRoute>
         }
       />
       <Route

@@ -55,6 +55,7 @@ import { useBranchPaymentAccounts, type BranchPaymentAccount } from '../componen
 import { BankAccountLine } from '../components/BankAccountLine';
 import { useSilentWatchCan } from './nnf-extra/silentWatch/silentWatchApi';
 import { usePartsTaskCan } from './nnf-extra/partsTask/partsApi';
+import { useMdmEnabled } from '../hooks/useMdmEnabled';
 import { nextStepAmount, nextStepColor, type ReadyToCloseRow } from './contracts/readyToClose';
 import type { DeviceUnboundRow } from './contracts/deviceUnbound';
 import { CollectionTodayCard } from '../components/CollectionTodayCard';
@@ -302,6 +303,8 @@ export function DashboardPage() {
   const canViewParts = usePartsTaskCan().data?.can_view === true;
   // Open find jobs (186 §3.1): the card shows only while there is one.
   const fieldFindCount = countersQuery.data?.counters?.field_find_open ?? 0;
+  // All four cards above are MDM work: none of them for a company without MDM.
+  const mdmEnabled = useMdmEnabled();
 
   const unclosedRow = unclosedQuery.data?.[0];
   const approvalsRow = approvalsQuery.data?.[0];
@@ -567,27 +570,34 @@ export function DashboardPage() {
         </div>
 
         {/* ── Action band ──────────────────────────────────────────────── */}
-        {/* Always shown for staff: the Lost Mode card is for every role. */}
-        <section className="mb-6">
+        {/* Always shown for staff: the Lost Mode card is for every role. Without MDM
+            that card is gone, so someone with no other card here gets no empty band. */}
+        <section
+          className="mb-6"
+          hidden={!(mdmEnabled || canReviewPartnerCases || canCheckCloseouts || showMoneyWork || canApprove)}
+          data-testid="dashboard-action-band"
+        >
           <h2 className="text-sm font-semibold text-subtle mb-3 uppercase tracking-wide">
             {t('dashboard.actionRequired')}
           </h2>
 
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
-            <CountCard
-              icon={<LockKeyhole size={20} />}
-              title={t('dashboard.lostModeStuck')}
-              count={lostModeStuckCount}
-              isLoading={countersQuery.isLoading}
-              isError={countersQuery.isError}
-              error={countersQuery.error}
-              subtitle={lostModeStuckCount > 0 ? t('dashboard.lostModeStuckSub') : undefined}
-              to="/admin/nnf-extra/lost-mode-stuck"
-              emptyText={t('dashboard.noLostModeStuck')}
-              dangerWhenNonZero
-            />
+            {mdmEnabled && (
+              <CountCard
+                icon={<LockKeyhole size={20} />}
+                title={t('dashboard.lostModeStuck')}
+                count={lostModeStuckCount}
+                isLoading={countersQuery.isLoading}
+                isError={countersQuery.isError}
+                error={countersQuery.error}
+                subtitle={lostModeStuckCount > 0 ? t('dashboard.lostModeStuckSub') : undefined}
+                to="/admin/nnf-extra/lost-mode-stuck"
+                emptyText={t('dashboard.noLostModeStuck')}
+                dangerWhenNonZero
+              />
+            )}
 
-            {canViewSilent && (
+            {mdmEnabled && canViewSilent && (
               <CountCard
                 icon={<MonitorX size={20} />}
                 title={t('dashboard.silentWatch')}
@@ -601,7 +611,7 @@ export function DashboardPage() {
               />
             )}
 
-            {canViewParts && (
+            {mdmEnabled && canViewParts && (
               <CountCard
                 icon={<Replace size={20} />}
                 title={t('dashboard.partsTask')}
@@ -615,7 +625,7 @@ export function DashboardPage() {
               />
             )}
 
-            {fieldFindCount > 0 && (
+            {mdmEnabled && fieldFindCount > 0 && (
               <CountCard
                 icon={<Radar size={20} />}
                 title={t('dashboard.fieldFind')}

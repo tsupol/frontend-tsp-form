@@ -32,6 +32,7 @@ import { RepoAlbum } from './RepoAlbum';
 import { FieldFindPanel } from '../../components/fieldFind/FieldFindPanel';
 import { DeviceLocationButton } from '../../components/deviceLocation/DeviceLocationDialog';
 import { useMyPermissions } from '../../hooks/useMyPermissions';
+import { useMdmEnabled } from '../../hooks/useMdmEnabled';
 import { DetailLine, DetailSection } from '../../components/DetailLine';
 import { DeviceSignalsPanel, useDeviceSignals } from '../../components/DeviceSignalsPanel';
 import { middleClick } from '../../lib/middleClick';
@@ -135,7 +136,9 @@ export function RepoDetailPanel({ contractId, onChanged }: {
   });
   // MDM + NNF app facts, shown under whichever device the customer holds.
   const { data: signals } = useDeviceSignals(contractId);
-  const mayFieldFind = useMyPermissions().hasPermission('MDM.FIELD_FIND');
+  // Field find makes the phone show itself through MDM: no MDM, no button.
+  const mdmEnabled = useMdmEnabled();
+  const mayFieldFind = useMyPermissions().hasPermission('MDM.FIELD_FIND') && mdmEnabled;
 
   const [logOpen, setLogOpen] = useState(false);
   const [giveUpOpen, setGiveUpOpen] = useState(false);

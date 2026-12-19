@@ -13,6 +13,42 @@ touching any MDM screen. For a NEW capability, still read the canonical BE docs 
 - BE replies land in `nnf/UI_FEEDBACK_RESPONSE/`. Our asks go in `nnf/UI_FEEDBACK/` (commit to main,
   never branch; **ask the user before filing** — see the CLAUDE.md rule).
 
+## Hiding MDM for a company that doesn't use it — `useMdmEnabled()`
+One flag hides all MDM in the app, from `features.MDM` in the login answer (mig 2062, wired
+2026-12-20). Only an explicit `false` hides; a missing value means the company uses MDM. BE blocks
+nothing when it is off: this is only what the screen shows.
+
+- **Where the value lives:** `user.features` in AuthContext, stored like `skips_day_close`. It is
+  asked again on every page load (`my_capabilities`), so a flipped switch shows after a reload.
+- **Who flips it:** company/config → "เปิด/ปิด" → "ระบบคุมเครื่อง (MDM)", shown only when the view's
+  `can_set` is true (SYSTEM_DEV today; never compare roles). That box is never behind the flag: it
+  is the way back on.
+- **A login that sees several companies** gets "uses MDM" while any of them does.
+- **See it:** on the dev server open any page with `?mdm=off`; `?mdm=on` undoes it (per browser tab).
+- **Every place it hides:** `grep -rnE "useMdmEnabled|MdmRoute" src`.
+- **New MDM UI** asks the flag where the piece is mounted, so its requests are not sent either. A new
+  MDM page uses `MdmRoute` in `App.tsx`, and its menu item is gated in both nav menus.
+- **Hidden on purpose, setup screens too** (Ton 2026-12-19: one flag, no per-screen detail): ABM OTP,
+  company config's MDM group and Lost Mode box, the branch window's Lost Mode section.
+- **Left visible on purpose:** "ดูตำแหน่ง" and Customer Map (they also show where the customer
+  signed), facts from the NNF app, App Detection, the iCloud account. `repo/yard` keeps its 5 lanes
+  (BE sorts them) and only renames the two that say MDM.
+  Also: the Lost Mode warning when closing a contract by damage (the phone really is locked; only the
+  button to the MDM panel goes), `MDM.*` rows in users/permission-grants, and the Lost Mode events in
+  the dunning timeline (history). Bell rows about MDM stay without their link: a hidden row would
+  leave the unread count stuck. Only BE can stop sending them.
+- **Easy to miss, because they never say MDM:** the appointment kind (it only decides the wallpaper;
+  hidden, but the form still sends the kind), the 24-hour relief and the lock pause.
+
+**Open:** BE's list also had a "Calling Feature" heading with nothing under it. Calling already has
+its own per-company switch (`useVoiceCall().available`); ask what more they want before building.
+
+**Not opened on screen, gated in code only:** the swap-device and close-damage windows, the MDM check
+in the partner-settlements review, an open appointment in chat and in collections/calls.
+
+Why it was done this way, with the before/after pictures: session `064d4346`, "NNF 26/12/19 - ซ่อน MDM
+ตามบริษัท" (session-history MCP, `read_session`).
+
 ## Where things live (frontend)
 ```
 src/pages/inventory/

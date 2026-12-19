@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button, Input, Modal, Select } from 'tsp-form';
 import { Info, Loader2, PenLine } from 'lucide-react';
 import { apiClient } from '../../lib/api';
+import { useMdmEnabled } from '../../hooks/useMdmEnabled';
 import { BranchPinInput } from '../../components/BranchPinInput';
 import { ActionDoneView } from './ActionDoneView';
 import { AssetSummaryLines, type Asset } from './ContractActions';
@@ -53,6 +54,7 @@ export function SwapDeviceModal({
   const queryClient = useQueryClient();
   const invalidate = useContractInvalidate(contract.id);
   const needsPin = action === 'SWAP_DEVICE';
+  const mdmEnabled = useMdmEnabled();
 
   const [view, setView] = useState<'form' | 'done'>('form');
   const [deviceId, setDeviceId] = useState<string | null>(null);
@@ -169,7 +171,7 @@ export function SwapDeviceModal({
                     <Info size={16} className="shrink-0" />
                     <span>{t('swapDevice.resubmitReminder')}</span>
                   </div>
-                  <div className="text-xs text-subtle">{t('swapDevice.mdmFollows')}</div>
+                  {mdmEnabled && <div className="text-xs text-subtle">{t('swapDevice.mdmFollows')}</div>}
                 </div>
               }
               secondaryAction={{

@@ -3357,7 +3357,7 @@
       "title": "Send to repo team",
       "takeBackTitle": "Take back to follow up",
       "reason": "Reason",
-      "reasonPlaceholder": "e.g. device silent 12 days, customer not answering",
+      "reasonPlaceholder": "e.g. customer not answering for 12 days",
       "takeBackPlaceholder": "e.g. customer called back",
       "reasonCount": "{{n}} / at least {{min}} characters",
       "hint": "The repo team reads this reason when they pick up the job.",
@@ -7683,6 +7683,7 @@
   },
   "org": {
     "branchPhoneRequiredHint": "Required. Customers see this number on a locked device.",
+    "branchPhoneRequiredNoMdm": "Required",
     "branchPhoneInvalid": "Check the phone number: 9–10 digits starting with 0.",
     "title": "Organization",
     "description": "Holdings, companies, and branches",
@@ -10708,6 +10709,9 @@
       "rewardRatePoints": "Points earned",
       "rewardRatePointsHint": "0–1,000, up to 2 decimals · …earns this many points · 0 = none · applies to installments paid after saving · only while Reward points is on (Switches tab)",
       "feature_REWARD": "Reward points",
+      "groupMdmSwitch": "Device control (MDM)",
+      "mdmSwitchHint": "Off = MDM menus and data are hidden from this company's people, from their next page load · Only the system team sees this box.",
+      "feature_MDM": "Use MDM",
       "fundShareTitle": "Installment share to the company (%)",
       "fundShareHint": "The share of collected installments this fund company keeps (late fees and deposits excluded). Each contract keeps the value in force on the day it opens.",
       "fundShareNeverSet": "Never set",
@@ -13180,6 +13184,7 @@
     "reason": {
       "NO_DEVICE": "This contract has no device bound",
       "NO_BINDING": "This device is not in MDM, so it has no locations",
+      "NO_BINDING_NO_MDM": "This device has no locations",
       "NO_LOCATIONS": "This device has no locations yet"
     },
     "residence": {
@@ -13927,6 +13932,10 @@
       "MDM_ALIVE": "Device answers, no location",
       "MDM_SILENT": "MDM, but silent",
       "NO_MDM": "No MDM"
+    },
+    "laneNoMdm": {
+      "MDM_SILENT": "Device silent",
+      "NO_MDM": "No device data"
     },
     "band": {
       "NEW": "New (≤{{d}} days)",
@@ -15315,6 +15324,7 @@
     "mdmUnexpected": "MDM state is unusual — tell the administrator",
     "lostModeSent": "Lost Mode release sent — the device unlocks when it comes online",
     "lostModeFailed": "Lost Mode release failed — release it yourself on the Device tab",
+    "lostModeFailedNoMdm": "Lost Mode release failed — tell a system admin",
     "goDeviceTab": "Go to Device tab",
     "unexpected": "The close didn't go through and nothing was saved — try again, or tell the administrator",
     "waitingDamageLabel": "Waiting for damage payment",
@@ -15886,7 +15896,7 @@
         "title": "Send to repo team",
         "confirm": "Send to repo team",
         "done": "Sent to the repo team",
-        "placeholder": "Why it goes to the repo team, e.g. device silent 5 days, customer unreachable"
+        "placeholder": "Why it goes to the repo team, e.g. customer unreachable for 5 days"
       },
       "WAIT_FOR_LEGAL": {
         "title": "Send for legal action",

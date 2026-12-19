@@ -22,6 +22,7 @@ import {
 import { DateTime } from '../../components/DateTime';
 import { useAuth } from '../../contexts/AuthContext';
 import { useMyPermissions } from '../../hooks/useMyPermissions';
+import { useMdmEnabled } from '../../hooks/useMdmEnabled';
 import { fmtCurrency } from '../../lib/format';
 import { ContractPhotoGroups } from '../contracts/ContractPhotoGroups';
 import { MdmCheckBody, MdmCheckToggle } from '../inventory/MdmCheck';
@@ -77,6 +78,7 @@ export function PartnerSettlementReviewPanel({
   // offered only to whoever may build one (same gate as the payout menu).
   const { isFundCompany } = useAuth();
   const { hasPermission } = useMyPermissions();
+  const mdmEnabled = useMdmEnabled();
   const canPayPartners = isFundCompany && hasPermission('PARTNER.PAYOUT_APPROVE');
 
   const contractId = detail?.contract_id ?? null;
@@ -196,7 +198,7 @@ export function PartnerSettlementReviewPanel({
           <ContractPhotoGroups contractId={detail.contract_id} />
         </section>
 
-        {deviceId != null && (
+        {mdmEnabled && deviceId != null && (
           <DeviceMdmCheck deviceId={deviceId} />
         )}
 

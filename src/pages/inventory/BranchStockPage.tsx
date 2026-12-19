@@ -8,6 +8,7 @@ import { Boxes, ScanBarcode, ArrowRightFromLine, ShoppingCart, Smartphone, MoreH
 import { apiClient } from '../../lib/api';
 import { fmtCurrency } from '../../lib/format';
 import { useAuth } from '../../contexts/AuthContext';
+import { useMdmEnabled } from '../../hooks/useMdmEnabled';
 import { fmtNum, getConditionLabel } from './inventoryUtils';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { useBarcodeScanner } from '../../components/BarcodeScanner';
@@ -941,6 +942,7 @@ function AssetDetailList({
   navigate: NavigateFunction;
   t: (key: string, opts?: Record<string, unknown>) => string;
 }) {
+  const mdmEnabled = useMdmEnabled();
   if (!isFetching && rows.length === 0) {
     return (
       <div className="p-8 text-center text-subtler">
@@ -967,7 +969,7 @@ function AssetDetailList({
               <Badge size="xs" color="default">{getConditionLabel(row.condition_grade, t)}</Badge>
               {/* MDM chip — shown only when the device is enrolled; absence is
                   normal, not an error (enrol only happens in-hand). */}
-              {row.in_mdm && (
+              {mdmEnabled && row.in_mdm && (
                 <Badge size="xs" color="success">{t('asset.mdm.chip', { defaultValue: 'MDM' })}</Badge>
               )}
             </div>

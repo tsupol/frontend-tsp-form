@@ -9,6 +9,7 @@
 //                                and opens the appointment history.
 
 import { useEffect, useState } from 'react';
+import { useMdmEnabled } from '../../hooks/useMdmEnabled';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -98,6 +99,7 @@ export function ChatAppointmentButton({ contractId, row, iconOnly = false }: {
   iconOnly?: boolean;
 }) {
   const { t, i18n } = useTranslation();
+  const mdmEnabled = useMdmEnabled();
   const { isDealPartner } = useAuth();
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
@@ -216,7 +218,7 @@ export function ChatAppointmentButton({ contractId, row, iconOnly = false }: {
               <div className="mt-1 min-w-0">
                 <div>{t('contract.appointment_promiseDate')}: <span className="font-medium"><AppointmentWhen date={appt.appointment_date} time={appt.appointment_time} /></span></div>
                 {appt.appointment_note && <div className="text-xs text-subtle mt-0.5 break-words">{appt.appointment_note}</div>}
-                <div className="flex items-center justify-between gap-2 mt-1.5">
+                {mdmEnabled && <div className="flex items-center justify-between gap-2 mt-1.5">
                   <span className="text-xs text-subtle">
                     {t('contract.appointmentKind.label')}: {(() => { const c = appt.appointment_kind ?? defaultKindCode(kindsQ.data); return c ? kindLabel(c) : '—'; })()}
                   </span>
@@ -224,7 +226,7 @@ export function ChatAppointmentButton({ contractId, row, iconOnly = false }: {
                     data-testid="chat-appointment-switch-kind">
                     {t('contract.appointmentKind.switchButton')}
                   </Button>
-                </div>
+                </div>}
                 <div className="flex items-center justify-between gap-2">
                   {remindRow
                     ? <ReminderMark scope={remindRow.remind_scope} remindTime={remindRow.remind_time} reminded={!!remindRow.reminded_at} long />

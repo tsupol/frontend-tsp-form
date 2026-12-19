@@ -10,7 +10,8 @@ import { apiClient, ApiError } from '../../lib/api';
 import { useAuth } from '../../contexts/AuthContext';
 import { PhoneInput } from '../../components/PhoneInput';
 import type { CompanyConfig, EditableField } from './companyConfigTypes';
-import type { CompanyFeatureCode } from '../../hooks/useCompanyFeatures';
+import { useMdmEnabled } from '../../hooks/useMdmEnabled';
+import type { CompanyFeatureCode, CompanyFeatureRow } from '../../hooks/useCompanyFeatures';
 import { translateApiError } from '../../lib/apiErrors';
 import { FundRevenueShareSection } from './FundRevenueShareSection';
 import { CompanyLostModeSection } from './CompanyLostModeSection';
@@ -38,6 +39,7 @@ export function CompanyConfigDetail({ companyId, isMobile, isDirtyRef }: {
   const queryClient = useQueryClient();
   const { user } = useAuth();
   const { addSnackbar } = useSnackbarContext();
+  const mdmEnabled = useMdmEnabled();
 
   // Which box is saving, and each box's save error, by group key.
   const [savingGroup, setSavingGroup] = useState<string | null>(null);
@@ -134,7 +136,7 @@ export function CompanyConfigDetail({ companyId, isMobile, isDirtyRef }: {
     { key: 'money', label: t('settings.config.groupMoney') },
     { key: 'commission', label: t('settings.config.groupCommission') },
     { key: 'device', label: t('settings.config.groupDevice') },
-    { key: 'mdm', label: t('settings.config.groupMdm') },
+    ...(mdmEnabled ? [{ key: 'mdm', label: t('settings.config.groupMdm') }] : []),
     { key: 'reward', label: t('settings.config.groupReward') },
   ];
 
@@ -390,7 +392,7 @@ export function CompanyConfigDetail({ companyId, isMobile, isDirtyRef }: {
             <div className="grid gap-4 @xl/instant:grid-cols-2">
               <CompanyDocumentSection companyId={config.company_id} onDirtyChange={setDocDirty} />
               {/* Fund companies only (157 §1b) — renders nothing for an operating company. */}
-              <CompanyLostModeSection companyId={config.company_id} onDirtyChange={setLostModeDirty} />
+              {mdmEnabled && <CompanyLostModeSection companyId={config.company_id} onDirtyChange={setLostModeDirty} />}
               {/* Fund companies only (mig 1645) — renders nothing for an operating company. */}
               <CompanyTelegramSection companyId={config.company_id} onDirtyChange={setTelegramDirty} />
               {/* Fund companies only (mig 1431) — renders nothing for an operating company. */}
@@ -408,6 +410,14 @@ export function CompanyConfigDetail({ companyId, isMobile, isDirtyRef }: {
                 codes={['REWARD']}
                 title={t('settings.config.groupReward')}
                 hint={t('settings.config.rewardHint')}
+              />
+              {/* Never behind mdmEnabled: this is the way back on after MDM is switched off. */}
+              <FeatureSwitchesSection
+                companyId={config.company_id}
+                codes={['MDM']}
+                title={t('settings.config.groupMdmSwitch')}
+                hint={t('settings.config.mdmSwitchHint')}
+                hideUnlessSettable
               />
               <ChargeOwnerSection companyId={config.company_id} />
             </div>
@@ -565,15 +575,18 @@ interface ContractTemplateRow {
   name: string | null;
 }
 
-// ── Company feature switches (wallets, REWARD) ────────────────────────────────
+// ── Company feature switches (wallets, REWARD, MDM) ───────────────────────────
 // Each toggle writes immediately via fn_company_feature_set (no shared save
 // button — one RPC per flip, like a settings switch). Default-safe: a company
-// with no rows reads all-enabled from the view.
-function FeatureSwitchesSection({ companyId, codes, title, hint }: {
+// with no rows reads all-enabled from the view. Who may flip a row is the view's
+// `can_set` (mig 2063), never the role.
+function FeatureSwitchesSection({ companyId, codes, title, hint, hideUnlessSettable }: {
   companyId: number;
   codes: CompanyFeatureCode[];
   title: string;
   hint: string;
+  /** Leave the whole box out for someone who can flip none of it. */
+  hideUnlessSettable?: boolean;
 }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
@@ -613,6 +626,8 @@ function FeatureSwitchesSection({ companyId, codes, title, hint }: {
 
   const byCode = (c: string) => rows.find(r => r.feature_code === c);
 
+  if (hideUnlessSettable && !codes.some(c => byCode(c)?.can_set)) return null;
+
   return (
     <SettingsBox title={title} hint={hint}>
       {error && (
@@ -633,7 +648,7 @@ function FeatureSwitchesSection({ companyId, codes, title, hint }: {
               <Switch
                 size="sm"
                 checked={enabled}
-                disabled={isLoading || pending === code}
+                disabled={isLoading || pending === code || row?.can_set === false}
                 onChange={(e) => setFeature(code, (e.target as HTMLInputElement).checked)}
               />
             </div>
@@ -860,10 +875,3 @@ function ChargeOwnerSection({ companyId }: { companyId: number }) {
   );
 }
 
-interface CompanyFeatureRow {
-  company_id: number;
-  company_code: string;
-  feature_code: CompanyFeatureCode;
-  feature_name_th: string;
-  is_enabled: boolean;
-}

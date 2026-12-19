@@ -3,6 +3,7 @@
 // labels come from FE i18n; unknown codes render raw with a neutral color.
 
 import { useTranslation } from 'react-i18next';
+import { useMdmEnabled } from '../../hooks/useMdmEnabled';
 import { Link } from 'react-router-dom';
 import { Badge, Tooltip, IconText } from 'tsp-form';
 import { AlertTriangle, Cpu, User, Wrench, Store, Repeat, CalendarClock, ExternalLink, Hourglass } from 'lucide-react';
@@ -202,7 +203,8 @@ export function AppointmentBadge({ date, time }: { date: string | null; time?: s
  *  relief_24h_for_collectors §5). Same colour as the mark on the queue floor. */
 export function ReliefBadge({ until }: { until: string | null }) {
   const { t } = useTranslation();
-  if (!until) return null;
+  const mdmEnabled = useMdmEnabled();
+  if (!until || !mdmEnabled) return null;
   return (
     <Badge
       size="sm"

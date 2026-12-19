@@ -33,6 +33,8 @@ interface CapabilitiesResponse {
   db_role?: string | null;
   /** mig 2027: in the repo or legal team of a fund company in this holding. */
   in_fund_repo_pool?: boolean;
+  /** mig 2062: the company's switches, the same answer login gives. */
+  features?: Record<string, boolean> | null;
 }
 
 interface AuthContextType {
@@ -131,6 +133,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           : prev
         );
       }
+      // Asked on every page load, so a switch flipped since login shows after a reload.
+      if (res.features !== undefined) {
+        authService.storeBranchContext({ features: res.features });
+        setUser(prev => prev ? { ...prev, features: res.features ?? null } : prev);
+      }
     } catch (err) {
       console.error('[Auth] Failed to fetch capabilities:', err);
       setCapabilities(new Set());
@@ -169,9 +176,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const onAccountChangedRef = useRef<() => void>(() => {});
 
   // refresh() re-stores the org block; a session that predates holding_name
-  // gets it on its next refresh (≤ 60 min), so pick it up without a reload.
-  const syncStoredOrgNames = useCallback(() => {
-    setUser(prev => prev ? { ...prev, holding_name: authService.getStoredHoldingName() } : prev);
+  // gets it on its next refresh (≤ 60 min), so pick it up without a reload. The
+  // company's switches come the same way, and may have been flipped since login.
+  const syncStoredOrgContext = useCallback(() => {
+    setUser(prev => prev
+      ? { ...prev, holding_name: authService.getStoredHoldingName(), features: authService.getFeatures() }
+      : prev);
   }, []);
 
   // Schedule a background token refresh before expiry
@@ -189,7 +199,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     refreshTimerRef.current = setTimeout(async () => {
       try {
         await authService.refresh();
-        syncStoredOrgNames();
+        syncStoredOrgContext();
         console.log('[Auth] Background token refresh succeeded');
         scheduleRefresh(); // Schedule next refresh with new expiry
       } catch {
@@ -240,7 +250,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (isSwitchingUser.current) return false;
       try {
         await authService.refresh();
-        syncStoredOrgNames();
+        syncStoredOrgContext();
         scheduleRefresh(); // Reschedule background timer with new expiry
         return true;
       } catch {
@@ -251,7 +261,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setAuthErrorHandler(null);
       setTokenRefresher(null);
     };
-  }, [handleAuthError, scheduleRefresh, syncStoredOrgNames]);
+  }, [handleAuthError, scheduleRefresh, syncStoredOrgContext]);
 
   // Cleanup refresh timer on unmount
   useEffect(() => {
@@ -409,6 +419,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           company_type: authService.getCompanyType(),
           skips_day_close: authService.getSkipsDayClose(),
           is_company_warehouse: authService.getIsCompanyWarehouse(),
+          features: authService.getFeatures(),
           branch_name: authService.getStoredBranchName() ?? prev.branch_name,
           company_name: authService.getStoredCompanyName() ?? prev.company_name,
           holding_name: authService.getStoredHoldingName(),

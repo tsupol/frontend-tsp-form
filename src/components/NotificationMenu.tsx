@@ -1,4 +1,5 @@
 import { Fragment, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useMdmEnabled } from '../hooks/useMdmEnabled';
 import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -301,6 +302,9 @@ export function deeplinkFor(row: NotificationRow): string | null {
 // The two device-watch events name the contract in their title already.
 const NON_CONTRACT_EVENTS = new Set(['abm_otp_received', 'sms_received', 'silent_device_task_staff', 'lost_mode_stuck_staff', 'voice_call_missed_staff']);
 
+// These open an MDM page (hidden for a company without MDM).
+const MDM_EVENTS = new Set(['abm_otp_received', 'silent_device_task_staff', 'lost_mode_stuck_staff']);
+
 // True when the contract-shaped subtitle (customer · contract code) applies.
 // Events with no FE template at all, and events known not to concern a
 // contract, render the feed's server-side body instead — see
@@ -572,6 +576,7 @@ type Props = {
 
 export function NotificationMenuItem({ collapsed, isMobile, unreadCount }: Props) {
   const { t } = useTranslation();
+  const mdmEnabled = useMdmEnabled();
   const { me: callMe } = useVoiceCall();
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
@@ -747,7 +752,8 @@ export function NotificationMenuItem({ collapsed, isMobile, unreadCount }: Props
               return (
                 <RowShell
                   key={row.notification_id}
-                  to={deeplinkFor(row)}
+                  // The page is gone without MDM; the row stays, or the unread count would never clear.
+                  to={!mdmEnabled && MDM_EVENTS.has(row.event_type) ? null : deeplinkFor(row)}
                   onOpen={(newTab) => openRows([row], newTab)}
                 >
                   <div className="flex items-start gap-2">

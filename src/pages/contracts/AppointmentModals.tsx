@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { useMdmEnabled } from '../../hooks/useMdmEnabled';
 import { useTranslation } from 'react-i18next';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { Button, Modal, TextArea, InputDatePicker } from 'tsp-form';
@@ -146,6 +147,7 @@ export function AppointmentCreateModal({
   current?: OpenAppointment | null;
 }) {
   const { t, i18n } = useTranslation();
+  const mdmEnabled = useMdmEnabled();
   const kindLabel = useKindLabel();
   const refreshAll = useAppointmentRefresh(contractId);
   const kindsQ = useAppointmentKinds(open);
@@ -296,7 +298,7 @@ export function AppointmentCreateModal({
                   {openAppt && (
                     <div className={contractCode ? 'text-xs text-subtle mt-1' : ''}>
                       {t('contract.appointment_current')}: <AppointmentWhen date={openAppt.appointment_date} time={openAppt.appointment_time ?? priorQ.data?.promise_time} />
-                      {openAppt.appointment_kind && <> · {kindLabel(openAppt.appointment_kind)}</>}
+                      {mdmEnabled && openAppt.appointment_kind && <> · {kindLabel(openAppt.appointment_kind)}</>}
                       {openAppt.appointment_note && <> · {openAppt.appointment_note}</>}
                     </div>
                   )}
@@ -344,7 +346,8 @@ export function AppointmentCreateModal({
                   disabled={!reminderReady}
                 />
 
-                {kindsQ.data && kindsQ.data.length > 0 && (
+                {/* Without MDM the kind means nothing to see; the starting kind is still sent. */}
+                {mdmEnabled && kindsQ.data && kindsQ.data.length > 0 && (
                   <div className="flex flex-col">
                     <label className="form-label">{t('contract.appointmentKind.label')} *</label>
                     <AppointmentKindPicker kinds={kindsQ.data} value={kind} onChange={setKind} />
@@ -396,7 +399,7 @@ export function AppointmentCreateModal({
             detailRows={[
               { label: t('contract.appointment_promiseDate'), value: <AppointmentWhen date={saved.date} time={saved.time} /> },
               ...(saved.remindScope ? [{ label: t('appointmentReminder.label'), value: <ReminderMark scope={saved.remindScope} remindTime={saved.remindTime} long /> }] : []),
-              ...(saved.kind ? [{ label: t('contract.appointmentKind.label'), value: kindLabel(saved.kind) }] : []),
+              ...(mdmEnabled && saved.kind ? [{ label: t('contract.appointmentKind.label'), value: kindLabel(saved.kind) }] : []),
               ...(saved.note ? [{ label: t('contract.note'), value: saved.note }] : []),
             ]}
             onClose={onClose}

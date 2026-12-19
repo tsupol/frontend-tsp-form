@@ -31,6 +31,7 @@ import { ContactLogForm, type ContactEvent } from '../ContactLogForm';
 import { fetchMdmStory } from '../../inventory/mdm/mdmApi';
 import { MdmStoryBox } from '../../inventory/mdm/MdmStoryBox';
 import { MdmReliefPanel } from '../../inventory/mdm/MdmReliefPanel';
+import { useMdmEnabled } from '../../../hooks/useMdmEnabled';
 import { LANES, baht, contactLong, type QueueBranch, type QueuePerson } from './queueApi';
 import { PaySignal } from '../../../components/paySignal/PaySignal';
 import { HomePin } from '../../../components/homePin/HomePin';
@@ -119,10 +120,11 @@ export function QueuePanel({
     queryKey: ccKeys.contacts(p.id),
     queryFn: async () => (await apiClient.get<ContactBook[]>(`/v_contract_contact_book?contract_id=eq.${p.id}`))[0] ?? null,
   });
+  const mdmEnabled = useMdmEnabled();
   const { data: mdm } = useQuery({
     queryKey: ['cc', 'queue-mdm', p.asset_id],
     queryFn: () => fetchMdmStory(p.asset_id!),
-    enabled: !!p.asset_id,
+    enabled: mdmEnabled && !!p.asset_id,
   });
 
   const refresh = () => {
@@ -285,7 +287,7 @@ export function QueuePanel({
 
       {/* 24-hour relief — from the queue row's serial, so a supervisor opening someone
           else's customer has it too (the detail below needs the viewer's own book). */}
-      <MdmReliefPanel serial={p.serial} onGranted={refresh} bare />
+      {mdmEnabled && <MdmReliefPanel serial={p.serial} onGranted={refresh} bare />}
 
       <div className="flex items-center gap-1.5 flex-wrap">
         <Button size="sm" variant="outline" startIcon={<ArrowRightLeft size={14} />} onClick={() => setTransferOpen(true)}>

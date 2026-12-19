@@ -9,6 +9,7 @@ import { flushSync } from 'react-dom';
 import { Trans, useTranslation } from 'react-i18next';
 import { Badge, Button } from 'tsp-form';
 import { House, Lock, MapPin, Minus, Plus, Sparkles, Store } from 'lucide-react';
+import { useMdmEnabled } from '../../../hooks/useMdmEnabled';
 import { FIGURE_H, HEIGHT_PX, project, smooth, unprojectFloor } from '../../call-center/queue/queueWorld';
 import { BAND_FLOOR, BAND_TONE, BAND_X0, LANE_TONE, SIGN_Y, YardWorld, bandX1 } from './yardWorld';
 import { FOLD_MAX, FOLD_MIN, layoutYard, layoutYardByShop, mixYard, type YardLaid } from './yardLayout';
@@ -405,6 +406,7 @@ export const YardScene = forwardRef<YardSceneHandle, {
     const p = screen(x, FIGURE_H, z);
     return { left: Math.max(130, Math.min(size.w - 130, p.left)), top: Math.max(78, p.top - 30) };
   };
+  const mdmEnabled = useMdmEnabled();
   const laneCount = (code: YardLane) => data.lanes.find(l => l.code === code);
   const bandCount = (code: YardBand) => data.bands.find(b => b.code === code)?.count ?? 0;
 
@@ -439,7 +441,7 @@ export const YardScene = forwardRef<YardSceneHandle, {
                 <span className={j.is_picked ? '' : 'dq-tag-never'}>{waitTag(j)}</span>
                 {j.band === 'NEW' && <i className="dq-tag-repo" style={{ background: BAND_TONE.NEW }} aria-label={t('repoYard.band.NEW', { d: data.rules.new_days })}><Sparkles size={9} strokeWidth={2.6} /></i>}
                 {j.fix_count > 0 && <i className="dq-tag-repo" style={{ background: LANE_TONE.FIX_RECENT }} aria-label={t('repoYard.markFix')}><MapPin size={9} strokeWidth={2.6} /></i>}
-                {j.lost_mode_active && <i className="dq-tag-repo" style={{ background: '#dc2626' }} aria-label={t('repoYard.markLocked')}><Lock size={9} strokeWidth={2.6} /></i>}
+                {mdmEnabled && j.lost_mode_active && <i className="dq-tag-repo" style={{ background: '#dc2626' }} aria-label={t('repoYard.markLocked')}><Lock size={9} strokeWidth={2.6} /></i>}
                 {j.attempt_count > 0 && <em className="dq-tag-chat" style={{ background: ATTEMPT_COLOR }} aria-label={t('repoYard.attemptsN', { n: j.attempt_count })}>{j.attempt_count}</em>}
               </div>
             </div>
@@ -453,7 +455,7 @@ export const YardScene = forwardRef<YardSceneHandle, {
         return (
           <div key={l.code} className={`dq-lanesign${c?.count ? '' : ' yd-lane-empty'}`} data-lane={l.code}
             style={{ ...screen(l.x + l.w / 2, SIGN_Y, -0.25), borderColor: LANE_TONE[l.code], color: '#1f2d3a', opacity: c?.count ? 1 : 0.55, transform: `translate(-50%, -100%) scale(${ts})` }}>
-            <b>{t(`repoYard.lane.${l.code}`, { d: l.code === 'FIX_RECENT' ? data.rules.fix_recent_days : data.rules.mdm_alive_days })}</b>
+            <b>{t(!mdmEnabled && (l.code === 'MDM_SILENT' || l.code === 'NO_MDM') ? `repoYard.laneNoMdm.${l.code}` : `repoYard.lane.${l.code}`, { d: l.code === 'FIX_RECENT' ? data.rules.fix_recent_days : data.rules.mdm_alive_days })}</b>
             <span style={{ color: LANE_TONE[l.code] }}>{c?.count ?? 0}</span>
             {!!c?.count && <small className="yd-sign-note">{t('repoYard.freeN', { n: c.free_count })}</small>}
           </div>

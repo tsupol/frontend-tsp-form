@@ -4,6 +4,7 @@
 // UI_FEEDBACK/2026-07-26_DELIVERY_callcenter_flag_appt_chat_asset.md
 
 import { useState, useEffect, useCallback } from 'react';
+import { useMdmEnabled } from '../../hooks/useMdmEnabled';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 import { Modal, Button, TextArea, Badge, Select, InputDatePicker, useSnackbarContext } from 'tsp-form';
@@ -171,6 +172,7 @@ export function PromiseModal({
   onSaved: () => void;
 }) {
   const { t, i18n } = useTranslation();
+  const mdmEnabled = useMdmEnabled();
   const kindLabel = useKindLabel();
   const refreshAppointment = useAppointmentRefresh(contractId);
   const kindsQ = useAppointmentKinds(open);
@@ -274,7 +276,7 @@ export function PromiseModal({
             {current && (
               <div className="mb-4 px-3 py-2.5 rounded-md bg-surface border border-line text-xs text-subtle">
                 {t('contract.appointment_current')}: <AppointmentWhen date={current.appointment_date} time={current.appointment_time} />
-                {current.appointment_kind && <> · {kindLabel(current.appointment_kind)}</>}
+                {mdmEnabled && current.appointment_kind && <> · {kindLabel(current.appointment_kind)}</>}
               </div>
             )}
             <div className="form-grid gap-4">
@@ -312,7 +314,7 @@ export function PromiseModal({
                 times={resolved.promiseTimes}
                 disabled={!reminderReady}
               />
-              {kindsQ.data && kindsQ.data.length > 0 && (
+              {mdmEnabled && kindsQ.data && kindsQ.data.length > 0 && (
                 <div className="flex flex-col gap-1.5">
                   <label className="form-label">{t('contract.appointmentKind.label')}</label>
                   <AppointmentKindPicker kinds={kindsQ.data} value={kind} onChange={setKind} />
@@ -352,7 +354,7 @@ export function PromiseModal({
           detailRows={[
             { label: t('callCenter.promiseDate'), value: <AppointmentWhen date={saved.date} time={saved.time} /> },
             ...(saved.remindScope ? [{ label: t('appointmentReminder.label'), value: <ReminderMark scope={saved.remindScope} remindTime={saved.remindTime} long /> }] : []),
-            ...(saved.kind ? [{ label: t('contract.appointmentKind.label'), value: kindLabel(saved.kind) }] : []),
+            ...(mdmEnabled && saved.kind ? [{ label: t('contract.appointmentKind.label'), value: kindLabel(saved.kind) }] : []),
             ...(saved.note ? [{ label: t('callCenter.promiseNote'), value: saved.note }] : []),
           ]}
           onClose={onClose}

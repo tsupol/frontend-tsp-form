@@ -5,6 +5,7 @@
 import { User, Building2, Store, Bell, Palette, Smartphone, ImageIcon, MessageSquareReply, PenLine, Users, PhoneCall, type LucideIcon } from 'lucide-react';
 import { canUseUserLinks } from '../../lib/userLinks';
 import { useAuth } from '../../contexts/AuthContext';
+import { useMdmEnabled } from '../../hooks/useMdmEnabled';
 import { useVoiceCall } from '../../voice-call/CallProvider';
 import { CALL_SETTINGS_PATH } from '../../voice-call/voiceCall';
 
@@ -21,6 +22,7 @@ export function canOpenWallpaperPage(can: (p: string) => boolean, isDealPartner:
 
 export function useSettingsNavItems(): SettingsNavItem[] {
   const { user, can, isDealPartner } = useAuth();
+  const mdmEnabled = useMdmEnabled();
   const { available: callingAvailable } = useVoiceCall();
   const role = user?.role_code ?? '';
   const canManageOrg = ['HOLDING_ADMIN', 'SYSTEM_DEV'].includes(role);
@@ -39,7 +41,7 @@ export function useSettingsNavItems(): SettingsNavItem[] {
     { path: '/admin/settings/my-assets', labelKey: 'nav.myAssets', icon: Smartphone },
     // Partner shops hold MDM.WALLPAPER but their DB role can't read this page's
     // views or call its RPCs (WO 528 §2.3) — hide it from them.
-    ...(canOpenWallpaperPage(can, isDealPartner) ? [
+    ...(mdmEnabled && canOpenWallpaperPage(can, isDealPartner) ? [
       { path: '/admin/settings/branch-wallpaper', labelKey: 'branchWallpaper.navLabel', icon: ImageIcon },
     ] : []),
     { path: '/admin/settings/appearance', labelKey: 'appearance.title', icon: Palette },

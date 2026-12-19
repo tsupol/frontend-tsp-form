@@ -15,6 +15,7 @@ import { MDM_NO_CACHE } from '../../inventory/mdm/useMdmStatus';
 import { keepPreviousData, useQuery, type QueryClient } from '@tanstack/react-query';
 import { apiClient } from '../../../lib/api';
 import { useAuth } from '../../../contexts/AuthContext';
+import { useMdmEnabled } from '../../../hooks/useMdmEnabled';
 
 export type PartsView = 'OPEN' | 'ACKED' | 'WATCH';
 export type PartsKind = 'PARTS' | 'BATTERY';
@@ -183,11 +184,12 @@ export interface AssetPartsHealth {
  *  per-person grants and the repo team's reach show in no permission row. */
 export function usePartsTaskCan() {
   const { user, isDealPartner } = useAuth();
+  const mdmEnabled = useMdmEnabled();
   return useQuery({
     queryKey: ['parts-task', 'can', user?.user_id ?? null],
     queryFn: () => apiClient.rpc<PartsTaskCan>('fn_parts_task_can', {}),
-    // Shop sessions are answered can_view:false anyway; don't spend the call.
-    enabled: !!user && !isDealPartner,
+    // Shop sessions are answered can_view:false anyway; don't spend the call. No MDM: no parts queue.
+    enabled: mdmEnabled && !!user && !isDealPartner,
     staleTime: 300_000,
     retry: false,
   });

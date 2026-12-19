@@ -99,6 +99,7 @@ import { useNavCounts, NAV_COUNT_CAP } from './hooks/useNavCounts';
 import { useCanSeeCollectionDaily } from './hooks/useCanSeeCollectionDaily';
 import { useMyCommercialModels } from './hooks/useMyCommercialModels';
 import { useMyPermissions } from './hooks/useMyPermissions';
+import { useMdmEnabled } from './hooks/useMdmEnabled';
 import { useApprovalScope, useScopedPendingApprovalCount } from './hooks/useApprovalScope';
 import { useChatDock } from './contexts/ChatDockContext';
 import { NotificationMenuItem } from './components/NotificationMenu';
@@ -324,6 +325,7 @@ export const AppSideNav = () => {
   const canViewSilent = useSilentWatchCan().data?.can_view === true;
   // Parts-change tasks: the same rule — fn_parts_task_can alone (work order 2026-12-06 §2).
   const canViewParts = usePartsTaskCan().data?.can_view === true;
+  const mdmEnabled = useMdmEnabled();
   // Company inventory approves POs and buybacks only (NOTICE 2026-10-30), so its
   // badge counts those kinds rather than counters.pending_approvals.
   const approvalScope = useApprovalScope();
@@ -594,27 +596,34 @@ export const AppSideNav = () => {
       key: 'nnf-extra',
       // Device-watch work waiting: silent devices nobody checked + devices
       // stuck in Lost Mode (both from the counters RPC, 163 §3 / 164 §2).
-      ...iconWithCount(<Sparkles size="1rem" />, (canViewSilent ? silentWatchCount : 0) + (canViewParts ? partsTaskCount : 0) + (isDealPartner ? 0 : lostModeStuckCount + fieldFindCount)),
+      // All of it is MDM work, so a company without MDM has no badge here, and the
+      // section opens on the first page it still has.
+      ...iconWithCount(<Sparkles size="1rem" />, !mdmEnabled ? 0
+        : (canViewSilent ? silentWatchCount : 0) + (canViewParts ? partsTaskCount : 0) + (isDealPartner ? 0 : lostModeStuckCount + fieldFindCount)),
       label: t('nav.nnfExtra'),
-      path: '/admin/nnf-extra/mdm-devices',
+      path: mdmEnabled ? '/admin/nnf-extra/mdm-devices' : '/admin/nnf-extra/app',
       children: [
-        { key: 'mdm-devices', icon: <ListChecks size="1rem" />, label: t('nav.mdmDevices'), path: '/admin/nnf-extra/mdm-devices' },
-        ...(canViewSilent
+        ...(mdmEnabled
+          ? [{ key: 'mdm-devices', icon: <ListChecks size="1rem" />, label: t('nav.mdmDevices'), path: '/admin/nnf-extra/mdm-devices' }]
+          : []),
+        ...(mdmEnabled && canViewSilent
           ? [{ key: 'silent-watch', ...iconWithCount(<MonitorX size="1rem" />, silentWatchCount), label: t('nav.silentWatch'), path: '/admin/nnf-extra/silent-watch' }]
           : []),
         // Parts-change tasks (work order 2026-12-06): fn_parts_task_can.can_view only.
-        ...(canViewParts
+        ...(mdmEnabled && canViewParts
           ? [{ key: 'parts-task', ...iconWithCount(<Replace size="1rem" />, partsTaskCount), label: t('nav.partsTask'), path: '/admin/nnf-extra/parts-task' }]
           : []),
         // Every staff role sees it (owner 11-13); a shop session has no list yet.
-        ...(!isDealPartner
+        ...(mdmEnabled && !isDealPartner
           ? [// Open find jobs (186): the list is empty for anyone who can't press find.
              { key: 'field-find', ...iconWithCount(<Radar size="1rem" />, fieldFindCount), label: t('nav.fieldFind'), path: '/admin/nnf-extra/field-find' },
              { key: 'lost-mode-stuck', ...iconWithCount(<LockKeyhole size="1rem" />, lostModeStuckCount), label: t('nav.lostModeStuck'), path: '/admin/nnf-extra/lost-mode-stuck' },
              // The picture of both (UI 165): every staff member, the silent part only for can_view.
              { key: 'device-watch', icon: <ScanEye size="1rem" />, label: t('nav.deviceWatch'), path: '/admin/nnf-extra/device-watch' }]
           : []),
-        { key: 'nnf-mdm', icon: <MonitorSmartphone size="1rem" />, label: t('nav.mdmDetection'), path: '/admin/nnf-extra/mdm' },
+        ...(mdmEnabled
+          ? [{ key: 'nnf-mdm', icon: <MonitorSmartphone size="1rem" />, label: t('nav.mdmDetection'), path: '/admin/nnf-extra/mdm' }]
+          : []),
         { key: 'nnf-app', icon: <Smartphone size="1rem" />, label: t('nav.appDetection'), path: '/admin/nnf-extra/app' },
         ...(canViewLocation
           ? [{ key: 'customer-map', icon: <MapIcon size="1rem" />, label: t('nav.customerMap'), path: '/admin/nnf-extra/customer-map' }]
@@ -1041,7 +1050,9 @@ export const AppSideNav = () => {
         { key: 'icloud', icon: <Cloud size="1rem" />, label: t('nav.icloud'), path: '/admin/company/icloud' },
         // No role restriction: View OTP is open to branch staff too, and the
         // views return 0 rows to anyone out of scope.
-        { key: 'abm-otp', icon: <Smartphone size="1rem" />, label: t('nav.abmOtp'), path: '/admin/company/abm-otp' },
+        ...(mdmEnabled ? [
+          { key: 'abm-otp', icon: <Smartphone size="1rem" />, label: t('nav.abmOtp'), path: '/admin/company/abm-otp' },
+        ] : []),
         { type: 'group', key: 'grp-staff', label: t('nav.groupStaff') },
         { key: 'staff-commission', icon: <UserCheck size="1rem" />, label: t('nav.staffCommission'), path: '/admin/company/staff-commission' },
       ],

@@ -6,6 +6,7 @@ import { HomePin } from '../../components/homePin/HomePin';
 import { Alert, Badge, Button, DataTable, IconText } from 'tsp-form';
 import { AlertTriangle, ArrowLeft, Check, Inbox, MessageSquare, Phone, RefreshCw, ShieldOff, X } from 'lucide-react';
 import { apiClient } from '../../lib/api';
+import { useMdmEnabled } from '../../hooks/useMdmEnabled';
 import { translateApiError } from '../../lib/apiErrors';
 import { fmtCurrency, formatTel } from '../../lib/format';
 import { DateTime } from '../../components/DateTime';
@@ -275,7 +276,8 @@ const MDM_SHORT = new Set([
  *  is drawn faint and the others stand out. Not in MDM has nothing to open. */
 function MdmChip({ code, onOpen }: { code: string | null; onOpen: () => void }) {
   const { t } = useTranslation();
-  if (code == null) return null;
+  const mdmEnabled = useMdmEnabled();
+  if (!mdmEnabled || code == null) return null;
   const label = MDM_SHORT.has(code) ? t(`collectionDaily.mdm.${code}`) : code;
   if (code === 'NOT_IN_MDM') {
     return (

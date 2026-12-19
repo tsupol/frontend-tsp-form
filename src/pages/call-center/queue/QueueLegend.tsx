@@ -3,6 +3,7 @@
 // right. The samples are the scene's own chips and colours, so the legend matches the picture.
 
 import { useTranslation } from 'react-i18next';
+import { useMdmEnabled } from '../../../hooks/useMdmEnabled';
 import { Hourglass, Star, User, Zap } from 'lucide-react';
 import { situationColor } from '../../../lib/situation';
 import { SHIRT } from './queueWorld';
@@ -19,6 +20,7 @@ function Row({ sample, children }: { sample: React.ReactNode; children: React.Re
 
 export function QueueLegend() {
   const { t } = useTranslation();
+  const mdmEnabled = useMdmEnabled();
   return (
     <div className="dq-legend">
       <h4>{t('dunningQueue.lg.person')}</h4>
@@ -47,7 +49,7 @@ export function QueueLegend() {
         <Row sample={<span className="dq-lg-word">{t('dunningQueue.lg.repo')}</span>}>
           {(['WITH_REPO', 'RETURNED', 'WITH_LEGAL'] as const).map(k => <RepoLabel key={k} state={k} />)}
         </Row>
-        <Row sample={<i className="dq-tag-relief"><Hourglass size={10} strokeWidth={2.6} /></i>}>{t('dunningQueue.legendRelief')}</Row>
+        {mdmEnabled && <Row sample={<i className="dq-tag-relief"><Hourglass size={10} strokeWidth={2.6} /></i>}>{t('dunningQueue.legendRelief')}</Row>}
       </div>
 
       <h4>{t('dunningQueue.lg.line')}</h4>

@@ -40,6 +40,7 @@ import { DetailLine } from '../../components/DetailLine';
 import { ContactValue } from '../../components/ContactValue';
 import { contactHref } from '../../lib/contactLink';
 import { MdmReliefPanel } from '../inventory/mdm/MdmReliefPanel';
+import { useMdmEnabled } from '../../hooks/useMdmEnabled';
 import { useBoxSize } from '../../hooks/useBoxSize';
 import { InstallmentPaymentsModal } from '../../components/installmentPayments/InstallmentPaymentsModal';
 import { PaySignal } from '../../components/paySignal/PaySignal';
@@ -190,6 +191,7 @@ function OverviewTab({ row, hideLog }: { row: BookRow; hideLog?: boolean }) {
   // MDM + NNF app facts for the device the customer holds (DELIVERY 2026-10-01
   // §1) — shown inside the device box, under whichever device they describe.
   const { data: signals } = useDeviceSignals(row.contract_id);
+  const mdmEnabled = useMdmEnabled();
   const signalLines = signals
     ? <DeviceSignalsPanel contractId={row.contract_id} signals={signals} bare showLocate />
     : null;
@@ -261,7 +263,7 @@ function OverviewTab({ row, hideLog }: { row: BookRow; hideLog?: boolean }) {
             <Button variant="ghost" size="sm" startIcon={<CalendarClock size={14} />} onClick={() => setPromiseOpen(true)}>
               {t('callCenter.reschedulePromise')}
             </Button>
-            {appointment && (
+            {mdmEnabled && appointment && (
               <Button variant="ghost" size="sm" startIcon={<Repeat size={14} />} onClick={() => setKindOpen(true)}>
                 {t('contract.appointmentKind.switchButton')}
               </Button>
@@ -281,7 +283,7 @@ function OverviewTab({ row, hideLog }: { row: BookRow; hideLog?: boolean }) {
 
       {/* 24-hour relief: near the promise, because it happens when the customer
           calls to say they'll transfer. The queue panel draws its own (hideLog). */}
-      {!hideLog && <MdmReliefPanel serial={row.mdm_serial} onGranted={refreshRow} bare />}
+      {mdmEnabled && !hideLog && <MdmReliefPanel serial={row.mdm_serial} onGranted={refreshRow} bare />}
 
       {/* Money */}
       <div className="grid grid-cols-2 gap-3 text-sm">

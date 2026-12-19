@@ -9,6 +9,7 @@
 // status values: ACTIVE / CANCELLED / EXPIRED / FULFILLED (auto-set by cron)
 
 import { useState } from 'react';
+import { useMdmEnabled } from '../../hooks/useMdmEnabled';
 import { useTranslation } from 'react-i18next';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Badge, Button } from 'tsp-form';
@@ -52,6 +53,7 @@ function statusColor(s: AppointmentStatus): 'success' | 'default' | 'warning' | 
 
 export function AppointmentsSection({ contractId }: { contractId: number }) {
   const { t } = useTranslation();
+  const mdmEnabled = useMdmEnabled();
   const queryClient = useQueryClient();
   const [createOpen, setCreateOpen] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
@@ -125,7 +127,7 @@ export function AppointmentsSection({ contractId }: { contractId: number }) {
               {t('signing.createdAt')} <DateTime value={active.created_at} />
             </span>
           </div>
-          <div className="flex items-center justify-between gap-2 mt-1.5">
+          {mdmEnabled && <div className="flex items-center justify-between gap-2 mt-1.5">
             <span className="text-xs text-subtle">
               {t('contract.appointmentKind.label')}: {(() => { const c = active.kind_code ?? defaultKindCode(kinds); return c ? kindLabel(c) : '—'; })()}
             </span>
@@ -133,7 +135,7 @@ export function AppointmentsSection({ contractId }: { contractId: number }) {
               data-testid="appointment-switch-kind">
               {t('contract.appointmentKind.switchButton')}
             </Button>
-          </div>
+          </div>}
           <div className="flex items-center justify-between gap-2">
             <ReminderMark scope={active.remind_scope} remindTime={active.remind_time} reminded={!!active.reminded_at} long />
             <Button size="sm" variant="ghost" startIcon={<BellRing size={14} />} onClick={() => setRemindOpen(true)}

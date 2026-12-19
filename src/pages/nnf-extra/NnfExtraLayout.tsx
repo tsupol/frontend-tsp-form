@@ -14,16 +14,15 @@ import { useLocationViewCan } from '../../components/deviceLocation/deviceLocati
 import { useSilentWatchCan } from './silentWatch/silentWatchApi';
 import { usePartsTaskCan } from './partsTask/partsApi';
 import { useNavCounts, NAV_COUNT_CAP } from '../../hooks/useNavCounts';
+import { useMdmEnabled } from '../../hooks/useMdmEnabled';
 
 type Item = { path: string; labelKey: string; icon: typeof ListChecks; count?: number; prefix?: boolean };
 
 const NAV_ITEMS: Item[] = [
   { path: '/admin/nnf-extra/mdm-devices', labelKey: 'nav.mdmDevices', icon: ListChecks },
 ];
-const DETECTION_ITEMS: Item[] = [
-  { path: '/admin/nnf-extra/mdm', labelKey: 'nav.mdmDetection', icon: MonitorSmartphone },
-  { path: '/admin/nnf-extra/app', labelKey: 'nav.appDetection', icon: Smartphone },
-];
+const MDM_DETECTION_ITEM: Item = { path: '/admin/nnf-extra/mdm', labelKey: 'nav.mdmDetection', icon: MonitorSmartphone };
+const APP_DETECTION_ITEM: Item = { path: '/admin/nnf-extra/app', labelKey: 'nav.appDetection', icon: Smartphone };
 const CUSTOMER_MAP_ITEM: Item = { path: '/admin/nnf-extra/customer-map', labelKey: 'nav.customerMap', icon: MapIcon };
 const LOCATION_ACCESS_ITEM: Item = { path: '/admin/nnf-extra/location-access', labelKey: 'nav.locationAccess', icon: MapPinned };
 
@@ -36,21 +35,24 @@ export function NnfExtraLayout({ children }: { children: ReactNode }) {
   const canViewSilent = useSilentWatchCan().data?.can_view === true;
   const canViewParts = usePartsTaskCan().data?.can_view === true;
   const { silentWatchCount, lostModeStuckCount, partsTaskCount, fieldFindCount } = useNavCounts();
+  // A company without MDM keeps only the pages that are not about MDM.
+  const mdmEnabled = useMdmEnabled();
   const items: Item[] = [
-    ...NAV_ITEMS,
-    ...(canViewSilent
+    ...(mdmEnabled ? NAV_ITEMS : []),
+    ...(mdmEnabled && canViewSilent
       ? [{ path: '/admin/nnf-extra/silent-watch', labelKey: 'nav.silentWatch', icon: MonitorX, count: silentWatchCount, prefix: true }]
       : []),
     // Same people as silent watch (work order 2026-12-06 §2): fn_parts_task_can only.
-    ...(canViewParts
+    ...(mdmEnabled && canViewParts
       ? [{ path: '/admin/nnf-extra/parts-task', labelKey: 'nav.partsTask', icon: Replace, count: partsTaskCount, prefix: true }]
       : []),
-    ...(!isDealPartner
+    ...(mdmEnabled && !isDealPartner
       ? [{ path: '/admin/nnf-extra/field-find', labelKey: 'nav.fieldFind', icon: Radar, count: fieldFindCount },
          { path: '/admin/nnf-extra/lost-mode-stuck', labelKey: 'nav.lostModeStuck', icon: LockKeyhole, count: lostModeStuckCount },
          { path: '/admin/nnf-extra/device-watch', labelKey: 'nav.deviceWatch', icon: ScanEye }]
       : []),
-    ...DETECTION_ITEMS,
+    ...(mdmEnabled ? [MDM_DETECTION_ITEM] : []),
+    APP_DETECTION_ITEM,
     ...(locationCan?.can_view ? [CUSTOMER_MAP_ITEM] : []),
     ...(locationCan?.can_grant ? [LOCATION_ACCESS_ITEM] : []),
   ];

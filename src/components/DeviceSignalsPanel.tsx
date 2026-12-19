@@ -21,6 +21,7 @@ import { apiClient } from '../lib/api';
 import { DateTime } from './DateTime';
 import { DetailLine } from './DetailLine';
 import { DeviceLocationButton } from './deviceLocation/DeviceLocationDialog';
+import { useMdmEnabled } from '../hooks/useMdmEnabled';
 
 export interface ContractDeviceSignals {
   contract_id: number;
@@ -118,6 +119,8 @@ function DeviceSignalsBody({ s, showDeviceCode, bare, showLocate, className }: {
   const { t } = useTranslation();
   const loopMinutes = useMinutesLeft(s.locate_loop_ends_at);
   const battery = s.mdm_battery_level != null ? Math.round(s.mdm_battery_level * 100) : null;
+  // A company without MDM keeps the NNF app lines only.
+  const mdmEnabled = useMdmEnabled();
 
   return (
     <div className={`${bare ? '' : 'border border-line rounded-md p-3'} flex flex-col gap-2 ${className}`}>
@@ -128,11 +131,11 @@ function DeviceSignalsBody({ s, showDeviceCode, bare, showLocate, className }: {
           <span className="text-xs font-mono text-subtle">{s.device_code_display}</span>
         )}
         {s.device_is_loaner && <Badge size="sm" color="warning">{t('deviceSignals.loaner')}</Badge>}
-        {s.mdm_lost_mode_on && <Badge size="sm" color="danger">{t('deviceSignals.lostModeOn')}</Badge>}
+        {mdmEnabled && s.mdm_lost_mode_on && <Badge size="sm" color="danger">{t('deviceSignals.lostModeOn')}</Badge>}
       </div>}
 
       {/* MDM */}
-      {!s.mdm_enrolled ? (
+      {!mdmEnabled ? null : !s.mdm_enrolled ? (
         <DetailLine label={t('deviceSignals.mdm')}>
           <span className="text-subtler">{t('deviceSignals.noMdm')}</span>
         </DetailLine>
@@ -196,8 +199,8 @@ function DeviceSignalsBody({ s, showDeviceCode, bare, showLocate, className }: {
         </>
       )}
 
-      {/* NNF app */}
-      <div className="border-t border-line-subtle pt-2 flex flex-col gap-2">
+      {/* NNF app — the line above it parts it from the MDM lines, when there are any. */}
+      <div className={`flex flex-col gap-2 ${mdmEnabled ? 'border-t border-line-subtle pt-2' : ''}`}>
         <DetailLine label={t('deviceSignals.nnfApp')}>
           {!s.app_ever_opened ? (
             <span className="text-subtler">{t('deviceSignals.appNeverOpened')}</span>

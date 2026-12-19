@@ -10,6 +10,7 @@
 import { keepPreviousData, useQuery, type QueryClient } from '@tanstack/react-query';
 import { apiClient } from '../../../lib/api';
 import { useAuth } from '../../../contexts/AuthContext';
+import { useMdmEnabled } from '../../../hooks/useMdmEnabled';
 import type { LocationWhen } from '../../../components/deviceLocation/deviceLocationApi';
 
 export type SilentView = 'TASK' | 'WATCH' | 'CLOSED';
@@ -189,11 +190,12 @@ export interface SilentListFilters {
  *  permission row shows (163 §2). */
 export function useSilentWatchCan() {
   const { user, isDealPartner } = useAuth();
+  const mdmEnabled = useMdmEnabled();
   return useQuery({
     queryKey: ['silent-watch', 'can', user?.user_id ?? null],
     queryFn: () => apiClient.rpc<SilentWatchCan>('fn_silent_watch_can', {}),
-    // Shop sessions cannot call it (nnf_user only).
-    enabled: !!user && !isDealPartner,
+    // Shop sessions cannot call it (nnf_user only); no MDM, nothing to watch.
+    enabled: mdmEnabled && !!user && !isDealPartner,
     staleTime: 300_000,
     retry: false,
   });

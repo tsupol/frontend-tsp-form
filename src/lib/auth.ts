@@ -33,6 +33,12 @@ export interface BranchContext {
    * sales branch, so this flag is the only thing that tells them apart.
    */
   is_company_warehouse?: boolean | null;
+  /**
+   * Per-company switches (mig 2062), e.g. `{ MDM: true, REWARD: false }`. Look a
+   * code up by name; a missing key or code means ON. A login with no company of
+   * its own gets true when any company of the holding has it on.
+   */
+  features?: Record<string, boolean> | null;
 }
 
 export interface UserProfile {
@@ -88,6 +94,8 @@ export interface UserInfo {
   company_type: string | null;
   skips_day_close: boolean | null;
   is_company_warehouse: boolean | null;
+  /** The company's switches (see BranchContext.features). Null = all on. */
+  features: Record<string, boolean> | null;
   firstname: string | null;
   lastname: string | null;
   nickname: string | null;
@@ -114,6 +122,7 @@ export interface LoginResponse {
   company_type: string | null;
   skips_day_close: boolean | null;
   is_company_warehouse: boolean | null;
+  features?: Record<string, boolean> | null;
   must_change_password?: boolean;
   access_token: string;
   token_type: string;
@@ -264,6 +273,7 @@ export const authService = {
       company_type: this.getCompanyType(),
       skips_day_close: this.getSkipsDayClose(),
       is_company_warehouse: this.getIsCompanyWarehouse(),
+      features: this.getFeatures(),
       firstname: p.firstname,
       lastname: p.lastname,
       nickname: p.nickname,
@@ -306,6 +316,7 @@ export const authService = {
         : ctx.skips_day_close === null ? null
         : String(ctx.skips_day_close),
     );
+    put('features', ctx.features ? JSON.stringify(ctx.features) : ctx.features);
   },
 
   getBranchType(): BranchType | null {
@@ -331,6 +342,15 @@ export const authService = {
   getSkipsDayClose(): boolean | null {
     const v = localStorage.getItem('skips_day_close');
     return v === null ? null : v === 'true';
+  },
+
+  /** Null when the session predates the field: callers treat every feature as on. */
+  getFeatures(): Record<string, boolean> | null {
+    try {
+      return JSON.parse(localStorage.getItem('features') ?? 'null');
+    } catch {
+      return null;
+    }
   },
 
   getStoredBranchName(): string | null {
@@ -365,6 +385,7 @@ export const authService = {
     localStorage.removeItem('company_type');
     localStorage.removeItem('skips_day_close');
     localStorage.removeItem('is_company_warehouse');
+    localStorage.removeItem('features');
     this.clearUserScopedState();
   },
 

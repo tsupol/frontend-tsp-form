@@ -28,6 +28,7 @@ import { ActionDoneView } from './ActionDoneView';
 import { SerialInput } from '../../components/SerialInput';
 import { translateApiError } from '../../lib/apiErrors';
 import { useAuth } from '../../contexts/AuthContext';
+import { useMdmEnabled } from '../../hooks/useMdmEnabled';
 import { useContractPartnerCases } from '../partner-cases/usePartnerCases';
 import { MdmCheckBody, MdmCheckToggle } from '../inventory/MdmCheck';
 import { DeviceLocationButton } from '../../components/deviceLocation/DeviceLocationDialog';
@@ -149,6 +150,9 @@ export function DeviceTab({ contract, onRequestAction }: DeviceTabProps) {
   // enrols its own phones, enrolment wipes the phone partway through so it
   // has to happen before handover, and the phone is only bound on activation.
   const { isDealPartner } = useAuth();
+  // A company without MDM: no MDM card, no story box, no "can they delete the NNF app"
+  // line and no iCloud menu box (that menu is locked through MDM, nothing else).
+  const mdmEnabled = useMdmEnabled();
   const partnerCase = useContractPartnerCases(contract.id, isDealPartner && contract.device_id == null);
   const mdmAssetId = contract.device_id
     ?? (isDealPartner ? partnerCase.latest?.target_asset_id ?? null : null);
@@ -279,7 +283,7 @@ export function DeviceTab({ contract, onRequestAction }: DeviceTabProps) {
   const primaryWithCustomer = primaryBucket === 'WITH_CUSTOMER_ACTIVE';
   const canViewLocation = useLocationViewCan().data?.can_view === true;
   // iCloud menu box: Apple phones only, and absent on the shop's contract view.
-  const showIcloudLock = contract.icloud_lock_source !== undefined
+  const showIcloudLock = mdmEnabled && contract.icloud_lock_source !== undefined
     && (!hasPrimary || (primaryAsset != null && isAppleBrand(primaryAsset.brand_name)));
 
   return (
@@ -449,13 +453,13 @@ export function DeviceTab({ contract, onRequestAction }: DeviceTabProps) {
                   lock line, so a staffer answering "why can't I use my phone / will
                   paying unlock it" has it here (work order 2026-11-28
                   contract_device_tab_mdm_story_box). Adds; replaces nothing below. */}
-              <DeviceMdmStoryBoxes
+              {mdmEnabled && <DeviceMdmStoryBoxes
                 className="mt-2"
                 devices={[
                   { assetId: contract.device_id },
                   { assetId: contract.loaner_device_id, isLoaner: true },
                 ]}
-              />
+              />}
 
               {/* When MDM last saw the device the customer holds, and when they
                   last opened the NNF app. Renders only for users the view
@@ -632,7 +636,7 @@ export function DeviceTab({ contract, onRequestAction }: DeviceTabProps) {
 
       {showIcloudLock && <IcloudLockBox contract={contract} />}
 
-      {mdmAssetId != null && (
+      {mdmEnabled && mdmAssetId != null && (
         <section className="border border-line rounded-md">
           <header className="flex items-center justify-between gap-2 px-4 py-1.5 border-b border-line">
             <div className="flex items-center gap-2">

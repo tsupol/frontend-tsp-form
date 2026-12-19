@@ -5,6 +5,7 @@
 // re-sorted or re-bucketed here.
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMdmEnabled } from '../../../hooks/useMdmEnabled';
 import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button, DataTable, PopOver, Select, Tooltip } from 'tsp-form';
@@ -43,6 +44,7 @@ const saveKey = (k: string, v: string) => { try { localStorage.setItem(k, v); } 
 
 export function DunningQueueView({ isMobile }: { isMobile: boolean }) {
   const { t, i18n } = useTranslation();
+  const mdmEnabled = useMdmEnabled();
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const sceneRef = useRef<SceneHandle>(null);
@@ -107,7 +109,11 @@ export function DunningQueueView({ isMobile }: { isMobile: boolean }) {
     return { x: b.left - a.left, y: b.top - a.top, w: b.width, h: b.height };
   };
 
-  const people = useMemo(() => data?.people ?? [], [data]);
+  // Relief loosens the app lock: without MDM nobody has one (scene, panel and count read it here).
+  const people = useMemo(() => {
+    const all = data?.people ?? [];
+    return mdmEnabled ? all : all.map(p => (p.relief_until ? { ...p, relief_until: null } : p));
+  }, [data, mdmEnabled]);
 
   // หลอดพลัง: the last 30 days in one call (today's bar, the board, the chart), refreshed with
   // the queue. Same branch scope as the queue; the backend narrows a collector to themselves.

@@ -2,6 +2,7 @@ import { useMemo, type ReactNode } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { MapPin, Building2, Landmark, CalendarDays, ShieldBan, Cloud, KeyRound, UserCheck, PenLine, Stamp, Wallet, Boxes, Wrench, Smartphone, ShieldCheck, MessageSquareText } from 'lucide-react';
+import { useMdmEnabled } from '../../hooks/useMdmEnabled';
 import { useMyPermissions } from '../../hooks/useMyPermissions';
 import { useNavGuard } from '../../contexts/NavGuardContext';
 import { useAuth } from '../../contexts/AuthContext';
@@ -23,6 +24,7 @@ export function CompanyLayout({ children }: { children: ReactNode }) {
   const { hasPermission } = useMyPermissions();
   const canSms = hasPermission('SMS.VIEW') || hasPermission('SMS.MANAGE');
 
+  const mdmEnabled = useMdmEnabled();
   const allItems: NavItem[] = useMemo(() => [
     { type: 'group', labelKey: 'nav.groupOrganization' },
     ...(isAdmin ? [{ type: 'link' as const, path: '/admin/company/branches', labelKey: 'nav.branches', icon: MapPin }] : []),
@@ -46,10 +48,10 @@ export function CompanyLayout({ children }: { children: ReactNode }) {
     { type: 'link', path: '/admin/company/blacklist', labelKey: 'nav.blacklist', icon: ShieldBan },
     { type: 'link', path: '/admin/company/icloud', labelKey: 'nav.icloud', icon: Cloud },
     // Open to branch staff as well (View OTP tab) — the views scope themselves.
-    { type: 'link', path: '/admin/company/abm-otp', labelKey: 'nav.abmOtp', icon: Smartphone },
+    ...(mdmEnabled ? [{ type: 'link' as const, path: '/admin/company/abm-otp', labelKey: 'nav.abmOtp', icon: Smartphone }] : []),
     { type: 'group', labelKey: 'nav.groupStaff' },
     { type: 'link', path: '/admin/company/staff-commission', labelKey: 'nav.staffCommission', icon: UserCheck },
-  ], [isAdmin, role, canSms]);
+  ], [isAdmin, role, canSms, mdmEnabled]);
 
   // Deal-partner shops: PIN / signers / ABM OTP only (dual-nav rule — mirrors AppSideNav).
   const navItems = isDealPartner ? filterSubNavForShop(allItems) : allItems;

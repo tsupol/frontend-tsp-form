@@ -10,7 +10,8 @@ import { apiClient } from '../lib/api';
 // them with WALLET_FEATURE_DISABLED / SALE.FEATURE_DISABLED, but hiding avoids a
 // dead-end for the user). Never gate data fetching on it — visibility only.
 
-export type CompanyFeatureCode = 'SAVING' | 'CREDIT' | 'INSURANCE' | 'REWARD';
+// 'MDM' is for the settings switch only: whether to show MDM is useMdmEnabled().
+export type CompanyFeatureCode = 'SAVING' | 'CREDIT' | 'INSURANCE' | 'REWARD' | 'MDM';
 
 export interface CompanyFeatureRow {
   company_id: number;
@@ -18,6 +19,8 @@ export interface CompanyFeatureRow {
   feature_code: CompanyFeatureCode;
   feature_name_th: string;
   is_enabled: boolean;
+  /** mig 2063: whether this session may flip the row. Absent from the partner shops' view. */
+  can_set?: boolean;
 }
 
 export interface CompanyFeatures {

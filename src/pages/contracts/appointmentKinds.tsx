@@ -9,6 +9,7 @@
 // - Only a kind that is not the default gets a badge, so the screen stays quiet.
 
 import { useTranslation } from 'react-i18next';
+import { useMdmEnabled } from '../../hooks/useMdmEnabled';
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { Badge } from 'tsp-form';
 import { apiClient } from '../../lib/api';
@@ -66,7 +67,8 @@ export function AppointmentKindPicker({ kinds, value, onChange }: {
 /** Badge for an appointment whose kind is not the default; nothing otherwise. */
 export function AppointmentKindBadge({ code, kinds }: { code: string | null | undefined; kinds: AppointmentKind[] | undefined }) {
   const label = useKindLabel();
-  if (!code || !kinds) return null;
+  const mdmEnabled = useMdmEnabled();
+  if (!mdmEnabled || !code || !kinds) return null;
   const kind = kinds.find(k => k.code === code);
   if (kind?.is_default) return null;
   return <Badge size="xs" color={kind?.no_wallpaper ? 'info' : 'default'}>{label(code)}</Badge>;

@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useCallback, useRef, type ReactNode } from 'react';
+import { useMdmEnabled } from '../../hooks/useMdmEnabled';
 import { CallCustomerButton } from '../../voice-call/CustomerCall';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { contractMenuFrom } from '../../lib/contractMenuPath';
@@ -64,7 +65,7 @@ import { PauseContractModal } from './PauseContractModal';
 import { ResumeContractModal } from './ResumeContractModal';
 import { useContractInvalidate } from './useContractInvalidate';
 import { useCompanyFeatures } from '../../hooks/useCompanyFeatures';
-import { bindDeniedReasons, blockingReasonText, translateApiError } from '../../lib/apiErrors';
+import { bindDeniedReasons, blockingHintText, blockingReasonText, translateApiError } from '../../lib/apiErrors';
 import { ReturnOpenModal } from '../partner-return/ReturnOpenModal';
 import { useContractOpenReturn } from '../partner-return/usePartnerReturn';
 import { buildSavingSeededPayments, savingApplied, unusedSaving } from './savingAutoFill';
@@ -914,6 +915,7 @@ export function ContractActionButtons({ contract, onRefresh, requestedAction, on
   ) => void;
 }) {
   const { t } = useTranslation();
+  const mdmEnabled = useMdmEnabled();
   const navigate = useNavigate();
   const location = useLocation();
   const queryClient = useQueryClient();
@@ -1125,6 +1127,8 @@ export function ContractActionButtons({ contract, onRefresh, requestedAction, on
   // only affects permission-bound actions like RESCHEDULE_DUE_DAY.
   const allowedActions = (actionsResp?.actions ?? [])
     .filter(a => FOOTER_ACTION_ALLOWLIST.has(a.action_code))
+    // The kind only decides the wallpaper on the customer's phone.
+    .filter(a => mdmEnabled || a.action_code !== 'APPOINTMENT_SET_KIND')
     .filter(a => a.blocking_reason !== 'permission_denied')
     .filter(a => a.is_permitted !== false)
     // The device swap exists only on deal-partner contracts; elsewhere the
@@ -1247,11 +1251,8 @@ export function ContractActionButtons({ contract, onRefresh, requestedAction, on
       // mig 1356: a blocked terminate/complete also names the action that
       // clears the blocker. Say which button to press — the reason alone tells
       // the user they're stuck without telling them the way out.
-      const hint = typeof a.blocking_params?.hint_code === 'string' ? a.blocking_params.hint_code : null;
-      if (hint) {
-        const via = t(`contract.hint.${hint}`, { defaultValue: '' });
-        if (via) lines.push(via);
-      }
+      const via = blockingHintText(a.blocking_params?.hint_code, t, mdmEnabled);
+      if (via) lines.push(via);
     }
     const tooltipContent: React.ReactNode = lines.length === 1
       ? lines[0]

@@ -12,6 +12,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { PhoneInput } from '../components/PhoneInput';
 import { translateApiError } from '../lib/apiErrors';
 import { useCompanyTypes } from '../hooks/useCompanyTypes';
+import { useMdmEnabled } from '../hooks/useMdmEnabled';
 import { useMyPermissions } from '../hooks/useMyPermissions';
 import { ModalErrorBand } from '../components/ModalErrorBand';
 import { ActionDoneView, type ActionDoneDetailRow } from './contracts/ActionDoneView';
@@ -208,6 +209,7 @@ export function BranchesPage() {
   // Read the permission, not the role — a granted admin must pass too.
   const { hasPermission } = useMyPermissions();
   const canEditDocName = hasPermission('COMPANY.UPDATE');
+  const mdmEnabled = useMdmEnabled();
 
   // Every branch type any company type allows — the filter bar's option list.
   // Derived from the ref view so the filter never disagrees with what can be
@@ -240,7 +242,7 @@ export function BranchesPage() {
 
   // Same gate as the document name (157 §1a). A shop under a fund shows the
   // fund's values read-only; a branch manager does not see the section at all.
-  const showLostMode = modalMode === 'edit' && canEditDocName && !!modalOrig;
+  const showLostMode = mdmEnabled && modalMode === 'edit' && canEditDocName && !!modalOrig;
   const lostModeEditable = modalOrig?.lost_mode_scope === 'BRANCH';
   const lostMode = useLostModeDraft({
     target: modalOrig ? { branchId: modalOrig.id } : null,
@@ -765,7 +767,7 @@ export function BranchesPage() {
               <PhoneInput value={modalData.phone} onChange={(raw) => updateField('phone', raw)} size="md" className="w-full" error={phoneInvalid} />
               {phoneInvalid
                 ? <FormErrorMessage error={{ message: t('org.branchPhoneInvalid') }} />
-                : phoneRequired && <span className="text-xs text-subtler mt-1">{t('org.branchPhoneRequiredHint')}</span>}
+                : phoneRequired && <span className="text-xs text-subtler mt-1">{t(mdmEnabled ? 'org.branchPhoneRequiredHint' : 'org.branchPhoneRequiredNoMdm')}</span>}
             </div>
 
             {/* The create form stays short: the rest can be filled in afterwards. */}

@@ -13,6 +13,7 @@
 // phone that opened the signing page, never shown as the leased phone.
 
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { useMdmEnabled } from '../../hooks/useMdmEnabled';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Badge, Button, CollapsiblePanel, DataTable, IconText, Modal, Skeleton, Tooltip } from 'tsp-form';
@@ -102,6 +103,7 @@ export function DeviceLocationDialog({ open, target, lastFixAt, onClose }: {
   onClose: () => void;
 }) {
   const { t } = useTranslation();
+  const mdmEnabled = useMdmEnabled();
   const when = useLocationWhen();
   const bucketName = useBucketName();
   const [selectedId, setSelectedId] = useState<number | null>(null);
@@ -215,7 +217,7 @@ export function DeviceLocationDialog({ open, target, lastFixAt, onClose }: {
             ) : (
               <div className="py-8 flex flex-col items-center gap-2 text-subtle text-sm">
                 <MapPinOff size={24} className="text-subtler" />
-                {t(`deviceLocation.reason.${data.reason_code}`, { defaultValue: data.reason_code })}
+                {t(`deviceLocation.reason.${data.reason_code === 'NO_BINDING' && !mdmEnabled ? 'NO_BINDING_NO_MDM' : data.reason_code}`, { defaultValue: data.reason_code })}
               </div>
             )}
           </div>
@@ -289,7 +291,7 @@ export function DeviceLocationDialog({ open, target, lastFixAt, onClose }: {
                   // No fix of the phone (only signing points): the reason, as before this box existed.
                   <div className="py-6 flex flex-col items-center gap-2 text-subtle text-sm shrink-0" data-testid="location-no-fixes">
                     <MapPinOff size={22} className="text-subtler" />
-                    {t(`deviceLocation.reason.${data.reason_code}`, { defaultValue: data.reason_code })}
+                    {t(`deviceLocation.reason.${data.reason_code === 'NO_BINDING' && !mdmEnabled ? 'NO_BINDING_NO_MDM' : data.reason_code}`, { defaultValue: data.reason_code })}
                   </div>
                 ) : (
                 <div className="shrink-0">
@@ -576,6 +578,7 @@ function PhoneList({ phones, pickedId, onPick }: {
  *  Line 1 = the phone (its code links to the device page), line 2 = the facts beside it. */
 function DeviceBox({ data }: { data: DeviceLocations }) {
   const { t } = useTranslation();
+  const mdmEnabled = useMdmEnabled();
   const { device, contract } = data;
   // An unbound phone answers no serial on `device`; the phone list still has it.
   const serial = device?.serial_number ?? data.phones?.find((p) => p.asset_id === device?.asset_id)?.serial_number ?? null;
@@ -590,7 +593,7 @@ function DeviceBox({ data }: { data: DeviceLocations }) {
           </Link>
         )}
         {device?.product_display_name && <span>{device.product_display_name}</span>}
-        {unbound && <Badge size="xs" color="default" data-testid="location-unbound">{t('deviceLocation.unbound')}</Badge>}
+        {mdmEnabled && unbound && <Badge size="xs" color="default" data-testid="location-unbound">{t('deviceLocation.unbound')}</Badge>}
       </div>
       <div className="text-xs text-subtle flex items-baseline gap-x-3 gap-y-0.5 flex-wrap">
         {serial && <span className="font-mono">SN {serial}</span>}

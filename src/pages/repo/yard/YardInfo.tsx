@@ -9,6 +9,7 @@ import { Trans, useTranslation } from 'react-i18next';
 import { Button, PopOver, Tooltip } from 'tsp-form';
 import { AlertTriangle, CircleHelp, Lock, MapPin, Sparkles } from 'lucide-react';
 import { DateTime } from '../../../components/DateTime';
+import { useMdmEnabled } from '../../../hooks/useMdmEnabled';
 import type { YardData, YardLane } from './yardApi';
 import { BAND_TONE, LANE_TONE } from './yardWorld';
 
@@ -42,6 +43,7 @@ export function YardInfo({ data, failed, byShop, shopColor }: {
 }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
+  const mdmEnabled = useMdmEnabled();
   const rules = data?.rules;
   // Left to right, as in the scene; the day limits are the RPC's own (`rules`).
   const lanes: { code: YardLane; key?: string; days?: number }[] = [
@@ -98,7 +100,7 @@ export function YardInfo({ data, failed, byShop, shopColor }: {
             <Trans i18nKey="repoYard.info.isNew" values={{ d: rules?.new_days ?? '—' }} components={{ b: <b /> }} />
           </Row>
           <Row sample={<i className="dq-tag-repo" style={{ background: LANE_TONE.FIX_RECENT }}><MapPin size={10} strokeWidth={2.6} /></i>}>{t('repoYard.markFix')}</Row>
-          <Row sample={<i className="dq-tag-repo" style={{ background: '#dc2626' }}><Lock size={10} strokeWidth={2.6} /></i>}>{t('repoYard.markLocked')}</Row>
+          {mdmEnabled && <Row sample={<i className="dq-tag-repo" style={{ background: '#dc2626' }}><Lock size={10} strokeWidth={2.6} /></i>}>{t('repoYard.markLocked')}</Row>}
           <Row sample={<Tag className="yd-lg-ends" end={<em className="dq-tag-chat" style={{ background: ATTEMPT }}>2</em>}>12</Tag>}>{t('repoYard.info.attempts')}</Row>
         </div>
 
@@ -112,7 +114,7 @@ export function YardInfo({ data, failed, byShop, shopColor }: {
         <div className="dq-lg-grid">
           {lanes.map(l => (
             <Row key={l.code} sample={<i className="yd-lg-lane" style={{ borderColor: LANE_TONE[l.code] }} />}>
-              {l.key ? <Trans i18nKey={`repoYard.info.${l.key}`} values={{ d: l.days ?? '—' }} components={{ b: <b /> }} /> : t('repoYard.lane.NO_MDM')}
+              {l.key ? <Trans i18nKey={`repoYard.info.${l.key}`} values={{ d: l.days ?? '—' }} components={{ b: <b /> }} /> : t(`repoYard.${mdmEnabled ? 'lane' : 'laneNoMdm'}.NO_MDM`)}
             </Row>
           ))}
           <Row sample={<span className="dq-lg-word">{t('repoYard.info.order')}</span>}>{t(byShop ? 'repoYard.info.longestByShop' : 'repoYard.info.longest')}</Row>

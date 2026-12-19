@@ -12,6 +12,7 @@
 // contract page (AppointmentsSection) and in the open chat's header.
 
 import { useState } from 'react';
+import { useMdmEnabled } from '../hooks/useMdmEnabled';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 import { Badge, Button, Modal, Tooltip } from 'tsp-form';
@@ -231,6 +232,8 @@ function SectionTitle({ children }: { children: React.ReactNode }) {
 
 function HistoryBody({ data }: { data: ForbearanceHistory }) {
   const { t } = useTranslation();
+  // Pauses and reliefs are both about the device lock.
+  const mdmEnabled = useMdmEnabled();
   const s = data.summary;
   const [allInstallments, setAllInstallments] = useState(false);
 
@@ -251,7 +254,7 @@ function HistoryBody({ data }: { data: ForbearanceHistory }) {
             </Badge>
           ))}
         </div>
-        <div className="text-xs text-subtle mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5">
+        <div className="text-xs text-subtle mt-1.5 empty:hidden flex flex-wrap gap-x-3 gap-y-0.5">
           {s.appointment_count > 0 && <span>{t('forbearance.summary.daysGiven', { count: s.total_days_given })}</span>}
           {s.current_days_overdue != null && s.current_days_overdue > 0 && (
             <span className="text-danger-fg">{t('forbearance.summary.overdueNow', { count: s.current_days_overdue })}</span>
@@ -259,8 +262,8 @@ function HistoryBody({ data }: { data: ForbearanceHistory }) {
           {s.installments_paid_late_count > 0 && (
             <span>{t('forbearance.summary.paidLate', { count: s.installments_paid_late_count, max: s.max_days_late ?? 0 })}</span>
           )}
-          <span>{t('forbearance.summary.pauses', { count: s.pause_count })}</span>
-          {s.relief_count > 0 && <span>{t('forbearance.summary.reliefs', { count: s.relief_count })}</span>}
+          {mdmEnabled && <span>{t('forbearance.summary.pauses', { count: s.pause_count })}</span>}
+          {mdmEnabled && s.relief_count > 0 && <span>{t('forbearance.summary.reliefs', { count: s.relief_count })}</span>}
         </div>
       </div>
 
@@ -276,7 +279,7 @@ function HistoryBody({ data }: { data: ForbearanceHistory }) {
         )}
       </section>
 
-      {data.pauses.length > 0 && (
+      {mdmEnabled && data.pauses.length > 0 && (
         <section className="flex flex-col gap-1.5 min-w-0">
           <SectionTitle>{t('forbearance.section.pauses')}</SectionTitle>
           <ul className="flex flex-col border border-line rounded-md">
@@ -301,7 +304,7 @@ function HistoryBody({ data }: { data: ForbearanceHistory }) {
         </section>
       )}
 
-      {data.reliefs.length > 0 && (
+      {mdmEnabled && data.reliefs.length > 0 && (
         <section className="flex flex-col gap-1.5 min-w-0">
           <SectionTitle>{t('forbearance.section.reliefs')}</SectionTitle>
           <ul className="flex flex-col border border-line rounded-md">

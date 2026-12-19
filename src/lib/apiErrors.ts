@@ -294,6 +294,14 @@ export function bindDeniedReasons(err: unknown, t: TranslateFn): string[] {
  * is the raw reason code so a reason the catalog hasn't caught up with still
  * shows something.
  */
+/** The line naming the way out of a block. Releasing Lost Mode is a button on the MDM
+ *  panel, so a company without MDM is sent to the system admin instead. */
+export function blockingHintText(hint: unknown, t: TranslateFn, mdmEnabled: boolean): string {
+  if (typeof hint !== 'string') return '';
+  const code = hint === 'RELEASE_LOST_MODE_MANUALLY' && !mdmEnabled ? 'ASK_SYSTEM_ADMIN' : hint;
+  return t(`contract.hint.${code}`, { defaultValue: '' });
+}
+
 export function blockingReasonText(
   action: { blocking_reason: string | null; blocking_params?: Record<string, unknown> | null },
   t: TranslateFn,

@@ -5,8 +5,9 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert, Badge, Button, IconText, LabeledCheckbox, Modal, TextArea } from 'tsp-form';
 import { AlertTriangle, ArrowLeft, ArrowRight, ExternalLink, Info, Loader2, Smartphone, XCircle, XOctagon } from 'lucide-react';
 import { apiClient, ApiError } from '../../lib/api';
+import { useMdmEnabled } from '../../hooks/useMdmEnabled';
 import { fmtCurrency } from '../../lib/format';
-import { blockingReasonText, translateApiErrorNoRaw } from '../../lib/apiErrors';
+import { blockingHintText, blockingReasonText, translateApiErrorNoRaw } from '../../lib/apiErrors';
 import { getBucketLabel } from '../inventory/inventoryUtils';
 import { ModalErrorBand } from '../../components/ModalErrorBand';
 import { ModalSubjectTitle } from '../../components/ModalSubjectTitle';
@@ -105,6 +106,7 @@ export function CloseDamageSettledModal({ open, contract, onClose, onSuccess, on
   const queryClient = useQueryClient();
   const invalidateBlacklist = useBlacklistInvalidation();
   const invalidateContract = useContractInvalidate(contract.id);
+  const mdmEnabled = useMdmEnabled();
   // Set when the contract changed while the window was open; the parent refresh
   // runs on close, so the done view isn't torn down under the user (terminate does the same).
   const [changed, setChanged] = useState(false);
@@ -211,8 +213,7 @@ export function CloseDamageSettledModal({ open, contract, onClose, onSuccess, on
   // The step still to do (ready=false): the reason's own sentence + where to do it.
   const blockLines = preview?.block ? (() => {
     const lines = [blockingReasonText({ blocking_reason: preview.block.reason, blocking_params: preview.block.params }, t)];
-    const hint = typeof preview.block.params?.hint_code === 'string' ? preview.block.params.hint_code : null;
-    const via = hint ? t(`contract.hint.${hint}`, { defaultValue: '' }) : '';
+    const via = blockingHintText(preview.block.params?.hint_code, t, mdmEnabled);
     if (via) lines.push(via);
     return lines;
   })() : [];
@@ -285,7 +286,7 @@ export function CloseDamageSettledModal({ open, contract, onClose, onSuccess, on
       emphasis: result.blacklist_result === 'ADDED',
     }] : []),
   ] : [];
-  const mdmText = !mdm ? null
+  const mdmText = !mdm || !mdmEnabled ? null
     : mdm.disposition === 'RELEASE_TO_STOCK' ? t('closeDamage.mdmRelease')
       : mdm.disposition == null ? t('closeDamage.mdmNotInMdm')
         : t('closeDamage.mdmUnexpected');
@@ -313,7 +314,7 @@ export function CloseDamageSettledModal({ open, contract, onClose, onSuccess, on
                 toColor: 'danger',
               }}
               detailRows={doneRows}
-              extras={(
+              extras={(mdmText || lost?.status === 'SENT' || lost?.status === 'FAILED') && (
                 <div className="flex flex-col gap-2" data-testid="close-damage-mdm">
                   {mdmText && (
                     <IconText className="text-sm text-subtle" startIcon={<Smartphone />}>{mdmText}</IconText>
@@ -330,12 +331,12 @@ export function CloseDamageSettledModal({ open, contract, onClose, onSuccess, on
                       color="danger"
                       data-testid="close-damage-lost-mode-failed"
                       icon={<XOctagon />}
-                      title={t('closeDamage.lostModeFailed')}
-                      actions={
+                      title={t(mdmEnabled ? 'closeDamage.lostModeFailed' : 'closeDamage.lostModeFailedNoMdm')}
+                      actions={mdmEnabled && (
                         <Button size="sm" color="danger" onClick={() => { forceClose(); onGoDeviceTab(); }}>
                           {t('closeDamage.goDeviceTab')}
                         </Button>
-                      }
+                      )}
                     />
                   )}
                 </div>
@@ -391,7 +392,7 @@ export function CloseDamageSettledModal({ open, contract, onClose, onSuccess, on
                           {summary.device && (
                             <li>{t('closeDamage.deviceLine', { code: summary.device.asset_code_display })}</li>
                           )}
-                          <li>{t('closeDamage.mdmLine')}</li>
+                          {mdmEnabled && <li>{t('closeDamage.mdmLine')}</li>}
                           {summary.lost_mode_active && (
                             <li className="font-medium text-warning-fg">{t('closeDamage.lostModeActive')}</li>
                           )}

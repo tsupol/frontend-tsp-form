@@ -14,6 +14,7 @@ import { fmtCurrency, makeDatePickerFormat, toLocalDateStr } from '../../lib/for
 import { printWithMarker } from '../../lib/printDoc';
 import { buildBillActionToast, type StandardBillResponse } from '../../lib/billActionToast';
 import { useAuth } from '../../contexts/AuthContext';
+import { useMdmEnabled } from '../../hooks/useMdmEnabled';
 import { AssignIcloudModal, ReleaseIcloudModal, IcloudPasswordRow } from '../contracts/IcloudModals';
 import { ActionDoneView } from '../contracts/ActionDoneView';
 import { IdentifierResyncNotice, resyncPrintAction, type ResyncedSigning } from '../../components/IdentifierResyncNotice';
@@ -559,12 +560,14 @@ export function AssetsPage() {
   // branch-scoped — the filter is optional. It reads a prepared report table,
   // so one request covers the page; rows without a story simply show nothing.
   const visibleAssetIds = list.map(a => a.asset_id);
+  const mdmEnabled = useMdmEnabled();
   const { data: stories = [] } = useQuery({
     queryKey: ['asset-mdm-story-list', visibleAssetIds],
     queryFn: () => apiClient.get<AssetMdmStory[]>(
       `/v_asset_mdm_story?asset_id=in.(${visibleAssetIds.join(',')})`,
     ),
-    enabled: visibleAssetIds.length > 0,
+    // Off → never read, so no row has a story and no pill is drawn.
+    enabled: mdmEnabled && visibleAssetIds.length > 0,
     // Same no-cache rule as the rest of MDM: the row moves without the user.
     staleTime: 0,
     refetchOnMount: 'always',
@@ -1086,7 +1089,10 @@ function AssetDetailPanel({
   // INVENTORY.VARIANT_CORRECT audience (per DELIVERY doc). Client-side visibility
   // only; the RPC re-checks permission + contract-binding.
   const { user, isDealPartner } = useAuth();
-  const assetTabs = isDealPartner ? PARTNER_ASSET_TABS : ASSET_TABS;
+  // MDM and อะไหล่ both come from MDM; an address still naming one falls back to overview.
+  const mdmEnabled = useMdmEnabled();
+  const assetTabs = (isDealPartner ? PARTNER_ASSET_TABS : ASSET_TABS)
+    .filter((tab) => mdmEnabled || (tab !== 'mdm' && tab !== 'parts'));
   const canCorrectVariant = ['BRANCH_MANAGER', 'COMPANY_INVENTORY', 'COMPANY_ADMIN', 'HOLDING_ADMIN', 'SYSTEM_DEV']
     .includes(user?.role_code ?? '');
   // INVENTORY.MODEL_CORRECT — crosses model families (vs correct-variant, same

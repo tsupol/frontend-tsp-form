@@ -1,4 +1,5 @@
 import { SegmentBar } from '../../components/SegmentBar';
+import { useMdmEnabled } from '../../hooks/useMdmEnabled';
 import { OverflowTabs } from '../../components/OverflowTabs';
 import { DownPctBadge } from '../../components/DownPctBadge';
 import { useState, useRef, useEffect, useCallback, useMemo } from 'react';
@@ -58,7 +59,7 @@ import { CallCustomerButton, useCallReadiness } from '../../voice-call/CustomerC
 import { CustomerLoginCard, useCustomerLoginInfo, useInvalidateLoginInfo, type CustomerLoginInfo } from '../../components/CustomerLoginCard';
 import { OwnerBadge } from '../../components/OwnerBadge';
 import type { OwnerType } from '../../lib/ownerTypes';
-import { blockingReasonText, translateApiError } from '../../lib/apiErrors';
+import { blockingHintText, blockingReasonText, translateApiError } from '../../lib/apiErrors';
 import { PayoffCalcButton, PayoffCalcModal } from './PayoffFormula';
 import { BankAccountInline } from '../../components/BankAccountLine';
 
@@ -854,9 +855,8 @@ function ManageActionButton({ row, cap, t, onRequestManageAction }: {
   // does — including the figure the backend sent, which we format but
   // never compute.
   const blockingText = !cap.is_available ? blockingReasonText(cap, t) : '';
-  const hint = !cap.is_available && typeof cap.blocking_params?.hint_code === 'string'
-    ? t(`contract.hint.${cap.blocking_params.hint_code}`, { defaultValue: '' })
-    : '';
+  const mdmEnabled = useMdmEnabled();
+  const hint = !cap.is_available ? blockingHintText(cap.blocking_params?.hint_code, t, mdmEnabled) : '';
   const tipText = [blockingText, hint].filter(Boolean).join(' · ');
   const btn = (
     <Button

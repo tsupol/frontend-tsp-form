@@ -25,6 +25,7 @@ import { NOTE_ACTIONS, RETURN_TO_COLLECTOR } from '../repoNoteActions';
 import type { YardJob } from './yardApi';
 import { FieldFindPanel } from '../../../components/fieldFind/FieldFindPanel';
 import { useMyPermissions } from '../../../hooks/useMyPermissions';
+import { useMdmEnabled } from '../../../hooks/useMdmEnabled';
 
 export function YardCard({ job: j, gone }: { job: YardJob; gone: boolean }) {
   const { t } = useTranslation();
@@ -53,7 +54,8 @@ export function YardCard({ job: j, gone }: { job: YardJob; gone: boolean }) {
   const [giveUpOpen, setGiveUpOpen] = useState(false);
   const [noteAction, setNoteAction] = useState<NoteActionConfig | null>(null);
   const [busy, setBusy] = useState(false);
-  const mayFieldFind = useMyPermissions().hasPermission('MDM.FIELD_FIND');
+  const mdmEnabled = useMdmEnabled();
+  const mayFieldFind = useMyPermissions().hasPermission('MDM.FIELD_FIND') && mdmEnabled;
 
   const refresh = () => invalidateRepoQueries(qc);
   const act = (code: RepoActionCode) => actions.find((a: RepoAction) => a.action_code === code && a.is_permitted) ?? null;
@@ -126,14 +128,14 @@ export function YardCard({ job: j, gone }: { job: YardJob; gone: boolean }) {
         )}
         {j.serial_no && <DetailLine label={t('contract.serialNumber')}><span className="font-mono">{j.serial_no}</span></DetailLine>}
         {imei && <DetailLine label="IMEI"><span className="font-mono">{imei}</span></DetailLine>}
-        <DetailLine label="MDM">
+        {mdmEnabled && <DetailLine label="MDM">
           {!j.has_mdm
             ? <span className="text-subtle">{t('repoYard.noMdm')}</span>
             : <span className="flex flex-col gap-0.5">
                 <span>{t('repoYard.lastSeen')} {j.mdm_last_seen_at ? <DateTime value={j.mdm_last_seen_at} /> : t('repoYard.unknown')}</span>
                 {(j.lost_mode_active || j.battery_percent != null) && <span className="text-xs text-subtle">{[j.lost_mode_active ? t('repoYard.lostModeOn') : '', j.battery_percent != null ? t('repoYard.battery', { n: j.battery_percent }) : ''].filter(Boolean).join(' · ')}</span>}
               </span>}
-        </DetailLine>
+        </DetailLine>}
         <DetailLine label={t('repoYard.card.location')}>
           {j.fix_count > 0
             ? <span className="inline-flex items-center gap-1"><MapPin size={13} className="text-success-fg" />{t('repoYard.fixes', { n: j.fix_count })} · {t('repoYard.lastFix')} <DateTime value={j.last_fix_at} /></span>

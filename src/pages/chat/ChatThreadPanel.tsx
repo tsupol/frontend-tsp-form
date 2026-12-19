@@ -17,6 +17,7 @@ import { ChatMessageHistoryModal, chatMessageHistoryKey } from './ChatMessageHis
 import { apiClient, ApiError } from '../../lib/api';
 import { wsClient } from '../../lib/api/ws';
 import { useAuth } from '../../contexts/AuthContext';
+import { useMdmEnabled } from '../../hooks/useMdmEnabled';
 import { useChatDock } from '../../contexts/ChatDockContext';
 import { fmtCurrency, formatDateTime, formatSmart } from '../../lib/format';
 import { DateTime } from '../../components/DateTime';
@@ -101,6 +102,7 @@ export function ChatThreadPanel({
   const { t, i18n } = useTranslation();
   const queryClient = useQueryClient();
   const { user } = useAuth();
+  const mdmEnabled = useMdmEnabled();
   const { addSnackbar } = useSnackbarContext();
   const { openChat, forgetChat } = useChatDock();
 
@@ -1253,7 +1255,7 @@ export function ChatThreadPanel({
             {/* The customer's phone, at a glance: its MDM status as the button's
                 label; pressing it opens the full story (nnf-mdm 523). One request,
                 for this open chat only — never for the chat list. */}
-            {inboxRow && <ChatMdmStatusButton contractId={contractId} />}
+            {mdmEnabled && inboxRow && <ChatMdmStatusButton contractId={contractId} />}
             {/* Book / move / cancel the payment appointment from the chat; the
                 history (UI 173) moved inside its window. Nothing is fetched until
                 pressed — the label comes from this row. A room with no chat row
@@ -1294,7 +1296,7 @@ export function ChatThreadPanel({
               {moneyLine}
               {/* Same query key as the desktop header's button: still one request. */}
               <div className="flex items-center gap-2 flex-wrap">
-                <ChatMdmStatusButton contractId={contractId} />
+                {mdmEnabled && <ChatMdmStatusButton contractId={contractId} />}
                 <ChatAppointmentButton contractId={contractId} row={inboxRow} />
                 <ChatContactLogButton contractId={contractId} row={inboxRow} />
                 {contractId !== null && <CallCustomerButton contractId={contractId} />}
