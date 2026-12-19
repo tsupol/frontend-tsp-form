@@ -14,6 +14,8 @@ export interface YardPicker { user_id: number; username: string; picked_at: stri
 export interface YardJob {
   contract_id: number;
   code_display: string;
+  /** WO 2061 — drawn by HomePin on the card only, never in the scene. */
+  home_known?: boolean | null;
   contract_state: string;
   company_id: number;
   company_name: string;

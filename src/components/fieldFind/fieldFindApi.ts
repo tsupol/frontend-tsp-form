@@ -127,6 +127,8 @@ export interface FieldFindListRow {
   session_id: number;
   contract_id: number | null;
   contract_code: string | null;
+  /** WO 2061 — drawn by HomePin only; false when the job has no contract. */
+  home_known?: boolean | null;
   customer_name: string | null;
   branch_id: number | null;
   branch_name: string | null;

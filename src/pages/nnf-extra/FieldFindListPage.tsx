@@ -15,6 +15,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Badge, Button, DataTable, MobileHeader, PageNav, PageNavPanel, Tooltip, IconText } from 'tsp-form';
 import { AlertTriangle, ArrowRightFromLine, CheckCircle2, CircleHelp, Info, Lock, LockOpen, MapPin, Radar, RefreshCw, Smartphone, Store, UserRound, Volume2, VolumeX, XCircle } from 'lucide-react';
 import { EntityCodeLink } from '../../components/EntityCodeLink';
+import { HomePin } from '../../components/homePin/HomePin';
 import { DateTime } from '../../components/DateTime';
 import { formatRelativeAgo } from '../../lib/format';
 import { ApiError } from '../../lib/api';
@@ -278,7 +279,11 @@ function FindRow({ r }: { r: FieldFindListRow }) {
         <div className="flex flex-col gap-0.5 min-w-0">
           <div className="flex items-baseline gap-x-2 text-xs min-w-0">
             {r.contract_code
-              ? <EntityCodeLink to={r.contract_id != null ? `/admin/contracts/search/${r.contract_id}` : null} code={r.contract_code} className="text-small shrink-0" stopPropagation />
+              // The pin centres on the code; the pair sits on the line by the code's baseline.
+              ? <span className="inline-flex items-center shrink-0">
+                  <EntityCodeLink to={r.contract_id != null ? `/admin/contracts/search/${r.contract_id}` : null} code={r.contract_code} className="text-small shrink-0" stopPropagation />
+                  <HomePin contractId={r.contract_id} known={r.home_known} size={16} />
+                </span>
               : <span className="text-subtle truncate">{t('fieldFind.list.noContract')}</span>}
             {r.customer_name && <span className="truncate min-w-0">{r.customer_name}</span>}
           </div>

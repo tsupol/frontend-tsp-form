@@ -45,6 +45,8 @@ export interface RepoRecoveredRow {
   recovered_log_id: number;
   contract_id: number;
   contract_code_display: string;
+  /** WO 2061 — drawn by HomePin only. */
+  home_known?: boolean | null;
   company_id: number;
   company_name: string;
   branch_id: number | null;

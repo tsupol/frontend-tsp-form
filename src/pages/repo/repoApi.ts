@@ -18,6 +18,8 @@ export type GeoPrecision = 'EXACT' | 'CENTROID' | 'NONE' | null;
 export interface RepoPoolRow {
   contract_id: number;
   contract_code_display: string;
+  /** WO 2061 — drawn by HomePin only. */
+  home_known?: boolean | null;
   customer_id: number;
   customer_name: string | null;
   customer_tel: string | null;

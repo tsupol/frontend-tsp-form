@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { DateTime } from '../../components/DateTime';
 import { SearchInput } from '../../components/SearchInput';
+import { HomePin } from '../../components/homePin/HomePin';
 import { fmtCurrency } from '../../lib/format';
 import { ApiError } from '../../lib/api';
 import { translateApiError } from '../../lib/apiErrors';
@@ -397,6 +398,7 @@ export function RepoPoolPage() {
                               <IconText endIcon={<ExternalLink />} className="align-baseline">{r.contract_code_display}</IconText>
                             </Link>
                           </Tooltip>
+                          <HomePin contractId={r.contract_id} known={r.home_known} size={16} />
                           <Tooltip content={r.on_focus ? t('repo.focus.remove') : t('repo.focus.add')} placement="top">
                             <button
                               type="button"

@@ -10,6 +10,7 @@ import { ArrowRightFromLine, ArrowLeft, Search, SlidersHorizontal, Calendar, Ext
 import { apiClient } from '../../lib/api';
 import { DateTime } from '../../components/DateTime';
 import { SearchInput } from '../../components/SearchInput';
+import { HomePin } from '../../components/homePin/HomePin';
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -36,6 +37,8 @@ interface DunningTarget {
   last_payment_date: string | null;
   state: string;
   commercial_model: string | null;
+  /** The system knows the customer's home (WO 2061) — drawn by HomePin only. */
+  home_known?: boolean | null;
 }
 
 interface Branch {
@@ -152,7 +155,9 @@ export function DunningTargetsPage() {
       if (dateFrom) params.push(`first_overdue_due_date=gte.${toLocalDateStr(dateFrom)}`);
       if (dateTo) params.push(`first_overdue_due_date=lte.${toLocalDateStr(dateTo)}`);
       if (debouncedSearch) {
-        params.push(`or=(contract_code.ilike.*${encodeURIComponent(debouncedSearch)}*,customer_name.ilike.*${encodeURIComponent(debouncedSearch)}*)`);
+        // Both codes: contract_code has no dashes (CT26060001190), and the screen shows
+        // contract_code_display (CT-2606-000119-0), which is what people type.
+        params.push(`or=(contract_code.ilike.*${encodeURIComponent(debouncedSearch)}*,contract_code_display.ilike.*${encodeURIComponent(debouncedSearch)}*,customer_name.ilike.*${encodeURIComponent(debouncedSearch)}*)`);
       }
       const url = `/v_dunning_targets${params.length ? '?' + params.join('&') : ''}`;
       return apiClient.getPaginated<DunningTarget>(url, { page: pageIndex + 1, pageSize });
@@ -375,13 +380,24 @@ export function DunningTargetsPage() {
                   onRowActivate={(row) => setSelectedId(row.original.contract_id)}
                   renderRow={(row) => {
                     const item = row.original;
+                    // A div acting as the button: the home pin inside is a real button,
+                    // and a <button> can't contain another (same as ChatListRow).
                     return (
-                      <button
+                      <div
+                        role="button"
+                        tabIndex={0}
                         className="w-full text-left px-4 py-2.5 transition-colors cursor-pointer"
                         onClick={() => handleSelect(item)}
+                        onKeyDown={(e) => {
+                          if (e.target !== e.currentTarget) return;
+                          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleSelect(item); }
+                        }}
                       >
                         <div className="flex items-center justify-between mb-1">
-                          <span className="entity-code text-small truncate">{item.contract_code_display ?? item.contract_code}</span>
+                          <div className="flex items-center min-w-0">
+                            <span className="entity-code text-small truncate">{item.contract_code_display ?? item.contract_code}</span>
+                            <HomePin contractId={item.contract_id} known={item.home_known} size={16} />
+                          </div>
                           <Badge size="xs" color={getBucketColor(item.bucket_code)}>
                             {getBucketLabel(item.bucket_code, t)}
                           </Badge>
@@ -402,7 +418,7 @@ export function DunningTargetsPage() {
                             <span className="tabular-nums">{overdueDaysLabel(item.overdue_days)}</span>
                           )}
                         </div>
-                      </button>
+                      </div>
                     );
                   }}
                   enablePagination
@@ -427,7 +443,10 @@ export function DunningTargetsPage() {
                       {/* Header */}
                       <div className="flex items-center justify-between mb-4">
                         <div>
-                          <h2 className="entity-code text-[0.9375rem]">{selected.contract_code_display ?? selected.contract_code}</h2>
+                          <div className="flex items-center">
+                            <h2 className="entity-code text-[0.9375rem]">{selected.contract_code_display ?? selected.contract_code}</h2>
+                            <HomePin contractId={selected.contract_id} known={selected.home_known} size={16} />
+                          </div>
                           <div className="text-sm text-subtle">{selected.customer_name ?? '—'}</div>
                         </div>
                         <Button

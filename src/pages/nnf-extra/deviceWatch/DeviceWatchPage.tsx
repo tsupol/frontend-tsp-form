@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { DateTime } from '../../../components/DateTime';
 import { EntityCodeLink } from '../../../components/EntityCodeLink';
+import { HomePin } from '../../../components/homePin/HomePin';
 import { SimWindow } from '../../simulation/SimWindow';
 import { useWindowStack } from '../../simulation/useWindowStack';
 import { QueueSheet } from '../../call-center/queue/QueueSheet';
@@ -176,6 +177,7 @@ function DeviceWatchView() {
       const head = (
         <h3 className="dq-title">
           <EntityCodeLink to={`/admin/contracts/search/${silentRow.contract.id}`} code={silentRow.contract.code} icon={null} className="font-mono shrink-0" />
+          <HomePin contractId={silentRow.contract.id} known={silentRow.contract.home_known} size={16} />
           <span className="truncate">{silentRow.customer.name ?? '—'}</span>
           <Tooltip content={t('silentWatch.reload')}>
             <Button size="sm" variant="ghost" aria-label={t('silentWatch.reload')} startIcon={<RefreshCw size={14} />}

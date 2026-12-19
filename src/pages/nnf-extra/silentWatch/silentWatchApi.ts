@@ -43,6 +43,8 @@ export interface SilentTaskRow {
     paid_count: number; total_installments: number; contract_day: number;
     /** WO 1988 §6 — with the repo / legal team the row shows their mark. */
     dunning_status?: string | null;
+    /** WO 2061 — drawn by HomePin only. Never worked out from `located`. */
+    home_known?: boolean | null;
   };
   customer: { id: number; name: string | null; tel: string | null };
   device: {
@@ -126,6 +128,8 @@ export interface SilentTaskDetail {
     opened_by_username: string | null;
     /** WO 1988 §3/§6 — the repo / legal status, when and why it was set. */
     dunning_status?: string | null; dunning_status_at?: string | null; dunning_status_reason?: string | null;
+    /** WO 2061 — drawn by HomePin only. */
+    home_known?: boolean | null;
     chat: { total: number; last_chat_at: string | null; last_customer_chat_at: string | null; last_staff_chat_at: string | null };
   };
   shop: {

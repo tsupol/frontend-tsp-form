@@ -9,6 +9,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Button, IconText, MobileHeader, PageNav, PageNavPanel, Tooltip } from 'tsp-form';
 import { AlertTriangle, ArrowRightFromLine, Maximize2, Minimize2, RefreshCw } from 'lucide-react';
 import { EntityCodeLink } from '../../../components/EntityCodeLink';
+import { HomePin } from '../../../components/homePin/HomePin';
 import { SimWindow } from '../../simulation/SimWindow';
 import { useWindowStack } from '../../simulation/useWindowStack';
 import { QueueSheet } from '../../call-center/queue/QueueSheet';
@@ -158,6 +159,7 @@ function RepoYardView() {
     const head = (
       <h3 className="dq-title">
         <EntityCodeLink to={`/admin/contracts/search/${job.contract_id}`} code={job.code_display} icon={null} className="font-mono shrink-0" />
+        <HomePin contractId={job.contract_id} known={job.home_known} size={16} />
         <span className="truncate">{job.customer_name ?? '—'}</span>
       </h3>
     );

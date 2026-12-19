@@ -21,6 +21,7 @@ import { DateTime } from '../../../components/DateTime';
 import { DetailLine, DetailSection } from '../../../components/DetailLine';
 import { EntityCodeLink } from '../../../components/EntityCodeLink';
 import { DunningZoneMark } from '../../../components/dunningZone/DunningZoneMark';
+import { HomePin } from '../../../components/homePin/HomePin';
 import { RepoLegalDialog, useRepoLegalVisible } from '../../repo/RepoLegalPanel';
 import { TelLink } from '../../../components/TelLink';
 import { ContactValue } from '../../../components/ContactValue';
@@ -82,6 +83,7 @@ export function SilentDetailPanel({ episodeId, embedded = false }: { episodeId: 
           <>
             <PanelHeaderCode to={`/admin/contracts/search/${data.contract.id}`} code={formatEntityCode(data.contract.code)} />
             <DunningZoneMark row={data.contract} size={16} />
+            <HomePin contractId={data.contract.id} known={data.contract.home_known} size={16} />
             <span className="text-sm text-subtle truncate">{data.customer.name ?? '—'}</span>
             {data.is_test_data && <TestDataBadge />}
           </>

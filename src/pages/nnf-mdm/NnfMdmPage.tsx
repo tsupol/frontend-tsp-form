@@ -33,6 +33,7 @@ import { apiClient } from '../../lib/api';
 import { useAuth } from '../../contexts/AuthContext';
 import { DateTime } from '../../components/DateTime';
 import { EntityCodeLink } from '../../components/EntityCodeLink';
+import { HomePin } from '../../components/homePin/HomePin';
 import { formatTel } from '../../lib/format';
 import { getBucketLabel, getBucketColor } from '../inventory/inventoryUtils';
 
@@ -60,6 +61,8 @@ interface MdmAnomalyRow {
   sim_confirmed_at: string | null;
   contract_id: number | null;
   contract_code: string | null;
+  /** WO 2061 — drawn by HomePin only; false when there is no contract. */
+  home_known?: boolean | null;
   contract_state: string | null;
   overdue_days: number | null;
   branch_name: string | null;
@@ -74,6 +77,8 @@ interface MdmSilentRow {
   silent_days: number;
   contract_id: number | null;
   contract_code: string | null;
+  /** WO 2061 — drawn by HomePin only; false when there is no contract. */
+  home_known?: boolean | null;
   contract_state: string | null;
   overdue_days: number | null;
   branch_name: string | null;
@@ -287,6 +292,7 @@ function AnomalyCard({ row, showBranch }: { row: MdmAnomalyRow; showBranch: bool
             className="text-xs font-medium tabular-nums"
           />
         )}
+        <HomePin contractId={row.contract_id} known={row.home_known} size={16} />
         {row.contract_state && (
           <span>{t(`contract.state_${row.contract_state}`, { defaultValue: row.contract_state })}</span>
         )}
@@ -351,6 +357,7 @@ function SilentCard({ row, showBranch }: { row: MdmSilentRow; showBranch: boolea
             className="text-xs font-medium tabular-nums"
           />
         )}
+        <HomePin contractId={row.contract_id} known={row.home_known} size={16} />
         {row.contract_state && (
           <span>{t(`contract.state_${row.contract_state}`, { defaultValue: row.contract_state })}</span>
         )}
