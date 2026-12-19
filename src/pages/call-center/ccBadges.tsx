@@ -38,7 +38,7 @@ export function FlagChip({
   const sourceWord = t(source === 'auto' ? 'callCenter.flagAuto' : 'callCenter.flagManual');
   return (
     <Tooltip content={`${sourceWord}: ${flagLabel(t, code)}`}>
-      <span className="inline-flex items-center gap-1 text-xs">
+      <span className="inline-flex items-center gap-1 text-xs whitespace-nowrap">
         <Icon size={13} className="shrink-0" style={{ color }} />
         {showSourceLabel && <span className="text-subtle">{sourceWord}</span>}
         <span>{flagLabel(t, code)}</span>
@@ -123,7 +123,7 @@ export function FlagPair({
   }
 
   return (
-    <span className="inline-flex items-center gap-3">
+    <span className="inline-flex flex-wrap items-center gap-x-3 gap-y-1 [&>.tooltip-trigger]:flex">
       <FlagChip code={auto} source="auto" showSourceLabel={showLabels} />
       <FlagChip code={manual} source="manual" showSourceLabel={showLabels} />
       {divergent && (
@@ -231,7 +231,8 @@ export function DeviceLink({
   if (!code && !product) return null;
   return (
     <span className={`${stacked ? 'inline-flex flex-col items-start gap-0.5' : 'inline-flex items-center gap-1.5'} min-w-0 ${className}`}>
-      {product && <span className="truncate">{product}</span>}
+      {/* Detail box: a long model wraps. As one line it pushed the narrow pane sideways. */}
+      {product && <span className={stacked ? '' : 'truncate relative top-px'}>{product}</span>}
       {code && (
         deviceId ? (
           // A real link, not a button: ctrl/cmd-click and middle-click open the

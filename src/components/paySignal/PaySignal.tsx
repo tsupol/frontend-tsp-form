@@ -114,6 +114,9 @@ export function PaySignal({ row, contractId, size = 16, interactive = true }: {
         placement="bottom"
         align="start"
         maxWidth="22rem"
+        // flex on both wrappers: as blocks they held the button on a text line, which put
+        // this icon 0.6px lower than the home pin beside it (measured).
+        triggerClassName="flex [&>.tooltip-trigger]:flex"
         trigger={
           <Tooltip content={sentence} disabled={open}>
             <Button

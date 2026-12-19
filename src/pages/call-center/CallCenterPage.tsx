@@ -21,6 +21,7 @@ import { ContractDunningDetail } from './ContractDunningDetail';
 import { TransferView, TransferOfferDetail } from './TransferView';
 import { SearchInput } from '../../components/SearchInput';
 import { PaySignal } from '../../components/paySignal/PaySignal';
+import { HomePin } from '../../components/homePin/HomePin';
 import { DunningQueueView } from './queue/DunningQueueView';
 import { Baht } from '../../components/Baht';
 
@@ -255,7 +256,14 @@ export function CallCenterPage() {
                 </>
               ) : (
                 <div className="mobile-header-title mobile-header-title-truncate">
-                  {selectedRow?.contract_code_display ?? t('callCenter.title')}
+                  {/* The detail's own header row is not drawn on a phone, so the pin sits here. */}
+                  {selectedRow
+                    ? (
+                      <div className="flex justify-center min-w-0">
+                        <HomePin contractId={selectedRow.contract_id} known={selectedRow.home_known}>{selectedRow.contract_code_display}</HomePin>
+                      </div>
+                    )
+                    : t('callCenter.title')}
                 </div>
               )}
             </MobileHeader>
@@ -466,41 +474,48 @@ export function CallCenterPage() {
                         data-untouched={c.untouched || undefined}
                         onClick={() => { selectContract(c.contract_id); if (isMobile) goTo('detail'); }}
                       >
-                        {/* Row 1 — contract code + copy, due badge, transfer + focus star pinned right */}
-                        <div className="flex items-center gap-1.5">
-                          <span className="font-medium text-sm truncate">{c.contract_code_display}</span>
-                          <Tooltip content={t('callCenter.copyCode')}>
-                            <button
-                              type="button"
-                              className="shrink-0 flex items-center justify-center w-6 h-6 rounded bg-transparent border-none cursor-pointer text-subtler hover:text-primary-fg hover:bg-surface-hover"
-                              aria-label={t('callCenter.copyCode')}
-                              onClick={(e) => copyCode(c.contract_code_display, e)}
-                            >
-                              <Copy size={13} />
-                            </button>
-                          </Tooltip>
-                          {c.is_overdue ? (
-                            <Badge size="xs" color={overdueColor(c.overdue_days)}>{t('callCenter.overdueDays', { n: c.overdue_days })}</Badge>
-                          ) : c.next_due_date && (
-                            <Badge size="xs" color="default"><DateTime value={c.next_due_date} showTime={false} /></Badge>
-                          )}
-                          <div className="ml-auto shrink-0 flex items-center gap-0.5">
+                        {/* Row 1 — contract code, copy, pay signal + home pin (the contract page's order);
+                            transfer + focus star on the right.
+                            No badge here: "171 days overdue" wrapped under the code on a narrow rail.
+                            The ghost buttons touch: their own padding is the gap between the glyphs.
+                            Tooltip wrappers as flex: as inline-blocks they lifted their icon 1px; the
+                            code down 1px: this font sets Latin high (both measured). */}
+                        <div className="flex items-center [&_.tooltip-trigger]:flex">
+                          <span className="font-medium text-sm truncate min-w-0 relative top-px">{c.contract_code_display}</span>
+                          <div className="flex items-center shrink-0">
+                            <Tooltip content={t('callCenter.copyCode')}>
+                              <Button
+                                variant="ghost"
+                                size="xs"
+                                className="px-0 text-subtler"
+                                aria-label={t('callCenter.copyCode')}
+                                onClick={(e) => copyCode(c.contract_code_display, e)}
+                              >
+                                <Copy size={13} />
+                              </Button>
+                            </Tooltip>
+                            <PaySignal row={c} contractId={c.contract_id} size={16} />
+                            <HomePin contractId={c.contract_id} known={c.home_known} size={16} />
+                          </div>
+                          <div className="ml-auto -mr-1 shrink-0 flex items-center">
                             {/* Transfer to a peer — hidden while an offer is already open */}
                             {!pendingTradeByContract.has(c.contract_id) && (
                               <Tooltip content={t('callCenter.transfer.offerButton')}>
-                                <button
-                                  type="button"
-                                  className="flex items-center justify-center w-6 h-6 rounded bg-transparent border-none cursor-pointer text-subtle hover:text-primary-fg hover:bg-surface-hover"
+                                <Button
+                                  variant="ghost"
+                                  size="xs"
+                                  className="px-0 text-subtle"
                                   aria-label={t('callCenter.transfer.offerButton')}
                                   onClick={(e) => { e.stopPropagation(); setTransferRow(c); }}
                                 >
                                   <ArrowRightLeft size={14} />
-                                </button>
+                                </Button>
                               </Tooltip>
                             )}
-                            <button
-                              type="button"
-                              className="group flex items-center justify-center w-6 h-6 rounded bg-transparent border-none cursor-pointer text-subtle hover:text-primary-fg hover:bg-surface-hover"
+                            <Button
+                              variant="ghost"
+                              size="xs"
+                              className="group px-0 text-subtle"
                               title={c.on_focus ? t('callCenter.removeFromFocus') : t('callCenter.addToFocus')}
                               onClick={(e) => toggleFocus(c, e)}
                             >
@@ -513,37 +528,60 @@ export function CallCenterPage() {
                               ) : (
                                 <Star size={15} />
                               )}
-                            </button>
+                            </Button>
                           </div>
                         </div>
 
-                        {/* Row 2 — customer name + fact badges, overdue amount pinned right */}
-                        <div className="flex items-center gap-1.5 min-w-0">
-                          <div className="flex items-center gap-1.5 flex-wrap min-w-0">
-                            {/* Row 2, not row 1: row 1 has no room left and truncated the code. */}
-                            {c.untouched && (
-                              <Badge size="xs" color="danger" data-testid="cc-untouched-badge">{t('callCenter.untouchedBadge')}</Badge>
-                            )}
-                            <PaySignal row={c} contractId={c.contract_id} size={16} />
-                            <span className="text-xs text-subtle truncate min-w-0">{c.customer_name}</span>
-                            {pendingTradeByContract.has(c.contract_id) && (
-                              <Badge size="xs" color="info">
-                                {t('callCenter.pendingTransferTo', { name: pendingTradeByContract.get(c.contract_id) || '—' })}
-                              </Badge>
-                            )}
-                            <SkipReasonBadge reason={c.dunning_skip_reason} />
-                            <AppointmentBadge date={c.open_promise_date} />
-                            <ReliefBadge until={c.relief_until} />
-                            <DeviceContextBadges inRepair={c.device_in_repair} deposited={c.device_deposited} hasLoaner={c.has_loaner} />
-                          </div>
+                        {/* Row 2 — customer name and how long ago staff last contacted them, overdue
+                            amount on the right. Not on the badge row: a row with no badge kept an
+                            empty line for it. Never contacted and overdue: the badge says it. */}
+                        <div className="flex items-baseline gap-1 min-w-0 text-xs">
+                          <span className="text-subtle truncate min-w-0">{c.customer_name}</span>
+                          {(c.last_touch_at || !c.untouched) && (
+                            <span
+                              className={`shrink-0 ${c.untouched ? 'text-danger-fg font-medium' : 'text-subtler'}`}
+                              data-testid="cc-last-touch"
+                            >
+                              {c.last_touch_at ? (
+                                <Tooltip content={t('callCenter.lastTouched', { rel: formatRelativeAgo(c.last_touch_at, i18n.language, { thSuffix: true }).rel })}>
+                                  <span>· {formatRelativeAgo(c.last_touch_at, i18n.language, { thSuffix: true }).rel}</span>
+                                </Tooltip>
+                              ) : <>· {t('callCenter.neverTouched')}</>}
+                            </span>
+                          )}
                           {c.overdue_amount > 0 && (
-                            <span className="ml-auto shrink-0 text-sm font-medium tabular-nums"><Baht value={c.overdue_amount} /></span>
+                            <span className="ml-auto pl-1 shrink-0 text-sm font-medium tabular-nums"><Baht value={c.overdue_amount} /></span>
                           )}
                         </div>
 
-                        {/* Row 3 — device model (code links to asset) */}
+                        {/* Row 3 — every badge, and only badges, so a longer word or one more badge
+                            wraps here and moves nothing else. No badge, no line. */}
+                        <div className="flex items-center gap-1.5 flex-wrap min-w-0 empty:hidden">
+                          {c.is_overdue ? (
+                            <Badge size="xs" color={overdueColor(c.overdue_days)}>{t('callCenter.overdueDays', { n: c.overdue_days })}</Badge>
+                          ) : c.next_due_date && (
+                            <Badge size="xs" color="default"><DateTime value={c.next_due_date} showTime={false} /></Badge>
+                          )}
+                          {/* Never contacted at all: the badge says that, instead of a second text saying it. */}
+                          {c.untouched && (
+                            <Badge size="xs" color="danger" data-testid="cc-untouched-badge">
+                              {t(c.last_touch_at ? 'callCenter.untouchedBadge' : 'callCenter.neverTouched')}
+                            </Badge>
+                          )}
+                          {pendingTradeByContract.has(c.contract_id) && (
+                            <Badge size="xs" color="info">
+                              {t('callCenter.pendingTransferTo', { name: pendingTradeByContract.get(c.contract_id) || '—' })}
+                            </Badge>
+                          )}
+                          <SkipReasonBadge reason={c.dunning_skip_reason} />
+                          <AppointmentBadge date={c.open_promise_date} />
+                          <ReliefBadge until={c.relief_until} />
+                          <DeviceContextBadges inRepair={c.device_in_repair} deposited={c.device_deposited} hasLoaner={c.has_loaner} />
+                        </div>
+
+                        {/* Row 4 — device model (code links to asset) */}
                         {(c.product_display_name || c.device_code_display) && (
-                          <div onClick={(e) => e.stopPropagation()} className="min-w-0">
+                          <div onClick={(e) => e.stopPropagation()} className="flex min-w-0">
                             <DeviceLink
                               deviceId={c.device_id}
                               code={c.device_code_display}
@@ -553,15 +591,8 @@ export function CallCenterPage() {
                           </div>
                         )}
 
-                        {/* Row 4 — flags (auto / manual) + last touched */}
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <FlagPair auto={c.auto_flag_level} manual={c.manual_flag_level} divergent={c.flag_divergent} levels={flagLevels} compact />
-                          <span className={`ml-auto shrink-0 text-[11px] ${c.untouched ? 'text-danger-fg font-medium' : 'text-subtler'}`}>
-                            {c.last_touch_at
-                              ? t('callCenter.lastTouched', { rel: formatRelativeAgo(c.last_touch_at, i18n.language).rel })
-                              : t('callCenter.neverTouched')}
-                          </span>
-                        </div>
+                        {/* Row 5 — flags (auto / manual) */}
+                        <FlagPair auto={c.auto_flag_level} manual={c.manual_flag_level} divergent={c.flag_divergent} levels={flagLevels} compact />
                       </div>
                     );
                   }}

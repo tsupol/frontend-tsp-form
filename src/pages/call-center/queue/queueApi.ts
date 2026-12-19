@@ -17,6 +17,8 @@ export type RepoState = 'NONE' | 'WITH_REPO' | 'WITH_LEGAL' | 'RETURNED';
 export interface QueuePerson extends PaySignalFields {
   id: number;
   code: string;
+  /** WO 2061 — drawn by HomePin on the card only, never in the scene. */
+  home_known?: boolean | null;
   branch_id: number;
   company_id: number;
   /** 0 = waiting to be handed out (no collector yet). */

@@ -6,13 +6,13 @@ import { useState, useRef, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Badge, Button, TextArea, useSnackbarContext } from 'tsp-form';
+import { Badge, Button, TextArea, Tooltip, useSnackbarContext } from 'tsp-form';
 import {
   Phone, Pencil, CheckCircle, XCircle,
   Users, Save, Clock, Flag, CalendarClock,
   MessageSquare, Cloud, Truck, Undo2, Info, Receipt, Briefcase,
   Repeat,
-  BellRing, Scale,
+  BellRing, Scale, Star,
 } from 'lucide-react';
 import { apiClient, ApiError } from '../../lib/api';
 import { useChatDock } from '../../contexts/ChatDockContext';
@@ -40,8 +40,11 @@ import { DetailLine } from '../../components/DetailLine';
 import { ContactValue } from '../../components/ContactValue';
 import { contactHref } from '../../lib/contactLink';
 import { MdmReliefPanel } from '../inventory/mdm/MdmReliefPanel';
+import { useBoxSize } from '../../hooks/useBoxSize';
 import { InstallmentPaymentsModal } from '../../components/installmentPayments/InstallmentPaymentsModal';
 import { PaySignal } from '../../components/paySignal/PaySignal';
+import { HomePin } from '../../components/homePin/HomePin';
+import { PanelHeaderCode } from '../../components/PanelHeaderCode';
 import { DunningTimeline, useSummaryTail } from './DunningTimeline';
 import { ContactLogForm } from './ContactLogForm';
 import { ContractOccupationRows } from '../../components/occupation/OccupationRows';
@@ -615,6 +618,9 @@ export function ContractDunningDetail({
   const { openChat } = useChatDock();
   const [activeTab, setActiveTab] = useState<DetailTab>(initialTab ?? 'overview');
   const [focusPending, setFocusPending] = useState(false);
+  // Inner width of the header: under 380px the labelled buttons leave no room for the code.
+  const [headRef, headBox] = useBoxSize({ w: 600, h: 0 });
+  const headNarrow = headBox.w < 380;
 
   // Desktop opens the floating dock so the collector keeps the dunning detail
   // on screen while replying. Mobile has no dock — chat is a full page there.
@@ -675,31 +681,53 @@ export function ContractDunningDetail({
     );
   }
 
+  const focusLabel = row.on_focus ? t('callCenter.removeFromFocus') : t('callCenter.addToFocus');
+
   return (
     <div className={embedded ? 'flex flex-col' : 'flex flex-col h-full'}>
       {!isMobile && !embedded && (
-        <div className="flex-none flex items-center gap-2 min-h-panel-header-h px-4 border-b border-line">
-          <span className="font-semibold truncate">{row.contract_code_display}</span>
-          <span className="text-sm text-subtle truncate">{row.customer_name}</span>
-          <PaySignal row={row} contractId={row.contract_id} size={20} />
-          <div className="ml-auto shrink-0 flex items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              startIcon={<MessageSquare size={14} />}
-              onClick={handleChatCustomer}
-            >
-              {t('callCenter.chatCustomer')}
-            </Button>
-            <Button
-              variant={row.on_focus ? 'outline' : 'solid'}
-              color="primary"
-              size="sm"
-              disabled={focusPending}
-              onClick={toggleFocus}
-            >
-              {row.on_focus ? t('callCenter.removeFromFocus') : t('callCenter.addToFocus')}
-            </Button>
+        // Narrow pane (iPad portrait): the name goes under the code instead of either being cut,
+        // and the two buttons drop to their icons so they stay on the right of both lines.
+        <div ref={headRef} className="flex-none flex items-center gap-2 min-h-panel-header-h px-4 py-1 border-b border-line">
+          <div className="flex flex-wrap items-center gap-x-2 min-w-0 flex-1" data-testid="cc-detail-head">
+            {/* Same order and sizes as the contract page's header: code + copy, then the pay
+                signal and the home pin touching, both 16. One unit, gap 4: the widest that still
+                fits beside the two icon buttons at iPad portrait (197 of 198px). */}
+            <div className="flex items-center gap-1 shrink-0">
+              <PanelHeaderCode code={row.contract_code_display} />
+              <div className="flex items-center">
+                <PaySignal row={row} contractId={row.contract_id} size={16} />
+                <HomePin contractId={row.contract_id} known={row.home_known} size={16} />
+              </div>
+            </div>
+            {/* Down 1.5px: this font sets its letters high, off the code's baseline (measured). */}
+            <span className="text-sm text-subtle truncate min-w-0 max-w-full relative top-[1.5px]">{row.customer_name}</span>
+          </div>
+          <div className="shrink-0 flex items-center gap-2">
+            <Tooltip content={t('callCenter.chatCustomer')} disabled={!headNarrow}>
+              <Button
+                variant="outline"
+                size="sm"
+                startIcon={<MessageSquare />}
+                aria-label={t('callCenter.chatCustomer')}
+                onClick={handleChatCustomer}
+              >
+                {headNarrow ? undefined : t('callCenter.chatCustomer')}
+              </Button>
+            </Tooltip>
+            <Tooltip content={focusLabel} disabled={!headNarrow}>
+              <Button
+                variant={row.on_focus ? 'outline' : 'solid'}
+                color="primary"
+                size="sm"
+                disabled={focusPending}
+                startIcon={headNarrow ? <Star className={row.on_focus ? 'fill-current' : ''} /> : undefined}
+                aria-label={focusLabel}
+                onClick={toggleFocus}
+              >
+                {headNarrow ? undefined : focusLabel}
+              </Button>
+            </Tooltip>
           </div>
         </div>
       )}

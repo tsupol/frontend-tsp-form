@@ -33,6 +33,7 @@ import { MdmStoryBox } from '../../inventory/mdm/MdmStoryBox';
 import { MdmReliefPanel } from '../../inventory/mdm/MdmReliefPanel';
 import { LANES, baht, contactLong, type QueueBranch, type QueuePerson } from './queueApi';
 import { PaySignal } from '../../../components/paySignal/PaySignal';
+import { HomePin } from '../../../components/homePin/HomePin';
 import { REPO_LOOK, REPO_ZONE } from './repoLook';
 import { DunningZoneIcon } from '../../../components/dunningZone/DunningZoneIcon';
 import { Baht } from '../../../components/Baht';
@@ -344,6 +345,12 @@ export function PanelTitle({ person: p, nextLabel, onNext }: { person: QueuePers
         <Link to={`/admin/contracts/search/${p.id}`} className="font-semibold text-fg hover:underline relative top-[1.5px]">
           {p.code}
         </Link>
+        {/* How fast this customer pays (UI 180), tap for every installment; then the home pin.
+            Touching and both 16, as in the contract page's header. */}
+        <span className="inline-flex items-center shrink-0">
+          <PaySignal row={p} contractId={p.id} size={16} />
+          <HomePin contractId={p.id} known={p.home_known} size={16} />
+        </span>
         {/* tsp-form Badge filled with the line's own colour (the same colour as its sign on the floor). */}
         <Badge
           size="sm"
@@ -351,8 +358,6 @@ export function PanelTitle({ person: p, nextLabel, onNext }: { person: QueuePers
         >
           {t(`dunningQueue.lane.${p.lane}`)}
         </Badge>
-        {/* How fast this customer pays (UI 180) — tap for every installment. */}
-        <PaySignal row={p} contractId={p.id} size={20} />
       </h3>
       {/* Greyed out when everyone here has been opened this round, with the reason on hover. */}
       <Tooltip content={nextLabel ?? t('dunningQueue.noNext')}>

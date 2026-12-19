@@ -22,6 +22,8 @@ export type CurrentStage = 'NEW' | 'WORKING' | 'PROMISED' | 'BROKEN_PROMISE' | '
 export interface BookRow extends PaySignalFields {
   contract_id: number;
   contract_code_display: string;
+  /** WO 2061 — drawn by HomePin only. */
+  home_known?: boolean | null;
   customer_id: number | null;
   customer_name: string | null;
   branch_id: number;
