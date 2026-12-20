@@ -2,7 +2,7 @@
    top-left corner of the picture; the window opens just under it. */
 .sim__colors-open { position: absolute; left: 12px; top: 12px; }
 /* Portrait iPad: the overview takes the top, so the button stands over the zoom buttons. */
-@media (max-width: 1023px) { .sim__colors-open { left: auto; right: 12px; top: auto; bottom: 66px; } }
+@media (max-width: 1023px) { .sim__colors-open { left: auto; right: 12px; top: auto; bottom: calc(20px + var(--sim-row-h)); } }
 .sim__colors { --sim-win-pad: 0; position: absolute; left: 12px; top: 52px; width: var(--sim-win-w); max-height: calc(100% - 64px); font-size: 12px; }
 /* The list scrolls; the two buttons under it stay put. */
 .sim__colors .sim__win-body { display: flex; flex-direction: column; overflow: hidden; }

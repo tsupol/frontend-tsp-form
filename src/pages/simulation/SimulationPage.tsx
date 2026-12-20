@@ -1,9 +1,9 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button, DataTable, MobileHeader, PageNav, PageNavPanel, Skeleton, Switch, useSnackbarContext } from 'tsp-form';
-import { ArrowRightFromLine, Bike, CarFront, ChevronLeft, ChevronRight, House, Minus, PersonStanding, Plus, UsersRound, XCircle, Zap } from 'lucide-react';
+import { ArrowRightFromLine, Bike, CarFront, ChevronRight, House, Minus, PersonStanding, Plus, UsersRound, XCircle, Zap } from 'lucide-react';
 import { ApiError } from '../../lib/api';
 import { translateApiError } from '../../lib/apiErrors';
 import { DateTime } from '../../components/DateTime';
@@ -31,7 +31,7 @@ import { HQ_COLOR, trafficCounts } from './simulationWorld';
 import { flightSvg, type FlightKind } from './simulationFlights';
 import {
   AMBER, BLUE, FLOOR, GREEN, NARROW_QUERY, PILES, PURPLE, SIMULATION_PERMISSION, SOLD_EDGE,
-  ageText, annualAtRate, chatterText, annualPct, assetOf, baht, bangkokClock, codeOf, companyEdge, downPct, downPctOf, gradeLabel, hqRoomsOf, plainNum, stateColor, stateLabel, termsOf,
+  ageText, annualAtRate, chatterText, annualPct, assetOf, baht, bangkokClock, codeOf, downPct, downPctOf, gradeLabel, hqRoomsOf, plainNum, stateColor, stateLabel, termsOf,
   type PileKey, type SimBranch, type SimPanelTarget,
 } from './simulationTypes';
 import { SITUATION_ORDER, situationColor, situationText } from '../../lib/situation';
@@ -52,7 +52,6 @@ type WinScope = 'branch' | 'company' | 'pool';
 // UI 177: the [พนักงาน] button — its own grant, apart from the Simulation one.
 const STAFF_ONLINE_PERMISSION = 'REPORT.STAFF_ONLINE.VIEW';
 const PANEL_KEY = 'nnf.simulation.panelClosed';
-const TABS_KEY = 'nnf.simulation.tabsClosed';
 const LEGEND_KEY = 'nnf.simulation.legendClosed';
 const KPIS_KEY = 'nnf.simulation.kpisClosed';
 const LEGEND_STATES = ['DRAFT', 'PENDING_APPROVAL', 'PENDING_SIGN', 'PENDING_PAYMENT'];
@@ -205,39 +204,6 @@ export function SimulationPage() {
   );
 }
 
-// The row scrolls sideways when the companies don't fit. Its edge fades only on a side
-// that has more, so a tab cut by the edge reads as "there is more" and not as broken.
-function CompanyTabs({ children, activeId }: { children: ReactNode; activeId: number }) {
-  const row = useRef<HTMLDivElement>(null);
-  const [more, setMore] = useState({ left: false, right: false });
-  const measure = () => {
-    const el = row.current;
-    if (!el) return;
-    const left = el.scrollLeft > 1;
-    const right = el.scrollLeft + el.clientWidth < el.scrollWidth - 1;
-    setMore(m => (m.left === left && m.right === right ? m : { left, right }));
-  };
-  useEffect(() => {
-    measure();
-    const el = row.current;
-    if (!el || typeof ResizeObserver === 'undefined') return;
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-  useEffect(() => {
-    row.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-    measure();
-  }, [activeId]);
-  return (
-    <div ref={row} className="sim__companies hidden-scroll" role="tablist" onScroll={measure}
-      onWheel={e => { if (row.current && e.deltaY && !e.deltaX) row.current.scrollLeft += e.deltaY; }}
-      style={{ '--sim-fade-left': more.left ? '36px' : '0px', '--sim-fade-right': more.right ? '36px' : '0px' } as CSSProperties}>
-      {children}
-    </div>
-  );
-}
-
 function SimulationFloor({ ready, isMobile }: { ready: boolean; isMobile: boolean }) {
   const { t } = useTranslation();
   const { hasPermission } = useMyPermissions();
@@ -267,7 +233,6 @@ function SimulationFloor({ ready, isMobile }: { ready: boolean; isMobile: boolea
   const kpisClosed = kpisFolded && !narrow;
   const panel = useRef<HTMLElement | null>(null);
   const body = useRef<HTMLDivElement>(null);
-  const [tabsClosed, setTabsClosed] = useClosed(TABS_KEY);
   // Which floating part is in front (SimWindow.tsx): the last one pressed.
   const stack = useWindowStack();
   const scene = useRef<SceneHandle>(null);
@@ -313,7 +278,7 @@ function SimulationFloor({ ready, isMobile }: { ready: boolean; isMobile: boolea
   const canProfit = !!data?.can_see_profit;
   const canFuture = !!data?.can_see_future;
   const canCollect = !!data?.can_see_collection;
-  const showTabs = data?.viewer_scope === 'HOLDING' || data?.viewer_scope === 'GLOBAL';
+  const canSwitch = data?.viewer_scope === 'HOLDING' || data?.viewer_scope === 'GLOBAL';
   // [พนักงาน] (UI 177 §2): the grant alone on the shop card; on the branch card also not a
   // branch-level viewer — never can_see_profit, never role_code.
   const canStaff = hasPermission(STAFF_ONLINE_PERMISSION);
@@ -483,41 +448,13 @@ function SimulationFloor({ ready, isMobile }: { ready: boolean; isMobile: boolea
 
       <div className="sim__stack">
         <div className="sim__top">
-          {/* One box, one height, folded or open (Ton 12-18): the scene's buttons stand in a column
-              on the left, the fold chevron at the right end, so opening it only grows it to the right. */}
-          {data && narrow && current && <SimCompanySwitch companies={companies} current={current} canSwitch={showTabs} onSwitch={switchCompany} />}
-          {data && !empty && !narrow && (
-            <div className={`sim__card sim__corner${showTabs && !tabsClosed ? ' sim__corner--open' : ''}`} data-testid="sim-corner">
-              <div className="sim__zoom">{zoomButtons}</div>
-              {showTabs && !tabsClosed ? (
-                <CompanyTabs activeId={data.company_id}>
-                  {companies.map(c => {
-                    const on = c.id === data.company_id;
-                    return (
-                      <button key={c.id} type="button" role="tab" aria-selected={on} className={`sim__company${on ? ' sim__company--on' : ''}`}
-                        style={on ? { background: companyEdge(c.company_type) } : undefined} onClick={() => switchCompany(c.id)}>
-                        <span>{c.name}</span>
-                        <small><i style={{ background: companyEdge(c.company_type) }} />{t(`simulation.companyType.${c.company_type}`)} · <SimNum n={c.branch_count} label={n => t('simulation.branchCount', { n, count: c.branch_count })} /></small>
-                        <em>{t('simulation.openedToday', { n: c.opened_today })}</em>
-                      </button>
-                    );
-                  })}
-                </CompanyTabs>
-              ) : current && (
-                <div className={`sim__company-label${showTabs ? ' sim__company-label--opens' : ''}`} onClick={showTabs ? () => setTabsClosed(false) : undefined}>
-                  <b>{current.name}</b>
-                  <small><i style={{ background: companyEdge(current.company_type) }} />{t(`simulation.companyType.${current.company_type}`)}</small>
-                  <small><SimNum n={current.branch_count} label={n => t('simulation.branchCount', { n, count: current.branch_count })} /></small>
-                </div>
-              )}
-              {showTabs && (
-                <button type="button" className="sim__tabs-toggle" data-testid="sim-corner-toggle" aria-expanded={!tabsClosed}
-                  aria-label={t(tabsClosed ? 'simulation.companiesShow' : 'simulation.companiesHide')} onClick={() => setTabsClosed(!tabsClosed)}>
-                  {tabsClosed ? <ChevronRight size={16} /> : <ChevronLeft size={16} />}
-                </button>
-              )}
-            </div>
-          )}
+          {/* One line, as high as the clock (Ton 12-20: across, as on a portrait iPad): the picture's
+              buttons, then the company. The buttons come first, so a longer name never moves them.
+              On a portrait iPad they stand at the bottom right instead. */}
+          <div className="sim__top-left">
+            {data && !empty && !narrow && <div className="sim__card sim__zoom" data-testid="sim-zoom-bar">{zoomButtons}</div>}
+            {data && current && <SimCompanySwitch companies={companies} current={current} canSwitch={canSwitch} onSwitch={switchCompany} />}
+          </div>
           <div className="sim__card sim__clock">
             <b className={failed ? 'sim__dot sim__dot--bad' : 'sim__dot'} />
             <strong>{bangkokClock(now)}</strong>

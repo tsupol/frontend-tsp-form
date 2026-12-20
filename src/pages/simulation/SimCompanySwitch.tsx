@@ -5,8 +5,7 @@ import { ChevronDown } from 'lucide-react';
 import { companyEdge, type SimCompany } from './simulationTypes';
 import { SimNum } from './SimTile';
 
-// Portrait iPad: the company on screen, one line high, and a list to pick another from. The row of
-// tabs a wide screen has shows 1–2 of a holding's companies here, with the rest off its edge.
+// The company on screen, one line high, and a list to pick another from.
 // One company only: the same box with nothing to press.
 export function SimCompanySwitch({ companies, current, canSwitch, onSwitch }: { companies: SimCompany[]; current: SimCompany; canSwitch: boolean; onSwitch: (id: number) => void }) {
   const { t } = useTranslation();
@@ -32,10 +31,10 @@ export function SimCompanySwitch({ companies, current, canSwitch, onSwitch }: { 
       </button>
       <PopOver isOpen={open} onClose={() => setOpen(false)} triggerRef={button} placement="bottom" align="start" width="340px" maxHeight="60vh">
         {companies.map(c => (
-          <MenuItem key={c.id} active={c.id === current.id} className="sim__switch-item" data-testid={`sim-company-${c.id}`}
+          <MenuItem key={c.id} active={c.id === current.id} aria-current={c.id === current.id || undefined} className="sim__switch-item" data-testid={`sim-company-${c.id}`}
             icon={<i className="sim__company-dot" style={{ background: companyEdge(c.company_type) }} />}
             label={<span className="sim__switch-name">{c.name}<small>{about(c)}</small></span>}
-            rightIcon={<small className="sim__switch-today">{t('simulation.openedToday', { n: c.opened_today })}</small>}
+            rightIcon={<small className={`sim__switch-today${c.opened_today > 0 ? ' sim__switch-today--some' : ''}`}>{t('simulation.openedToday', { n: c.opened_today })}</small>}
             onClick={() => { setOpen(false); if (c.id !== current.id) onSwitch(c.id); }} />
         ))}
       </PopOver>

@@ -1,9 +1,10 @@
 /* Simulation (156). The shops are an illustration with its own bright palette in both
    themes; the cards floating over it use the app's tokens, so they follow the theme.
-   Layout: .sim__scene fills the page; .sim__stack (tabs, clock, cards) sits on top in
+   Layout: .sim__scene fills the page; .sim__stack (zoom, company, clock) sits on top in
    normal flow; .sim__body takes the rest and holds the panels. Both let touches through
    to the floor except on the cards themselves. */
-.sim { --sim-bar: 30px; --sim-corner-h: 86px; --sim-clock-h: 36px; position: relative; display: flex; flex-direction: column; height: 100%; min-height: 0; overflow: hidden; background: var(--sim-grass, #65956f); color: var(--color-fg); }
+/* --sim-row-h: the small boxes over the picture are all this high (Ton 12-20): zoom, company, clock, folded legend. */
+.sim { --sim-bar: 30px; --sim-row-h: 32px; position: relative; display: flex; flex-direction: column; height: 100%; min-height: 0; overflow: hidden; background: var(--sim-grass, #65956f); color: var(--color-fg); }
 .sim button { touch-action: manipulation; }
 
 .sim__scene { position: absolute; inset: 0; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
@@ -83,32 +84,10 @@
 .sim__stack { position: relative; flex: none; display: flex; flex-direction: column; gap: 8px; padding: 10px 12px 0; pointer-events: none; }
 .sim__stack > * > *, .sim__band { pointer-events: auto; }
 .sim__top { display: flex; gap: 10px; justify-content: space-between; align-items: stretch; }
-/* The corner box: the zoom buttons in a column, the company name (folded) or the company
-   tabs (open), then the fold chevron. The column sets the height in both states, so folding moves nothing. */
-.sim__corner { display: flex; align-items: stretch; align-self: flex-start; height: var(--sim-corner-h); min-width: 0; overflow: hidden; }
-/* Opening wipes it out to the right from about its folded width; the -12px sides keep the shadow. */
-@media (prefers-reduced-motion: no-preference) {
-  .sim__corner--open { animation: sim-corner-open .22s ease-out; }
-}
-@keyframes sim-corner-open { from { clip-path: inset(-12px calc(100% - 150px) -12px -12px round 8px); } to { clip-path: inset(-12px -12px -12px -12px round 8px); } }
-.sim__companies { --sim-fade-left: 0px; --sim-fade-right: 0px; flex: 1; display: flex; gap: 4px; min-width: 0; margin: 3px; overflow-x: auto;
-  -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--sim-fade-left), #000 calc(100% - var(--sim-fade-right)), transparent);
-  mask-image: linear-gradient(to right, transparent, #000 var(--sim-fade-left), #000 calc(100% - var(--sim-fade-right)), transparent); }
-/* A minimize toggle is its own small strip, never a button lying on the content. */
-.sim__tabs-toggle { flex: none; display: flex; align-items: center; justify-content: center; align-self: stretch; width: 28px; padding: 0; border: 0; border-left: 1px solid var(--color-line); background: var(--color-surface-hover); color: var(--color-subtle); font-style: normal; cursor: pointer; }
-.sim__tabs-toggle:hover, .sim__company-label--opens:hover + .sim__tabs-toggle { color: var(--color-fg); }
-.sim__company { flex: none; display: flex; flex-direction: column; align-items: stretch; justify-content: center; gap: 1px; padding: 0 12px; border: 0; border-radius: 6px; background: transparent; color: inherit; font: inherit; font-size: 12.5px; font-weight: 600; line-height: 1.3; text-align: left; cursor: pointer; }
-.sim__company > span { white-space: nowrap; }
-.sim__company:hover { background: var(--color-surface-hover); }
-.sim__company small { font-size: 11px; font-weight: 400; color: var(--color-subtle); white-space: nowrap; }
-.sim__company small i, .sim__company-label small i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 4px; }
-.sim__company em { font-style: normal; font-size: 11px; font-weight: 600; color: var(--color-success-fg); }
-.sim__company--on, .sim__company--on:hover { color: #fff; }
-.sim__company--on small, .sim__company--on em, .sim__company--on .sim__val { color: #fff; }
-.sim__company--on small i { background: #fff !important; }
-/* Portrait iPad's company box: the same facts on one line, opening a list (SimCompanySwitch). */
+.sim__top-left { display: flex; align-items: flex-start; gap: 8px; min-width: 0; }
+/* The company box: its facts on one line, opening a list of the others (SimCompanySwitch). */
 .sim__company-dot { flex: none; display: inline-block; width: 8px; height: 8px; border-radius: 50%; }
-.sim__switch { display: flex; align-items: center; gap: 8px; min-width: 0; height: var(--sim-clock-h); padding: 0 12px; font: inherit; text-align: left; }
+.sim__switch { display: flex; align-items: center; gap: 8px; min-width: 0; height: var(--sim-row-h); padding: 0 12px; font: inherit; text-align: left; }
 .sim__switch--opens { cursor: pointer; }
 .sim__switch--opens:hover { background: var(--color-surface-hover); }
 .sim__switch > b { min-width: 0; font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -116,22 +95,18 @@
 .sim__switch > b, .sim__switch > small { transform: translateY(var(--text-shift-y, 0px)); }
 .sim__switch > svg { flex: none; color: var(--color-subtle); }
 .sim__switch-item { min-height: 48px; }
+/* The library only makes the current item bolder; in a list of names that doesn't show. */
+.sim__switch-item.menu-item-active { background: var(--color-primary-soft); }
 .sim__switch-name { display: flex; flex-direction: column; line-height: 1.35; }
 .sim__switch-name small { font-size: 11.5px; font-weight: 400; color: var(--color-subtle); }
 .sim__switch-today { font-size: 11.5px; color: var(--color-subtle); white-space: nowrap; }
-/* The company's name, top left: 12.5px semibold (was 14px bold; Ton 12-17: too big). */
-.sim__company-label { display: flex; flex-direction: column; justify-content: center; gap: 1px; padding: 0 14px 0 12px; font-size: 12.5px; line-height: 1.3; min-width: 0; white-space: nowrap; cursor: default; }
-.sim__company-label--opens { cursor: pointer; }
-.sim__company-label--opens:hover { background: var(--color-surface-hover); }
-.sim__company-label b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
-.sim__company-label small { font-size: 11px; color: var(--color-subtle); }
-/* One line, as wide as the overview panel under it, which moves up into the room beside the taller corner box. */
-.sim__clock { flex: none; display: flex; align-self: flex-start; align-items: center; gap: 8px; height: var(--sim-clock-h); padding: 0 12px; font-variant-numeric: tabular-nums; }
+.sim__switch-today--some { font-weight: 600; color: var(--color-success-fg); }
+/* One line, as wide as the overview panel under it. */
+.sim__clock { flex: none; display: flex; align-self: flex-start; align-items: center; gap: 8px; height: var(--sim-row-h); padding: 0 12px; font-variant-numeric: tabular-nums; }
 .sim__clock strong { font-size: 17px; line-height: 1; }
 .sim__clock small { margin-left: auto; padding-left: 8px; font-size: 11.5px; color: var(--color-subtle); white-space: nowrap; }
 @media (min-width: 1024px) {
   .sim__clock { width: 300px; }
-  .sim__stack:not(:has(.sim__band)) + .sim__body .sim__panel { top: calc(12px + var(--sim-clock-h) - var(--sim-corner-h)); }
 }
 .sim__dot { width: 9px; height: 9px; border-radius: 50%; background: #28a745; }
 .sim__dot--bad { background: #d9534f; }
@@ -183,8 +158,12 @@
 .sim__loading { position: absolute; inset: 12px; display: flex; flex-direction: column; gap: 12px; }
 .sim__empty { position: absolute; left: 50%; top: 40%; transform: translateX(-50%); padding: 12px 20px; font-size: 14px; }
 
-.sim__zoom { flex: none; display: flex; flex-direction: column; gap: 1px; padding: 2px; border-right: 1px solid var(--color-line); }
-.sim__zoom .btn { width: 28px; height: 26px; padding: 0; }
+/* The picture's buttons, one row as high as the clock: + − home. */
+.sim__zoom { flex: none; display: flex; height: var(--sim-row-h); }
+.sim__zoom .btn { width: calc(var(--sim-row-h) - 2px); height: 100%; padding: 0; border-radius: 0; }
+.sim__zoom .btn:first-child { border-radius: 7px 0 0 7px; }
+.sim__zoom .btn:last-child { border-radius: 0 7px 7px 0; }
+.sim__zoom .btn + .btn { border-left: 1px solid var(--color-line); }
 
 .sim__panel { position: absolute; right: 12px; top: 12px; bottom: 12px; width: 300px; display: flex; flex-direction: column; overflow: hidden; }
 .sim__panel-toggle { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; height: 30px; padding: 0 8px 0 12px; border: 0; border-bottom: 1px solid var(--color-line); background: var(--color-surface-hover); color: var(--color-subtle); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
@@ -225,7 +204,7 @@ div.sim__panel-toggle:hover, div.sim__legend-toggle:hover { color: var(--color-s
 
 /* Bottom left, standing on the legend's folded bar (the legend sits under it, bottom left too), and
    still clear of the zoom buttons above: 12 + bar + 2 border + 8 gap below, the same 156 above. */
-.sim__detail { --sim-win-pad: 12px; position: absolute; left: 12px; bottom: calc(22px + var(--sim-bar)); width: var(--sim-win-w); max-height: calc(100% - 34px - var(--sim-bar)); font-size: 13px; }
+.sim__detail { --sim-win-pad: 12px; position: absolute; left: 12px; bottom: calc(20px + var(--sim-row-h)); width: var(--sim-win-w); max-height: calc(100% - 32px - var(--sim-row-h)); font-size: 13px; }
 .sim__detail dl { display: grid; grid-template-columns: 1fr auto; gap: 3px 10px; margin: 0 0 8px; }
 .sim__detail dt { color: var(--color-subtle); }
 .sim__detail dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
@@ -308,7 +287,7 @@ div.sim__panel-toggle:hover, div.sim__legend-toggle:hover { color: var(--color-s
    corner, and that card stands on the legend's bar. Open, it takes all the width up to the overview
    panel and is as short as it can be, so it hides less of the picture (Ton 12-18). */
 .sim__legend { position: absolute; left: 12px; bottom: 12px; display: flex; flex-direction: column; width: fit-content; max-width: calc(100% - 336px); overflow: hidden; font-size: 12px; }
-.sim__legend-toggle { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; height: var(--sim-bar); padding: 0 8px 0 12px; border: 0; border-bottom: 1px solid var(--color-line); background: var(--color-surface-hover); color: var(--color-subtle); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+.sim__legend-toggle { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; height: calc(var(--sim-row-h) - 2px); padding: 0 8px 0 12px; border: 0; border-bottom: 1px solid var(--color-line); background: var(--color-surface-hover); color: var(--color-subtle); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
 .sim__legend-toggle:hover { color: var(--color-fg); }
 .sim__legend--closed .sim__legend-toggle { border-bottom: 0; }
 .sim__legend:not(.sim__legend--closed) { width: 100%; }
@@ -367,7 +346,7 @@ div.sim__panel-toggle:hover, div.sim__legend-toggle:hover { color: var(--color-s
    stands, and the zoom buttons in one row on the right. Between them, the picture; the shop card
    stands on the legend's bar and reaches up to the overview, however tall that is (--sim-panel-h). */
 @media (max-width: 1023px) {
-  .sim { --sim-clock-h: calc(var(--sim-bar) + 2px); --sim-foot: calc(var(--sim-bar) + 2px + 12px); }
+  .sim { --sim-foot: calc(var(--sim-row-h) + 12px); }
   .sim__body { --sim-panel-h: 46px; }
   .sim__panel, .sim__panel--closed { left: 12px; right: 12px; top: 8px; bottom: auto; width: auto; }
   .sim__panel-toggle > span { transform: translateY(var(--text-shift-y, 0px)); }
@@ -391,15 +370,18 @@ div.sim__panel-toggle:hover, div.sim__legend-toggle:hover { color: var(--color-s
   .sim__legend-toggle { border-bottom: 0; }
   .sim__legend:not(.sim__legend--closed) .sim__legend-toggle { border-top: 1px solid var(--color-line); }
   .sim__legend-body { max-height: 40vh; }
-  .sim__zoom--bar { position: absolute; right: 12px; bottom: 12px; z-index: 10; flex-direction: row; gap: 0; padding: 0; overflow: hidden; border-right-color: var(--color-line); }
-  .sim__zoom--bar .btn { width: var(--sim-bar); height: var(--sim-bar); border-radius: 0; }
-  .sim__zoom--bar .btn + .btn { border-left: 1px solid var(--color-line); }
+  .sim__zoom--bar { position: absolute; right: 12px; bottom: 12px; z-index: 10; }
 }
 /* Fingers: anything tappable is at least 44 px. */
 @media (pointer: coarse) {
-  .sim__zoom .btn { width: 44px; height: 44px; }
-  .sim__tabs-toggle { width: 44px; }
-  .sim { --sim-bar: 44px; --sim-corner-h: 140px; }
+  .sim { --sim-bar: 44px; --sim-row-h: 36px; }
+  /* These boxes stay low; a finger gets 44 px, 4 px over and under what is drawn. */
+  .sim__zoom .btn { width: 44px; }
+  .sim__zoom .btn, .sim__switch, .sim__legend-toggle { position: relative; }
+  .sim__zoom .btn::after, .sim__switch--opens::after, .sim__legend-toggle .sim__fold::after, button.sim__legend-toggle::after { content: ''; position: absolute; inset: -6px 0; }
+  .sim__legend-toggle .sim__fold { position: relative; }
+  .sim__legend--closed { overflow: visible; }
+  .sim__legend--closed .sim__legend-toggle { border-radius: 7px; }
   .sim__panel-toggle { height: 44px; }
   .sim__fold { width: 44px; }
   .sim__win-close.btn { width: 44px; height: 44px; }
