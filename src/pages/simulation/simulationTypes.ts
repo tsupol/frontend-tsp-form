@@ -271,6 +271,9 @@ export interface SimulationData {
   hq?: SimHq | null;
 }
 
+/** Portrait iPad: the page's own narrow layout (simulation.css uses the same width). */
+export const NARROW_QUERY = '(max-width: 1023px)';
+
 /** `12,345` / `2,770.5` — the contract-terms lines carry no ฿ (NOTICE 1630). */
 export const plainNum = (n: number) => n.toLocaleString('en-US', { maximumFractionDigits: 2 });
 

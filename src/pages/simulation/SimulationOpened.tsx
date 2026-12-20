@@ -11,6 +11,7 @@ import {
 import { MonthPicker } from '../../components/MonthPicker';
 import { DownPctBadge } from '../../components/DownPctBadge';
 import { bangkokYearMonth, monthStart, panelTargetKey, type SimPanelTarget } from './simulationTypes';
+import { demoOpenedMonthly, simulationDemoOn } from './simulationDemo';
 import { SimWindow } from './SimWindow';
 import type { WindowStack } from './useWindowStack';
 
@@ -34,10 +35,12 @@ export function SimulationOpened({ target, generatedAt, stack, onClose }: { targ
 
   const q = useQuery({
     queryKey: ['simulation', 'opened-monthly', panelTargetKey(target), pMonth],
-    queryFn: () => apiClient.rpc<MonthlyRow[]>('fn_contracts_opened_monthly', {
-      p_month: pMonth,
-      p_branch_id: target.scope === 'branch' ? target.branch.id : null,
-    }),
+    queryFn: () => (simulationDemoOn()
+      ? demoOpenedMonthly(pMonth, generatedAt, target.scope === 'branch' ? target.branch.id : null)
+      : apiClient.rpc<MonthlyRow[]>('fn_contracts_opened_monthly', {
+        p_month: pMonth,
+        p_branch_id: target.scope === 'branch' ? target.branch.id : null,
+      })),
     placeholderData: keepPreviousData,
     staleTime: 5 * 60_000,
   });
@@ -113,9 +116,11 @@ export function SimulationOpened({ target, generatedAt, stack, onClose }: { targ
                 financedLabel={t('contractsOpened.legendFinanced')}
                 hideDown={totals.down == null}
               />
-              <div className="sim__opened-chart better-scroll">
-                <div className="h-full min-w-[520px]">
-                  <ContractsOpenedChart points={points} branchRowsByDay={wide ? byDay : undefined} showCommission={showCommission} countLabels />
+              <div className="sim__opened-chart">
+                <div className="sim__chart-scroll better-scroll">
+                  <div className="h-full min-w-[520px]">
+                    <ContractsOpenedChart points={points} branchRowsByDay={wide ? byDay : undefined} showCommission={showCommission} countLabels floatTip />
+                  </div>
                 </div>
               </div>
             </>

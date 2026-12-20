@@ -1,3 +1,4 @@
+import type { MonthlyRow } from '../../components/ContractsOpenedChart';
 import { isLocalDev } from '../../lib/devEnv';
 import type { SimBranch, SimChat, SimOpened, SimulationData, SimWaiting } from './simulationTypes';
 
@@ -68,6 +69,11 @@ export function busyDemo(d: SimulationData): SimulationData {
       cash: 5000 + i * 2500, transfer: 8000 + i * 1800, wallet: 1200 * (i % 3), other: 0, received: 0,
       financed: opened.length * 18000, commission: opened.length * 500, down: opened.length * 3000, device_price: opened.length * 21000,
       down_pct: opened.length ? 14.3 : null, pending_payout: 4000 * (i % 3), payout: 3000 * (i % 2),
+      // The per-contract sums of `opened` above; a figure this viewer may not see stays hidden.
+      profit: template.profit == null ? template.profit : opened.length * 4000,
+      future: template.future == null ? template.future : opened.length * 30000,
+      investment: template.investment == null ? template.investment : opened.length * 18500,
+      capital_years: template.capital_years == null ? template.capital_years : opened.length * 18500 * 0.55,
       // ~21 motorcycles and ~18 people on the footpath across the twelve shops.
       retail: template.company_type === 'FINANCIER' ? 0 : (i % 4) * 120, service: template.company_type === 'FINANCIER' ? 0 : (i % 3) * 150, // a fund has neither
     };
@@ -91,4 +97,26 @@ export function busyDemo(d: SimulationData): SimulationData {
     can_see_chat: true,
     companies: d.companies.map(c => (c.id === d.company_id ? { ...c, branch_count: SHOPS, opened_today: branches.reduce((s, b) => s + b.opened.length, 0) } : c)),
   };
+}
+
+/** The opened-contracts window for the made-up shops, whose ids BE doesn't know: every day of the month
+ *  up to today, and today's bar is the shops' own count. Same figures per contract as `busyDemo`. */
+export function demoOpenedMonthly(pMonth: string, generatedAt: string, branchId: number | null): MonthlyRow[] {
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok' }).format(new Date(generatedAt));
+  const [y, m] = pMonth.split('-').map(Number);
+  const rows: MonthlyRow[] = [];
+  for (let d = 1; d <= new Date(y, m, 0).getDate(); d++) {
+    const day = `${pMonth.slice(0, 8)}${String(d).padStart(2, '0')}`;
+    if (day > today) break;
+    MIX.forEach((mix, i) => {
+      if (branchId != null && branchId !== 99000 + i) return;
+      const n = day === today ? mix[0] : Math.max(0, mix[0] + ((d * 7 + i * 3 + d * i + m) % 5) - 2);
+      rows.push({
+        day, branch_id: 99000 + i, branch_code: `DEMO_${i + 1}`, branch_name: `DEMO สาขา ${i + 1}`, opened_contracts: n,
+        financed_total: n * 18000, down_total: n * 3000, agreed_total: n * 30600, down_pct: n ? 14.3 : null, payout_total: n * 18500,
+        investment_total: n * 18500, installment_total: n * 27600, expected_profit_total: n * 4000, commission_total: n * 500,
+      });
+    });
+  }
+  return rows;
 }

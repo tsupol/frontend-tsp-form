@@ -8,6 +8,7 @@ import { ApiError } from '../../lib/api';
 import { translateApiError } from '../../lib/apiErrors';
 import { DateTime } from '../../components/DateTime';
 import { EnergyBar } from '../../components/EnergyBar';
+import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { useMyPermissions } from '../../hooks/useMyPermissions';
 import { useSimulationLive } from './useSimulationLive';
 import type { Focus, PersonPick, SceneHandle } from './SimulationScene';
@@ -21,6 +22,7 @@ import { BranchRanking } from '../../components/BranchRanking';
 import { HqPoolCard } from './HqPoolCard';
 import { HqTeamCard } from './HqTeamCard';
 import { SimColorPanel } from './SimColorPanel';
+import { SimCompanySwitch } from './SimCompanySwitch';
 import { Money } from './SimMoney';
 import { SimWindow } from './SimWindow';
 import { stackProps, useWindowStack } from './useWindowStack';
@@ -28,7 +30,7 @@ import { SimNum, SimTile } from './SimTile';
 import { HQ_COLOR, trafficCounts } from './simulationWorld';
 import { flightSvg, type FlightKind } from './simulationFlights';
 import {
-  AMBER, BLUE, FLOOR, GREEN, PILES, PURPLE, SIMULATION_PERMISSION, SOLD_EDGE,
+  AMBER, BLUE, FLOOR, GREEN, NARROW_QUERY, PILES, PURPLE, SIMULATION_PERMISSION, SOLD_EDGE,
   ageText, annualAtRate, chatterText, annualPct, assetOf, baht, bangkokClock, codeOf, companyEdge, downPct, downPctOf, gradeLabel, hqRoomsOf, plainNum, stateColor, stateLabel, termsOf,
   type PileKey, type SimBranch, type SimPanelTarget,
 } from './simulationTypes';
@@ -258,7 +260,13 @@ function SimulationFloor({ ready, isMobile }: { ready: boolean; isMobile: boolea
   const [pickedHq, setPickedHq] = useState<number | null>(null);
   const [legendClosed, setLegendClosed] = useClosed(LEGEND_KEY, true);
   const [panelClosed, setPanelClosed] = useClosed(PANEL_KEY);
-  const [kpisClosed, setKpisClosed] = useClosed(KPIS_KEY);
+  // Portrait iPad has its own layout (simulation.css, "Portrait iPad"). Today's figures stand beside
+  // the branches there, so folding them would give the list nothing: never folded, whatever is remembered.
+  const narrow = useMediaQuery(NARROW_QUERY);
+  const [kpisFolded, setKpisClosed] = useClosed(KPIS_KEY);
+  const kpisClosed = kpisFolded && !narrow;
+  const panel = useRef<HTMLElement | null>(null);
+  const body = useRef<HTMLDivElement>(null);
   const [tabsClosed, setTabsClosed] = useClosed(TABS_KEY);
   // Which floating part is in front (SimWindow.tsx): the last one pressed.
   const stack = useWindowStack();
@@ -437,11 +445,38 @@ function SimulationFloor({ ready, isMobile }: { ready: boolean; isMobile: boolea
 
   const empty = !!data && companies.length === 0;
 
+  // Portrait iPad: a picked shop's or room's card opens over the legend's corner, so the legend folds.
+  useEffect(() => {
+    if (narrow && (picked != null || pickedHq != null)) setLegendClosed(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [narrow, picked, pickedHq]);
+
+  // Portrait iPad: the overview is as tall as its figures; the shop card fills what is left under it.
+  const hasPanel = !!data && !empty;
+  useEffect(() => {
+    const el = panel.current;
+    if (!el || !hasPanel || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => body.current?.style.setProperty('--sim-panel-h', `${el.offsetHeight}px`));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [hasPanel]);
+
+  // Today's counts on a folded bar: the numbers in the text colour, the words muted.
+  const foldedCounts = t('simulation.kpisFolded', { contracts: openedRows.length, people: standing }).split(/(\d+)/).map((part, i) =>
+    i % 2 ? <span key={i} className="sim__val">{part}</span> : part);
+  const zoomButtons = (
+    <>
+      <Button variant="ghost" size="sm" startIcon={<Plus size={14} />} aria-label={t('simulation.zoomIn')} onClick={() => scene.current?.zoom(1.2)} />
+      <Button variant="ghost" size="sm" startIcon={<Minus size={14} />} aria-label={t('simulation.zoomOut')} onClick={() => scene.current?.zoom(0.83)} />
+      <Button variant="ghost" size="sm" startIcon={<House size={14} />} aria-label={t('simulation.zoomFit')} onClick={() => scene.current?.fit()} />
+    </>
+  );
+
   return (
     <div className="sim">
       {data && !empty && (
         <Suspense fallback={null}>
-          <SimulationScene key={data.company_id} ref={scene} branches={branches} customers={customers} chatters={chatters} showChat={!!data.can_see_chat} showProfit={canProfit} picked={picked} focus={focus} onPick={pick}
+          <SimulationScene key={data.company_id} ref={scene} branches={branches} customers={customers} chatters={chatters} showChat={!!data.can_see_chat} showProfit={canProfit} picked={picked} panelClosed={panelClosed} focus={focus} onPick={pick}
             hq={hq} companyName={current?.name ?? ''} pickedHq={pickedHq} onPickHq={pickHq} onPickPerson={pickPerson} selected={person} />
         </Suspense>
       )}
@@ -450,13 +485,10 @@ function SimulationFloor({ ready, isMobile }: { ready: boolean; isMobile: boolea
         <div className="sim__top">
           {/* One box, one height, folded or open (Ton 12-18): the scene's buttons stand in a column
               on the left, the fold chevron at the right end, so opening it only grows it to the right. */}
-          {data && !empty && (
+          {data && narrow && current && <SimCompanySwitch companies={companies} current={current} canSwitch={showTabs} onSwitch={switchCompany} />}
+          {data && !empty && !narrow && (
             <div className={`sim__card sim__corner${showTabs && !tabsClosed ? ' sim__corner--open' : ''}`} data-testid="sim-corner">
-              <div className="sim__zoom">
-                <Button variant="ghost" size="sm" startIcon={<Plus size={14} />} aria-label={t('simulation.zoomIn')} onClick={() => scene.current?.zoom(1.2)} />
-                <Button variant="ghost" size="sm" startIcon={<Minus size={14} />} aria-label={t('simulation.zoomOut')} onClick={() => scene.current?.zoom(0.83)} />
-                <Button variant="ghost" size="sm" startIcon={<House size={14} />} aria-label={t('simulation.zoomFit')} onClick={() => scene.current?.fit()} />
-              </div>
+              <div className="sim__zoom">{zoomButtons}</div>
               {showTabs && !tabsClosed ? (
                 <CompanyTabs activeId={data.company_id}>
                   {companies.map(c => {
@@ -496,7 +528,7 @@ function SimulationFloor({ ready, isMobile }: { ready: boolean; isMobile: boolea
         {failed && <div className="alert alert-warning sim__band">{t('simulation.loadError')}</div>}
       </div>
 
-      <div className={`sim__body${panelClosed ? ' sim__body--panel-closed' : ''}`}>
+      <div ref={body} className={`sim__body${panelClosed ? ' sim__body--panel-closed' : ''}`}>
         {!data && !failed && (
           <div className="sim__loading" aria-busy="true">
             <Skeleton variant="rectangular" width="100%" height={72} />
@@ -507,12 +539,13 @@ function SimulationFloor({ ready, isMobile }: { ready: boolean; isMobile: boolea
 
         {data && !empty && (
           <>
-            <aside className={`sim__card sim__panel${panelClosed ? ' sim__panel--closed' : ''}${kpisClosed ? ' sim__panel--kpis-closed' : ''}`} {...stackProps(stack, 'panel')}>
+            <aside ref={panel} className={`sim__card sim__panel${panelClosed ? ' sim__panel--closed' : ''}${kpisClosed ? ' sim__panel--kpis-closed' : ''}`} {...stackProps(stack, 'panel')}>
               {/* Open: the strip is a title bar (a press only brings the panel to the front, like
                   a window's); only the chevron folds it. Folded: the whole strip opens it. */}
               {panelClosed ? (
                 <button type="button" className="sim__panel-toggle" aria-expanded={false} aria-label={t('simulation.panelShow')} onClick={() => setPanelClosed(false)}>
                   <span>{t('simulation.overview')}</span>
+                  {narrow && <small>{foldedCounts}</small>}
                   <ChevronRight size={16} className="sim__disclosure" />
                 </button>
               ) : (
@@ -525,19 +558,18 @@ function SimulationFloor({ ready, isMobile }: { ready: boolean; isMobile: boolea
               {/* Today's figures fold away so the branch list below can grow (Ton 12-17). Folded,
                   the line keeps the two counts that matter, and says when retail includes the
                   holding's share — the switch that sets it is folded away with the figures. */}
-              <button type="button" className={`sim__section-head sim__kpis-head${kpisClosed ? '' : ' sim__kpis-head--open'}`} aria-expanded={!kpisClosed}
+              <div className="sim__col">
+              {narrow ? <h3 className="sim__section-head">{t('simulation.kpisTitle')}</h3> : <button type="button" className={`sim__section-head sim__kpis-head${kpisClosed ? '' : ' sim__kpis-head--open'}`} aria-expanded={!kpisClosed}
                 data-testid="sim-kpis-fold" onClick={() => setKpisClosed(!kpisClosed)}>
                 <span>{t('simulation.kpisTitle')}</span>
                 {kpisClosed && (
                   <small>
-                    {/* The two counts in the text colour, the words muted. */}
-                    {t('simulation.kpisFolded', { contracts: openedRows.length, people: standing }).split(/(\d+)/).map((part, i) =>
-                      i % 2 ? <span key={i} className="sim__val">{part}</span> : part)}
+                    {foldedCounts}
                     {withHolding && holdingRetail > 0 && ` · ${t('simulation.kpisFoldedHolding')}`}
                   </small>
                 )}
                 <ChevronRight size={16} className={`sim__disclosure${kpisClosed ? '' : ' sim__disclosure--open'}`} aria-hidden="true" />
-              </button>
+              </button>}
               {!kpisClosed && <div className="sim__kpis better-scroll">
                 <Kpi label={t('simulation.kpi.standing')} value={standing} unit={t('simulation.unit.people', { count: standing })}
                   sub={standing > 0 ? t('simulation.kpi.longest', { age: ageText(t, longest) }) : undefined}
@@ -597,6 +629,8 @@ function SimulationFloor({ ready, isMobile }: { ready: boolean; isMobile: boolea
                   </>
                 )}
               </div>}
+              </div>
+              <div className="sim__col sim__col--branches">
               <h3 className="sim__section-head">
                 {t('simulation.branches')}
                 {/* The branch card lists many branches, so buttons on it mean the whole company
@@ -694,8 +728,12 @@ function SimulationFloor({ ready, isMobile }: { ready: boolean; isMobile: boolea
                   );
                 }}
               />
+              </div>
               </>}
             </aside>
+
+            {/* Portrait iPad: the picture's own buttons in one row, in the corner a thumb reaches, as on a map. */}
+            {narrow && <div className="sim__card sim__zoom sim__zoom--bar" data-testid="sim-zoom-bar">{zoomButtons}</div>}
 
             {detail && (
               <SimWindow id="shop" openWidth={300} stack={stack} onClose={() => pick(detail.id)} className="sim__detail" data-testid="sim-shop-card"

@@ -106,6 +106,19 @@
 .sim__company--on, .sim__company--on:hover { color: #fff; }
 .sim__company--on small, .sim__company--on em, .sim__company--on .sim__val { color: #fff; }
 .sim__company--on small i { background: #fff !important; }
+/* Portrait iPad's company box: the same facts on one line, opening a list (SimCompanySwitch). */
+.sim__company-dot { flex: none; display: inline-block; width: 8px; height: 8px; border-radius: 50%; }
+.sim__switch { display: flex; align-items: center; gap: 8px; min-width: 0; height: var(--sim-clock-h); padding: 0 12px; font: inherit; text-align: left; }
+.sim__switch--opens { cursor: pointer; }
+.sim__switch--opens:hover { background: var(--color-surface-hover); }
+.sim__switch > b { min-width: 0; font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sim__switch > small { flex: none; font-size: 11.5px; color: var(--color-subtle); white-space: nowrap; }
+.sim__switch > b, .sim__switch > small { transform: translateY(var(--text-shift-y, 0px)); }
+.sim__switch > svg { flex: none; color: var(--color-subtle); }
+.sim__switch-item { min-height: 48px; }
+.sim__switch-name { display: flex; flex-direction: column; line-height: 1.35; }
+.sim__switch-name small { font-size: 11.5px; font-weight: 400; color: var(--color-subtle); }
+.sim__switch-today { font-size: 11.5px; color: var(--color-subtle); white-space: nowrap; }
 /* The company's name, top left: 12.5px semibold (was 14px bold; Ton 12-17: too big). */
 .sim__company-label { display: flex; flex-direction: column; justify-content: center; gap: 1px; padding: 0 14px 0 12px; font-size: 12.5px; line-height: 1.3; min-width: 0; white-space: nowrap; cursor: default; }
 .sim__company-label--opens { cursor: pointer; }
@@ -193,6 +206,8 @@ div.sim__panel-toggle:hover, div.sim__legend-toggle:hover { color: var(--color-s
 .sim__actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .sim__actions > :last-child:nth-child(odd) { grid-column: 1 / -1; }
 .sim__actions > .btn { white-space: nowrap; }
+/* The panel's two halves: one column on a wide screen, side by side on a portrait iPad. */
+.sim__col { display: contents; }
 /* A shop row: the rank in column 1 (first line only), every line in column 2, so they all
    start at the name's x. The name is one line (ellipsis when it can't fit). */
 .sim__row { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 8px; row-gap: 3px; align-items: start; width: 100%; padding: 8px 12px; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
@@ -255,16 +270,13 @@ div.sim__panel-toggle:hover, div.sim__legend-toggle:hover { color: var(--color-s
    the app's --text-shift-y move, as buttons and IconText use. */
 .sim__win-head h3 { flex: 1; min-width: 0; margin: 0; font-size: 12px; font-weight: 600; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transform: translateY(var(--text-shift-y, 0px)); }
 .sim__win-head h3 small { display: inline; margin-left: 6px; font-size: 11px; font-weight: 400; color: var(--color-subtle); }
-.sim__win-grip { flex: none; color: var(--color-subtle); display: none; }
+.sim__win-grip { flex: none; color: var(--color-subtle); }
 .sim__win-close { flex: none; }
 /* Maximize sits flush against ✕, one button pair like a desktop title bar (cancels the head's 8px gap). */
 .sim__win-max { margin-right: -8px; }
 .sim__win-body { flex: 1; min-height: 0; overflow: auto; padding: var(--sim-win-pad, 12px); }
-@media (min-width: 1024px) {
-  .sim__win-head { cursor: grab; touch-action: none; }
-  .sim__win-grip { display: block; }
-  .sim__win--dragging, .sim__win--dragging .sim__win-head { cursor: grabbing; }
-}
+.sim__win-head { cursor: grab; touch-action: none; }
+.sim__win--dragging, .sim__win--dragging .sim__win-head { cursor: grabbing; }
 /* The collection / opened-contracts window opens centred on the picture at its full width
    (it used to narrow to clear the shop card; now the user moves whichever is in the way). */
 .sim__collect { --sim-win-pad: 12px 16px 14px; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(var(--sim-win-w), 100% - 24px); max-height: calc(100% - 24px); font-size: 13px; box-shadow: 0 8px 28px rgba(20, 40, 50, .28); }
@@ -274,7 +286,10 @@ div.sim__panel-toggle:hover, div.sim__legend-toggle:hover { color: var(--color-s
 .sim__opened-body { flex: 1; }
 .sim__opened-win .sim__win-body > *, .sim__opened-body > *, .sim__collect-win .sim__win-body > * { flex-shrink: 0; }
 .sim__collect-win .sim__chart { flex: 1 0 230px; }
-.sim__opened-chart { flex: 1 0 240px; overflow: auto hidden; } /* a narrow window scrolls the chart sideways, never squashes it */
+/* The scroller inside is absolute (.sim__chart-scroll), so the chart's height:100% has a real height to
+   take. Directly in this box the chart was blank on an iPad (12-20), most likely because the window's height is auto there (not confirmed on the device).
+   A narrow window scrolls the chart sideways, never squashes it. */
+.sim__opened-chart { position: relative; flex: 1 0 240px; }
 .sim__legend-row { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--color-subtle); }
 .sim__legend-row i, .sim__tip i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 5px; }
 .sim__legend-row .sim__swatch-future { box-sizing: border-box; background: rgba(163, 169, 174, .4); border: 1px dashed #a3a9ae; }
@@ -345,30 +360,41 @@ div.sim__panel-toggle:hover, div.sim__legend-toggle:hover { color: var(--color-s
   .sim__body--panel-closed:has(.sim__detail) .sim__legend:not(.sim__legend--closed) { max-width: calc(100% - 336px); }
 }
 
-/* Portrait iPad (744–1023 wide): the branch list becomes a bottom panel and is never
-   hidden, the shop card covers it at full width, zoom and legend sit above it. */
+/* Portrait iPad (744–1023 wide): its own layout (Ton 12-20), in three fixed places.
+   Top: one line — the company (SimCompanySwitch) and the clock — then the overview's bar, as wide as
+   the page. It opens downward from that bar, so the bar and its chevron stay put; folded, it still
+   says the day's two counts. Bottom: the legend's bar on the left, opening upward from where it
+   stands, and the zoom buttons in one row on the right. Between them, the picture; the shop card
+   stands on the legend's bar and reaches up to the overview, however tall that is (--sim-panel-h). */
 @media (max-width: 1023px) {
-  .sim__panel { top: auto; left: 12px; right: 12px; bottom: 12px; width: auto; height: 42%; }
-  .sim__kpis { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
-  /* The panel is wide and short here, so today's figures and the branches sit side by side, each
-     scrolling in its own column (stacked, the list was left 0-32px). Folded figures give the
-     list the whole width again. */
-  .sim__panel:not(.sim__panel--closed):not(.sim__panel--kpis-closed) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto auto auto minmax(0, 1fr); }
-  .sim__panel:not(.sim__panel--kpis-closed) > .sim__panel-toggle { grid-column: 1 / -1; }
-  .sim__panel:not(.sim__panel--kpis-closed) > .sim__kpis-head { grid-column: 1; grid-row: 2; align-items: flex-start; padding-top: 8px; border-right: 1px solid var(--color-line); }
-  .sim__panel:not(.sim__panel--kpis-closed) > .sim__kpis { grid-column: 1; grid-row: 3 / 5; min-height: 0; border-bottom: 0; border-right: 1px solid var(--color-line); }
-  .sim__panel:not(.sim__panel--kpis-closed) > h3 { grid-column: 2; grid-row: 2; }
-  .sim__panel:not(.sim__panel--kpis-closed) > .sim__overview-actions { grid-column: 2; grid-row: 3; }
-  .sim__panel:not(.sim__panel--kpis-closed) > .panel-datatable { grid-column: 2; grid-row: 4; }
-  .sim__detail { left: 12px; right: 12px; bottom: 12px; width: auto; max-height: 55%; }
-  .sim__person { left: 12px; right: 12px; width: auto; transform: none; max-height: 55%; }
-  .sim__legend { left: 12px; bottom: calc(42% + 24px); max-width: calc(100% - 24px); }
-  .sim__legend-body { max-height: 30vh; }
-  .sim__panel--closed { top: auto; bottom: 12px; left: auto; height: auto; width: auto; }
-  .sim__body--panel-closed .sim__detail { bottom: 60px; }
-  .sim__body--panel-closed .sim__legend { bottom: 60px; }
-}
+  .sim { --sim-clock-h: calc(var(--sim-bar) + 2px); --sim-foot: calc(var(--sim-bar) + 2px + 12px); }
+  .sim__body { --sim-panel-h: 46px; }
+  .sim__panel, .sim__panel--closed { left: 12px; right: 12px; top: 8px; bottom: auto; width: auto; }
+  .sim__panel-toggle > span { transform: translateY(var(--text-shift-y, 0px)); }
+  .sim__panel-toggle > small { margin-left: auto; font-size: 12px; font-weight: 400; transform: translateY(var(--text-shift-y, 0px)); }
+  /* Today's figures beside the branches. The figures set the height, so none is cut; the branch list
+     takes that height (contain: its own length doesn't count) and scrolls. */
+  .sim__panel:not(.sim__panel--closed) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); min-height: 340px; max-height: 60%; }
+  .sim__panel > .sim__panel-toggle { grid-column: 1 / -1; }
+  .sim__col { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+  .sim__col--branches { contain: size; border-left: 1px solid var(--color-line); }
+  .sim__kpis { flex: 1 1 auto; min-height: 0; overflow: auto; align-content: start; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); border-bottom: 0; }
 
+  .sim__detail { bottom: calc(var(--sim-foot) + 8px); max-height: calc(100% - var(--sim-panel-h) - var(--sim-foot) - 28px); }
+  .sim__person { top: calc(8px + var(--sim-bar) + 2px + 8px); max-height: 60%; }
+  /* The chart and table windows open along the bottom, and never taller than up to the overview's
+     buttons that open them (194px: top gap, bar, heading, two rows of buttons): the next one is a tap
+     away. Dragged, resized or maximized, the viewer decides. */
+  .sim__collect { top: auto; bottom: 12px; max-height: calc(100% - 194px); transform: translateX(-50%); }
+
+  .sim__legend, .sim__body--panel-closed .sim__legend { flex-direction: column-reverse; max-width: calc(100% - 24px - 8px - var(--sim-zoom-w, 140px)); }
+  .sim__legend-toggle { border-bottom: 0; }
+  .sim__legend:not(.sim__legend--closed) .sim__legend-toggle { border-top: 1px solid var(--color-line); }
+  .sim__legend-body { max-height: 40vh; }
+  .sim__zoom--bar { position: absolute; right: 12px; bottom: 12px; z-index: 10; flex-direction: row; gap: 0; padding: 0; overflow: hidden; border-right-color: var(--color-line); }
+  .sim__zoom--bar .btn { width: var(--sim-bar); height: var(--sim-bar); border-radius: 0; }
+  .sim__zoom--bar .btn + .btn { border-left: 1px solid var(--color-line); }
+}
 /* Fingers: anything tappable is at least 44 px. */
 @media (pointer: coarse) {
   .sim__zoom .btn { width: 44px; height: 44px; }

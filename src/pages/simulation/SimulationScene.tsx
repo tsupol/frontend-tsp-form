@@ -1,11 +1,11 @@
 import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as RMouseEvent, type PointerEvent as RPointerEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PILE_ICON } from './simulationIcons';
-import { CHAT_COLOR, CHAT_LABEL, HQ_BACK_H, HQ_COLOR, HQ_RD, HQ_RW, RW, ShopWorld, hqRowsOf, planOf, project, zoneLabels, type Hit, type HqMark, type MoreMark, type PilePlace, type ShopRef, type StalePile } from './simulationWorld';
+import { CHAT_COLOR, CHAT_LABEL, HQ_BACK_H, HQ_COLOR, HQ_RD, HQ_RW, RD, RW, ShopWorld, hqRowsOf, planOf, project, zoneLabels, type Hit, type HqMark, type MoreMark, type PilePlace, type ShopRef, type StalePile } from './simulationWorld';
 import type { Chatter, Customer } from './useCustomers';
 import { FlightLayer, flightsBetween, snapshotOf, type HqSnapshot } from './simulationFlights';
 import { SimNum, SimScore, SimTile } from './SimTile';
-import { ageText, baht, codeOf, compactBaht, stateColor, stateLabel, teamName, type HqTeam, type SimBranch, type SimHq } from './simulationTypes';
+import { NARROW_QUERY, ageText, baht, codeOf, compactBaht, stateColor, stateLabel, teamName, type HqTeam, type SimBranch, type SimHq } from './simulationTypes';
 import { collectorColor, situationColor, situationText } from '../../lib/situation';
 import { Money } from './SimMoney';
 import { onColorsChanged } from './simulationColors';
@@ -15,6 +15,8 @@ import { onColorsChanged } from './simulationColors';
 // labels over it, which keep Thai text sharp at every zoom.
 
 const clampK = (k: number) => Math.max(0.25, Math.min(3.2, k));
+type View = { k: number; x: number; y: number };
+const SLIDE_MS = 260;
 // The picture stays clean: a label appears only when zoomed in far enough to read the thing it names.
 const ICON_K = 1.5;
 const DETAIL_K = 2;
@@ -48,6 +50,8 @@ interface SceneProps {
   /** can_see_profit — an operating shop's tag shows "กำไร ฿…" only with it (§3 · §6a). */
   showProfit: boolean;
   picked: number | null;
+  /** The overview is folded: on a portrait iPad that gives the picture a third more height. */
+  panelClosed: boolean;
   focus: Focus;
   onPick: (id: number) => void;
   /** can_see_hq's building (§6h); null = no building at all. */
@@ -84,7 +88,7 @@ const hitKey = (h: Hit) => (h?.kind === 'customer' ? `a${h.id}` : h?.kind === 'p
   : h?.kind === 'seat' ? `s${h.branchId}:${h.zone}:${h.x.toFixed(2)}:${h.z.toFixed(2)}`
   : h?.kind === 'stale' ? `t${h.branchId}:${h.station}` : null);
 
-export const SimulationScene = forwardRef<SceneHandle, SceneProps>(function SimulationScene({ branches, customers: all, chatters, showChat, showProfit, picked, focus, onPick, hq, companyName, pickedHq, onPickHq, onPickPerson, selected }, ref) {
+export const SimulationScene = forwardRef<SceneHandle, SceneProps>(function SimulationScene({ branches, customers: all, chatters, showChat, showProfit, picked, panelClosed, focus, onPick, hq, companyName, pickedHq, onPickHq, onPickPerson, selected }, ref) {
   const { t } = useTranslation();
   // People are today's contracts; earlier days' are folders at their step (see world).
   const customers = useMemo(() => all.filter(c => !c.stale), [all]);
@@ -211,32 +215,139 @@ export const SimulationScene = forwardRef<SceneHandle, SceneProps>(function Simu
   }, [ready, view, size]);
 
   // Room is measured from what is really on screen: the cards may wrap to several
-  // rows and the branch list sits beside (wide) or below (portrait iPad) the shops.
-  const fit = () => {
+  // rows and the branch list sits beside (wide) or above (portrait iPad) the shops.
+  const fittedView = () => {
     const el = wrap.current;
-    if (!el) return;
+    if (!el) return null;
     const box = el.getBoundingClientRect();
     const root = el.parentElement;
     const stack = root?.querySelector('.sim__stack')?.getBoundingClientRect();
-    const panel = root?.querySelector('.sim__panel:not(.sim__panel--closed)') as HTMLElement | null;
-    const side = !!panel && panel.offsetWidth > 0 && panel.offsetWidth < box.width / 2;
-    const below = !!panel && panel.offsetWidth >= box.width / 2;
+    const panel = root?.querySelector('.sim__panel') as HTMLElement | null;
+    const bar = root?.querySelector('.sim__zoom--bar')?.getBoundingClientRect();
+    const side = !!panel && !panel.classList.contains('sim__panel--closed') && panel.offsetWidth > 0 && panel.offsetWidth < box.width / 2;
+    const above = !!panel && panel.offsetWidth >= box.width / 2;
     const left = 16;
     const right = side ? panel!.offsetWidth + 28 : 16;
-    const top = stack ? stack.bottom - box.top + 12 : 176;
-    const bottom = below ? panel!.offsetHeight + 24 : 16;
+    const top = above ? panel!.getBoundingClientRect().bottom - box.top + 12 : stack ? stack.bottom - box.top + 12 : 176;
+    const bottom = bar ? box.bottom - bar.top + 12 : 16;
     // Everything drawn: the shops' plot and, when there is one, the company building.
     const fx0 = project(0, 0, extent.z1)[0];
     const fx1 = project(extent.x1, 0, extent.z0)[0];
     const fy0 = project(0, 3, extent.z0)[1];
     const fy1 = project(extent.x1, 0, extent.z1 + 4)[1];
     const k = Math.min(1.3, (el.clientWidth - left - right) / (fx1 - fx0), (el.clientHeight - top - bottom) / (fy1 - fy0));
-    setView({ k, x: left + (el.clientWidth - left - right - (fx1 - fx0) * k) / 2 - fx0 * k, y: top + (el.clientHeight - top - bottom - (fy1 - fy0) * k) / 2 - fy0 * k });
+    return { k, x: left + (el.clientWidth - left - right - (fx1 - fx0) * k) / 2 - fx0 * k, y: top + (el.clientHeight - top - bottom - (fy1 - fy0) * k) / 2 - fy0 * k };
   };
+  // Where the page last put the picture; still there = the viewer hasn't moved or zoomed it.
+  const settled = useRef<View | null>(null);
+  const untouched = () => {
+    const a = settled.current;
+    const b = viewRef.current;
+    return !!a && Math.abs(a.k - b.k) < 0.001 && Math.abs(a.x - b.x) < 1 && Math.abs(a.y - b.y) < 1;
+  };
+  const fit = () => {
+    const v = fittedView();
+    if (!v) return;
+    settled.current = v;
+    setView(v);
+  };
+
+  // Slides the picture to a view; a finger on it, a zoom or the home button stops it.
+  const sliding = useRef(0);
+  const stopSlide = () => cancelAnimationFrame(sliding.current);
+  useEffect(() => stopSlide, []);
+  const slideTo = (to: View) => {
+    stopSlide();
+    settled.current = to;
+    const from = viewRef.current;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setView(to);
+      return;
+    }
+    const t0 = performance.now();
+    const step = (now: number) => {
+      const p = Math.min(1, Math.max(0, (now - t0) / SLIDE_MS));
+      const e = 1 - (1 - p) ** 3;
+      setView({ k: from.k + (to.k - from.k) * e, x: from.x + (to.x - from.x) * e, y: from.y + (to.y - from.y) * e });
+      if (p < 1) sliding.current = requestAnimationFrame(step);
+    };
+    sliding.current = requestAnimationFrame(step);
+  };
+
+  // Portrait iPad: the card of a picked shop or room takes half the picture's width. If it or the
+  // overview hides what was picked, the picture slides it into the clear part, as a map does with a
+  // tapped pin. Already clear of both: nothing moves. Closing the card slides it back, unless the
+  // viewer has moved or zoomed the picture since.
+  const beforePick = useRef<View | null>(null);
+  useEffect(() => {
+    const el = wrap.current;
+    if (!el || !ready || !window.matchMedia(NARROW_QUERY).matches) return;
+    const last = beforePick.current;
+    if (picked == null && pickedHq == null) {
+      beforePick.current = null;
+      if (last && untouched()) slideTo(fittedView() ?? last);
+      return;
+    }
+    const shop = picked != null ? rooms.find(r => r.id === picked) : undefined;
+    const hqRoom = pickedHq != null ? plan.hq?.rooms[pickedHq] : undefined;
+    const room = shop ? { x: shop.ox, z: shop.oz, w: RW, d: RD } : hqRoom ? { x: hqRoom.ox, z: hqRoom.oz, w: HQ_RW, d: HQ_RD } : null;
+    const box = el.getBoundingClientRect();
+    const card = el.parentElement?.querySelector('.sim__detail')?.getBoundingClientRect();
+    if (!room || !card) return;
+    const top = el.parentElement?.querySelector('.sim__panel')?.getBoundingClientRect().bottom ?? box.top;
+    const bar = el.parentElement?.querySelector('.sim__zoom--bar')?.getBoundingClientRect().top ?? box.bottom;
+    // The wider side of the card: it may have been dragged to the right.
+    const onLeft = card.left - box.left <= box.right - card.right;
+    const clear = {
+      l: onLeft ? card.right - box.left + 12 : 12, r: onLeft ? box.width - 12 : card.left - box.left - 12,
+      t: top - box.top + 12, b: bar - box.top - 12,
+    };
+    const v = viewRef.current;
+    const at = {
+      l: v.x + project(room.x, 0, room.z + room.d)[0] * v.k,
+      r: v.x + project(room.x + room.w, 0, room.z)[0] * v.k,
+      t: v.y + project(room.x, 3, room.z)[1] * v.k,
+      b: v.y + project(room.x + room.w, 0, room.z + room.d)[1] * v.k,
+    };
+    // Its name tag is wider than the room at a small zoom, and it must be readable too.
+    const tag = el.parentElement?.querySelector('.sim__tag--on')?.getBoundingClientRect();
+    if (tag?.width) {
+      at.l = Math.min(at.l, tag.left - box.left);
+      at.r = Math.max(at.r, tag.right - box.left);
+    }
+    const inRows = at.b > card.top - box.top && at.t < card.bottom - box.top;
+    const underCard = inRows && (onLeft ? at.l < clear.l : at.r > clear.r);
+    const outX = underCard || at.l < 0 || at.r > box.width;
+    const outY = at.t < clear.t || at.b > clear.b;
+    if (!outX && !outY) return;
+    beforePick.current = last ?? v;
+    if (!untouched()) beforePick.current = null;
+    slideTo({
+      k: v.k,
+      x: outX ? v.x + (clear.l + clear.r - at.l - at.r) / 2 : v.x,
+      y: outY ? v.y + (clear.t + clear.b - at.t - at.b) / 2 : v.y,
+    });
+    // Only a new pick moves the picture: not a fold, a resize or the figures coming in again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, picked, pickedHq]);
+
+  // Folding or opening the overview on a portrait iPad changes how much height the picture has, so it
+  // settles into the new room — only while the viewer hasn't placed it, and not under an open card.
+  // On a wide screen the panel is at the side, and folding it never moves the picture.
+  const wasClosed = useRef(panelClosed);
+  useEffect(() => {
+    if (wasClosed.current === panelClosed) return;
+    wasClosed.current = panelClosed;
+    if (!window.matchMedia(NARROW_QUERY).matches || picked != null || pickedHq != null || !untouched()) return;
+    const v = fittedView();
+    if (v) slideTo(v);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [panelClosed]);
 
   const zoom = (f: number) => {
     const el = wrap.current;
     if (!el) return;
+    stopSlide();
     const mx = el.clientWidth / 2;
     const my = el.clientHeight / 2;
     setView(v => {
@@ -245,7 +356,7 @@ export const SimulationScene = forwardRef<SceneHandle, SceneProps>(function Simu
     });
   };
 
-  useImperativeHandle(ref, () => ({ zoom, fit }));
+  useImperativeHandle(ref, () => ({ zoom, fit: () => { stopSlide(); fit(); } }));
 
   useEffect(() => {
     const el = wrap.current;
@@ -257,7 +368,8 @@ export const SimulationScene = forwardRef<SceneHandle, SceneProps>(function Simu
     measure();
     if (typeof ResizeObserver === 'undefined') return;
     const ro = new ResizeObserver(measure);
-    // Only the scene's own size: minimizing a floating part must not move the picture under the viewer.
+    // Only the scene's own size: minimizing a floating part must not move the picture under the viewer
+    // (the portrait iPad's overview is the one exception, see panelClosed above).
     ro.observe(el);
     return () => ro.disconnect();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -268,6 +380,7 @@ export const SimulationScene = forwardRef<SceneHandle, SceneProps>(function Simu
     if (!el) return;
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
+      stopSlide();
       const r = el.getBoundingClientRect();
       const mx = e.clientX - r.left;
       const my = e.clientY - r.top;
@@ -306,6 +419,7 @@ export const SimulationScene = forwardRef<SceneHandle, SceneProps>(function Simu
     lastPointer.current = e.pointerType;
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     if (pointers.current.size === 0) moved.current = false;
+    stopSlide();
     pointers.current.set(e.pointerId, local(e));
     startGesture();
   };
