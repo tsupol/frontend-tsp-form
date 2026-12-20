@@ -320,7 +320,7 @@ export interface AssetMdmStory {
   customer_sees_level: number;
   customer_sees_th: string;
 
-  reason_code: 'OVERDUE' | 'SLIP_UNDER_REVIEW' | 'STAFF_HOLD' | 'PROMISE_ACTIVE' | 'NO_LOGIN_YET' | 'RELIEF_24H' | 'NONE';
+  reason_code: 'OVERDUE' | 'SLIP_UNDER_REVIEW' | 'STAFF_GRACE' | 'STAFF_HOLD' | 'PROMISE_ACTIVE' | 'NO_LOGIN_YET' | 'RELIEF_24H' | 'NONE';
   /** Empty string = no reason to show; hide the line rather than print blank. */
   reason_th: string;
 
