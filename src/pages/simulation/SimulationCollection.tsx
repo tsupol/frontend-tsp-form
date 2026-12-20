@@ -110,10 +110,9 @@ export function SimulationCollection({ target, generatedAt, stack, onClose }: { 
   return (
     <SimWindow id="collect" openWidth={820} resizable maximizable stack={stack} onClose={onClose} className="sim__collect sim__collect-win" role="dialog" aria-label={`${t('simulation.collection.title')} ${name}`}
       data-testid="sim-collect-window" data-scope={target.scope}
-      head={<h3>
-        {t('simulation.collection.title')} · {name}
-        <small>{t('simulation.collection.subtitle')}</small>
-      </h3>}>
+      head={<h3>{t('simulation.collection.title')} · {name}</h3>}>
+      {/* What the figures cover. In the body, where it wraps: the title bar is one line and cut it (Ton 12-20). */}
+      <p className="mb-2 text-xs text-subtle" data-testid="sim-collect-about">{t('simulation.collection.subtitle')}</p>
 
       {!rows && !error && <p className="sim__muted">{t('common.loading')}</p>}
       {error && <div className="alert alert-danger">{error}</div>}
