@@ -1,4 +1,5 @@
-import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import {
   Bar, BarChart, CartesianGrid, Cell, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis,
@@ -255,12 +256,15 @@ const COUNT_LABEL_STYLE = { fontSize: 11, fontWeight: 600, fill: 'var(--color-fg
 /** Memoised: a parent that re-renders every second (the simulation's clock) must not
  *  redraw the bars — recharts replays the bar animation and hides the count labels
  *  until it ends, so they blinked once a second. */
-export const ContractsOpenedChart = memo(function ContractsOpenedChart({ points, branchRowsByDay, showCommission, countLabels }: {
+export const ContractsOpenedChart = memo(function ContractsOpenedChart({ points, branchRowsByDay, showCommission, countLabels, floatTip }: {
   points: DayPoint[];
   branchRowsByDay?: Map<string, MonthlyRow[]>;
   showCommission?: boolean;
   /** The day's contract count over each bar (the simulation's window, 156 §7b). Off on the dashboards. */
   countLabels?: boolean;
+  /** The hover card is laid over the whole page instead of inside the chart. For a chart in a box that
+   *  clips (the simulation's window), where a long branch list was cut at the box's bottom edge. */
+  floatTip?: boolean;
 }) {
   // Touch screens: the card opens on a tap (click trigger) instead of hover —
   // the browser's made-up mouse events after a tap are not reliable — and a
@@ -307,7 +311,7 @@ export const ContractsOpenedChart = memo(function ContractsOpenedChart({ points,
           trigger={isTouch ? 'click' : 'hover'}
           active={touchHidden ? false : undefined}
           wrapperStyle={{ zIndex: 20 }}
-          content={<ChartTooltip branchRowsByDay={branchRowsByDay} showCommission={showCommission} />}
+          content={<ChartTooltip branchRowsByDay={branchRowsByDay} showCommission={showCommission} floatOver={floatTip ? wrapRef : undefined} />}
         />
         {/* Stacked: down (bottom) + financed (top). Two distinct hues from the
             chart palette — the old pair was one primary blue and a color-mix of
@@ -355,15 +359,18 @@ export function ChartLegend({ downLabel, financedLabel, hideDown }: { downLabel:
 }
 
 interface TooltipPayloadItem { payload: DayPoint }
-function ChartTooltip({ active, payload, branchRowsByDay, showCommission }: {
+function ChartTooltip({ active, payload, coordinate, branchRowsByDay, showCommission, floatOver }: {
   active?: boolean;
   payload?: TooltipPayloadItem[];
+  coordinate?: { x?: number; y?: number };
   branchRowsByDay?: Map<string, MonthlyRow[]>;
   showCommission?: boolean;
+  /** The chart's box: the card goes over the page, placed from here. */
+  floatOver?: RefObject<HTMLDivElement | null>;
 }) {
   if (!active || !payload || payload.length === 0) return null;
   const p = payload[0].payload;
-  return (
+  const card = (
     <div className="rounded-md border border-line bg-surface shadow-md px-3 py-2 text-xs">
       <DayBreakdown
         point={p}
@@ -372,6 +379,27 @@ function ChartTooltip({ active, payload, branchRowsByDay, showCommission }: {
       />
     </div>
   );
+  return floatOver ? <FloatingTip chart={floatOver} x={coordinate?.x ?? 0}>{card}</FloatingTip> : card;
+}
+
+const TIP_GAP = 12;
+const TIP_EDGE = 8;
+
+/** Beside the hovered bar, level with the chart's top; to the bar's left when the right has no room,
+ *  and moved up when the page ends before the card does. Never takes the pointer from the bars. */
+function FloatingTip({ chart, x, children }: { chart: RefObject<HTMLDivElement | null>; x: number; children: ReactNode }) {
+  const el = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const card = el.current;
+    const box = chart.current?.getBoundingClientRect();
+    if (!card || !box) return;
+    const at = box.left + x;
+    const right = at + TIP_GAP;
+    const left = right + card.offsetWidth <= window.innerWidth - TIP_EDGE ? right : at - TIP_GAP - card.offsetWidth;
+    card.style.left = `${Math.max(TIP_EDGE, left)}px`;
+    card.style.top = `${Math.max(TIP_EDGE, Math.min(box.top, window.innerHeight - TIP_EDGE - card.offsetHeight))}px`;
+  });
+  return createPortal(<div ref={el} className="fixed top-0 left-0 z-[100] pointer-events-none" data-testid="opened-chart-tip">{children}</div>, document.body);
 }
 
 export interface DayHoliday { company_name: string; description: string }
