@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { HomePin } from '../../components/homePin/HomePin';
 import { Alert, Badge, Button, DataTable, IconText } from 'tsp-form';
 import { AlertTriangle, ArrowLeft, Check, Inbox, MessageSquare, Phone, RefreshCw, ShieldOff, X } from 'lucide-react';
@@ -16,10 +16,11 @@ import { useChatDock } from '../../contexts/ChatDockContext';
 import { ContractMdmStoryWindow, MdmStatusButton } from '../inventory/mdm/ContractMdmStory';
 import { PaySignal } from '../../components/paySignal/PaySignal';
 import {
-  GROUP_COLOR, collectedLabelKey, holderParam,
-  type CollectionDay, type CollectionDayList, type DayListRow, type GroupCode, type HolderFilter,
+  GROUP_COLOR, REPO_LEGAL_STATUSES, collectedLabelKey, groupLabelKey, holderParam, isRepoLegalStatus,
+  type CollectionDay, type CollectionDayList, type DayListRow, type GroupCode, type HolderFilter, type ShownGroup,
 } from './collectionDailyTypes';
 import { Baht } from '../../components/Baht';
+import { EntityCodeLink } from '../../components/EntityCodeLink';
 
 /* ───────────────────────────────────────────────────────────────────────────
  * เก็บค่างวด(รายวัน) → one day's contracts (§4). fn_installments_collection_day_list
@@ -41,7 +42,7 @@ import { Baht } from '../../components/Baht';
  * chart and calendar do not change.
  * ─────────────────────────────────────────────────────────────────────────── */
 
-const BADGE: Record<GroupCode, { color: 'success' | 'warning' | 'danger' | 'default' | 'secondary'; variant: 'solid' | 'outline' }> = {
+const BADGE: Record<Exclude<GroupCode, 'REPO_LEGAL'>, { color: 'success' | 'warning' | 'danger' | 'default' | 'secondary'; variant: 'solid' | 'outline' }> = {
   NO_PROMISE: { color: 'danger', variant: 'outline' },
   BROKEN: { color: 'danger', variant: 'solid' },
   PROMISED: { color: 'warning', variant: 'solid' },
@@ -49,9 +50,22 @@ const BADGE: Record<GroupCode, { color: 'success' | 'warning' | 'danger' | 'defa
   NOT_DUE: { color: 'default', variant: 'outline' },
   PAID: { color: 'success', variant: 'solid' },
   CLOSED: { color: 'secondary', variant: 'outline' },
-  // The grey group (WO 1988 §4) — solid, apart from the outlined greys of not due / closed.
-  REPO_LEGAL: { color: 'default', variant: 'solid' },
 };
+
+/** WO 2070 §3.7 — a REPO_LEGAL row's badge says its status in the colour of the icon on the same
+ *  row. tsp-form's Badge has no violet, so the solid default badge is given the status's colour
+ *  through its own tokens: a light tint of it behind, the colour itself as the words (a 12% tint
+ *  keeps the words at ≥ 4.5:1 in both themes; 15% left the light violet at 4.4). */
+function zoneBadgeStyle(status: ShownGroup): React.CSSProperties {
+  const c = GROUP_COLOR[status];
+  return {
+    '--color-badge-default-bg': `color-mix(in srgb, ${c} 12%, var(--color-surface))`,
+    '--color-badge-default-fg': c,
+  } as React.CSSProperties;
+}
+
+/** One filter button: a group, or a REPO_LEGAL status (WO 2070 §3.6). */
+interface GroupChip { code: ShownGroup; installments: number; remaining: number }
 
 export const dayListKey = (day: string, branchId: string, holder: HolderFilter, group: string, offset: number, limit: number) =>
   ['collection-day-list', day, branchId, holder, group, offset, limit];
@@ -68,12 +82,12 @@ export function CollectionDayListPanel({
   showBranches: boolean;
   /** A branch picked in the per-branch table: narrows this list only ('' = none). */
   dayBranch: string;
-  group: GroupCode | '';
+  group: ShownGroup | '';
   pageIndex: number;
   pageSize: number;
   isMobile: boolean;
   onDayBranch: (branchId: string) => void;
-  onGroup: (g: GroupCode | '') => void;
+  onGroup: (g: ShownGroup | '') => void;
   onPage: (pageIndex: number, pageSize: number) => void;
   onClose: () => void;
 }) {
@@ -103,8 +117,11 @@ export function CollectionDayListPanel({
     placeholderData: (prev) => prev,
   });
   const data = q.data && q.data.day === day ? q.data : undefined;
+  // The RPC's groups[], with REPO_LEGAL (last) as one button per status, from its by_status (WO 2070 §3.6).
+  const chips: GroupChip[] = (data?.groups ?? []).flatMap((g): GroupChip[] => g.code === 'REPO_LEGAL'
+    ? REPO_LEGAL_STATUSES.map(st => ({ code: st, installments: g.by_status?.[st]?.installments ?? 0, remaining: g.by_status?.[st]?.remaining ?? 0 }))
+    : [{ code: g.code, installments: g.installments, remaining: g.remaining }]);
 
-  const openContract = (r: DayListRow) => navigate(`/admin/contracts/search/${r.contract_id}`);
   const openChatFor = (contractId: number) => {
     if (window.matchMedia('(min-width: 768px)').matches) openChat(contractId);
     else navigate(`/admin/chat?contract=${contractId}`);
@@ -205,7 +222,7 @@ export function CollectionDayListPanel({
             >
               {t('collectionDaily.allGroups')}
             </Button>
-            {(data?.groups ?? []).filter(g => g.installments > 0 || g.code === group).map(g => (
+            {chips.filter(g => g.installments > 0 || g.code === group).map(g => (
               <Button
                 key={g.code}
                 size="sm"
@@ -219,7 +236,7 @@ export function CollectionDayListPanel({
                 startIcon={<span className={`w-2 h-2 rounded-full inline-block ${group === g.code ? 'ring-[1.5px] ring-primary-contrast' : ''}`} style={{ background: GROUP_COLOR[g.code] }} />}
               >
                 <span className="whitespace-nowrap">
-                  {t(`collectionDaily.group.${g.code}`)} {g.installments}
+                  {t(groupLabelKey(g.code))} {g.installments}
                   {g.remaining > 0 && <span className="opacity-80 tabular-nums"> · <Baht value={g.remaining} /></span>}
                 </span>
               </Button>
@@ -249,7 +266,6 @@ export function CollectionDayListPanel({
                 renderRow={(row) => (
                   <DayRow
                     r={row.original}
-                    onOpen={() => openContract(row.original)}
                     onChat={() => openChatFor(row.original.contract_id)}
                     onMdm={() => setMdmContractId(row.original.contract_id)}
                   />
@@ -313,36 +329,40 @@ function EmptyState({ text, children }: { text: string; children?: React.ReactNo
   );
 }
 
-function DayRow({ r, onOpen, onChat, onMdm }: { r: DayListRow; onOpen: () => void; onChat: () => void; onMdm: () => void }) {
+function DayRow({ r, onChat, onMdm }: { r: DayListRow; onChat: () => void; onMdm: () => void }) {
   const { t } = useTranslation();
-  const b = BADGE[r.group_code];
+  // A REPO_LEGAL row: its status (dunning_status), in the icon's colour (WO 2070 §3.7).
+  const zone = r.group_code === 'REPO_LEGAL' && isRepoLegalStatus(r.dunning_status) ? r.dunning_status : null;
+  const b = r.group_code === 'REPO_LEGAL' ? null : BADGE[r.group_code];
   return (
-    <div
-      className="w-full px-4 py-2.5 flex gap-3 cursor-pointer"
-      onClick={onOpen}
-      data-contract-id={r.contract_id}
-    >
+    // No row click: the code is the way to the contract (Ton 2026-12-22: a row that opened the
+    // contract made every other click in it a gamble).
+    <div className="w-full px-4 py-2.5 flex gap-3" data-contract-id={r.contract_id}>
       <div className="flex-1 min-w-0 flex flex-col gap-0.5">
-        <div className="flex items-center gap-2 flex-wrap">
-          <Link
-            to={`/admin/contracts/search/${r.contract_id}`}
-            onClick={(e) => e.stopPropagation()}
-            className="text-sm font-medium text-primary-fg hover:underline"
-          >
-            {r.contract_code_display}
-          </Link>
-          {/* WO 2051: after the code, before the badges, as on other pages. Draws nothing when false. */}
-          <HomePin contractId={r.contract_id} known={r.home_known} size={16} />
-          <Badge color={b.color} variant={b.variant} size="xs">{t(`collectionDaily.group.${r.group_code}`)}</Badge>
+        {/* Line 1, the contract: its code, then its marks touching, as in the contract header and
+            the call-center queue: pay signal (UI 180, the contract's, not this installment's) or
+            the repo / legal mark in its place, then the home pin (WO 2051). The badges get line 2
+            on every row: beside the code they fit on some rows and wrapped on others (measured
+            in the 258px the amounts leave), so rows came out different shapes. */}
+        <div className="flex items-center gap-2 min-w-0">
+          <EntityCodeLink to={`/admin/contracts/search/${r.contract_id}`} code={r.contract_code_display} className="text-small" />
+          <span className="inline-flex items-center shrink-0">
+            {/* The badge on line 2 already names a repo / legal status: that mark gets no tooltip. */}
+            <PaySignal row={r} contractId={r.contract_id} size={16} zoneNameShown={zone !== null} />
+            <HomePin contractId={r.contract_id} known={r.home_known} size={16} />
+          </span>
+        </div>
+        <div className="flex items-center gap-x-2 gap-y-1 flex-wrap">
+          {zone ? (
+            <Badge color="default" variant="solid" size="xs" style={zoneBadgeStyle(zone)} data-zone={zone}>{t(groupLabelKey(zone))}</Badge>
+          ) : (
+            <Badge color={b?.color ?? 'default'} variant={b?.variant ?? 'outline'} size="xs">{t(groupLabelKey(r.group_code))}</Badge>
+          )}
           {r.is_late && <Badge color="warning" variant="outline" size="xs">{t('collectionDaily.lateBadge')}</Badge>}
           <MdmChip code={r.mdm_status_code} onOpen={onMdm} />
         </div>
-        <div className="flex items-center gap-1 min-w-0">
-          {/* The contract's pay signal (UI 180), not this row's installment. */}
-          <PaySignal row={r} contractId={r.contract_id} size={16} />
-          <div className="text-xs text-subtle truncate min-w-0">
-            {r.customer_name ?? '-'} · {r.branch_name} · {t('collectionDaily.payNo', { no: r.pay_no, total: r.total_installments })}
-          </div>
+        <div className="text-xs text-subtle truncate min-w-0">
+          {r.customer_name ?? '-'} · {r.branch_name} · {t('collectionDaily.payNo', { no: r.pay_no, total: r.total_installments })}
         </div>
         {r.tel && (
           <IconText
@@ -387,7 +407,7 @@ function DayRow({ r, onOpen, onChat, onMdm }: { r: DayListRow; onOpen: () => voi
           )}
           {r.remaining_amount > 0 && <div className="font-semibold"><span className="text-subtle font-normal">{t('collectionDaily.remainingAmount')}</span> {fmtCurrency(r.remaining_amount)}</div>}
         </div>
-        <div className="flex items-center gap-0.5" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center gap-0.5">
           <Button size="sm" variant="ghost" className="btn-icon-sm" startIcon={<MessageSquare />} onClick={onChat} aria-label={t('nav.chat')} />
           <ForbearanceHistoryButton contractId={r.contract_id} iconOnly />
         </div>

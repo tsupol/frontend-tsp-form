@@ -10,7 +10,7 @@ import { fmtCurrency } from '../lib/format';
 import { canPickScope, defaultScopeFor, scopeKey, type Scope } from '../lib/scope';
 import { useAuth } from '../contexts/AuthContext';
 import { CollectionStrip } from './CollectionDailyChart';
-import { GROUP_COLOR, type CollectionFigures, type GroupCode } from '../pages/accounting/collectionDailyTypes';
+import { GROUP_COLOR, groupLabelKey, shownFigure, type CollectionFigures, type ShownGroup } from '../pages/accounting/collectionDailyTypes';
 
 /* ───────────────────────────────────────────────────────────────────────────
  * Dashboard → ภาพรวมวันนี้ → "งวดครบกำหนดวันนี้" (mig 1863 §2).
@@ -37,8 +37,9 @@ interface CollectionToday extends CollectionFigures {
 interface NamedRow { id: number; name: string }
 
 /** The groups shown as links, "นัดแล้ว" first — it is the owner's question.
- *  REPO_LEGAL (grey, WO 1988 §4) after the red ones: moved out of them, not the collectors' work. */
-const CARD_GROUPS: GroupCode[] = ['PROMISED', 'SLIP_PENDING', 'BROKEN', 'NO_PROMISE', 'REPO_LEGAL', 'PAID', 'CLOSED'];
+ *  The repo / legal group (WO 1988 §4) after the red ones, as its two statuses in the icon's
+ *  violet / blue (WO 2070 §3.8): moved out of them, not the collectors' work. */
+const CARD_GROUPS: ShownGroup[] = ['PROMISED', 'SLIP_PENDING', 'BROKEN', 'NO_PROMISE', 'WAIT_FOR_REPO', 'WAIT_FOR_LEGAL', 'PAID', 'CLOSED'];
 
 /** §2.2 — what the dashboard picker means for the card's params. */
 function cardParams(scope: Scope, user: ReturnType<typeof useAuth>['user']) {
@@ -76,7 +77,7 @@ export function CollectionTodayCard({ scope }: { scope: Scope }) {
   if (q.error instanceof ApiError && (q.error.httpStatus === 403 || q.error.code === '42501')) return null;
 
   const d = q.data;
-  const pageUrl = (group?: GroupCode) => {
+  const pageUrl = (group?: ShownGroup) => {
     const p = new URLSearchParams();
     if (d) p.set('d', d.today);
     if (params.p_branch_id != null) p.set('b', String(params.p_branch_id));
@@ -129,7 +130,7 @@ export function CollectionTodayCard({ scope }: { scope: Scope }) {
           </div>
           <CollectionStrip figures={d} />
           <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
-            {CARD_GROUPS.filter(g => (d.groups[g]?.installments ?? 0) > 0).map(g => (
+            {CARD_GROUPS.map(g => ({ g, f: shownFigure(d.groups, g) })).filter(({ f }) => (f?.installments ?? 0) > 0).map(({ g, f }) => (
               <Link
                 key={g}
                 to={pageUrl(g)}
@@ -137,9 +138,9 @@ export function CollectionTodayCard({ scope }: { scope: Scope }) {
                 data-group={g}
               >
                 <span className="w-2 h-2 rounded-full shrink-0" style={{ background: GROUP_COLOR[g] }} />
-                {t(`collectionDaily.group.${g}`)}{' '}
-                <span className="font-semibold text-fg">{d.groups[g]!.installments}</span>
-                {(d.groups[g]!.remaining ?? 0) > 0 && <span>· {fmtCurrency(d.groups[g]!.remaining)}</span>}
+                {t(groupLabelKey(g))}{' '}
+                <span className="font-semibold text-fg">{f!.installments}</span>
+                {(f!.remaining ?? 0) > 0 && <span>· {fmtCurrency(f!.remaining)}</span>}
               </Link>
             ))}
           </div>

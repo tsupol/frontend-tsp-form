@@ -19,8 +19,8 @@ import { CollectionDailyCalendar } from '../../components/CollectionDailyCalenda
 import { CollectionDayListPanel } from './CollectionDayListPanel';
 import type { CollectionContext } from '../collections/useCollectionContext';
 import {
-  ACTION_GROUPS, GROUP_CODES, GROUP_COLOR, HOLDER_FILTERS, holderParam,
-  type CollectionDaily, type CollectionDay, type CollectionFigures, type GroupCode, type HolderFilter,
+  ACTION_GROUPS, GROUP_COLOR, HOLDER_FILTERS, holderParam, isShownGroup,
+  type CollectionDaily, type CollectionDay, type CollectionFigures, type HolderFilter, type ShownGroup,
 } from './collectionDailyTypes';
 import { Baht } from '../../components/Baht';
 
@@ -79,7 +79,7 @@ export function CollectionDailyPage() {
   const branchId = params.get('b') ?? '';
   const openDay = params.get('d');
   const dayBranch = /^\d+$/.test(params.get('db') ?? '') ? params.get('db')! : '';
-  const group = (GROUP_CODES as readonly string[]).includes(params.get('g') ?? '') ? params.get('g') as GroupCode : '';
+  const group = isShownGroup(params.get('g')) ? params.get('g') as ShownGroup : '';
   const pageIndex = Math.max(0, Number(params.get('p') ?? 0) || 0);
   const pageSize = [50, 100, 200].includes(Number(params.get('ps'))) ? Number(params.get('ps')) : DEFAULT_PAGE_SIZE;
   const holder: HolderFilter = (HOLDER_FILTERS as readonly string[]).includes(params.get('h') ?? '') ? params.get('h') as HolderFilter : '';

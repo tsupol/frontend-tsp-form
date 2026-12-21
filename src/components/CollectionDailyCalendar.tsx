@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Badge, PopOver } from 'tsp-form';
 import { fmtCompact, type DayHoliday } from './ContractsOpenedChart';
 import { CollectionDayTip, CollectionStrip, SWATCH_TEXT_SHIFT } from './CollectionDailyChart';
-import { CALENDAR_GROUPS, GROUP_COLOR, type CollectionDay } from '../pages/accounting/collectionDailyTypes';
+import { CALENDAR_GROUPS, GROUP_COLOR, shownFigure, type CollectionDay } from '../pages/accounting/collectionDailyTypes';
 
 /* ───────────────────────────────────────────────────────────────────────────
  * Calendar view of เก็บค่างวด(รายวัน) — the same `days[]` as the bars, laid
@@ -102,7 +102,7 @@ export function CollectionDailyCalendar({ month, days, holidaysByDay, showCompan
           const hasTip = hasDue || !!holidays?.length;
           const interactive = !!d;
           const isToday = !!d?.is_today;
-          const chips = d ? CALENDAR_GROUPS.filter(g => (d.groups[g]?.installments ?? 0) > 0) : [];
+          const chips = d ? CALENDAR_GROUPS.filter(g => (shownFigure(d.groups, g)?.installments ?? 0) > 0) : [];
           return (
             <div key={c.iso} className={`p-0.5 sm:p-1 min-w-0 ${c.weekend ? 'bg-surface-hover' : ''}`}>
               <div
@@ -168,7 +168,7 @@ export function CollectionDailyCalendar({ month, days, holidaysByDay, showCompan
                             {/* Text sits high in this font: the words move down to centre on the dot. */}
                             <span className="inline-flex gap-0.5" style={SWATCH_TEXT_SHIFT}>
                               <span className="@max-[6rem]:hidden">{t(`collectionDaily.groupShort.${g}`)}</span>
-                              {d.groups[g]?.installments}
+                              {shownFigure(d.groups, g)?.installments}
                             </span>
                           </span>
                         ))}

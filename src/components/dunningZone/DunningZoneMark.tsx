@@ -32,9 +32,16 @@ export function useDunningZoneText() {
   };
 }
 
-export function DunningZoneMark({ row, size = 16, interactive = false }: {
+export function DunningZoneMark({ row, size = 16, interactive = false, padded = false, nameShown = false }: {
   row: DunningZoneFields;
   size?: IconSize;
+  /** In the pay signal's slot (PaySignal): a plain icon as wide as that ghost button, so the
+   *  text after it stays put. Not a button: the card it opened only said the
+   *  status name again (Ton 2026-12-22). */
+  padded?: boolean;
+  /** The screen already shows the status name (a badge in the same row): no tooltip unless it
+   *  says more than the name (the date / reason), so the name isn't repeated on hover. */
+  nameShown?: boolean;
   /** In the pay signal's slot where that one is a button: the same ghost Button (icon as a child,
    *  as PaySignal does: startIcon would be resized to 12px by the xs button's CSS), so the slot is
    *  as wide and the text after it doesn't move (Ton 2026-12-13). A tap shows the sentence (iPad). */
@@ -86,17 +93,24 @@ export function DunningZoneMark({ row, size = 16, interactive = false }: {
       </span>
     );
   }
-  return (
-    <Tooltip content={sentence}>
-      <span
-        className="inline-flex shrink-0"
-        role="img"
-        aria-label={sentence}
-        data-testid="dunning-zone"
-        data-zone={row.dunning_status}
-      >
-        <DunningZoneIcon status={row.dunning_status} size={size} />
-      </span>
-    </Tooltip>
+  const mark = (
+    <span
+      // padded: the xs ghost button's own box (4px padding, its 1px clear border, its min height),
+      // so a line holding this mark is as tall as one holding a pay signal (measured equal).
+      className={`inline-flex shrink-0${padded ? ' items-center px-1 border border-transparent min-h-[var(--height-control-xs,1.375rem)]' : ''}`}
+      role="img"
+      aria-label={sentence}
+      data-testid="dunning-zone"
+      data-zone={row.dunning_status}
+    >
+      <DunningZoneIcon status={row.dunning_status} size={size} />
+    </span>
   );
+  if (nameShown && !row.dunning_status_at) return mark;
+  // padded: flex around the Tooltip's trigger too. In a flex row that trigger turns block and
+  // put the icon on a text line, 2.9px above the badges beside it (contract header, measured).
+  if (padded) {
+    return <span className="inline-flex shrink-0 [&>.tooltip-trigger]:flex"><Tooltip content={sentence}>{mark}</Tooltip></span>;
+  }
+  return <Tooltip content={sentence}>{mark}</Tooltip>;
 }

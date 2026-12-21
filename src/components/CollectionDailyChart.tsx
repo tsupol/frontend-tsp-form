@@ -9,24 +9,24 @@ import { DateTime } from './DateTime';
 import { SegmentBar } from './SegmentBar';
 import { fmtCompact } from './ContractsOpenedChart';
 import {
-  COLOR_CLOSED, COLOR_COLLECTED, COLOR_NOT_DUE, COLOR_PROMISED, COLOR_REPO_LEGAL, COLOR_SLIP, COLOR_UNPAID,
-  GROUP_COLOR, collectedLabelKey, segmentsOf,
-  type CollectionDay, type CollectionFigures, type GroupCode,
+  COLOR_CLOSED, COLOR_COLLECTED, COLOR_NOT_DUE, COLOR_PROMISED, COLOR_SLIP, COLOR_UNPAID, COLOR_WAIT_LEGAL, COLOR_WAIT_REPO,
+  GROUP_COLOR, collectedLabelKey, groupLabelKey, segmentsOf, shownFigure,
+  type CollectionDay, type CollectionFigures, type ShownGroup,
 } from '../pages/accounting/collectionDailyTypes';
 import { Baht } from './Baht';
 
 /* ───────────────────────────────────────────────────────────────────────────
  * เก็บค่างวด(รายวัน) bars — ONE bar per day, height = `expected_total`,
  * split bottom → top by §3 "สีในแท่ง": collected · slip waiting · promised ·
- * broken + no promise (one red block, no line between) · with repo / legal
- * (grey, WO 1988 §4) · not due · closed.
+ * broken + no promise (one red block, no line between) · with the repo team
+ * (violet) · awaiting legal action (blue) — WO 1988 §4 / WO 2070 · not due · closed.
  * Each segment is one RPC field; nothing is summed here. No minimum segment
  * height (a thin part would make the whole bar the wrong height) — small
  * amounts are read from the hover.
  * Spec: UI_FEEDBACK/2026-12-01_IMPLEMENT_collection_daily_1857.md §3, §5.5
  * ─────────────────────────────────────────────────────────────────────────── */
 
-const SEGMENT_KEYS = ['collected', 'SLIP_PENDING', 'PROMISED', 'BROKEN', 'NO_PROMISE', 'REPO_LEGAL', 'NOT_DUE', 'CLOSED'] as const;
+const SEGMENT_KEYS = ['collected', 'SLIP_PENDING', 'PROMISED', 'BROKEN', 'NO_PROMISE', 'WAIT_FOR_REPO', 'WAIT_FOR_LEGAL', 'NOT_DUE', 'CLOSED'] as const;
 type SegmentKey = typeof SEGMENT_KEYS[number];
 
 const SEGMENT_FILL: Record<SegmentKey, string> = {
@@ -35,7 +35,8 @@ const SEGMENT_FILL: Record<SegmentKey, string> = {
   PROMISED: COLOR_PROMISED,
   BROKEN: COLOR_UNPAID,
   NO_PROMISE: COLOR_UNPAID,
-  REPO_LEGAL: COLOR_REPO_LEGAL,
+  WAIT_FOR_REPO: COLOR_WAIT_REPO,
+  WAIT_FOR_LEGAL: COLOR_WAIT_LEGAL,
   NOT_DUE: COLOR_NOT_DUE,
   CLOSED: COLOR_CLOSED,
 };
@@ -170,8 +171,9 @@ export function CollectionLegend({ totals }: { totals: CollectionFigures }) {
     { color: COLOR_PROMISED, label: t('collectionDaily.legendPromised') },
     { color: COLOR_UNPAID, label: t('collectionDaily.legendUnpaid') },
   ];
-  // WO 1988 §4 — only when the month has some, like "closed".
-  if ((totals.groups.REPO_LEGAL?.remaining ?? 0) > 0) items.push({ color: COLOR_REPO_LEGAL, label: t('collectionDaily.legendRepoLegal') });
+  // WO 2070 §3.3 — one per status, each only when the month has some, like "closed".
+  if ((shownFigure(totals.groups, 'WAIT_FOR_REPO')?.remaining ?? 0) > 0) items.push({ color: COLOR_WAIT_REPO, label: t('dunningZone.WAIT_FOR_REPO') });
+  if ((shownFigure(totals.groups, 'WAIT_FOR_LEGAL')?.remaining ?? 0) > 0) items.push({ color: COLOR_WAIT_LEGAL, label: t('dunningZone.WAIT_FOR_LEGAL') });
   items.push({ color: COLOR_NOT_DUE, label: t('collectionDaily.legendNotDue') });
   if ((totals.groups.CLOSED?.remaining ?? 0) > 0) items.push({ color: COLOR_CLOSED, label: t('collectionDaily.legendClosed') });
   return (
@@ -195,8 +197,9 @@ export function CollectionDayTip({ day }: { day: CollectionDay }) {
   const rows: { key: string; color: string; label: string; installments: number; amount: number }[] = [
     { key: 'collected', color: COLOR_COLLECTED, label: t(collectedLabelKey(day)), installments: day.installments_paid, amount: day.collected_total },
     ...TIP_GROUPS
-      .filter(g => (day.groups[g]?.installments ?? 0) > 0 || (day.groups[g]?.remaining ?? 0) > 0)
-      .map(g => ({ key: g, color: GROUP_COLOR[g], label: t(`collectionDaily.group.${g}`), installments: day.groups[g]?.installments ?? 0, amount: day.groups[g]?.remaining ?? 0 })),
+      .map(g => ({ g, f: shownFigure(day.groups, g) }))
+      .filter(({ f }) => (f?.installments ?? 0) > 0 || (f?.remaining ?? 0) > 0)
+      .map(({ g, f }) => ({ key: g, color: GROUP_COLOR[g], label: t(groupLabelKey(g)), installments: f?.installments ?? 0, amount: f?.remaining ?? 0 })),
   ];
   return (
     <div className="tabular-nums flex flex-col gap-2 min-w-56">
@@ -235,8 +238,9 @@ export function CollectionDayTip({ day }: { day: CollectionDay }) {
   );
 }
 
-/** The hover's rows after the green one, in the bar's order (bottom → top). */
-const TIP_GROUPS: GroupCode[] = ['SLIP_PENDING', 'PROMISED', 'BROKEN', 'NO_PROMISE', 'REPO_LEGAL', 'NOT_DUE', 'CLOSED'];
+/** The hover's rows after the green one, in the bar's order (bottom → top). The repo / legal
+ *  group is two lines, one per status (owner, WO 2070 §3.4: "เมื่อชี้ ก็แยกให้ด้วย"). */
+const TIP_GROUPS: ShownGroup[] = ['SLIP_PENDING', 'PROMISED', 'BROKEN', 'NO_PROMISE', 'WAIT_FOR_REPO', 'WAIT_FOR_LEGAL', 'NOT_DUE', 'CLOSED'];
 
 /** One day split by branch — the folded part of the day list's header. */
 /** The first and last columns carry their own side padding, so a hovered row's

@@ -71,7 +71,7 @@ function paySignalSentence(
  * hover). Renders nothing when the row has no `pay_signal` key at all — partner
  * and customer views don't carry it and must not show it (UI 180 §5).
  */
-export function PaySignal({ row, contractId, size = 16, interactive = true }: {
+export function PaySignal({ row, contractId, size = 16, interactive = true, zoneNameShown = false }: {
   row: PaySignalFields;
   /** Enables the per-installment history in the card. */
   contractId?: number | null;
@@ -81,6 +81,8 @@ export function PaySignal({ row, contractId, size = 16, interactive = true }: {
    *  hover shows the sentence, and tapping the row opens the contract, whose
    *  header carries the clickable signal. */
   interactive?: boolean;
+  /** The row already names the repo / legal status (a badge): its mark then has no tooltip. */
+  zoneNameShown?: boolean;
 }) {
   const { t, i18n } = useTranslation();
   const { isDealPartner } = useAuth();
@@ -89,7 +91,8 @@ export function PaySignal({ row, contractId, size = 16, interactive = true }: {
   // Staff only (UI 180 §5) — fn_contract_search also answers shop sessions.
   if (isDealPartner) return null;
   // With the repo / legal team: their mark INSTEAD of the signal, same slot (WO 1988 §2b).
-  if (isDunningZone(row.dunning_status)) return <DunningZoneMark row={row} size={size} interactive={interactive} />;
+  // A plain icon, not a button: a card for it only repeated the status name (Ton 2026-12-22).
+  if (isDunningZone(row.dunning_status)) return <DunningZoneMark row={row} size={size} padded={interactive} nameShown={zoneNameShown} />;
   if (value === undefined) return null;
   const sentence = paySignalSentence({
     payNo: row.pay_signal_pay_no, due: row.pay_signal_due_date, paidAt: row.pay_signal_paid_at,

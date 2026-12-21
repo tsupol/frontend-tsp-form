@@ -42,22 +42,32 @@
      sixth category competing with the real ones. */
   --chart-neutral: #b8bac2;
 
+  /* With the repo team / legal team (dunning_status, WO 1988 §2b): the ONE place these colours
+     live. DunningZoneIcon draws with them, and so does เก็บค่างวด(รายวัน) (WO 2070 §2: "the
+     icon's colour and the page's colour must always be the same value"). The fixed -light /
+     -dark pairs are for a spot whose ground does not follow the theme (the white head tag in
+     the dunning queue); everything else takes the switching name. */
+  --dunning-zone-repo-light: #7c3aed;
+  --dunning-zone-repo-dark: #a78bfa;
+  --dunning-zone-legal-light: #1d4ed8;
+  --dunning-zone-legal-dark: #60a5fa;
+  --dunning-zone-repo: var(--dunning-zone-repo-light);
+  --dunning-zone-legal: var(--dunning-zone-legal-light);
+
   /* เก็บค่างวด(รายวัน) groups — bars, calendar strips and dots, today card, filter chips.
-     Tones fixed by the owner (1857 §3 green · light green · orange · red · grey · dark grey;
-     WO 1988 §4 grey for repo/legal); the shades are ours (Ton 2026-12-13/14, "D3" + "L1").
+     Tones fixed by the owner (1857 §3 green · light green · orange · red · grey · dark grey);
+     the shades are ours (Ton 2026-12-13/14, "D3" + "L1"). The repo/legal group is drawn as
+     its two statuses in the icon's violet / blue, read straight from --dunning-zone-* above
+     (WO 2070, replacing WO 1988 §4's grey).
      No color-mix toward bg/fg: a blend flips with the theme, and the greys then swapped
-     order between light and dark. The three greys are told apart by tint: not due = plain
-     grey, repo/legal = lavender grey, closed = slate grey — and keep the SAME order
-     (not due lightest → closed darkest) in both themes. Only not due + repo/legal step
-     lighter in light (Ton: repo/legal read too dark there); every other value is one hex
-     for both themes. Validated (dataviz validate_palette, light #faf9f5 / dark #111113):
-     adjacent normal-vision ΔE ≥ 16, CVD ΔE ≥ 11. Change one grey → re-run it: repo/legal
-     and not due sit next to each other in every bar. */
+     order between light and dark. The two greys are told apart by tint: not due = plain
+     grey, closed = slate grey — and keep the SAME order (not due lighter → closed darker)
+     in both themes. Only not due steps lighter in light; every other value is one hex
+     for both themes. */
   --chart-collect-paid: var(--color-success);
   --chart-collect-slip: #9be6c6;
   --chart-collect-promised: var(--color-warning);
   --chart-collect-unpaid: var(--color-danger);
-  --chart-collect-repo-legal: #a598b5;
   --chart-collect-not-due: #d1d1d1;
   --chart-collect-closed: #5e6a77;
 
@@ -85,7 +95,8 @@
     --chart-5: #199e70;
     --chart-6: #d95926;
     --chart-neutral: #63666f;
-    --chart-collect-repo-legal: #91879e;
+    --dunning-zone-repo: var(--dunning-zone-repo-dark);
+    --dunning-zone-legal: var(--dunning-zone-legal-dark);
     --chart-collect-not-due: #bebebe;
   }
 }
@@ -97,6 +108,7 @@
   --chart-5: #199e70;
   --chart-6: #d95926;
   --chart-neutral: #63666f;
-  --chart-collect-repo-legal: #91879e;
+  --dunning-zone-repo: var(--dunning-zone-repo-dark);
+  --dunning-zone-legal: var(--dunning-zone-legal-dark);
   --chart-collect-not-due: #bebebe;
 }

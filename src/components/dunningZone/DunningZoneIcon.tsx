@@ -6,22 +6,25 @@
 // Colour = which team holds the contract (owner 12-13: colour that helps communicate):
 //   violet = repo team · blue = legal team. Both are OUTSIDE the pay-signal scale (green → yellow → orange → red),
 //   so the icon is never read as a pay score.
-// The row / card itself is NOT greyed. Grey is only the colour of the REPO_LEGAL group in the collection calendar / bar chart.
+// The row / card itself is NOT greyed. The same violet / blue draw the two statuses on เก็บค่างวด(รายวัน) (WO 2070):
+// the values live once, as CSS tokens in src/chart-theme.css (--dunning-zone-*), read by this icon and that page.
 //
 // Shapes and colours are those of nnf UI_SUMMARY/180_PAY_SIGNAL_REFERENCE/DunningZoneIcon.tsx (WO 1988 §2b).
 // The line work is redrawn on the pay signal's box (../paySignal/iconGrid.ts: square, 16/20/24, device
 // px, square keyline 20 of 24, = Lucide Square's ink) so one replaces the other in the same slot and reads the same size as 6G and
 // the bars on the wide keyline (Ton 2026-12-13): the runner has one limb weight and two speed lines instead of three; the
 // scales' post, beam and base are whole-pixel rects and the pans are narrower, to fit a square.
-import { useTheme } from "../../contexts/ThemeContext";
 import { iconBox, useDevicePixelRatio, type IconSize } from "../paySignal/iconGrid";
 
 export type DunningZone = "WAIT_FOR_REPO" | "WAIT_FOR_LEGAL";
 
-const COLOR: Record<DunningZone, { light: string; dark: string }> = {
-  WAIT_FOR_REPO: { light: "#7c3aed", dark: "#a78bfa" },
-  WAIT_FOR_LEGAL: { light: "#1d4ed8", dark: "#60a5fa" },
-};
+const TOKEN: Record<DunningZone, string> = { WAIT_FOR_REPO: "--dunning-zone-repo", WAIT_FOR_LEGAL: "--dunning-zone-legal" };
+
+/** The status's colour as a CSS value (src/chart-theme.css): follows the theme, or one theme's
+ *  shade when the ground does not follow it. The one source for every violet / blue of a status. */
+export function dunningZoneColor(status: DunningZone, theme?: "light" | "dark"): string {
+  return `var(${TOKEN[status]}${theme ? `-${theme}` : ""})`;
+}
 
 export function isDunningZone(status: string | null | undefined): status is DunningZone {
   return status === "WAIT_FOR_REPO" || status === "WAIT_FOR_LEGAL";
@@ -80,13 +83,13 @@ export function DunningZoneIcon({
   theme?: "light" | "dark";
   title?: string;
 }) {
-  const { resolvedTheme } = useTheme();
   const dpr = useDevicePixelRatio();
   const { h, css, square } = iconBox(size, dpr);
-  const c = COLOR[status][theme ?? resolvedTheme];
+  // The colour reaches the drawing as currentColor: a var() is set on the svg's style.
+  const c = "currentColor";
   return (
     <svg width={css} height={css} viewBox={`0 0 ${h} ${h}`} role="img" aria-label={title}
-         className="inline-block shrink-0 align-middle">
+         className="inline-block shrink-0 align-middle" style={{ color: dunningZoneColor(status, theme) }}>
       {title ? <title>{title}</title> : null}
       {status === "WAIT_FOR_REPO"
         ? <Runner c={c} h={h} d={square.d} />
