@@ -11,14 +11,14 @@
 
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, InputDatePicker, Select, TextArea } from 'tsp-form';
+import { Button, InputDatePicker, InputTimePicker, TextArea } from 'tsp-form';
 import { Keyboard } from 'lucide-react';
 import { makeDatePickerFormat, toLocalDateStr } from '../../lib/format';
 import { DateTime } from '../../components/DateTime';
 import { bangkokNow, promiseTimeList } from '../../components/appointmentReminder';
 import { useReminderNames, type ReminderKind, type ReminderOptions } from './staffReminderApi';
 import {
-  STEP_MINUTES, TODAY_PICK, TOMORROW_PICK, dayWordOf, resolveWhen, type QuickPick, type ReminderDraft, type WhenPick,
+  HOUR_CHOICES, STEP_MINUTES, TODAY_PICK, TOMORROW_PICK, dayWordOf, resolveWhen, type QuickPick, type ReminderDraft, type WhenPick,
 } from './reminderTime';
 
 /** "พรุ่งนี้ · 14 ธ.ค. 2026 10:00" — the one way a reminder's time is written. */
@@ -55,11 +55,12 @@ export function WhenField({ value, onChange, maxDays, original, disabled }: {
   const maxDate = new Date(today); maxDate.setDate(maxDate.getDate() + (maxDays ?? 90));
   const dateStr = toLocalDateStr(value.date);
   const times = dateStr ? promiseTimeList(dateStr, STEP_MINUTES) : [];
-  const timeOpts = (value.time && !times.includes(value.time) ? [value.time, ...times] : times).map(x => ({ value: x, label: x }));
+  // A time no longer offered (today, already passed) stays shown, marked; resolveWhen says "passed".
+  const timeGone = !!value.time && !!dateStr && !times.includes(value.time);
 
   const picks: { code: QuickPick; label: string }[] = [
     ...(original ? [{ code: 'KEEP' as const, label: t('staffReminder.when.keep') }] : []),
-    { code: 'HOUR', label: t('staffReminder.when.hour') },
+    { code: 'HOUR', label: t('staffReminder.when.hour', { count: value.quick === 'HOUR' ? (value.hours ?? 1) : 1 }) },
     ...(showToday ? [{ code: 'TODAY' as const, label: t('staffReminder.when.today', { time: TODAY_PICK }) }] : []),
     { code: 'TOMORROW', label: t('staffReminder.when.tomorrow', { time: TOMORROW_PICK }) },
     { code: 'CUSTOM', label: t('staffReminder.when.custom') },
@@ -84,6 +85,21 @@ export function WhenField({ value, onChange, maxDays, original, disabled }: {
           </Button>
         ))}
       </div>
+      {/* "อีก x ชม.": how many hours, one tap each. */}
+      {value.quick === 'HOUR' && (
+        <div className="flex items-center gap-1.5 flex-wrap" role="radiogroup" aria-label={t('staffReminder.when.hoursLabel')} data-testid="reminder-hours">
+          {HOUR_CHOICES.map(h => {
+            const on = (value.hours ?? 1) === h;
+            return (
+              <Button key={h} size="xs" variant={on ? 'solid' : 'outline'} color={on ? 'primary' : 'default'}
+                role="radio" aria-checked={on} disabled={disabled} data-hours={h}
+                onClick={() => onChange({ ...value, hours: h })}>
+                {t('staffReminder.when.hoursN', { count: h })}
+              </Button>
+            );
+          })}
+        </div>
+      )}
       {value.quick === 'CUSTOM' && (
         <div className="grid grid-cols-[minmax(0,1fr)_7rem] gap-2">
           <InputDatePicker
@@ -116,13 +132,16 @@ export function WhenField({ value, onChange, maxDays, original, disabled }: {
             disabled={disabled}
           />
           <div data-testid="reminder-time">
-            <Select
-              options={timeOpts}
+            <InputTimePicker
               value={value.time}
-              onChange={(v) => onChange({ ...value, time: (v as string) || null })}
+              onChange={(v) => { if (v) onChange({ ...value, time: v }); }}
+              minuteStep={STEP_MINUTES}
+              minTime={times[0]}
               placeholder={t('staffReminder.when.timePick')}
-              showChevron
-              disabled={disabled || !value.date}
+              labels={{ hour: t('timePicker.hour'), minute: t('timePicker.minute'), done: t('common.done') }}
+              typingPlaceholder={t('timePicker.typingPlaceholder')}
+              error={timeGone}
+              disabled={disabled || !value.date || times.length === 0}
             />
           </div>
         </div>

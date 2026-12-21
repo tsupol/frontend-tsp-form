@@ -2,7 +2,7 @@ import { SettingsBox, SETTINGS_BOX_ROWS } from './SettingsBox';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Badge, Button, Input, MaskedInput, Switch } from 'tsp-form';
+import { Badge, Button, Input, InputTimePicker, MaskedInput, Switch } from 'tsp-form';
 import { Check, Copy, KeyRound, Link2, RotateCcw, Save, Send, XCircle } from 'lucide-react';
 import { ApiError, apiClient } from '../../lib/api';
 import { translateApiError } from '../../lib/apiErrors';
@@ -77,7 +77,7 @@ function inFlight(c: TgChannel | null): boolean {
   return !!c.test_requested_at && (!c.test_done_at || c.test_done_at < c.test_requested_at);
 }
 
-/** One kind of work as the form holds it: times as MaskedInput's raw digits ("2200"). */
+/** One kind of work as the form holds it: times as digits ("2200"), "" = not set. */
 interface Draft { enabled: boolean; start: string; end: string; after: string; remind: string }
 interface FeatureValues { p_enabled: boolean; p_window_start: string | null; p_window_end: string | null; p_open_after_min: number; p_remind_every_min: number | null }
 
@@ -354,6 +354,7 @@ function FeatureRow({ f, draft, editable, busy, onChange }: {
   // Reset fills the row with the defaults; the box's Save writes them, like any edit.
   const atDefault = sameValues(toValues(draft), toValues(defaultDraft(f)));
   const off = !editable || busy;
+  const timeLabels = { hour: t('timePicker.hour'), minute: t('timePicker.minute'), done: t('common.done') };
 
   return (
     <div className="px-4 py-3 flex flex-col gap-2" data-testid={`tg-feature-${f.feature_code}`}>
@@ -373,9 +374,12 @@ function FeatureRow({ f, draft, editable, busy, onChange }: {
           <div className="flex flex-col">
             <span className="text-xs text-subtle">{t('telegram.window')}</span>
             <div className="flex items-center gap-1">
-              <div className="w-20"><MaskedInput size="sm" className="w-full" mask="##:##" value={draft.start} placeholder="--:--" disabled={off} onChange={(raw) => onChange({ start: raw })} /></div>
+              {/* Empty pair = all day, so each end can be cleared. Every 5 minutes. */}
+              <div className="w-28"><InputTimePicker size="sm" clearable minuteStep={5} value={hhmm(draft.start)} placeholder="--:--" disabled={off}
+                labels={timeLabels} typingPlaceholder={t('timePicker.typingPlaceholder')} onChange={(v) => onChange({ start: digits(v) })} /></div>
               <span className="text-subtle">–</span>
-              <div className="w-20"><MaskedInput size="sm" className="w-full" mask="##:##" value={draft.end} placeholder="--:--" disabled={off} onChange={(raw) => onChange({ end: raw })} /></div>
+              <div className="w-28"><InputTimePicker size="sm" clearable minuteStep={5} value={hhmm(draft.end)} placeholder="--:--" disabled={off}
+                labels={timeLabels} typingPlaceholder={t('timePicker.typingPlaceholder')} onChange={(v) => onChange({ end: digits(v) })} /></div>
             </div>
             {!draft.start && !draft.end && <span className="text-[11px] text-subtler mt-0.5">{t('telegram.allDay')}</span>}
           </div>

@@ -45,7 +45,9 @@ export function dayWordOf(iso: string): 'today' | 'tomorrow' | null {
 // ── When pick ───────────────────────────────────────────────────────────────
 
 export type QuickPick = 'HOUR' | 'TODAY' | 'TOMORROW' | 'CUSTOM' | 'KEEP';
-export interface WhenPick { quick: QuickPick | null; date: Date | null; time: string | null }
+/** `hours`: how far ahead "อีก x ชม." is (HOUR_CHOICES); left out = 1. */
+export interface WhenPick { quick: QuickPick | null; date: Date | null; time: string | null; hours?: number }
+export const HOUR_CHOICES = [1, 2, 3, 4, 6, 8] as const;
 export const NO_WHEN: WhenPick = { quick: null, date: null, time: null };
 export const KEEP_WHEN: WhenPick = { quick: 'KEEP', date: null, time: null };
 
@@ -60,7 +62,7 @@ export function resolveWhen(p: WhenPick, maxDays: number | undefined, original?:
   switch (p.quick) {
     case 'KEEP': return original ? { iso: original, problem: null } : { iso: null, problem: 'none' };
     case 'HOUR': {
-      const ms = Math.ceil((serverNow().getTime() + 60 * 60_000) / 60_000) * 60_000;
+      const ms = Math.ceil((serverNow().getTime() + (p.hours ?? 1) * 60 * 60_000) / 60_000) * 60_000;
       const b = bangkokParts(new Date(ms));
       iso = bangkokIso(b.date, b.time);
       break;

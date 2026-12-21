@@ -12,7 +12,7 @@
 // date-time would void it and issue a new one.
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { MaskedInput } from 'tsp-form';
+import { InputTimePicker } from 'tsp-form';
 import { formatDateTime } from '../../lib/format';
 import { DatePicker } from '../../components/DatePicker';
 import { IssueSignDocModal, type SignDocStart } from './SignDocs';
@@ -59,6 +59,9 @@ export function IssueAssetStatementModal({
   }, [open]);
 
   const today = useMemo(() => { const d = new Date(); d.setHours(23, 59, 59, 999); return d; }, [open]);
+  const now = new Date();
+  const isToday = !!day && day.toDateString() === now.toDateString();
+  const nowHhmm = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
   const inspectedAt = combine(day, time);
   const timeBad = time.length > 0 && time.length === 4 && !inspectedAt && !!day;
   const missing = !day || time.length !== 4;
@@ -79,7 +82,7 @@ export function IssueAssetStatementModal({
       // toISOString = Gregorian year + zone, whatever calendar the device uses.
       formParams={() => (formValid && inspectedAt ? { p_inspected_at: inspectedAt.toISOString() } : null)}
       formDirty={touched}
-      renderForm={(submit, tried) => (
+      renderForm={(_submit, tried) => (
         <>
           <p className="text-sm text-subtle">{t('assetStatement.formHint')}</p>
           <div className="flex flex-col gap-1">
@@ -93,16 +96,17 @@ export function IssueAssetStatementModal({
                   error={tried && (!day || future)}
                 />
               </div>
-              <div className="w-24">
-                <MaskedInput
-                  className="w-full"
-                  mask="##:##"
-                  value={time}
-                  placeholder="--:--"
-                  inputMode="numeric"
+              <div className="w-28">
+                {/* Any minute (the moment it happened), so the wheel: a grid of 60 minutes is too
+                    big. Today it stops at now. No Enter-to-submit: Enter opens the picker. */}
+                <InputTimePicker
+                  variant="wheel"
+                  value={time.length === 4 ? `${time.slice(0, 2)}:${time.slice(2)}` : null}
+                  onChange={(v) => { setTime(v ? v.replace(':', '') : ''); setTouched(true); }}
+                  maxTime={isToday ? nowHhmm : undefined}
+                  labels={{ hour: t('timePicker.hour'), minute: t('timePicker.minute'), done: t('common.done') }}
+                  typingPlaceholder={t('timePicker.typingPlaceholder')}
                   error={tried && (time.length !== 4 || timeBad || future)}
-                  onChange={(raw) => { setTime(raw); setTouched(true); }}
-                  onKeyDown={(e) => { if (e.key === 'Enter') submit(); }}
                 />
               </div>
             </div>
