@@ -231,7 +231,7 @@ export function PromiseModal({
 
   const todayStr = toLocalDateStr(new Date());
   const canSave = !!dateStr && dateStr >= todayStr && kindReady && reminderReady
-    && (resolved.valid || !remindQ.data) && !saving;
+    && resolved.promiseTimeOk && (resolved.valid || !remindQ.data) && !saving;
   const dirty = view === 'form' && (!!dateStr || note.trim() !== ''
     || (reminderStart !== null && JSON.stringify(reminder) !== JSON.stringify(reminderStart)));
   const handleClose = () => { if (dirty && !saving) setConfirmDiscard(true); else onClose(); };
@@ -242,8 +242,8 @@ export function PromiseModal({
     try {
       const res = await logPromiseToPay({
         contractId, promiseDate: dateStr, note: note.trim() || null, kind: kindToSend,
-        reminder: remindQ.data ? reminderParams(reminder, resolved)
-          : reminder.promiseTime ? { p_promise_time: reminder.promiseTime } : undefined,
+        reminder: remindQ.data ? reminderParams(resolved)
+          : resolved.promiseTime ? { p_promise_time: resolved.promiseTime } : undefined,
       });
       const a = res?.appointment;
       setSaved({
@@ -309,9 +309,10 @@ export function PromiseModal({
                 />
               </div>
               <PromiseTimeField
-                value={reminder.promiseTime}
+                value={reminderReady ? resolved.promiseTime : null}
                 onChange={(v) => setReminder(r => ({ ...r, promiseTime: v }))}
                 times={resolved.promiseTimes}
+                step={resolved.step}
                 disabled={!reminderReady}
               />
               {mdmEnabled && kindsQ.data && kindsQ.data.length > 0 && (
@@ -326,7 +327,7 @@ export function PromiseModal({
                 options={reminderReady ? remindQ.data : undefined}
                 optionsError={remindQ.isError}
                 resolved={resolved}
-                promiseTime={reminder.promiseTime}
+                promiseTime={resolved.promiseTime}
               />
               <div className="flex flex-col gap-1.5">
                 <label className="form-label">{t('callCenter.promiseNote')}</label>

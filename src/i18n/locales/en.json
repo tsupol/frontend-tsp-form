@@ -15814,7 +15814,11 @@
     "when": {
       "label": "When",
       "keep": "Keep the time",
-      "hour": "In 1 hour",
+      "hour_one": "In 1 hour",
+      "hour_other": "In {{count}} hours",
+      "hoursLabel": "How many hours",
+      "hoursN_one": "1 h",
+      "hoursN_other": "{{count}} h",
       "today": "Today {{time}}",
       "tomorrow": "Tomorrow {{time}}",
       "custom": "Pick a time",
@@ -15825,10 +15829,15 @@
       "tooFar_other": "At most {{count}} days ahead"
     }
   },
+  "timePicker": {
+    "hour": "Hour",
+    "minute": "Minute",
+    "typingPlaceholder": "HH:MM"
+  },
   "appointmentReminder": {
     "appointmentLabel": "Appointment",
     "promiseTime": "Time",
-    "promiseTimeNone": "No time",
+    "promiseTimePick": "Pick a time",
     "promiseTimePassed": "This time has passed — pick another",
     "label": "Reminder",
     "scope": {

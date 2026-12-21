@@ -15734,7 +15734,9 @@
     "when": {
       "label": "เตือนเมื่อ",
       "keep": "เวลาเดิม",
-      "hour": "อีก 1 ชม.",
+      "hour": "อีก {{count}} ชม.",
+      "hoursLabel": "อีกกี่ชั่วโมง",
+      "hoursN": "{{count}} ชม.",
       "today": "วันนี้ {{time}}",
       "tomorrow": "พรุ่งนี้ {{time}}",
       "custom": "เลือกเอง",
@@ -15745,10 +15747,15 @@
       "tooFar_other": "ตั้งล่วงหน้าได้ไม่เกิน {{count}} วัน"
     }
   },
+  "timePicker": {
+    "hour": "ชั่วโมง",
+    "minute": "นาที",
+    "typingPlaceholder": "ชช:นน"
+  },
   "appointmentReminder": {
     "appointmentLabel": "นัด",
     "promiseTime": "เวลานัด",
-    "promiseTimeNone": "ไม่ระบุเวลา",
+    "promiseTimePick": "เลือกเวลานัด",
     "promiseTimePassed": "เวลานี้ผ่านไปแล้ว เลือกเวลาใหม่",
     "label": "การเตือน",
     "scope": {

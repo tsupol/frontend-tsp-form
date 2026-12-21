@@ -251,7 +251,7 @@ export function AppointmentCreateModal({
       if (note.trim()) params.p_note = note.trim();
       if (kindToSend) params.p_kind = kindToSend;
       // Options failed to load → only the time goes; the DB picks the reminder.
-      Object.assign(params, remindQ.data ? reminderParams(reminder, resolved) : reminder.promiseTime ? { p_promise_time: reminder.promiseTime } : {});
+      Object.assign(params, remindQ.data ? reminderParams(resolved) : resolved.promiseTime ? { p_promise_time: resolved.promiseTime } : {});
       return apiClient.rpc<{
         kind_code?: string | null; promise_time?: string | null; remind_scope?: string | null; remind_time?: string | null;
       }>('fn_contract_appointment_create', params);
@@ -274,7 +274,7 @@ export function AppointmentCreateModal({
 
   const kindReady = kind !== null || kindsQ.isError || (current === undefined && lookup.isError);
   const canSubmit = !!promiseDate && promiseDate >= today && pinOk(pinMode, pin) && kindReady
-    && reminderReady && (resolved.valid || !remindQ.data) && !mutation.isPending;
+    && reminderReady && resolved.promiseTimeOk && (resolved.valid || !remindQ.data) && !mutation.isPending;
   const title = reschedule ? t('contract.appointment_reschedule') : t('contract.action_appointment_create');
 
   return (
@@ -340,9 +340,10 @@ export function AppointmentCreateModal({
                 </div>
 
                 <PromiseTimeField
-                  value={reminder.promiseTime}
+                  value={reminderReady ? resolved.promiseTime : null}
                   onChange={(v) => setReminder(r => ({ ...r, promiseTime: v }))}
                   times={resolved.promiseTimes}
+                  step={resolved.step}
                   disabled={!reminderReady}
                 />
 
@@ -360,7 +361,7 @@ export function AppointmentCreateModal({
                   options={reminderReady ? remindQ.data : undefined}
                   optionsError={remindQ.isError}
                   resolved={resolved}
-                  promiseTime={reminder.promiseTime}
+                  promiseTime={resolved.promiseTime}
                 />
 
                 <div className="flex flex-col">
@@ -788,7 +789,7 @@ export function AppointmentSetReminderModal({
 
   const mutation = useMutation({
     mutationFn: () => {
-      const params: Record<string, unknown> = { p_appointment_id: row!.id, ...reminderParams(reminder, resolved, false) };
+      const params: Record<string, unknown> = { p_appointment_id: row!.id, ...reminderParams(resolved, false) };
       if (pinMode !== 'none' && pin) params.p_pin = pin;
       return apiClient.rpc<SetReminderResult>('fn_contract_appointment_set_reminder', params);
     },

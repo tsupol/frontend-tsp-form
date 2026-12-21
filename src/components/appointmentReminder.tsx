@@ -3,22 +3,25 @@
 // that books or moves a payment appointment (contract page, chat, dunning queue) and the
 // "reminder of this appointment" window.
 //
-// - The time is optional, in steps of `time_step_minutes` (15). Reminder choices, their
+// - A booking always has a time (IMPLEMENT 2026-12-21 2064): it starts on 18:00
+//   (defaultPromiseTime) and the user moves it, in steps of `time_step_minutes` (15).
+//   The DB still accepts no time; the screen is the guard. Reminder choices, their
 //   defaults, the lead minutes and whether the team choice can be taken all come from
 //   fn_appointment_remind_options — none of them is written here (WO §8).
 // - Default: a timed appointment → default_scope_timed (SELF); untimed →
-//   default_scope_untimed (NONE). Once the user picks a choice it stays, even if the
-//   time is added or cleared afterwards (WO §3.2).
+//   default_scope_untimed (NONE). Since 2064 a booking is always timed, so untimed is
+//   left only for an old appointment in the set-reminder window. Once the user picks
+//   a choice it stays (WO §3.2).
 // - Untimed + a reminder → a reminder hour must be picked (07:00–22:00, hourly; WO §3.2
-//   — §2 says 08–20, §3.2 07–22: we use 07–22).
+//   — §2 says 08–20, §3.2 07–22: we use 07–22). Old untimed appointments only.
 // - "Today" and "now" are Bangkok time by the server's clock (serverNow), never the
 //   device's: the DB refuses a time that has passed (WO §3).
-// - Values go as "HH:MM" or not at all — never "" (WO §3.3).
+// - Values go as "HH:MM", never "" (WO §3.3); a booking always sends p_promise_time.
 
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
-import { IconText, Select } from 'tsp-form';
+import { FormErrorMessage, IconText, InputTimePicker } from 'tsp-form';
 import { apiClient, serverNow } from '../lib/api';
 import { PickList, PickRow } from './PickRow';
 import { DateTime } from './DateTime';
@@ -179,6 +182,17 @@ export function promiseTimeList(dateStr: string, step: number): string[] {
   return out;
 }
 
+/** The time a booking starts on when nobody has picked one (IMPLEMENT 2026-12-21 2064 §3):
+ *  18:00, or — today, once 18:00 has passed — the first time still ahead (the DB refuses a
+ *  passed time). null only when today has no time left. The DB has no default and still
+ *  accepts an untimed appointment; the screen is what makes every booking carry a time. */
+export const DEFAULT_PROMISE_TIME = '18:00';
+const FALLBACK_STEP = 15;
+export function defaultPromiseTime(dateStr: string, step = FALLBACK_STEP): string | null {
+  const times = promiseTimeList(dateStr, step);
+  return times.includes(DEFAULT_PROMISE_TIME) ? DEFAULT_PROMISE_TIME : (times[0] ?? null);
+}
+
 const REMIND_FIRST = 7 * 60;
 const REMIND_LAST = 22 * 60;
 /** Reminder hours for an untimed appointment (07:00–22:00); for today only those still ahead. */
@@ -192,6 +206,8 @@ export function remindTimeList(dateStr: string): string[] {
 // ── Form state ───────────────────────────────────────────────────────────────
 
 export interface ReminderValue {
+  /** The user's own pick (or the replaced appointment's time); null = follow
+   *  defaultPromiseTime for the date, so a date change moves it until the user picks. */
   promiseTime: string | null;
   /** The user's own pick; null = follow the default for timed / untimed. */
   scope: RemindScope | null;
@@ -217,7 +233,11 @@ export function reminderFromRow(row: AppointmentReminderRow | null | undefined, 
  *  `checkPromiseTime` false = the set-reminder window, where the time is the booked
  *  one and is not changed (a passed time must not block changing the reminder). */
 export function resolveReminder(v: ReminderValue, options: RemindOptions | undefined, dateStr: string, checkPromiseTime = true) {
-  const timed = !!v.promiseTime;
+  const step = options?.time_step_minutes ?? FALLBACK_STEP;
+  // A booking always carries a time (2064): the pick, else the default for the date.
+  // The set-reminder window shows the booked time as it is, untimed or not.
+  const promiseTime = checkPromiseTime ? (v.promiseTime ?? defaultPromiseTime(dateStr, step)) : v.promiseTime;
+  const timed = !!promiseTime;
   const fallback = options ? (timed ? options.default_scope_timed : options.default_scope_untimed) : 'NONE';
   // No date picked yet → the whole day's lists, trimmed once a date is in.
   const remindHours = remindTimeList(dateStr);
@@ -228,49 +248,53 @@ export function resolveReminder(v: ReminderValue, options: RemindOptions | undef
   const scope: RemindScope = noHoursLeft ? 'NONE' : (pickedOption && !pickedOption.available ? 'NONE' : picked);
   const needsRemindTime = !timed && scope !== 'NONE';
   const remindTime = needsRemindTime && v.remindTime && remindHours.includes(v.remindTime) ? v.remindTime : null;
-  const promiseTimes = options ? promiseTimeList(dateStr, options.time_step_minutes) : [];
-  const promiseTimeOk = !checkPromiseTime || !timed || promiseTimes.includes(v.promiseTime!);
+  const promiseTimes = promiseTimeList(dateStr, step);
+  const promiseTimeOk = !checkPromiseTime || (!!promiseTime && promiseTimes.includes(promiseTime));
   const valid = promiseTimeOk && (!needsRemindTime || !!remindTime);
   const lead = options?.scopes.find(s => s.code === scope)?.lead_minutes ?? null;
-  return { scope, needsRemindTime, remindTime, remindHours, promiseTimes, promiseTimeOk, noHoursLeft, valid, lead };
+  return { promiseTime, scope, needsRemindTime, remindTime, remindHours, step, promiseTimes, promiseTimeOk, noHoursLeft, valid, lead };
 }
 
 /** The three new RPC parameters (same names on every create RPC and set_reminder). */
-export function reminderParams(v: ReminderValue, r: ReturnType<typeof resolveReminder>, withTime = true): Record<string, string> {
+export function reminderParams(r: ReturnType<typeof resolveReminder>, withTime = true): Record<string, string> {
   const p: Record<string, string> = { p_remind_scope: r.scope };
-  if (withTime && v.promiseTime) p.p_promise_time = v.promiseTime;
+  if (withTime && r.promiseTime) p.p_promise_time = r.promiseTime;
   if (r.needsRemindTime && r.remindTime) p.p_remind_time = r.remindTime;
   return p;
 }
 
 // ── Fields ───────────────────────────────────────────────────────────────────
 
-/** The appointment time picker (optional, clearable). */
-export function PromiseTimeField({ value, onChange, times, disabled }: {
+/** The appointment time picker. Required, no clear (2064): it starts on 18:00 and the
+ *  user moves it; `value` is the resolved time (resolveReminder().promiseTime). */
+export function PromiseTimeField({ value, onChange, times, step, disabled }: {
   value: string | null;
-  onChange: (v: string | null) => void;
+  onChange: (v: string) => void;
+  /** resolveReminder().promiseTimes: every step of the day, today only those still ahead. */
   times: string[];
+  /** Minutes between times (time_step_minutes). */
+  step: number;
   disabled?: boolean;
 }) {
   const { t } = useTranslation();
-  // A time that is no longer offered (date moved to today, time passed) stays shown
+  // A time no longer offered (date moved to today, time passed) stays shown, marked,
   // so the user sees what to change; it fails validation.
-  const opts = (value && !times.includes(value) ? [value, ...times] : times).map(x => ({ value: x, label: x }));
+  const passed = !!value && !times.includes(value);
   return (
     <div className="flex flex-col" data-testid="appointment-promise-time">
-      <label className="form-label">{t('appointmentReminder.promiseTime')}</label>
-      <Select
-        options={opts}
+      <label className="form-label">{t('appointmentReminder.promiseTime')} *</label>
+      <InputTimePicker
         value={value}
-        onChange={(v) => onChange((v as string) || null)}
-        placeholder={t('appointmentReminder.promiseTimeNone')}
-        clearable
-        showChevron
-        disabled={disabled}
+        onChange={(v) => { if (v) onChange(v); }}
+        minuteStep={step}
+        minTime={times[0]}
+        placeholder={t('appointmentReminder.promiseTimePick')}
+        labels={{ hour: t('timePicker.hour'), minute: t('timePicker.minute'), done: t('common.done') }}
+        typingPlaceholder={t('timePicker.typingPlaceholder')}
+        error={passed}
+        disabled={disabled || times.length === 0}
       />
-      {value && !times.includes(value) && (
-        <span className="text-xs text-danger-fg mt-1">{t('appointmentReminder.promiseTimePassed')}</span>
-      )}
+      <FormErrorMessage error={passed ? { message: t('appointmentReminder.promiseTimePassed') } : undefined} />
     </div>
   );
 }
@@ -324,13 +348,17 @@ export function ReminderFields({ value, onChange, options, optionsError, resolve
       {resolved.needsRemindTime && (
         <div className="flex flex-col" data-testid="appointment-remind-time">
           <label className="form-label">{t('appointmentReminder.remindTime')} *</label>
-          <Select
-            options={resolved.remindHours.map(x => ({ value: x, label: x }))}
+          {/* Whole hours only (minuteStep 60: no minute row), 07:00–22:00, today only those ahead. */}
+          <InputTimePicker
             value={resolved.remindTime}
-            onChange={(v) => onChange({ ...value, remindTime: (v as string) || null })}
+            onChange={(v) => { if (v) onChange({ ...value, remindTime: v }); }}
+            minuteStep={60}
+            minTime={resolved.remindHours[0]}
+            maxTime={resolved.remindHours[resolved.remindHours.length - 1]}
             placeholder={t('appointmentReminder.remindTimePick')}
-            searchable={false}
-            showChevron
+            labels={{ hour: t('timePicker.hour'), minute: t('timePicker.minute'), done: t('common.done') }}
+            typingPlaceholder={t('timePicker.typingPlaceholder')}
+            disabled={resolved.remindHours.length === 0}
           />
         </div>
       )}
