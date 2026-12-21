@@ -11,7 +11,7 @@ import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
-import { Badge, Button, DataTable, MobileHeader, PageNav, PageNavPanel, Select, Tooltip, IconText } from 'tsp-form';
+import { Badge, Button, DataTable, MobileHeader, PageNav, PageNavPanel, Select, Tooltip, IconText, type SelectItem } from 'tsp-form';
 import {
   ArrowRightFromLine, Battery, Store, ScanEye, CheckCircle2, Cpu, ExternalLink, Lock, RefreshCw, Smartphone, UserCog, Info,
 } from 'lucide-react';
@@ -57,10 +57,21 @@ export function LostModeStuckPage() {
   const [who, setWho] = useState<Who>('');
   const [branchId, setBranchId] = useState<string>('');
   const allRows = data?.items ?? [];
-  const branchOptions = useMemo(() => {
-    const seen = new Map<number, string>();
-    for (const r of allRows) if (r.branch.id != null && !seen.has(r.branch.id)) seen.set(r.branch.id, `${r.branch.name ?? '—'} · ${r.company.name}`);
-    return [...seen].map(([id, label]) => ({ value: String(id), label }));
+  // Branch names alone, under their company's heading: "BRANCH · COMPANY" run together
+  // wrapped onto two lines and read as one long string. One company → no heading.
+  const branchOptions = useMemo((): SelectItem[] => {
+    const byCompany = new Map<string, Map<number, string>>();
+    for (const r of allRows) {
+      if (r.branch.id == null) continue;
+      const co = r.company.name;
+      if (!byCompany.has(co)) byCompany.set(co, new Map());
+      byCompany.get(co)!.set(r.branch.id, r.branch.name ?? '—');
+    }
+    const companies = [...byCompany].sort(([a], [b]) => a.localeCompare(b));
+    return companies.flatMap(([co, branches]) => [
+      ...(companies.length > 1 ? [{ type: 'group' as const, label: co }] : []),
+      ...[...branches].sort(([, a], [, b]) => a.localeCompare(b)).map(([id, label]) => ({ value: String(id), label })),
+    ]);
   }, [allRows]);
   // Filtered on screen: the list is small (cap 100) and comes whole, in the backend's order.
   const rows = allRows.filter((r) =>
