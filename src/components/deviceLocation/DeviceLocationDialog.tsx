@@ -11,23 +11,29 @@
 // Contract page (nnf-mdm 539): where each signer was when they signed a document,
 // in a box of its own above the fixes and as slate squares on the map — the
 // phone that opened the signing page, never shown as the leased phone.
+// Contract page (nnf-mdm 594): where the customer's app was when each slip was sent,
+// behind a toggle in the header that shows or hides both its box and its teal
+// squares. It starts as the RPC says (slip_fixes_default_visible) every time the
+// window opens; pressing it reads nothing.
 
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useMdmEnabled } from '../../hooks/useMdmEnabled';
 import { Link } from 'react-router-dom';
-import { useTranslation } from 'react-i18next';
-import { Badge, Button, CollapsiblePanel, DataTable, IconText, Modal, Skeleton, Tooltip } from 'tsp-form';
-import { AlertTriangle, ExternalLink, Home, Loader2, MapPin, MapPinOff, PenLine, RefreshCw, Smartphone, Sunrise, Wrench } from 'lucide-react';
+import { Trans, useTranslation } from 'react-i18next';
+import { Badge, Button, CollapsiblePanel, DataTable, IconText, Modal, Skeleton, Switch, Tooltip } from 'tsp-form';
+import { AlertTriangle, ExternalLink, Home, Loader2, MapPin, MapPinOff, PenLine, ReceiptText, RefreshCw, Smartphone, Sunrise, Wrench } from 'lucide-react';
 import { ApiError } from '../../lib/api';
 import { translateApiError } from '../../lib/apiErrors';
 import { DateTime } from '../DateTime';
+import { Baht } from '../Baht';
+import { EntityCodeLink } from '../EntityCodeLink';
 import {
   useBucketName, useDeviceLocations, useLocationViewCan,
   type DeviceLocations, type LocationCluster, type LocationPhone, type LocationRow, type LocationRowPhone,
-  type LocationTarget, type PhoneRole, type ResidenceVerdict, type SigningFix,
+  type LocationTarget, type PhoneRole, type ResidenceVerdict, type SigningFix, type SlipFix,
 } from './deviceLocationApi';
 import { useLocationWhen } from './locationWhen';
-import { AWAY_COLOR, SIGN_COLOR, clusterColor } from './mapColors';
+import { AWAY_COLOR, SIGN_COLOR, SLIP_COLOR, clusterColor } from './mapColors';
 import type { MapFocus } from './LocationMap';
 import { HomePinIcon } from '../homePin/HomePinIcon';
 
@@ -71,6 +77,26 @@ function SignMark() {
   );
 }
 
+/** The slip square of the map, small, beside text. */
+function SlipMark() {
+  return (
+    <span className="inline-flex items-center justify-center w-3.5 h-3.5 rounded-[4px] shrink-0 text-white ring-1 ring-white" style={{ background: SLIP_COLOR }} aria-hidden>
+      <ReceiptText size={9} strokeWidth={2.6} />
+    </span>
+  );
+}
+
+/** A slip point the backend marks as rough: the pin may be off by kilometres (594 §4.6). */
+const isRoughSlip = (s: SlipFix) => !s.precise || (s.accuracy_m ?? 0) > 1000;
+
+/** A rejected or cancelled slip still shows, its status faded (594 §4.9). */
+const SLIP_STATUS_COLOR: Record<string, 'warning' | 'success' | 'default'> = {
+  PENDING_REVIEW: 'warning', APPROVED: 'success', REJECTED: 'default', CANCELLED: 'default',
+};
+
+// A slip point's id on the map: fixes are positive, signing points negative party ids.
+const slipMapId = (submissionId: number) => -(1_000_000_000 + submissionId);
+
 const ROLE_COLOR: Record<PhoneRole, 'default' | 'info' | 'secondary'> = { PRIMARY: 'default', LOANER: 'info', FORMER: 'secondary' };
 
 /** Which phone gave a fix: "เครื่องสำรอง · NQ0XWNNWN3". */
@@ -112,9 +138,13 @@ export function DeviceLocationDialog({ open, target, lastFixAt, onClose }: {
   const [phoneId, setPhoneId] = useState<number | null>(null);
   /** A signing point picked (its party_id); it takes the pin from the fixes. */
   const [signId, setSignId] = useState<number | null>(null);
+  /** A slip point picked (its submission_id); it takes the pin like a signing point. */
+  const [slipId, setSlipId] = useState<number | null>(null);
+  /** What the toggle was set to in this opening; null = as the RPC says. */
+  const [slipOn, setSlipOn] = useState<boolean | null>(null);
 
   useEffect(() => {
-    if (open) { setSelectedId(null); setFocus(null); setPhoneId(null); setSignId(null); }
+    if (open) { setSelectedId(null); setFocus(null); setPhoneId(null); setSignId(null); setSlipId(null); setSlipOn(null); }
   }, [open]);
 
   const { data, error, isLoading, isFetching, refetch } = useDeviceLocations(target, open);
@@ -138,11 +168,21 @@ export function DeviceLocationDialog({ open, target, lastFixAt, onClose }: {
   }, [data?.rows, phoneId]);
   const clusters = data?.clusters ?? [];
   const signs = data?.signing_fixes ?? [];
-  // With no fix of the phone, the newest signing point is the one shown.
-  const selectedSign: SigningFix | null = signs.find((s) => s.party_id === signId) ?? (rows.length === 0 ? signs[0] ?? null : null);
+  // The toggle exists only when the contract has a slip with a location; the count is
+  // the backend's total (the list stops at 50).
+  const slipTotal = data?.slip_fixes_total ?? 0;
+  const slipShown = slipTotal > 0 && (slipOn ?? data?.slip_fixes_default_visible === true);
+  const slips = slipShown ? data?.slip_fixes ?? [] : [];
+  const pickedSlip: SlipFix | null = slips.find((s) => s.submission_id === slipId) ?? null;
+  // With no fix of the phone, the newest signing point is the one shown, else the newest slip point.
+  const selectedSign: SigningFix | null = pickedSlip ? null
+    : signs.find((s) => s.party_id === signId) ?? (rows.length === 0 ? signs[0] ?? null : null);
+  const selectedSlip: SlipFix | null = pickedSlip ?? (!selectedSign && rows.length === 0 ? slips[0] ?? null : null);
   // Opens on the newest; a fix that is gone after a refresh falls back to it.
-  const selected: LocationRow | null = selectedSign ? null : rows.find((r) => r.id === selectedId) ?? rows[0] ?? null;
-  const pickFix = (id: number) => { setSelectedId(id); setSignId(null); };
+  const selected: LocationRow | null = selectedSign || selectedSlip ? null : rows.find((r) => r.id === selectedId) ?? rows[0] ?? null;
+  const pickFix = (id: number) => { setSelectedId(id); setSignId(null); setSlipId(null); };
+  const pickSign = (id: number) => { setSignId(id); setSlipId(null); };
+  const pickSlip = (id: number) => { setSlipId(id); setSignId(null); };
   const residence = data?.residence ?? null;
   const home = residence?.status === 'RESIDENT' && residence.lat != null && residence.lon != null
     ? { lat: residence.lat, lon: residence.lon, radiusM: residence.radius_m }
@@ -166,6 +206,14 @@ export function DeviceLocationDialog({ open, target, lastFixAt, onClose }: {
     id: s.party_id, lat: s.lat, lon: s.lon,
     label: [t('deviceLocation.signing.source'), docName(s), s.signer_name, `${when.at(s.when)} · ${when.ago(s.when)}`].filter(Boolean).join(' · '),
   })), [signs]); // eslint-disable-line react-hooks/exhaustive-deps
+  const mapSlips = useMemo(() => slips.map((s) => ({
+    id: s.submission_id, lat: s.lat, lon: s.lon,
+    label: [
+      t('deviceLocation.slip.source'),
+      t(`paymentSubmissions.status_${s.submission_status}`, { defaultValue: s.submission_status }),
+      `${when.at(s.when)} · ${when.ago(s.when)}`,
+    ].join(' · '),
+  })), [slips]); // eslint-disable-line react-hooks/exhaustive-deps
   const mapClusters = useMemo(() => clusters.map((c) => ({
     clusterNo: c.cluster_no, lat: c.lat, lon: c.lon, radiusM: c.radius_m, fixes: c.fixes,
     label: t('deviceLocation.cluster.mapLabel', { no: c.cluster_no, fixes: c.fixes, days: c.days }),
@@ -175,8 +223,9 @@ export function DeviceLocationDialog({ open, target, lastFixAt, onClose }: {
     setFocus((f) => ({ tick: (f?.tick ?? 0) + 1, lat, lon, radiusM }));
 
   const ready = !error && !isLoading && !!data;
-  // A contract with no fix of its phone still opens the map when someone signed somewhere.
-  const showSplit = ready && (!data.reason_code || signs.length > 0);
+  // A contract with no fix of its phone still opens the map when someone signed somewhere
+  // or a slip was sent from somewhere — by the count, so turning the toggle off keeps the layout.
+  const showSplit = ready && (!data.reason_code || signs.length > 0 || slipTotal > 0);
   const summary = data?.summary && data.summary.first_when && data.summary.last_when ? data.summary : null;
 
   return (
@@ -185,8 +234,16 @@ export function DeviceLocationDialog({ open, target, lastFixAt, onClose }: {
       <div className={`flex flex-col overflow-hidden ${showSplit ? 'md:h-[88dvh]' : ''}`} style={{ maxHeight: '92dvh' }}>
         {/* The action as the title; the phone and its contract in a box at the top of the body
             (UBI "A modal about one record"). They used to be a grey line under the title. */}
-        <div className="modal-header">
-          <h2 className="modal-title min-w-0"><IconText startIcon={<MapPin />}>{t('deviceLocation.title')}</IconText></h2>
+        {/* The slip toggle sits beside the buttons; on a phone the title has no room for
+            it (measured at 390: they overlapped), so it takes a line of its own under the title. */}
+        <div className="modal-header flex-wrap gap-y-1">
+          <h2 className="modal-title min-w-0 flex-1"><IconText startIcon={<MapPin />}>{t('deviceLocation.title')}</IconText></h2>
+          {slipTotal > 0 && (
+            <label className="inline-flex items-center gap-1.5 text-sm cursor-pointer md:mr-3 max-md:order-last max-md:basis-full" data-testid="location-slip-toggle">
+              <Switch size="sm" checked={slipShown} onChange={(e) => { setSlipOn(e.target.checked); if (!e.target.checked) setSlipId(null); }} />
+              <IconText startIcon={<SlipMark />}>{t('deviceLocation.slip.toggle', { count: slipTotal })}</IconText>
+            </label>
+          )}
           <div className="flex items-center gap-1 shrink-0">
             <Tooltip content={t('deviceLocation.refresh')} placement="bottom">
               <Button
@@ -232,19 +289,24 @@ export function DeviceLocationDialog({ open, target, lastFixAt, onClose }: {
                   fixes={mapFixes}
                   clusters={mapClusters}
                   signs={mapSigns}
+                  slips={mapSlips}
                   selected={selectedSign
                     // Negative: a signing point and a fix never share an id.
                     ? { id: -selectedSign.party_id, lat: selectedSign.lat, lon: selectedSign.lon }
-                    : selected ? { id: selected.id, lat: selected.lat, lon: selected.lon, radiusM: selected.accuracy_m } : null}
+                    : selectedSlip
+                      ? { id: slipMapId(selectedSlip.submission_id), lat: selectedSlip.lat, lon: selectedSlip.lon, radiusM: selectedSlip.accuracy_m }
+                      : selected ? { id: selected.id, lat: selected.lat, lon: selected.lon, radiusM: selected.accuracy_m } : null}
                   home={home}
                   focus={focus}
                   onSelectFix={pickFix}
-                  onSelectSign={setSignId}
+                  onSelectSign={pickSign}
+                  onSelectSlip={pickSlip}
                   showAllLabel={t('deviceLocation.showAll')}
                 />
               </Suspense>
               {selectedSign
                 ? <div className="shrink-0 border-t border-line"><SignCard fix={selectedSign} docName={docName(selectedSign)} /></div>
+                : selectedSlip ? <div className="shrink-0 border-t border-line"><SlipCard fix={selectedSlip} /></div>
                 : selected && <div className="shrink-0 border-t border-line"><FixCard row={selected} multiPhone={multiPhone} /></div>}
             </div>
 
@@ -273,7 +335,10 @@ export function DeviceLocationDialog({ open, target, lastFixAt, onClose }: {
               )}
               <div className="md:flex-1 md:min-h-0 md:overflow-y-auto better-scroll flex flex-col" data-testid="location-left-scroll">
                 {signs.length > 0 && (
-                  <SigningList signs={signs} pickedId={selectedSign?.party_id ?? null} docName={docName} onPick={setSignId} />
+                  <SigningList signs={signs} pickedId={selectedSign?.party_id ?? null} docName={docName} onPick={pickSign} />
+                )}
+                {slips.length > 0 && (
+                  <SlipList slips={slips} total={slipTotal} pickedId={selectedSlip?.submission_id ?? null} onPick={pickSlip} />
                 )}
                 {multiPhone && (
                   <PhoneList
@@ -467,6 +532,108 @@ function SignCard({ fix, docName }: { fix: SigningFix; docName: string }) {
         )}
       </div>
       <div className="text-xs text-subtler">{t('deviceLocation.signing.hint')}</div>
+      <div className="flex items-center justify-between gap-3 text-xs text-subtle flex-wrap">
+        <span className="font-mono">{fix.lat}, {fix.lon}</span>
+        <a href={fix.map_url} target="_blank" rel="noreferrer" className="text-primary-fg no-underline hover:underline shrink-0">
+          <IconText endIcon={<ExternalLink />}>{t('deviceLocation.openGoogleMaps')}</IconText>
+        </a>
+      </div>
+    </div>
+  );
+}
+
+/** Where the customer's app was when each slip was sent, newest first (nnf-mdm 594). */
+function SlipList({ slips, total, pickedId, onPick }: {
+  slips: SlipFix[];
+  total: number;
+  pickedId: number | null;
+  onPick: (submissionId: number) => void;
+}) {
+  const { t } = useTranslation();
+  const when = useLocationWhen();
+  return (
+    <CollapsiblePanel title={t('deviceLocation.slip.title', { count: slips.length })} className={SECTION} chevronProps={SECTION_CHEVRON}>
+      <div className={SECTION_BODY} data-testid="location-slips">
+      <div className="px-4 pb-1 text-xs text-subtler">
+        {t('deviceLocation.slip.hint')}
+        {total > slips.length && (
+          <> · <Trans i18nKey="deviceLocation.slip.newestOf" values={{ shown: slips.length, total }} components={{ n: <span className="font-medium text-fg" /> }} /></>
+        )}
+      </div>
+      <div className="flex flex-col">
+        {slips.map((s) => (
+          <button
+            key={s.submission_id}
+            type="button"
+            data-submission-id={s.submission_id}
+            data-state={s.submission_id === pickedId ? 'selected' : undefined}
+            className={`w-full text-left px-4 py-2 flex items-start gap-2 border-none cursor-pointer ${
+              s.submission_id === pickedId ? 'bg-table-row-selected' : 'bg-transparent hover:bg-surface-hover'
+            }`}
+            onClick={() => onPick(s.submission_id)}
+          >
+            <span className="mt-1"><SlipMark /></span>
+            <span className="min-w-0 flex-1 flex flex-col gap-0.5">
+              <span className="text-sm flex items-center gap-1.5 flex-wrap">
+                <span className="text-subtle">{t('deviceLocation.slip.source')}</span>
+                <span className="font-medium"><Baht value={s.amount} /></span>
+                <Badge size="xs" color={SLIP_STATUS_COLOR[s.submission_status] ?? 'default'} data-submission-status={s.submission_status}>
+                  {t(`paymentSubmissions.status_${s.submission_status}`, { defaultValue: s.submission_status })}
+                </Badge>
+                {s.cluster_no != null && (
+                  <Badge size="xs" color="default" startIcon={<ClusterDot no={s.cluster_no} />} data-cluster-no={s.cluster_no}>
+                    {t('deviceLocation.slip.inCluster', { no: s.cluster_no })}
+                  </Badge>
+                )}
+                {isRoughSlip(s) && (
+                  <Badge size="xs" color="warning" data-slip-rough>{t('deviceLocation.slip.rough')}</Badge>
+                )}
+              </span>
+              <span className="text-xs text-subtle">
+                {[
+                  `${when.at(s.when)} · ${when.ago(s.when)}`,
+                  s.accuracy_m != null ? t('deviceLocation.accuracyValue', { m: Math.round(s.accuracy_m) }) : null,
+                ].filter(Boolean).join(' · ')}
+              </span>
+            </span>
+          </button>
+        ))}
+      </div>
+      </div>
+    </CollapsiblePanel>
+  );
+}
+
+/** The chosen slip point, under the map. */
+function SlipCard({ fix }: { fix: SlipFix }) {
+  const { t } = useTranslation();
+  const when = useLocationWhen();
+  return (
+    <div className="px-4 py-3 flex flex-col gap-1" data-testid="location-slip-card">
+      <div className="flex items-center gap-2 flex-wrap">
+        <span className="font-semibold">{when.at(fix.when)}</span>
+        <Badge size="xs" color="default">{when.ago(fix.when)}</Badge>
+      </div>
+      <div className="text-xs text-subtle flex items-center gap-x-3 gap-y-0.5 flex-wrap">
+        <span className="inline-flex items-center gap-1">
+          <SlipMark />{t('deviceLocation.slip.source')}
+          {/* Not a link: the slip page opens a slip only when it is on the list page it
+              shows, so an older slip (e.g. SS-2607-000007-5) opened to an empty pane. */}
+          <EntityCodeLink to={null} code={fix.submission_code} className="text-xs" />
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <Baht value={fix.amount} />
+          <Badge size="xs" color={SLIP_STATUS_COLOR[fix.submission_status] ?? 'default'}>
+            {t(`paymentSubmissions.status_${fix.submission_status}`, { defaultValue: fix.submission_status })}
+          </Badge>
+        </span>
+        {fix.accuracy_m != null && <span>{t('deviceLocation.accuracyValue', { m: Math.round(fix.accuracy_m) })}</span>}
+        {fix.cluster_no != null && (
+          <span className="inline-flex items-center gap-1"><ClusterDot no={fix.cluster_no} />{t('deviceLocation.slip.inCluster', { no: fix.cluster_no })}</span>
+        )}
+        {isRoughSlip(fix) && <Badge size="xs" color="warning">{t('deviceLocation.slip.rough')}</Badge>}
+      </div>
+      <div className="text-xs text-subtler">{t('deviceLocation.slip.hint')}</div>
       <div className="flex items-center justify-between gap-3 text-xs text-subtle flex-wrap">
         <span className="font-mono">{fix.lat}, {fix.lon}</span>
         <a href={fix.map_url} target="_blank" rel="noreferrer" className="text-primary-fg no-underline hover:underline shrink-0">

@@ -169,6 +169,35 @@ export interface DeviceLocations {
    *  document, newest first. `[]` = none · `null` = device page. Not in `rows`,
    *  `total`, groups or the home verdict. */
   signing_fixes?: SigningFix[] | null;
+  /** Contract page only (nnf-mdm 594): where the customer's app was when each slip
+   *  was sent, newest first, at most 50. `[]` = none · `null` = device page. Not in
+   *  `rows`, `total`, groups or the home verdict. */
+  slip_fixes?: SlipFix[] | null;
+  /** Every slip of the contract with a location: the number on the toggle (may pass 50). */
+  slip_fixes_total?: number | null;
+  /** Whether the toggle starts on, each time the window opens. The screen never works it out. */
+  slip_fixes_default_visible?: boolean | null;
+}
+
+/** The phone that opened the NNF app to send a slip — maybe the leased one, maybe not. */
+export interface SlipFix {
+  submission_id: number;
+  submission_code: string;
+  /** PENDING_REVIEW · APPROVED · REJECTED · CANCELLED — a rejected one still shows. */
+  submission_status: string;
+  amount: number;
+  submitted_at: string;
+  when: LocationWhen;
+  lat: number;
+  lon: number;
+  accuracy_m: number | null;
+  /** false = the customer gave the app only an approximate location. */
+  precise: boolean;
+  /** Always SLIP_SUBMIT. */
+  source_code: string;
+  /** The group of the phone's fixes it lies within 300 m of; null = none. */
+  cluster_no: number | null;
+  map_url: string;
 }
 
 /** The phone or tablet that opened the signing page — not the leased phone. */

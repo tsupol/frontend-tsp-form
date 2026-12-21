@@ -13252,6 +13252,15 @@
         "ADDENDUM": "Addendum",
         "CUSTODY": "Deposit / return form"
       }
+    },
+    "slip": {
+      "toggle": "Slip locations ({{count}})",
+      "title": "Where slips were sent from ({{count}})",
+      "hint": "Location of the phone that opened the NNF app to send the slip, maybe not the leased phone",
+      "newestOf": "newest <n>{{shown}}</n> of <n>{{total}}</n>",
+      "source": "Sent a slip",
+      "inCluster": "Matches group {{no}}",
+      "rough": "Approximate location"
     }
   },
   "icloudMenu": {
@@ -14050,7 +14059,7 @@
     "list": {
       "title": "Device find jobs",
       "intro": "Every device the system has been told to find. A job never stops by itself: check whether the device still answers and decide whether to keep it or stop it.",
-      "introStop": "Stop it on the device page: tap the row, then Stop in its find box.",
+      "introStop": "Stop it on the device page: tap the device code (AT), then Stop in its find box.",
       "verdict": {
         "good": "Still answering",
         "watch": "Gone quiet",
@@ -14751,7 +14760,8 @@
       "PROMISED": "Promise",
       "BROKEN": "Broken",
       "NO_PROMISE": "No promise",
-      "REPO_LEGAL": "Repo/legal"
+      "WAIT_FOR_REPO": "Repo",
+      "WAIT_FOR_LEGAL": "Legal"
     },
     "legendCollected": "Collected",
     "legendSlip": "Slip awaiting check",
@@ -14808,8 +14818,7 @@
       "noBook": "You do not hold any contracts yet",
       "showAll": "Show all",
       "unassignedHint": "Contracts go to a collector once 2 days overdue, so most instalments that just fell due have no one yet"
-    },
-    "legendRepoLegal": "Awaiting repo team / legal"
+    }
   },
   "collectionToday": {
     "title": "Instalments due today",

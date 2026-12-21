@@ -8,6 +8,9 @@ const NO_CLUSTER_COLOR = '#6b7280';
 // Where a document was signed (nnf-mdm 539): slate, a colour no group of fixes takes.
 export const SIGN_COLOR = '#334155';
 
+// Where a slip was sent from (nnf-mdm 594): teal, darker than group 4's cyan.
+export const SLIP_COLOR = '#0f766e';
+
 // A fix taken while the phone was not with the customer (in repair, at a shop).
 export const AWAY_COLOR = '#6b7280';
 

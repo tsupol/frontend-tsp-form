@@ -6,7 +6,7 @@
 import { useEffect, useRef } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { AWAY_COLOR, SIGN_COLOR, clusterColor } from './mapColors';
+import { AWAY_COLOR, SIGN_COLOR, SLIP_COLOR, clusterColor } from './mapColors';
 import { ShowAllButton } from './ShowAllButton';
 
 export interface MapPoint {
@@ -85,6 +85,15 @@ const signIcon = L.divIcon({
   html: `<svg width="22" height="22" viewBox="0 0 22 22" xmlns="http://www.w3.org/2000/svg"><rect x="1" y="1" width="20" height="20" rx="5" fill="${SIGN_COLOR}" stroke="#ffffff" stroke-width="1.5"/><path d="M7 15l1-3.2 5.6-5.6a1.4 1.4 0 0 1 2 2L10 13.8 7 15z" fill="none" stroke="#ffffff" stroke-width="1.5" stroke-linejoin="round"/></svg>`,
 });
 
+// Where a slip was sent (nnf-mdm 594): a teal square with Lucide's receipt. Squares are
+// the points not taken by the leased phone; the fixes are round dots.
+const slipIcon = L.divIcon({
+  className: '',
+  iconSize: [22, 22],
+  iconAnchor: [11, 11],
+  html: `<svg width="22" height="22" viewBox="0 0 22 22" xmlns="http://www.w3.org/2000/svg"><rect x="1" y="1" width="20" height="20" rx="5" fill="${SLIP_COLOR}" stroke="#ffffff" stroke-width="1.5"/><g transform="translate(4 4) scale(0.5833)" fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M14 8H8"/><path d="M16 12H8"/><path d="M13 16H8"/></g></svg>`,
+});
+
 const homeIcon = L.divIcon({
   className: '',
   iconSize: [30, 30],
@@ -93,13 +102,16 @@ const homeIcon = L.divIcon({
 });
 
 export default function LocationMap({
-  fixes, clusters, signs = [], selected, home, focus, onSelectFix, onSelectSign, showAllLabel, className = '',
+  fixes, clusters, signs = [], slips = [], selected, home, focus, onSelectFix, onSelectSign, onSelectSlip, showAllLabel, className = '',
 }: {
   showAllLabel: string;
   fixes: MapFix[];
   clusters: MapCluster[];
   signs?: MapSign[];
   onSelectSign?: (id: number) => void;
+  /** Where slips were sent (nnf-mdm 594); the window passes [] while its toggle is off. */
+  slips?: MapSign[];
+  onSelectSlip?: (id: number) => void;
   selected: (MapPoint & { id: number }) | null;
   home: MapPoint | null;
   focus?: MapFocus | null;
@@ -113,10 +125,13 @@ export default function LocationMap({
   const homeLayer = useRef<L.LayerGroup | null>(null);
   const pinLayer = useRef<L.LayerGroup | null>(null);
   const signLayer = useRef<L.LayerGroup | null>(null);
+  const slipLayer = useRef<L.LayerGroup | null>(null);
   const onSelectRef = useRef(onSelectFix);
   onSelectRef.current = onSelectFix;
   const onSignRef = useRef(onSelectSign);
   onSignRef.current = onSelectSign;
+  const onSlipRef = useRef(onSelectSlip);
+  onSlipRef.current = onSelectSlip;
   const fitRef = useRef<{ bounds: L.LatLngBounds; at: number } | null>(null);
 
   useEffect(() => {
@@ -131,6 +146,7 @@ export default function LocationMap({
     homeLayer.current = L.layerGroup().addTo(map);
     fixLayer.current = L.layerGroup().addTo(map);
     signLayer.current = L.layerGroup().addTo(map);
+    slipLayer.current = L.layerGroup().addTo(map);
     pinLayer.current = L.layerGroup().addTo(map);
     mapRef.current = map;
 
@@ -190,12 +206,33 @@ export default function LocationMap({
     showAll(true);
   }, [fixKey, signKey, clusters.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // The slip points on a layer of their own: hiding them leaves the view where it is;
+  // showing them widens it only when one lies outside it (or nothing else is drawn).
+  const slipKey = slips.map((s) => s.id).join(',');
+  useEffect(() => {
+    const map = mapRef.current;
+    const layer = slipLayer.current;
+    if (!map || !layer) return;
+    layer.clearLayers();
+    for (const s of slips) {
+      L.marker([s.lat, s.lon], { icon: slipIcon, keyboard: false, zIndexOffset: 400 })
+        .bindTooltip(s.label, { direction: 'top' })
+        .on('click', () => onSlipRef.current?.(s.id))
+        .addTo(layer);
+    }
+    if (slips.length === 0) return;
+    if (fixes.length + signs.length === 0) { showAll(true); return; }
+    const view = map.getBounds();
+    if (slips.some((s) => !view.contains([s.lat, s.lon]))) showAll();
+  }, [slipKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
   /** Every fix and the house in view. */
   function showAll(justDrawn = false) {
     const map = mapRef.current;
     if (!map) return;
     const points: L.LatLngTuple[] = fixes.map((f) => [f.lat, f.lon]);
     for (const s of signs) points.push([s.lat, s.lon]);
+    for (const s of slips) points.push([s.lat, s.lon]);
     if (home) points.push([home.lat, home.lon]);
     if (points.length === 1) { map.setView(points[0], ZOOM); return; }
     if (points.length === 0) return;
@@ -242,7 +279,7 @@ export default function LocationMap({
   return (
     <div className={`relative isolate z-0 ${className}`}>
       <div ref={hostRef} className="h-full w-full" />
-      {fixes.length + signs.length > 1 && <ShowAllButton label={showAllLabel} onClick={() => showAll()} />}
+      {fixes.length + signs.length + slips.length > 1 && <ShowAllButton label={showAllLabel} onClick={() => showAll()} />}
     </div>
   );
 }
