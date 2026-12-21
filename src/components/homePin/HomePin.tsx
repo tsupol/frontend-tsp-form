@@ -4,8 +4,9 @@
 // Owner's rules (UI 185 §1, §3), all on purpose:
 //   - no words anywhere: no tooltip, no "home is known" line, no criteria. The icon says it by
 //     itself, and how the system knows is know-how.
-//   - tap → ask fn_contract_home_card. can_view_location true → a small card with one button,
-//     "ดูตำแหน่ง", opening the contract's location window. false (or an error) → nothing.
+//   - tap → ask fn_contract_home_card. can_view_location true → the contract's location window
+//     opens at once. false (or an error) → nothing. (A card with one "ดูตำแหน่ง" button between
+//     the two was dropped, Ton 2026-12-22: the tap already says "show me where".)
 //   - never call fn_mdm_device_locations to decide: it logs a location view every time. The
 //     view is logged only when the location window itself opens.
 //   - staff only: partner and customer views don't carry `home_known`, and a deal partner
@@ -14,8 +15,7 @@
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, IconText, PopOver } from 'tsp-form';
-import { MapPin } from 'lucide-react';
+import { Button, IconText } from 'tsp-form';
 import { apiClient } from '../../lib/api';
 import { useAuth } from '../../contexts/AuthContext';
 import { DeviceLocationDialog } from '../deviceLocation/DeviceLocationDialog';
@@ -51,7 +51,6 @@ export function HomePin({ contractId, known, size = 16, children, className }: {
   const { t } = useTranslation();
   const { isDealPartner } = useAuth();
   const queryClient = useQueryClient();
-  const [cardOpen, setCardOpen] = useState(false);
   const [mapOpen, setMapOpen] = useState(false);
   // Mounted from the first open on: a chat list draws a pin on many rows, and each window
   // carries its own reads. Kept mounted after, so it closes with its animation.
@@ -65,14 +64,13 @@ export function HomePin({ contractId, known, size = 16, children, className }: {
 
   // Asked on tap only, never per row of a list (UI 185 §2).
   const onTap = async () => {
-    if (cardOpen) { setCardOpen(false); return; }
     try {
       const card = await queryClient.fetchQuery({
         queryKey: ['contractHomeCard', contractId],
         queryFn: () => apiClient.rpc<HomeCard>('fn_contract_home_card', { p_contract_id: contractId }),
         staleTime: 60_000,
       });
-      setCardOpen(card.can_view_location === true);
+      if (card.can_view_location === true) { setMapMounted(true); setMapOpen(true); }
     } catch {
       // NOT_AUTHENTICATED / NOT_FOUND.CONTRACT (outside the user's scope): show nothing (§2).
     }
@@ -110,32 +108,11 @@ export function HomePin({ contractId, known, size = 16, children, className }: {
 
   return (
     <>
-      <PopOver
-        isOpen={cardOpen}
-        onClose={() => setCardOpen(false)}
-        placement="bottom"
-        align="start"
-        // flex: a block wrapper put the inline trigger on a text line, 4px taller than it,
-        // and the chat list row grew 2px against its neighbours (measured). min-w-0: the
-        // name inside still truncates. Button mode never shrinks: as min-w-0 the contract
-        // header squeezed the 30px button to 25px, so the glyph lost its right padding and
-        // sat 8px from the badge but 18px from the runner (measured, Ton 2026-12-16).
-        triggerClassName={children ? 'flex min-w-0' : 'flex shrink-0'}
-        // One button: the default 200px left an empty box beside it.
-        minWidth="0"
-        trigger={trigger}
-      >
-        <div className="p-2" data-testid="home-pin-card" onClick={stop}>
-          <Button
-            size="sm"
-            variant="outline"
-            startIcon={<MapPin />}
-            onClick={() => { setCardOpen(false); setMapMounted(true); setMapOpen(true); }}
-          >
-            {t('homePin.viewLocation')}
-          </Button>
-        </div>
-      </PopOver>
+      {/* flex: as a block on a text line the trigger sat 4px taller than it, and the chat list row
+          grew 2px against its neighbours (measured). min-w-0: the name inside still truncates.
+          Button mode never shrinks: as min-w-0 the contract header squeezed the 30px button to
+          25px, so the glyph lost its right padding (measured, Ton 2026-12-16). */}
+      <div className={children ? 'flex min-w-0' : 'flex shrink-0'}>{trigger}</div>
       {mapMounted && (
         <span className="contents" onClick={stop}>
           <DeviceLocationDialog open={mapOpen} target={{ contractId }} onClose={() => setMapOpen(false)} />

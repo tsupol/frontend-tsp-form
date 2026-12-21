@@ -9,13 +9,14 @@
 // find box has stop behind its own confirm (186 §5).
 
 import { useEffect, useState, type ReactNode } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Badge, Button, DataTable, MobileHeader, PageNav, PageNavPanel, Tooltip, IconText } from 'tsp-form';
 import { AlertTriangle, ArrowRightFromLine, CheckCircle2, CircleHelp, Info, Lock, LockOpen, MapPin, Radar, RefreshCw, Smartphone, Store, UserRound, Volume2, VolumeX, XCircle } from 'lucide-react';
 import { EntityCodeLink } from '../../components/EntityCodeLink';
 import { HomePin } from '../../components/homePin/HomePin';
+import { DunningZoneMark } from '../../components/dunningZone/DunningZoneMark';
+import { isDunningZone } from '../../components/dunningZone/DunningZoneIcon';
 import { DateTime } from '../../components/DateTime';
 import { formatRelativeAgo } from '../../lib/format';
 import { ApiError } from '../../lib/api';
@@ -62,7 +63,6 @@ const assetMdmPath = (r: FieldFindListRow) => `/admin/inventory/assets/${r.asset
 export function FieldFindListPage() {
   const { t } = useTranslation();
   const qc = useQueryClient();
-  const navigate = useNavigate();
   const { data, error, isLoading, isFetching, refetch } = useFieldFindList();
   const rows = data?.rows ?? [];
 
@@ -133,13 +133,8 @@ export function FieldFindListPage() {
                   <DataTable<FieldFindListRow>
                     data={rows}
                     outlined
-                    // rowClassName, not a className in getRowProps: that one replaces the
-                    // row's own class and its line between rows went with it.
-                    rowClassName="cursor-pointer"
-                    getRowProps={(row) => ({ onClick: () => navigate(assetMdmPath(row.original)) })}
-                    enableKeyboardNav={!isMobile}
-                    keyboardActivateMode="manual"
-                    onRowActivate={(row) => navigate(assetMdmPath(row.original))}
+                    // The row itself goes nowhere (Ton 2026-12-22): its codes are the links (CT → the
+                    // contract, AT → the device and its find box), so a tap lands where it says.
                     renderRow={(row) => <FindRow r={row.original} />}
                     enablePagination={paged}
                     pageIndex={pageIndex}
@@ -283,6 +278,15 @@ function FindRow({ r }: { r: FieldFindListRow }) {
               ? <span className="inline-flex items-center shrink-0">
                   <EntityCodeLink to={r.contract_id != null ? `/admin/contracts/search/${r.contract_id}` : null} code={r.contract_code} className="text-small shrink-0" stopPropagation />
                   <HomePin contractId={r.contract_id} known={r.home_known} size={16} />
+                  {/* Already with the repo / legal team (WO 598): after the code and its home pin, at every
+                      width, so the contract and asset codes start on one edge (Ton 2026-12-22).
+                      Tooltip only, as on contract-search: a tap card on top of it was one thing too many.
+                      [&>.tooltip-trigger]:flex: as a block on a text line it put the icon 2.2px above the code.
+                      Ink to ink as ↗ → pin (6.4px): the pin's button already leaves that much; after the ↗
+                      alone the mark takes it as a margin (all measured). */}
+                  {isDunningZone(r.dunning_status) && (
+                    <span className={`flex [&>.tooltip-trigger]:flex ${r.home_known ? '' : 'ml-[4px]'}`}><DunningZoneMark row={r} size={16} /></span>
+                  )}
                 </span>
               : <span className="text-subtle truncate">{t('fieldFind.list.noContract')}</span>}
             {r.customer_name && <span className="truncate min-w-0">{r.customer_name}</span>}

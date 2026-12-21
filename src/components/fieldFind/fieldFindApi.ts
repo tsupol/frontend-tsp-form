@@ -155,6 +155,10 @@ export interface FieldFindListRow {
   phone_last_seen_at: string | null;
   last_fix_at: string | null;
   lost_mode_on: boolean | null;
+  /** WO 598 — the contract's team (drawn by DunningZoneMark only); all three null when there is no contract. */
+  dunning_status?: string | null;
+  dunning_status_at?: string | null;
+  dunning_status_reason?: string | null;
 }
 
 export interface FieldFindList {
