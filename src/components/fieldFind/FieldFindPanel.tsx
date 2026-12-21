@@ -15,7 +15,7 @@ import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Badge, Button, IconText } from 'tsp-form';
-import { ExternalLink, Loader2, MapPin, Radar, Square, Volume2, VolumeX, XCircle } from 'lucide-react';
+import { ExternalLink, Loader2, Lock, LockOpen, MapPin, Radar, Square, Volume2, VolumeX, XCircle } from 'lucide-react';
 import { ApiError } from '../../lib/api';
 import { translateApiError } from '../../lib/apiErrors';
 import { formatTel } from '../../lib/format';
@@ -51,6 +51,8 @@ export function FieldFindPanel({ target, className = '' }: { target: FieldFindTa
   const [error, setError] = useState<string | null>(null);
   // What the device shows, from the start answer — kept while the job runs.
   const [sent, setSent] = useState<FieldFindStartResult | null>(null);
+  // What the last stop did to the lock (590): unlocking, or kept because staff locked it first.
+  const [stopped, setStopped] = useState<'unlocking' | 'lockKept' | null>(null);
 
   // Starting or stopping a job changes the open-jobs list under NNF Extra (186 §4.4).
   const refresh = () => {
@@ -61,8 +63,10 @@ export function FieldFindPanel({ target, className = '' }: { target: FieldFindTa
   const stop = async () => {
     setBusy('stop');
     setError(null);
+    setStopped(null);
     try {
-      await fieldFindStop(target);
+      const res = await fieldFindStop(target);
+      setStopped(res?.lock_kept ? 'lockKept' : 'unlocking');
     } catch (err) {
       // Someone else already stopped it — the status read below shows that.
       if (!(err instanceof ApiError && err.code === 'MDM.NOT_FOUND.FIELD_FIND_NO_OPEN_JOB')) {
@@ -102,6 +106,12 @@ export function FieldFindPanel({ target, className = '' }: { target: FieldFindTa
 
       {!open ? (
         <>
+          {stopped && (
+            <div className={`alert ${stopped === 'lockKept' ? 'alert-warning' : 'alert-info'}`} data-testid="field-find-stopped" data-lock={stopped}>
+              {stopped === 'lockKept' ? <Lock size={16} /> : <LockOpen size={16} />}
+              <div className="alert-description">{t(`fieldFind.stopped.${stopped}`)}</div>
+            </div>
+          )}
           <p className="text-xs text-subtle">{t('fieldFind.hint')}</p>
           <div className="flex flex-wrap gap-2">
             {/* Silent = outline, sound = solid: the two labels differ by one word, so the fill tells them apart. */}
@@ -163,7 +173,7 @@ export function FieldFindPanel({ target, className = '' }: { target: FieldFindTa
         mode={starting ?? lastStarting.current}
         target={target}
         onClose={() => setStarting(null)}
-        onStarted={(res) => { setSent(res); setError(null); void refresh(); }}
+        onStarted={(res) => { setSent(res); setStopped(null); setError(null); void refresh(); }}
       />
     </div>
   );

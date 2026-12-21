@@ -294,7 +294,7 @@ function FindRow({ r }: { r: FieldFindListRow }) {
           <div className="flex items-baseline gap-x-3 text-xs text-subtle min-w-0">
             <IconText className="shrink-0" startIcon={<Store />}>{r.branch_name ?? '—'}</IconText>
             <IconText className="truncate min-w-0" startIcon={<UserRound />}>
-              {t('fieldFind.list.startedBy', { user: r.started_by_name ?? '—' })} <DateTime value={r.started_at} showTime />
+              {r.started_by === 0 ? t('fieldFind.list.startedBySystem') : t('fieldFind.list.startedBy', { user: r.started_by_name ?? '—' })} <DateTime value={r.started_at} showTime />
             </IconText>
           </div>
         </div>

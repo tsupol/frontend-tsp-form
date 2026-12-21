@@ -19,6 +19,8 @@ import { ModalErrorBand } from '../../components/ModalErrorBand';
 import { DeviceSignalsPanel } from '../../components/DeviceSignalsPanel';
 import { ApiError } from '../../lib/api';
 import { translateApiError } from '../../lib/apiErrors';
+import { LegalLockNote } from '../repo/LegalLockNote';
+import { legalLockMove } from '../repo/legalLockMove';
 import { setDunningStatus, SEND_TO_REPO_MIN_REASON, type SetDunningStatusResult } from './callCenterApi';
 
 export type SendToRepoDirection = 'send' | 'takeBack';
@@ -138,6 +140,7 @@ export function SendToRepoModal({
                 </div>
 
                 {isSend && <DeviceSignalsPanel contractId={contractId} />}
+                <LegalLockNote move={legalLockMove(fromStatus, toStatus)} />
 
                 <div className="flex flex-col gap-1.5">
                   <label className="form-label">

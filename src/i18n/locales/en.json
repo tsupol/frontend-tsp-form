@@ -14084,7 +14084,12 @@
       "neverSeen": "Device not seen yet",
       "lastFix": "Last location",
       "noFix": "No location yet",
-      "startedBy": "Started by {{user}}"
+      "startedBy": "Started by {{user}}",
+      "startedBySystem": "Opened by the system"
+    },
+    "stopped": {
+      "unlocking": "Search stopped. The system is unlocking the device",
+      "lockKept": "Search stopped. The device stays locked because it was locked before the search began. To unlock it, use the unlock button"
     }
   },
   "energy": {
@@ -15917,6 +15922,10 @@
       "notePlaceholder": "e.g. sent by EMS, tracking number …",
       "confirm": "Save",
       "done": "Progress logged"
+    },
+    "lockNote": {
+      "enter": "Once confirmed, the system locks the customer's device and finds its location as soon as it is online · it unlocks by itself when the contract leaves this status",
+      "leave": "The system will unlock the device it locked for the search"
     }
   },
   "fundChargeBill": {

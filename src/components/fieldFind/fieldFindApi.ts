@@ -114,8 +114,17 @@ export function fieldFindStart(t: FieldFindTarget, mode: FieldFindMode, phone: s
   });
 }
 
-export function fieldFindStop(t: FieldFindTarget): Promise<unknown> {
-  return apiClient.rpc<unknown>('fn_field_find_stop', targetParams(t));
+/** nnf-mdm 590: lock_kept = the device was locked by staff before the search began, so stopping
+ *  leaves it locked; false (or missing, before 590) = the system is unlocking it. */
+export interface FieldFindStopResult {
+  session_id: number;
+  state: string;
+  serial: string;
+  lock_kept?: boolean;
+}
+
+export function fieldFindStop(t: FieldFindTarget): Promise<FieldFindStopResult> {
+  return apiClient.rpc<FieldFindStopResult>('fn_field_find_stop', targetParams(t));
 }
 
 // ── Open jobs list (UI_SUMMARY 186 · nnf 2046 · nnf-mdm 579) ──────────────
@@ -138,6 +147,7 @@ export interface FieldFindListRow {
   mode: FieldFindMode;
   state: 'WAITING_PHONE' | 'FAST' | 'SLOW';
   started_at: string;
+  /** 0 = the system opened it itself (nnf-mdm 588: a contract moved to รอดำเนินคดี). */
   started_by: number | null;
   started_by_name: string | null;
   running_days: number;

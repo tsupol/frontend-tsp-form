@@ -6,6 +6,8 @@ import { apiClient, ApiError } from '../../lib/api';
 import { ActionDoneView, type ActionDoneStateTransition } from '../contracts/ActionDoneView';
 import { translateApiError } from '../../lib/apiErrors';
 import { ModalErrorBand } from '../../components/ModalErrorBand';
+import { LegalLockNote } from './LegalLockNote';
+import { legalLockMove } from './legalLockMove';
 
 /* Reusable note-driven repo action. Covers the actions whose only input is a note:
    REPO_ADD_NOTE, LEGAL_FINISH, LEGAL_RETURN_TO_REPO, REPO_REVERT_ACTIVE.
@@ -131,6 +133,8 @@ export function RepoNoteActionModal({ open, config, contractId, contractCode, on
                   <div className="font-medium text-sm">{contractCode}</div>
                   <div className="text-xs text-subtle mt-0.5">{t(`repo.${stem}.intro`)}</div>
                 </div>
+
+                <LegalLockNote move={legalLockMove(config.transition?.from, config.transition?.to)} />
 
                 <div className="flex flex-col">
                   <label className="form-label">

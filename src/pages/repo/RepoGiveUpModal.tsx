@@ -6,6 +6,7 @@ import { apiClient, ApiError } from '../../lib/api';
 import { ActionDoneView } from '../contracts/ActionDoneView';
 import { ModalErrorBand } from '../../components/ModalErrorBand';
 import { DeviceSignalsPanel } from '../../components/DeviceSignalsPanel';
+import { LegalLockNote } from './LegalLockNote';
 import { translateApiError } from '../../lib/apiErrors';
 
 /* ยอมแพ้ → ส่งต่อทีมกฎหมาย (ops_repo_give_up). WAIT_FOR_REPO → WAIT_FOR_LEGAL.
@@ -115,6 +116,7 @@ export function RepoGiveUpModal({ open, contractId, contractCode, onClose, onSuc
                 {/* What the device can still do is what the move to legal is decided on — the
                     pool's own "send for legal action" window shows it too (SendToRepoModal). */}
                 {contractId != null && <DeviceSignalsPanel contractId={contractId} />}
+                <LegalLockNote move="enter" />
 
                 <div className="flex flex-col">
                   <label className="form-label">{t('repo.giveUp.noteLabel')}</label>
