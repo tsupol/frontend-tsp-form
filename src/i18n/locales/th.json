@@ -1795,6 +1795,14 @@
         "inputPlaceholder": "เลขยืนยัน",
         "expired": "การยืนยันนี้หมดอายุแล้ว ปิดแล้วเริ่มใหม่"
       },
+      "abm": {
+        "label": "ABM:",
+        "noName": "ไม่พบในรายชื่อ ABM",
+        "inAbm": "อยู่ใน ABM",
+        "leftList": "ออกจากรายชื่อ ABM ของเราแล้ว",
+        "notSeen": "ไม่พบในรายชื่อ",
+        "checkedAt": "ตรวจล่าสุด"
+      },
       "danger": {
         "heading": "ถอดออกจากการบังคับใช้",
         "revealOnlyHeading": "รหัสปลด Activation Lock",

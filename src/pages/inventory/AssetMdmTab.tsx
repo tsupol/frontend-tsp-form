@@ -31,6 +31,7 @@ import { SubTabAppControl } from './mdm/SubTabAppControl';
 import { SubTabLostMode } from './mdm/SubTabLostMode';
 import { SubTabPause } from './mdm/SubTabPause';
 import { MdmDangerZone } from './mdm/MdmDangerZone';
+import { MdmAbmLine } from './mdm/MdmAbmLine';
 import { MdmPasscodeCard } from './mdm/MdmPasscodeCard';
 import { SubTabLifeEnd } from './mdm/SubTabLifeEnd';
 import { useMdmLifeEnd } from './mdm/useMdmLifeEnd';
@@ -286,6 +287,9 @@ export function AssetMdmTab({ assetId, onRefresh, onAddSerial }: {
           />
         )}
 
+        {/* Here, not inside MdmDangerZone: that one is empty for a user with none
+            of its three rights, and the ABM line shows whenever the tab does. */}
+        {effectiveActive === 'danger' && <MdmAbmLine status={status} />}
         {effectiveActive === 'danger' && status.in_mdm && (
           <MdmPasscodeCard status={status} onChanged={() => refetch()} />
         )}

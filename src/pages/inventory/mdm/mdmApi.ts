@@ -210,6 +210,17 @@ export interface AssetMdmStatus {
   has_push_key: boolean;
   push_key_applied_at: string | null;
   in_abm_now: boolean;
+  // Which ABM the device came from (nnf-mdm 606/607), for MdmAbmLine.tsx.
+  // undefined = the partner shop view, which doesn't carry them → no line.
+  /** Short name (TRW / RICH); null = never seen in an ABM of ours. */
+  abm_name?: string | null;
+  /** IN_ABM / LEFT_LIST / NOT_SEEN, a later code may appear; null = no serial.
+   *  ⛔ LEFT_LIST does not mean released: the device may still be in that ABM. */
+  abm_status_code?: string | null;
+  /** When Apple said it left the list (LEFT_LIST only). */
+  abm_left_at?: string | null;
+  /** Last successful read of that ABM's list; null = show no time. */
+  abm_checked_at?: string | null;
   lock_version: 'PUSH' | 'PULL_ONLY' | null;
   // ⛔ NEVER recompute this as has_pull_key && has_push_key — the DB owns the
   //    rule so it can change without an FE release. Just read it.

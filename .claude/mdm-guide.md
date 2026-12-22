@@ -78,6 +78,8 @@ src/pages/inventory/
                                     activation lock. Shown on v_my_permissions alone (REVEAL / ERASE /
                                     PROFILE_REMOVE), never may_pause or role — the reveal right is given to
                                     single people (NOTICE 1626). Off the MDM only the codes show.
+    MdmAbmLine.tsx                ← top of sub-tab 8: which ABM the device came from (abm_* on the shared
+                                    status row). LEFT_LIST ≠ released: no check mark, no green, name stays.
     MdmSharedBits.tsx             ← EnforcementPausedBar, MdmErrorAlert, CommandAckNote, AppIcon
     RelativeDateTime.tsx          ← §3.2 time rule: absolute + "(N ago)", warn-colour past staleAfterDays
     RecentIntentsPanel.tsx        ← the shared command queue (§4)

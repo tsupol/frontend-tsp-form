@@ -1796,6 +1796,14 @@
         "inputPlaceholder": "Confirmation code",
         "expired": "This confirmation expired. Close and start again."
       },
+      "abm": {
+        "label": "ABM:",
+        "noName": "Not found on any ABM list",
+        "inAbm": "in ABM",
+        "leftList": "no longer on our ABM list",
+        "notSeen": "not found on the list",
+        "checkedAt": "Last checked"
+      },
       "danger": {
         "heading": "Remove from enforcement",
         "revealOnlyHeading": "Activation Lock codes",
