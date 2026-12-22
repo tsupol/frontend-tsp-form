@@ -45,6 +45,7 @@ import { useBoxSize } from '../../hooks/useBoxSize';
 import { InstallmentPaymentsModal } from '../../components/installmentPayments/InstallmentPaymentsModal';
 import { PaySignal } from '../../components/paySignal/PaySignal';
 import { HomePin } from '../../components/homePin/HomePin';
+import { FieldFindMark } from '../../components/fieldFind/FieldFindMark';
 import { PanelHeaderCode } from '../../components/PanelHeaderCode';
 import { DunningTimeline, useSummaryTail } from './DunningTimeline';
 import { ContactLogForm } from './ContactLogForm';
@@ -693,17 +694,18 @@ export function ContractDunningDetail({
         <div ref={headRef} className="flex-none flex items-center gap-2 min-h-panel-header-h px-4 py-1 border-b border-line">
           <div className="flex flex-wrap items-center gap-x-2 min-w-0 flex-1" data-testid="cc-detail-head">
             {/* Same order and sizes as the contract page's header: code + copy, then the pay
-                signal and the home pin touching, both 16. One unit, gap 4: the widest that still
-                fits beside the two icon buttons at iPad portrait (197 of 198px). */}
-            <div className="flex items-center gap-1 shrink-0">
-              <PanelHeaderCode code={row.contract_code_display} />
-              <div className="flex items-center">
-                <PaySignal row={row} contractId={row.contract_id} size={16} />
-                <HomePin contractId={row.contract_id} known={row.home_known} size={16} />
-              </div>
+                signal, the home pin and the radar touching, all 16. -ml-1 leaves 4 after the
+                code: the widest that still fits beside the two icon buttons at iPad portrait
+                (197 of 198px). With the radar too it doesn't fit there: the marks drop to the
+                second line, and the name gives way beside them instead of taking a third. */}
+            <PanelHeaderCode code={row.contract_code_display} />
+            <div className="flex items-center shrink-0 -ml-1">
+              <PaySignal row={row} contractId={row.contract_id} size={16} />
+              <HomePin contractId={row.contract_id} known={row.home_known} canView={row.can_view_location} size={16} />
+              <FieldFindMark row={row} />
             </div>
             {/* Down 1.5px: this font sets its letters high, off the code's baseline (measured). */}
-            <span className="text-sm text-subtle truncate min-w-0 max-w-full relative top-[1.5px]">{row.customer_name}</span>
+            <span className={`text-sm text-subtle truncate min-w-0 max-w-full relative top-[1.5px] ${row.field_find_open === true ? 'flex-[1_1_5rem]' : ''}`}>{row.customer_name}</span>
           </div>
           <div className="shrink-0 flex items-center gap-2">
             <Tooltip content={t('callCenter.chatCustomer')} disabled={!headNarrow}>

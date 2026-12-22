@@ -12,6 +12,7 @@ import { Alert, Badge, Button, IconText, Select, Tooltip } from 'tsp-form';
 import { ExternalLink, User, RotateCw, AlertTriangle } from 'lucide-react';
 import { DateTime } from '../../components/DateTime';
 import { HomePin } from '../../components/homePin/HomePin';
+import { FieldFindMark } from '../../components/fieldFind/FieldFindMark';
 import { ApiError } from '../../lib/api';
 import { translateApiError } from '../../lib/apiErrors';
 import type { RepoRecoveredCompany, RepoRecoveredRow } from './repoRecoveredApi';
@@ -73,7 +74,11 @@ export function RecoveredRowView({ row }: { row: RepoRecoveredRow }) {
             <IconText endIcon={<ExternalLink />} truncate>{r.contract_code_display}</IconText>
           </Link>
         </Tooltip>
-        <HomePin contractId={r.contract_id} known={r.home_known} size={16} />
+        {/* One unit, so the two touch; gone from the row's gaps when neither is drawn. */}
+        <span className="inline-flex items-center shrink-0 empty:hidden">
+          <HomePin contractId={r.contract_id} known={r.home_known} canView={r.can_view_location} size={16} />
+          <FieldFindMark row={r} />
+        </span>
         <Badge size="xs" color={companyBadgeColor(r.company_id)} className="shrink-0">{r.company_name}</Badge>
         {r.branch_name && <span className="text-xs text-subtle truncate min-w-0">{r.branch_name}</span>}
         <span className="ml-auto min-w-0">

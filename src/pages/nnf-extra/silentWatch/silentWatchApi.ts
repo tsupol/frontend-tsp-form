@@ -46,6 +46,10 @@ export interface SilentTaskRow {
     dunning_status?: string | null;
     /** WO 2061 — drawn by HomePin only. Never worked out from `located`. */
     home_known?: boolean | null;
+    /** This user may open the contract's map (WO 2072): the pin gets its ring and is a button. */
+    can_view_location?: boolean | null;
+    /** An open field-find job (WO 2073): the radar, drawn by FieldFindMark only. */
+    field_find_open?: boolean | null;
   };
   customer: { id: number; name: string | null; tel: string | null };
   device: {
@@ -131,6 +135,10 @@ export interface SilentTaskDetail {
     dunning_status?: string | null; dunning_status_at?: string | null; dunning_status_reason?: string | null;
     /** WO 2061 — drawn by HomePin only. */
     home_known?: boolean | null;
+    /** This user may open the contract's map (WO 2072): the pin gets its ring and is a button. */
+    can_view_location?: boolean | null;
+    /** An open field-find job (WO 2073): the radar, drawn by FieldFindMark only. */
+    field_find_open?: boolean | null;
     chat: { total: number; last_chat_at: string | null; last_customer_chat_at: string | null; last_staff_chat_at: string | null };
   };
   shop: {

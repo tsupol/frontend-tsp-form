@@ -22,6 +22,7 @@ import { GroupBadge, LevelBadge, ResultBadge, TestDataBadge, useSilentDuration }
 import { SilentDetailPanel } from './SilentDetailPanel';
 import { DunningZoneMark } from '../../../components/dunningZone/DunningZoneMark';
 import { HomePin } from '../../../components/homePin/HomePin';
+import { FieldFindMark } from '../../../components/fieldFind/FieldFindMark';
 
 const VIEWS: SilentView[] = ['TASK', 'WATCH', 'CLOSED'];
 /** The task tab's group filter (nnf-mdm 538): '' = every group. */
@@ -294,7 +295,11 @@ function QueueRow({ r, onOpen }: { r: SilentTaskRow; onOpen: () => void }) {
         <EntityCodeLink to={`/admin/contracts/search/${r.contract.id}`} code={r.contract.code} stopPropagation className="font-mono shrink-0" />
         {/* Already handed to the repo / legal team (WO 1988 §6). */}
         <DunningZoneMark row={r.contract} size={16} />
-        <HomePin contractId={r.contract.id} known={r.contract.home_known} size={16} />
+        {/* One unit, so the two touch; gone from the row's gaps when neither is drawn. */}
+        <span className="inline-flex items-center shrink-0 empty:hidden">
+          <HomePin contractId={r.contract.id} known={r.contract.home_known} canView={r.contract.can_view_location} size={16} />
+          <FieldFindMark row={r.contract} />
+        </span>
         <span className="truncate">{r.customer.name ?? '—'}</span>
       </div>
       <div className="flex items-center gap-1.5 text-xs text-subtle min-w-0">

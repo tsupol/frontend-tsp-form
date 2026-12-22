@@ -1246,7 +1246,7 @@ export function ChatThreadPanel({
             className="row-start-1 col-start-2 @max-[40rem]:col-span-2 self-center flex items-center gap-2 min-w-0 flex-wrap"
             data-header-line="name"
           >
-            <HomePin contractId={contractId} known={inboxRow?.home_known} className="text-sm font-medium">{title}</HomePin>
+            <HomePin contractId={contractId} known={inboxRow?.home_known} canView={inboxRow?.can_view_location} className="text-sm font-medium">{title}</HomePin>
             {inboxRow && <ChatStatusBadge row={inboxRow} />}
             {inboxRow && <ContractStateBadge row={inboxRow} />}
             {inboxRow && <ChatCollectorName row={inboxRow} className="text-xs" />}
@@ -1285,7 +1285,7 @@ export function ChatThreadPanel({
             <div className="min-w-0 flex-1 flex flex-col gap-1">
               <div className="flex items-center gap-2 min-w-0 flex-wrap">
                 {headerFlag}
-                <HomePin contractId={contractId} known={inboxRow.home_known} className="text-sm font-medium">
+                <HomePin contractId={contractId} known={inboxRow.home_known} canView={inboxRow.can_view_location} className="text-sm font-medium">
                   {inboxRow.customer_name ?? t('chat.title')}
                 </HomePin>
                 <ChatStatusBadge row={inboxRow} />

@@ -11,6 +11,7 @@ import { apiClient } from '../../lib/api';
 import { DateTime } from '../../components/DateTime';
 import { SearchInput } from '../../components/SearchInput';
 import { HomePin } from '../../components/homePin/HomePin';
+import { FieldFindMark } from '../../components/fieldFind/FieldFindMark';
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -39,6 +40,10 @@ interface DunningTarget {
   commercial_model: string | null;
   /** The system knows the customer's home (WO 2061) — drawn by HomePin only. */
   home_known?: boolean | null;
+  /** This user may open the contract's map (WO 2072): the pin gets its ring and is a button. */
+  can_view_location?: boolean | null;
+  /** An open field-find job (WO 2073): the radar, drawn by FieldFindMark only. */
+  field_find_open?: boolean | null;
 }
 
 interface Branch {
@@ -394,18 +399,22 @@ export function DunningTargetsPage() {
                         }}
                       >
                         <div className="flex items-center justify-between mb-1">
-                          <div className="flex items-center min-w-0">
-                            <span className="entity-code text-small truncate">{item.contract_code_display ?? item.contract_code}</span>
-                            <HomePin contractId={item.contract_id} known={item.home_known} size={16} />
-                          </div>
+                          <span className="entity-code text-small truncate min-w-0">{item.contract_code_display ?? item.contract_code}</span>
                           <Badge size="xs" color={getBucketColor(item.bucket_code)}>
                             {getBucketLabel(item.bucket_code, t)}
                           </Badge>
                         </div>
                         <div className="flex items-center justify-between text-xs">
-                          <div className="flex items-center gap-1.5 min-w-0">
+                          {/* Home pin and radar end this line, as in contract search: beside the code they
+                              cut it to "CT-2604-0…" at iPad portrait (measured). The name gives way instead.
+                              -my-1: their button box is taller than the line and would grow the row. */}
+                          <div className="flex items-center min-w-0">
                             <span className="text-subtle truncate">
                               {item.customer_name ?? '—'} · {item.branch_name}
+                            </span>
+                            <span className="flex items-center shrink-0 -my-1">
+                              <HomePin contractId={item.contract_id} known={item.home_known} canView={item.can_view_location} size={16} />
+                              <FieldFindMark row={item} />
                             </span>
                           </div>
                           <span className={`tabular-nums font-medium shrink-0 ml-2 ${item.overdue_amount > 0 ? 'text-danger' : 'text-subtle'}`}>
@@ -445,7 +454,8 @@ export function DunningTargetsPage() {
                         <div>
                           <div className="flex items-center">
                             <h2 className="entity-code text-[0.9375rem]">{selected.contract_code_display ?? selected.contract_code}</h2>
-                            <HomePin contractId={selected.contract_id} known={selected.home_known} size={16} />
+                            <HomePin contractId={selected.contract_id} known={selected.home_known} canView={selected.can_view_location} size={16} />
+                            <FieldFindMark row={selected} />
                           </div>
                           <div className="text-sm text-subtle">{selected.customer_name ?? '—'}</div>
                         </div>

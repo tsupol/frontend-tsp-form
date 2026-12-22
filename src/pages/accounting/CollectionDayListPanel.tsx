@@ -349,7 +349,7 @@ function DayRow({ r, onChat, onMdm }: { r: DayListRow; onChat: () => void; onMdm
           <span className="inline-flex items-center shrink-0">
             {/* The badge on line 2 already names a repo / legal status: that mark gets no tooltip. */}
             <PaySignal row={r} contractId={r.contract_id} size={16} zoneNameShown={zone !== null} />
-            <HomePin contractId={r.contract_id} known={r.home_known} size={16} />
+            <HomePin contractId={r.contract_id} known={r.home_known} canView={r.can_view_location} size={16} />
           </span>
         </div>
         <div className="flex items-center gap-x-2 gap-y-1 flex-wrap">

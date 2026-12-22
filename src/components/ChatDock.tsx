@@ -193,7 +193,7 @@ export function ChatDock() {
               )}
               <div className="min-w-0 flex-1">
                 <div className="flex min-w-0">
-                  <HomePin contractId={contractId} known={listView ? false : inboxRow?.home_known} className="text-sm font-medium">
+                  <HomePin contractId={contractId} known={listView ? false : inboxRow?.home_known} canView={inboxRow?.can_view_location} className="text-sm font-medium">
                     {listView ? t('chat.title') : title}
                   </HomePin>
                 </div>

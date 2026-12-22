@@ -22,6 +22,7 @@ import { DetailLine, DetailSection } from '../../../components/DetailLine';
 import { EntityCodeLink } from '../../../components/EntityCodeLink';
 import { DunningZoneMark } from '../../../components/dunningZone/DunningZoneMark';
 import { HomePin } from '../../../components/homePin/HomePin';
+import { FieldFindMark } from '../../../components/fieldFind/FieldFindMark';
 import { RepoLegalDialog, useRepoLegalVisible } from '../../repo/RepoLegalPanel';
 import { TelLink } from '../../../components/TelLink';
 import { ContactValue } from '../../../components/ContactValue';
@@ -83,7 +84,11 @@ export function SilentDetailPanel({ episodeId, embedded = false }: { episodeId: 
           <>
             <PanelHeaderCode to={`/admin/contracts/search/${data.contract.id}`} code={formatEntityCode(data.contract.code)} />
             <DunningZoneMark row={data.contract} size={16} />
-            <HomePin contractId={data.contract.id} known={data.contract.home_known} size={16} />
+            {/* One unit, so the two touch; gone from the row's gaps when neither is drawn. */}
+            <span className="inline-flex items-center shrink-0 empty:hidden">
+              <HomePin contractId={data.contract.id} known={data.contract.home_known} canView={data.contract.can_view_location} size={16} />
+              <FieldFindMark row={data.contract} />
+            </span>
             <span className="text-sm text-subtle truncate">{data.customer.name ?? '—'}</span>
             {data.is_test_data && <TestDataBadge />}
           </>

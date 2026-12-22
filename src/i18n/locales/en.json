@@ -4680,6 +4680,8 @@
       "ASK_SYSTEM_ADMIN": "Ask a system admin",
       "USE_VOID_CONTRACT": "Use “Void (same day)”"
     },
+    "fieldFindOpen": "Finding device",
+    "fieldFindSince": "Finding device since {{at}}",
     "matchReason": {
       "label": "Matched",
       "CONTRACT": "Contract no.",

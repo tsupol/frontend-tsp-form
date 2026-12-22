@@ -93,6 +93,8 @@ interface ContractDetail extends ContractDevicePriceFields, PaySignalFields {
   id: number;
   /** UI 185 — the home pin after the pay signal. */
   home_known?: boolean | null;
+  /** This user may open the contract's map (WO 2072): the pin gets its ring and is a button. */
+  can_view_location?: boolean | null;
   code: string;
   code_display: string | null;
   target_asset_id?: number | null;
@@ -470,7 +472,7 @@ export function ContractDetailPanel({ contractId, isMobile }: { contractId: numb
               header's gap-2 between them left 18px of air against 13 on either side. */}
           <div className="flex items-center shrink-0">
             <PaySignal row={contract} contractId={contract.id} size={16} />
-            <HomePin contractId={contract.id} known={contract.home_known} size={16} />
+            <HomePin contractId={contract.id} known={contract.home_known} canView={contract.can_view_location} size={16} />
           </div>
           <div className="flex flex-wrap items-center gap-x-2 gap-y-4 max-h-5 min-w-0 overflow-hidden">
             <Badge size="xs" color={approvalExpired ? 'danger' : getStateColor(contract.state)}>

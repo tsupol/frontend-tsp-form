@@ -4671,6 +4671,8 @@
       "ASK_SYSTEM_ADMIN": "แจ้งผู้ดูแลระบบ",
       "USE_VOID_CONTRACT": "ใช้ปุ่ม “ยกเลิกในวัน”"
     },
+    "fieldFindOpen": "กำลังตามหาเครื่อง",
+    "fieldFindSince": "กำลังตามหาเครื่อง ตั้งแต่ {{at}}",
     "matchReason": {
       "label": "ตรงที่",
       "CONTRACT": "เลขสัญญา",

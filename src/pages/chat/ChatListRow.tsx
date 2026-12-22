@@ -62,7 +62,7 @@ export function ChatListRow({ row, selected, onSelect, showBranch, lang, t, comp
           {/* Customer situation flag — every row, green included (owner 11-11).
               A never-chatted search hit has no view row, so no situation to show. */}
           {!row.is_stub && <ChatSituationFlag row={row} t={t} />}
-          <HomePin contractId={row.contract_id} known={row.home_known} className="text-sm font-medium min-w-0">
+          <HomePin contractId={row.contract_id} known={row.home_known} canView={row.can_view_location} className="text-sm font-medium min-w-0">
             {row.customer_name ?? '—'}
           </HomePin>
         </div>

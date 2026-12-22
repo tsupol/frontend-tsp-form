@@ -22,6 +22,7 @@ import { TransferView, TransferOfferDetail } from './TransferView';
 import { SearchInput } from '../../components/SearchInput';
 import { PaySignal } from '../../components/paySignal/PaySignal';
 import { HomePin } from '../../components/homePin/HomePin';
+import { FieldFindMark } from '../../components/fieldFind/FieldFindMark';
 import { DunningQueueView } from './queue/DunningQueueView';
 import { Baht } from '../../components/Baht';
 
@@ -259,8 +260,9 @@ export function CallCenterPage() {
                   {/* The detail's own header row is not drawn on a phone, so the pin sits here. */}
                   {selectedRow
                     ? (
-                      <div className="flex justify-center min-w-0">
-                        <HomePin contractId={selectedRow.contract_id} known={selectedRow.home_known}>{selectedRow.contract_code_display}</HomePin>
+                      <div className="flex items-center justify-center min-w-0">
+                        <HomePin contractId={selectedRow.contract_id} known={selectedRow.home_known} canView={selectedRow.can_view_location}>{selectedRow.contract_code_display}</HomePin>
+                        <FieldFindMark row={selectedRow} />
                       </div>
                     )
                     : t('callCenter.title')}
@@ -474,7 +476,7 @@ export function CallCenterPage() {
                         data-untouched={c.untouched || undefined}
                         onClick={() => { selectContract(c.contract_id); if (isMobile) goTo('detail'); }}
                       >
-                        {/* Row 1 — contract code, copy, pay signal + home pin (the contract page's order);
+                        {/* Row 1 — contract code, copy, pay signal + home pin + radar (the contract page's order);
                             transfer + focus star on the right.
                             No badge here: "171 days overdue" wrapped under the code on a narrow rail.
                             The ghost buttons touch: their own padding is the gap between the glyphs.
@@ -495,7 +497,8 @@ export function CallCenterPage() {
                               </Button>
                             </Tooltip>
                             <PaySignal row={c} contractId={c.contract_id} size={16} />
-                            <HomePin contractId={c.contract_id} known={c.home_known} size={16} />
+                            <HomePin contractId={c.contract_id} known={c.home_known} canView={c.can_view_location} size={16} />
+                            <FieldFindMark row={c} />
                           </div>
                           <div className="ml-auto -mr-1 shrink-0 flex items-center">
                             {/* Transfer to a peer — hidden while an offer is already open */}

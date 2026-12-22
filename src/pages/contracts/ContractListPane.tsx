@@ -16,11 +16,13 @@ import { OwnerBadge } from '../../components/OwnerBadge';
 import type { OwnerType } from '../../lib/ownerTypes';
 import { SearchInput } from '../../components/SearchInput';
 import { PaySignal, type PaySignalFields } from '../../components/paySignal/PaySignal';
+import { HomePin } from '../../components/homePin/HomePin';
+import { FieldFindMark, type FieldFindMarkFields } from '../../components/fieldFind/FieldFindMark';
 import { useDropMissingPick } from '../../lib/stagePick';
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
-export interface ContractSearchResult extends PaySignalFields {
+export interface ContractSearchResult extends PaySignalFields, FieldFindMarkFields {
   id: number;
   code: string;
   code_display: string | null;
@@ -62,6 +64,9 @@ export interface ContractSearchResult extends PaySignalFields {
   owner_name: string | null;
   is_my_branch: boolean;
   is_device_deposited?: boolean;
+  /** The home pin (UI 185) and whether this user may open its map (WO 2071 / 2072). */
+  home_known?: boolean;
+  can_view_location?: boolean;
   created_at: string;
   /** Why this row matched the keyword (mig 1481). Null when browsing without a
    *  keyword, absent on rows read by id. */
@@ -425,10 +430,19 @@ export function ContractListPane({
                 onRowActivate={(row) => setSelectedId(row.original.id)}
                 renderRow={(row) => {
                   const contract = row.original;
+                  const open = () => { setSelectedId(contract.id); if (isMobile) goTo('detail'); };
+                  // A div acting as the button: the home pin inside is a real button,
+                  // and a <button> can't contain another (same as DunningTargetsPage).
                   return (
-                    <button
+                    <div
+                      role="button"
+                      tabIndex={0}
                       className="w-full text-left px-4 py-2.5 flex items-center gap-3 transition-colors cursor-pointer"
-                      onClick={() => { setSelectedId(contract.id); if (isMobile) goTo('detail'); }}
+                      onClick={open}
+                      onKeyDown={(e) => {
+                        if (e.target !== e.currentTarget) return;
+                        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); }
+                      }}
                     >
                       {/* Pay signal (UI 180), the row's first column so a list of
                           them reads as one column; absent key = nothing drawn. */}
@@ -445,12 +459,21 @@ export function ContractListPane({
                             </Badge>
                           )}
                         </div>
-                        <div className="text-xs text-subtle truncate mt-1">
-                          {contract.customer_name ?? t('contract.noCustomer')}
-                          {(() => {
-                            const product = productName(contract.product_display_name) ?? contract.variant_name ?? contract.model_name;
-                            return product ? ` · ${product}` : '';
-                          })()}
+                        {/* Home pin and radar (WO 2071) end this line, not the code's: beside the code they
+                            cut it to "CT-2612…" at 1280 (measured). The product name gives way instead.
+                            -my-1: their button box is taller than the line and would grow the row. */}
+                        <div className="flex items-center text-xs text-subtle mt-1 min-w-0">
+                          <span className="truncate min-w-0">
+                            {contract.customer_name ?? t('contract.noCustomer')}
+                            {(() => {
+                              const product = productName(contract.product_display_name) ?? contract.variant_name ?? contract.model_name;
+                              return product ? ` · ${product}` : '';
+                            })()}
+                          </span>
+                          <span className="flex items-center shrink-0 -my-1">
+                            <HomePin contractId={contract.id} known={contract.home_known} canView={contract.can_view_location} size={16} />
+                            <FieldFindMark row={contract} />
+                          </span>
                         </div>
                         {contract.match && (
                           <div className="flex items-center gap-1 mt-1 text-xs text-info-fg min-w-0">
@@ -481,7 +504,7 @@ export function ContractListPane({
                         {rowRight(contract)}
                         <div className="text-xs text-subtle"><DateTime value={contract.created_at} showTime={false} /></div>
                       </div>
-                    </button>
+                    </div>
                   );
                 }}
                 enablePagination

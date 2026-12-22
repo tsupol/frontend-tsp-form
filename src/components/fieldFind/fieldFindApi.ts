@@ -138,6 +138,8 @@ export interface FieldFindListRow {
   contract_code: string | null;
   /** WO 2061 — drawn by HomePin only; false when the job has no contract. */
   home_known?: boolean | null;
+  /** This user may open the contract's map (WO 2072): the pin gets its ring and is a button. */
+  can_view_location?: boolean | null;
   customer_name: string | null;
   branch_id: number | null;
   branch_name: string | null;

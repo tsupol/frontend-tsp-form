@@ -35,6 +35,7 @@ import { useMdmEnabled } from '../../../hooks/useMdmEnabled';
 import { LANES, baht, contactLong, type QueueBranch, type QueuePerson } from './queueApi';
 import { PaySignal } from '../../../components/paySignal/PaySignal';
 import { HomePin } from '../../../components/homePin/HomePin';
+import { FieldFindMark } from '../../../components/fieldFind/FieldFindMark';
 import { REPO_LOOK, REPO_ZONE } from './repoLook';
 import { DunningZoneIcon } from '../../../components/dunningZone/DunningZoneIcon';
 import { Baht } from '../../../components/Baht';
@@ -340,18 +341,22 @@ export function PanelTitle({ person: p, nextLabel, onNext }: { person: QueuePers
   const lane = LANES.find(L => L.lane === p.lane);
   return (
     <>
-      <h3 className="dq-title">
+      {/* With the radar too, the line's badge no longer fits on a phone or in the narrow window at
+          1024-1200: it drops under the code instead of being cut. */}
+      <h3 className={`dq-title ${p.field_find_open === true ? 'flex-wrap' : ''}`}>
         {/* A real link (ctrl/middle click = new tab), no icon: the code reads as plain text until hovered. */}
         {/* This Thai font keeps room under the line for lower vowels, so Latin/digits sit high:
             moved down by the measured 1.5 px so the code lines up with the badge (pixel-measured). */}
         <Link to={`/admin/contracts/search/${p.id}`} className="font-semibold text-fg hover:underline relative top-[1.5px]">
           {p.code}
         </Link>
-        {/* How fast this customer pays (UI 180), tap for every installment; then the home pin.
+        {/* How fast this customer pays (UI 180), tap for every installment; then the home pin
+            and the radar.
             Touching and both 16, as in the contract page's header. */}
         <span className="inline-flex items-center shrink-0">
           <PaySignal row={p} contractId={p.id} size={16} />
-          <HomePin contractId={p.id} known={p.home_known} size={16} />
+          <HomePin contractId={p.id} known={p.home_known} canView={p.can_view_location} size={16} />
+          <FieldFindMark row={p} />
         </span>
         {/* tsp-form Badge filled with the line's own colour (the same colour as its sign on the floor). */}
         <Badge

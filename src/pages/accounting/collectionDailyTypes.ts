@@ -118,6 +118,8 @@ export interface DayListRow extends PaySignalFields {
   contract_code_display: string;
   /** WO 2051: a home pin is drawn only when true. */
   home_known?: boolean;
+  /** This user may open the contract's map (WO 2072): the pin gets its ring and is a button. */
+  can_view_location?: boolean;
   contract_state: string;
   customer_id: number;
   customer_name: string | null;

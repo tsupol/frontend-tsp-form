@@ -277,7 +277,7 @@ function FindRow({ r }: { r: FieldFindListRow }) {
               // The pin centres on the code; the pair sits on the line by the code's baseline.
               ? <span className="inline-flex items-center shrink-0">
                   <EntityCodeLink to={r.contract_id != null ? `/admin/contracts/search/${r.contract_id}` : null} code={r.contract_code} className="text-small shrink-0" stopPropagation />
-                  <HomePin contractId={r.contract_id} known={r.home_known} size={16} />
+                  <HomePin contractId={r.contract_id} known={r.home_known} canView={r.can_view_location} size={16} />
                   {/* Already with the repo / legal team (WO 598): after the code and its home pin, at every
                       width, so the contract and asset codes start on one edge (Ton 2026-12-22).
                       Tooltip only, as on contract-search: a tap card on top of it was one thing too many.

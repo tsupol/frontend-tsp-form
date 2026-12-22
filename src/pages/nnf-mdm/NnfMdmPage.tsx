@@ -34,6 +34,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { DateTime } from '../../components/DateTime';
 import { EntityCodeLink } from '../../components/EntityCodeLink';
 import { HomePin } from '../../components/homePin/HomePin';
+import { FieldFindMark } from '../../components/fieldFind/FieldFindMark';
 import { formatTel } from '../../lib/format';
 import { getBucketLabel, getBucketColor } from '../inventory/inventoryUtils';
 
@@ -63,6 +64,10 @@ interface MdmAnomalyRow {
   contract_code: string | null;
   /** WO 2061 — drawn by HomePin only; false when there is no contract. */
   home_known?: boolean | null;
+  /** This user may open the contract's map (WO 2072): the pin gets its ring and is a button. */
+  can_view_location?: boolean | null;
+  /** An open field-find job (WO 2073): the radar, drawn by FieldFindMark only. */
+  field_find_open?: boolean | null;
   contract_state: string | null;
   overdue_days: number | null;
   branch_name: string | null;
@@ -79,6 +84,10 @@ interface MdmSilentRow {
   contract_code: string | null;
   /** WO 2061 — drawn by HomePin only; false when there is no contract. */
   home_known?: boolean | null;
+  /** This user may open the contract's map (WO 2072): the pin gets its ring and is a button. */
+  can_view_location?: boolean | null;
+  /** An open field-find job (WO 2073): the radar, drawn by FieldFindMark only. */
+  field_find_open?: boolean | null;
   contract_state: string | null;
   overdue_days: number | null;
   branch_name: string | null;
@@ -292,7 +301,11 @@ function AnomalyCard({ row, showBranch }: { row: MdmAnomalyRow; showBranch: bool
             className="text-xs font-medium tabular-nums"
           />
         )}
-        <HomePin contractId={row.contract_id} known={row.home_known} size={16} />
+        {/* One unit, so the two touch; gone from the row's gaps when neither is drawn. */}
+        <span className="inline-flex items-center shrink-0 empty:hidden">
+          <HomePin contractId={row.contract_id} known={row.home_known} canView={row.can_view_location} size={16} />
+          <FieldFindMark row={row} />
+        </span>
         {row.contract_state && (
           <span>{t(`contract.state_${row.contract_state}`, { defaultValue: row.contract_state })}</span>
         )}
@@ -357,7 +370,11 @@ function SilentCard({ row, showBranch }: { row: MdmSilentRow; showBranch: boolea
             className="text-xs font-medium tabular-nums"
           />
         )}
-        <HomePin contractId={row.contract_id} known={row.home_known} size={16} />
+        {/* One unit, so the two touch; gone from the row's gaps when neither is drawn. */}
+        <span className="inline-flex items-center shrink-0 empty:hidden">
+          <HomePin contractId={row.contract_id} known={row.home_known} canView={row.can_view_location} size={16} />
+          <FieldFindMark row={row} />
+        </span>
         {row.contract_state && (
           <span>{t(`contract.state_${row.contract_state}`, { defaultValue: row.contract_state })}</span>
         )}

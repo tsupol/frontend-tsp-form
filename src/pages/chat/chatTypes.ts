@@ -74,6 +74,8 @@ export interface ChatInboxRow {
   dunning_status_reason?: string | null;
   /** UI 185 — the system knows where the customer lives: the home pin beside the name. */
   home_known?: boolean | null;
+  /** This user may open the contract's map (WO 2072): the pin gets its ring and is a button. */
+  can_view_location?: boolean | null;
   contract_code: string;
   contract_code_display: string;
   customer_id: number;

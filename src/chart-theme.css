@@ -54,6 +54,10 @@
   --dunning-zone-repo: var(--dunning-zone-repo-light);
   --dunning-zone-legal: var(--dunning-zone-legal-light);
 
+  /* The radar "looking for this contract's phone" (WO 2071). Pink: no other mark of a contract
+     uses it (green home pin, violet repo, blue legal, green-to-red pay signal). */
+  --field-find: #d6248a;
+
   /* เก็บค่างวด(รายวัน) groups — bars, calendar strips and dots, today card, filter chips.
      Tones fixed by the owner (1857 §3 green · light green · orange · red · grey · dark grey);
      the shades are ours (Ton 2026-12-13/14, "D3" + "L1"). The repo/legal group is drawn as
@@ -97,6 +101,7 @@
     --chart-neutral: #63666f;
     --dunning-zone-repo: var(--dunning-zone-repo-dark);
     --dunning-zone-legal: var(--dunning-zone-legal-dark);
+    --field-find: #f472b6;
     --chart-collect-not-due: #bebebe;
   }
 }
@@ -110,5 +115,6 @@
   --chart-neutral: #63666f;
   --dunning-zone-repo: var(--dunning-zone-repo-dark);
   --dunning-zone-legal: var(--dunning-zone-legal-dark);
+  --field-find: #f472b6;
   --chart-collect-not-due: #bebebe;
 }

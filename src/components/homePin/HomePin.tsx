@@ -4,40 +4,38 @@
 // Owner's rules (UI 185 §1, §3), all on purpose:
 //   - no words anywhere: no tooltip, no "home is known" line, no criteria. The icon says it by
 //     itself, and how the system knows is know-how.
-//   - tap → ask fn_contract_home_card. can_view_location true → the contract's location window
-//     opens at once. false (or an error) → nothing. (A card with one "ดูตำแหน่ง" button between
-//     the two was dropped, Ton 2026-12-22: the tap already says "show me where".)
+//   - the row's `can_view_location` decides what the pin is (WO 2072), never the role, the overdue
+//     days or a call per row. true → a ring under the pin, and a tap opens the contract's location
+//     window at once. Anything else → the same green pin, no ring, not a button: a tap on it is a
+//     tap on the row. Never a grey pin (owner 2026-12-22).
 //   - never call fn_mdm_device_locations to decide: it logs a location view every time. The
-//     view is logged only when the location window itself opens.
+//     view is logged only when the location window itself opens; that window checks the right
+//     again and says so when the row's value was old.
 //   - staff only: partner and customer views don't carry `home_known`, and a deal partner
 //     never gets it drawn even if one did.
 
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useQueryClient } from '@tanstack/react-query';
 import { Button, IconText } from 'tsp-form';
-import { apiClient } from '../../lib/api';
 import { useAuth } from '../../contexts/AuthContext';
 import { DeviceLocationDialog } from '../deviceLocation/DeviceLocationDialog';
 import type { IconSize } from '../paySignal/iconGrid';
+import { MarkBox } from '../MarkBox';
 import { HomePinIcon } from './HomePinIcon';
 
-interface HomeCard {
-  contract_id: number;
-  home_known: boolean;
-  can_view_location: boolean;
-}
-
-/** What stops clicks from the card and the location window (they portal, but React
+/** What stops clicks from the pin's button and the location window (it portals, but React
  *  bubbles through the tree) from reaching a clickable row around the pin, e.g. a chat
- *  list row. Keys are left alone: stopping them kept Escape from the card and the window
+ *  list row. Keys are left alone: stopping them kept Escape from the window
  *  (measured); the chat row already ignores keys that aren't its own. */
 const stop = (e: React.MouseEvent) => e.stopPropagation();
 
-export function HomePin({ contractId, known, size = 16, children, className }: {
+export function HomePin({ contractId, known, canView, size = 16, children, className }: {
   contractId: number | null | undefined;
   /** The row's `home_known` (v_contract_detail · v_branch_chat_list · v_contracts). */
   known: boolean | null | undefined;
+  /** The same row's `can_view_location`. Not optional, so no caller forgets it; a row the
+   *  screen made up itself has none (undefined) and gets the plain pin. */
+  canView: boolean | null | undefined;
   /** 16 beside 14px text (chat) and in the contract header (Ton 2026-12-17: 20 was too big there) — iconGrid.ts. */
   size?: IconSize;
   /** The customer's name. Given: the pin is the name's end icon (IconText), so it sits
@@ -50,31 +48,19 @@ export function HomePin({ contractId, known, size = 16, children, className }: {
 }) {
   const { t } = useTranslation();
   const { isDealPartner } = useAuth();
-  const queryClient = useQueryClient();
   const [mapOpen, setMapOpen] = useState(false);
   // Mounted from the first open on: a chat list draws a pin on many rows, and each window
   // carries its own reads. Kept mounted after, so it closes with its animation.
   const [mapMounted, setMapMounted] = useState(false);
   const show = known === true && contractId != null && !isDealPartner;
+  const canOpen = canView === true;
   const withName = children !== undefined;
 
   if (!show) {
     return withName ? <IconText truncate className={className}>{children}</IconText> : null;
   }
 
-  // Asked on tap only, never per row of a list (UI 185 §2).
-  const onTap = async () => {
-    try {
-      const card = await queryClient.fetchQuery({
-        queryKey: ['contractHomeCard', contractId],
-        queryFn: () => apiClient.rpc<HomeCard>('fn_contract_home_card', { p_contract_id: contractId }),
-        staleTime: 60_000,
-      });
-      if (card.can_view_location === true) { setMapMounted(true); setMapOpen(true); }
-    } catch {
-      // NOT_AUTHENTICATED / NOT_FOUND.CONTRACT (outside the user's scope): show nothing (§2).
-    }
-  };
+  const openMap = () => { setMapMounted(true); setMapOpen(true); };
 
   const trigger = withName ? (
     // The pin keeps the 16 of the icon grid (not 1em = 14px) and full opacity: IconText dims a
@@ -82,14 +68,15 @@ export function HomePin({ contractId, known, size = 16, children, className }: {
     <IconText
       truncate
       className={`${className ?? ''} [--icon-text-icon-size:16px] [--icon-text-btn-opacity:1]`}
-      endIcon={<HomePinIcon size={size} className="text-success-fg" />}
-      onEndIconClick={() => void onTap()}
-      endIconLabel={t('homePin.viewLocation')}
+      endIcon={<HomePinIcon size={size} ring={canOpen} className="text-success-fg" />}
+      onEndIconClick={canOpen ? openMap : undefined}
+      endIconLabel={canOpen ? t('homePin.viewLocation') : undefined}
       data-testid="home-pin"
+      data-can-open={canOpen}
     >
       {children}
     </IconText>
-  ) : (
+  ) : canOpen ? (
     // The glyph is the button's child, not startIcon: the icon slot forces 12px at size xs,
     // and this glyph keeps its own 16/20 — the same button the pay signal beside it uses.
     <span className="inline-flex shrink-0" onClick={stop}>
@@ -99,11 +86,16 @@ export function HomePin({ contractId, known, size = 16, children, className }: {
         className="px-1 text-success-fg"
         aria-label={t('homePin.viewLocation')}
         data-testid="home-pin"
-        onClick={onTap}
+        data-can-open
+        onClick={openMap}
       >
-        <HomePinIcon size={size} />
+        <HomePinIcon size={size} ring />
       </Button>
     </span>
+  ) : (
+    <MarkBox className="text-success-fg" aria-hidden data-testid="home-pin" data-can-open={false}>
+      <HomePinIcon size={size} />
+    </MarkBox>
   );
 
   return (
