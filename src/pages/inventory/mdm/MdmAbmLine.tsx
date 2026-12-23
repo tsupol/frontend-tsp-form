@@ -55,7 +55,8 @@ export function MdmAbmLine({ status }: { status: AbmFields }) {
       <div className="text-sm text-subtle">
         {name
           ? <>{t('asset.mdm.abm.label')} <span className="text-lg font-semibold text-fg">{name}</span></>
-          : <span className="text-fg">{t('asset.mdm.abm.noName')}</span>}
+          // No status = no serial to look up (2026-12-23 REPLY): "not found" would claim a search was made.
+          : <span className="text-fg">{t(code === null ? 'asset.mdm.abm.noSerial' : 'asset.mdm.abm.noName')}</span>}
         {detail && <> · {detail}</>}
       </div>
       {checkedAt && (

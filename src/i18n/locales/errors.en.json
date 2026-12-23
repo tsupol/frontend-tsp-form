@@ -219,6 +219,7 @@
   "user.link_note_required": "Please enter a reason",
   "USER.VALIDATION.LINK_NOTE_REQUIRED": "Please enter a reason",
   "USER.VALIDATION.MISSING_USER_ID": "No account was chosen",
+  "USER.VALIDATION.INVALID_ROLE": "This role cannot be used here",
   "auth.auth.permission_denied": "You don't have permission for this action",
   "AUTH.AUTH.PERMISSION_DENIED": "You don't have permission for this action",
   "user.password_same": "New password must be different from the current one",

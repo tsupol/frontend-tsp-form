@@ -15,6 +15,7 @@ import type { CompanyFeatureCode, CompanyFeatureRow } from '../../hooks/useCompa
 import { translateApiError } from '../../lib/apiErrors';
 import { FundRevenueShareSection } from './FundRevenueShareSection';
 import { CompanyLostModeSection } from './CompanyLostModeSection';
+import { CompanyCallingSection, CallingRolesSection } from './CompanyCallingSection';
 import { CompanyTelegramSection } from './CompanyTelegramSection';
 import { SettingsBox } from './SettingsBox';
 
@@ -420,6 +421,9 @@ export function CompanyConfigDetail({ companyId, isMobile, isDirtyRef }: {
                 hideUnlessSettable
               />
               <ChargeOwnerSection companyId={config.company_id} />
+              <CompanyCallingSection companyId={config.company_id} companyName={config.company_name} />
+              {/* SYSTEM_DEV only — the view returns no rows to anyone else. */}
+              <CallingRolesSection companyId={config.company_id} className="@xl/instant:col-span-2" />
             </div>
             </div>
           )}

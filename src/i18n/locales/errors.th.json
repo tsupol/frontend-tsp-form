@@ -219,6 +219,7 @@
   "user.link_note_required": "กรุณาใส่เหตุผล",
   "USER.VALIDATION.LINK_NOTE_REQUIRED": "กรุณาใส่เหตุผล",
   "USER.VALIDATION.MISSING_USER_ID": "ยังไม่ได้เลือกบัญชี",
+  "USER.VALIDATION.INVALID_ROLE": "บทบาทนี้ใช้ที่นี่ไม่ได้",
   "auth.auth.permission_denied": "คุณไม่มีสิทธิ์ทำรายการนี้",
   "AUTH.AUTH.PERMISSION_DENIED": "คุณไม่มีสิทธิ์ทำรายการนี้",
   "user.password_same": "รหัสผ่านใหม่ต้องไม่ซ้ำกับรหัสผ่านเดิม",

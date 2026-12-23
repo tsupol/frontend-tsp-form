@@ -11,7 +11,9 @@ import { apiClient } from '../lib/api';
 // dead-end for the user). Never gate data fetching on it — visibility only.
 
 // 'MDM' is for the settings switch only: whether to show MDM is useMdmEnabled().
-export type CompanyFeatureCode = 'SAVING' | 'CREDIT' | 'INSURANCE' | 'REWARD' | 'MDM';
+// The calling codes too: whether someone may call a customer is fn_voice_call_options.
+export type CompanyFeatureCode = 'SAVING' | 'CREDIT' | 'INSURANCE' | 'REWARD' | 'MDM'
+  | 'VOICE_CALL' | 'WELCOME_CALL' | 'VOICE_CALL_CUSTOMER';
 
 export interface CompanyFeatureRow {
   company_id: number;
@@ -21,6 +23,10 @@ export interface CompanyFeatureRow {
   is_enabled: boolean;
   /** mig 2063: whether this session may flip the row. Absent from the partner shops' view. */
   can_set?: boolean;
+  /** mig 2074: the switch that has to be on before this one does anything. */
+  requires_code?: string | null;
+  /** mig 2074: on AND working. Never work it out from the `requires_code` row. */
+  is_effective?: boolean;
 }
 
 export interface CompanyFeatures {

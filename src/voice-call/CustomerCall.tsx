@@ -3,7 +3,7 @@
 // fn_voice_call_options answer per contract (useCallOptions):
 //   - CallCustomerButton: the contract page header, the chat header and the chat
 //     dock. Hidden for FEATURE_OFF / NO_PERMISSION, disabled with the reason
-//     otherwise. Never gated on can(): the permission is granted per person.
+//     otherwise. Never gated on can(): the right is set per role (mig 2074).
 //   - the picker it opens: every lessee, even when there is only one (owner Q3).
 //   - CallReadyLine: "ready to take calls (n phones)" in a lessee's login section.
 // The call itself is CallProvider's: the same strip as a colleague call.
