@@ -15048,6 +15048,17 @@
       "talk": "คุย {{time}}",
       "fault": "ระบบมีปัญหา",
       "empty": "ยังไม่มีสายโทรในแอป",
+      "spoken": {
+        "told": "แจ้งยอด {{amount}} บาท",
+        "HEARD_ALL": "ฟังจนจบ",
+        "HEARD_AMOUNT": "ฟังถึงยอดแล้ว",
+        "LEFT_BEFORE_AMOUNT": "วางก่อนฟังยอดจบ",
+        "LEFT_BEFORE_SPEECH": "วางก่อนระบบเริ่มพูด",
+        "UNKNOWN": "ไม่ทราบว่าฟังถึงไหน",
+        "legendHeard": "ตัวชัด = ฟังแล้ว",
+        "legendUnheard": "ตัวจาง = ยังไม่ได้ฟัง",
+        "approx": "โดยประมาณ"
+      },
       "outcome": {
         "talked": "ได้คุย",
         "ongoing": "กำลังโทร",

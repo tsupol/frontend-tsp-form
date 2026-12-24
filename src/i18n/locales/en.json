@@ -15120,6 +15120,17 @@
       "talk": "Talked {{time}}",
       "fault": "System problem",
       "empty": "No in-app calls yet",
+      "spoken": {
+        "told": "Told {{amount}} THB",
+        "HEARD_ALL": "heard it all",
+        "HEARD_AMOUNT": "heard the amount",
+        "LEFT_BEFORE_AMOUNT": "hung up before the amount",
+        "LEFT_BEFORE_SPEECH": "Hung up before the message began",
+        "UNKNOWN": "Unknown how far they listened",
+        "legendHeard": "Strong = heard",
+        "legendUnheard": "Faint = not heard",
+        "approx": "approximate"
+      },
       "outcome": {
         "talked": "Talked",
         "ongoing": "In progress",

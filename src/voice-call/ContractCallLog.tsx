@@ -21,6 +21,7 @@ import { Alert, Badge, Button, DataTable } from 'tsp-form';
 import { DateTime } from '../components/DateTime';
 import { formatRelativeAgo } from '../lib/format';
 import { apiClient, ApiError } from '../lib/api';
+import { SpokenLine, type Spoken } from './SpokenLine';
 import { clock, endText, RECENT_KEY } from './voiceCall';
 import type { CallState, EndReason, LesseeRole, Side } from './types';
 
@@ -45,6 +46,8 @@ export interface ContractCall {
   staff_username: string | null;
   /** mig 2029; null for the system's own calls. */
   staff_display_name: string | null;
+  /** mig 2084: what an overdue-notice call said; null for other kinds and older calls. */
+  spoken?: Spoken | null;
 }
 
 interface ContractCallsPage { contract_id: number; calls: ContractCall[] }
@@ -117,31 +120,35 @@ export function ContractCallLog({ contractId }: { contractId: number }) {
       c.ended_by ? t(`voiceCall.contractLog.endedBy.${c.ended_by}`, { defaultValue: '' }) || null : null,
     ].filter(Boolean);
     return (
-      <div className="flex items-center gap-3 px-3 py-2" data-testid="contract-call" data-kind={c.kind} data-outcome={outcome}>
-        <span className={`shrink-0 w-8 h-8 rounded-full flex items-center justify-center ${tint}`} role="img"
-          aria-label={t(`voiceCall.contractLog.outcome.${outcome}`)}>
-          <Icon size={16} aria-hidden />
-        </span>
-        <div className="min-w-0 flex-1">
-          <div className={`text-sm font-medium ${system ? '' : 'truncate'}`}>{who}</div>
-          <div className="text-xs text-subtle">
-            <DateTime value={c.created_at} /> · {formatRelativeAgo(c.created_at, i18n.language, { thSuffix: true }).rel}
-            {sub.length > 0 && <> · {sub.join(' · ')}</>}
+      <div className="px-3 py-2 flex flex-col gap-1" data-testid="contract-call" data-id={c.id} data-kind={c.kind} data-outcome={outcome}>
+        <div className="flex items-center gap-3">
+          <span className={`shrink-0 w-8 h-8 rounded-full flex items-center justify-center ${tint}`} role="img"
+            aria-label={t(`voiceCall.contractLog.outcome.${outcome}`)}>
+            <Icon size={16} aria-hidden />
+          </span>
+          <div className="min-w-0 flex-1">
+            <div className={`text-sm font-medium ${system ? '' : 'truncate'}`}>{who}</div>
+            <div className="text-xs text-subtle">
+              <DateTime value={c.created_at} /> · {formatRelativeAgo(c.created_at, i18n.language, { thSuffix: true }).rel}
+              {sub.length > 0 && <> · {sub.join(' · ')}</>}
+            </div>
+          </div>
+          <div className={`text-xs text-right max-w-[50%] flex flex-col items-end gap-0.5 ${text}`}>
+            {outcome === 'ongoing' ? (
+              <span>{t('voiceCall.contractLog.ongoing')} · {t(`voiceCall.status.${STATE_KEY[c.state]}`)}</span>
+            ) : (
+              <>
+                <span>{endText(t, 'caller', c.end_reason, c.ended_by)}</span>
+                {c.talk_seconds != null && (
+                  <span className="tabular-nums text-fg">{t('voiceCall.contractLog.talk', { time: clock(c.talk_seconds) })}</span>
+                )}
+                {c.is_fault && <Badge size="xs" color="warning">{t('voiceCall.contractLog.fault')}</Badge>}
+              </>
+            )}
           </div>
         </div>
-        <div className={`text-xs text-right max-w-[50%] flex flex-col items-end gap-0.5 ${text}`}>
-          {outcome === 'ongoing' ? (
-            <span>{t('voiceCall.contractLog.ongoing')} · {t(`voiceCall.status.${STATE_KEY[c.state]}`)}</span>
-          ) : (
-            <>
-              <span>{endText(t, 'caller', c.end_reason, c.ended_by)}</span>
-              {c.talk_seconds != null && (
-                <span className="tabular-nums text-fg">{t('voiceCall.contractLog.talk', { time: clock(c.talk_seconds) })}</span>
-              )}
-              {c.is_fault && <Badge size="xs" color="warning">{t('voiceCall.contractLog.fault')}</Badge>}
-            </>
-          )}
-        </div>
+        {/* Under the name: the icon (2rem) + the gap (.75rem). */}
+        <div className="pl-11 empty:hidden"><SpokenLine key={c.id} spoken={c.spoken} ended={c.ended_at != null} /></div>
       </div>
     );
   };
