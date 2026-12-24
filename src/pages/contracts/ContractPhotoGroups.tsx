@@ -55,7 +55,8 @@ import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { ModalErrorBand } from '../../components/ModalErrorBand';
 import { MediaLightboxKeyGallery } from '../../components/MediaLightbox';
 import { PhotoPointPanel } from './PhotoPointPanel';
-import { useContractPhotoPoints, photoPointsKey } from './captureEvidence';
+import { AppDeviceMark } from '../../components/appDevice/AppDeviceMark';
+import { useContractPhotoPoints, photoPointsKey, type PhotoPoint } from './captureEvidence';
 import { translateApiError } from '../../lib/apiErrors';
 import { uploadContractPhoto } from './uploadContractPhoto';
 import {
@@ -469,6 +470,7 @@ export function ContractPhotoGroups({
     hideRequired,
     label: isThai ? group.label_th : group.label_en,
     photos: photosIn(group.slot),
+    pointOf: (p: ContractPhoto) => photoPoints.find(x => x.entity_media_id === p.entity_media_id),
     locked: lockedGroup(group.slot),
     appendOnly: appendOnly(group.slot),
     slotsReady,
@@ -720,12 +722,13 @@ export function ChecklistSummary({ contractId }: { contractId: number }) {
 interface MoveTarget { slot: string; label: string }
 
 function GroupSection({
-  group, label, photos, locked, appendOnly, slotsReady, busy, isDropTarget, moveTargets, variant = 'grid', hideRequired, captions,
+  group, label, photos, pointOf, locked, appendOnly, slotsReady, busy, isDropTarget, moveTargets, variant = 'grid', hideRequired, captions,
   onAdd, onCapture, onView, onMoveTo, onReplace, onCaption, onRemove,
 }: {
   group: PhotoStatusSlot;
   label: string;
   photos: ContractPhoto[];
+  pointOf: (p: ContractPhoto) => PhotoPoint | undefined;
   locked: boolean;
   /** Photos arrive only through the customer link and stay: no add / QR
    *  here, and each tile loses replace / remove / move. */
@@ -761,6 +764,7 @@ function GroupSection({
     <PhotoTile
       key={p.entity_media_id}
       photo={p}
+      point={pointOf(p)}
       locked={locked || p.is_locked}
       appendOnly={appendOnly}
       busy={busy}
@@ -881,8 +885,10 @@ function GroupSection({
 
 // ── Photo tile ───────────────────────────────────────────────────────────────
 
-function PhotoTile({ photo, locked, appendOnly, busy, compact, caption, moveTargets, onView, onMoveTo, onReplace, onCaption, onRemove }: {
+function PhotoTile({ photo, point, locked, appendOnly, busy, compact, caption, moveTargets, onView, onMoveTo, onReplace, onCaption, onRemove }: {
   photo: ContractPhoto;
+  /** An app photo gets its phone's shield in the corner. */
+  point?: PhotoPoint;
   locked: boolean;
   /** Stays draggable for reordering; the menu keeps only the caption. */
   appendOnly: boolean;
@@ -927,6 +933,18 @@ function PhotoTile({ photo, locked, appendOnly, busy, compact, caption, moveTarg
         <img src={url} alt="" draggable={false} className="w-full h-full object-cover pointer-events-none" />
       ) : (
         <div className="w-full h-full flex items-center justify-center text-subtler"><ImageOff size={18} /></div>
+      )}
+
+      {/* Bottom left: the lock below takes the right corner. */}
+      {point?.channel === 'APP' && (
+        <AppDeviceMark
+          result={point.app_device_result}
+          asset={point.app_device_asset}
+          assetId={point.app_device_asset_id}
+          size={16}
+          onImage
+          className="absolute bottom-1 left-1"
+        />
       )}
 
       {/* Locked on its own (the group is still open): say so on the tile. */}

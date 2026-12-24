@@ -34,7 +34,8 @@ import { ContractPhotoGroups, ChecklistSummary } from './ContractPhotoGroups';
 import { CustomerCaptureLinkButton } from './CustomerCaptureLink';
 import { CaptureLinksModal } from './CaptureLinksModal';
 import { PhotoPointPanel } from './PhotoPointPanel';
-import { useContractPhotoPoints, photoPointsKey, captureLinksKey } from './captureEvidence';
+import { AppDeviceMark } from '../../components/appDevice/AppDeviceMark';
+import { useContractPhotoPoints, photoPointsKey, captureLinksKey, type PhotoPoint } from './captureEvidence';
 import {
   useContractPhotoStatus, useContractAlbumPhotos, photosKey, statusKey, isCreditPhotoSlot, CREDIT_PHOTO_SLOTS,
   type ContractPhoto, type PhotoStatusSlot,
@@ -139,6 +140,7 @@ export function ContractAttachments({
   const shown = grouped ? [...requiredRows, ...otherRows].flatMap(s => photosIn(s.slot)) : photos;
   const strip = shown.slice(0, STRIP_LIMIT);
   const shownKeys = shown.map(m => { const k = pickFullKey(m); return k ? normalizeKey(k) : ''; });
+  const pointOf = (p: ContractPhoto) => points.find(x => x.entity_media_id === p.entity_media_id);
   const indexOf = (p: ContractPhoto) => shown.findIndex(x => x.entity_media_id === p.entity_media_id);
   const missingCount = requiredRows.filter(s => !s.ok).length;
 
@@ -206,7 +208,7 @@ export function ContractAttachments({
         ) : (
           <div className="flex items-center gap-2 flex-wrap">
             {strip.map((p, i) => (
-              <StripThumb key={p.entity_media_id} media={p} size="lg" onPreview={() => setLightboxIndex(i)} />
+              <StripThumb key={p.entity_media_id} media={p} point={pointOf(p)} size="lg" onPreview={() => setLightboxIndex(i)} />
             ))}
             {shown.length > strip.length && (
               <button
@@ -229,6 +231,7 @@ export function ContractAttachments({
               neutral={draft}
               photos={photosIn(s.slot)}
               onOpen={() => setManageOpen(true)}
+              pointOf={pointOf}
               onPreview={(p) => setLightboxIndex(indexOf(p))}
             />
           ))}
@@ -290,7 +293,8 @@ export function ContractAttachments({
 
 /** One required group: tick or warning, its name, and its first thumbnails —
  *  or a dashed empty tile. The row opens the window; a thumbnail zooms. */
-function GroupRow({ label, ok, neutral, photos, onOpen, onPreview }: {
+function GroupRow({ label, ok, neutral, photos, pointOf, onOpen, onPreview }: {
+  pointOf: (p: ContractPhoto) => PhotoPoint | undefined;
   label: string;
   ok: boolean;
   /** No tick / warning — before signing nothing is "missing" yet. */
@@ -317,7 +321,7 @@ function GroupRow({ label, ok, neutral, photos, onOpen, onPreview }: {
         {visible.length === 0 ? (
           <span className={`w-10 h-10 rounded-md border border-dashed ${neutral ? 'border-line' : 'border-warning-border'}`} />
         ) : visible.map(p => (
-          <StripThumb key={p.entity_media_id} media={p} onPreview={() => onPreview(p)} />
+          <StripThumb key={p.entity_media_id} media={p} point={pointOf(p)} onPreview={() => onPreview(p)} />
         ))}
         {more > 0 && <span className="text-xs text-subtle w-6 text-center">+{more}</span>}
       </div>
@@ -327,17 +331,20 @@ function GroupRow({ label, ok, neutral, photos, onOpen, onPreview }: {
 
 function StripThumb({
   media,
+  point,
   size = 'sm',
   onPreview,
 }: {
   media: ContractPhoto;
+  /** Where and how it was taken; an app photo gets its phone's shield in the corner. */
+  point?: PhotoPoint;
   /** `lg` for the ungrouped strip, where the photos are the whole box. */
   size?: 'sm' | 'lg';
   onPreview: () => void;
 }) {
   const thumbKey = pickThumbKey(media);
   const { url } = useMediaUrl(thumbKey ? normalizeKey(thumbKey) : null);
-  return (
+  const thumb = (
     <button
       type="button"
       onClick={(e) => { e.stopPropagation(); onPreview(); }}
@@ -350,6 +357,20 @@ function StripThumb({
         <ImageOff size={14} className="text-subtler" />
       )}
     </button>
+  );
+  if (point?.channel !== 'APP') return thumb;
+  return (
+    <span className="relative inline-flex shrink-0">
+      {thumb}
+      <AppDeviceMark
+        result={point.app_device_result}
+        asset={point.app_device_asset}
+        assetId={point.app_device_asset_id}
+        size={size === 'lg' ? 16 : 12}
+        onImage
+        className="absolute bottom-0.5 right-0.5"
+      />
+    </span>
   );
 }
 

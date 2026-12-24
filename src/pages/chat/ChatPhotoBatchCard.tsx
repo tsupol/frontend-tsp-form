@@ -1,12 +1,12 @@
 // "{name} sent {n} photos" (WO 2026-12-16 §4.2): photos a customer took with the NNF App camera,
 // one card per run of photos, in the slip card's shape. Built from photo_batch only, never from
-// message_text (that is the fallback old apps show). The location flag and the phone badge are
-// facts for staff to weigh: no photo is hidden or marked bad because of them.
+// message_text (that is the fallback old apps show). The location flag and the phone's shield (one
+// per photo: a run can come from more than one phone) are facts for staff to weigh: no photo is hidden or marked bad because of them.
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Badge } from 'tsp-form';
 import { Camera, MapPin } from 'lucide-react';
-import { AppDeviceBadge, isKnownAppDevice } from '../../components/appDevice/AppDeviceBadge';
+import { AppDeviceMark } from '../../components/appDevice/AppDeviceMark';
 import { DateTime } from '../../components/DateTime';
 import { MediaLightboxKeyGallery, MediaThumbButton } from '../../components/MediaLightbox';
 import { formatSmart } from '../../lib/format';
@@ -16,24 +16,6 @@ import type { ChatBatchPhoto, ChatMessage, ChatPhotoBatch } from './chatTypes';
 
 /** Thumbnails drawn before the rest become "+N" (the viewer still holds them all). */
 const MAX_THUMBS = 10;
-
-interface DeviceGroup { result: string; asset: string | null; assetId: number | null; numbers: number[] }
-
-/** The photos' phones, one entry per phone, with the photo numbers it took. */
-function deviceGroups(photos: ChatBatchPhoto[]): DeviceGroup[] {
-  const groups = new Map<string, DeviceGroup>();
-  photos.forEach((p, i) => {
-    if (!isKnownAppDevice(p.app_device_result)) return;
-    const asset = p.app_device_asset ?? null;
-    const key = `${p.app_device_result}|${asset ?? ''}`;
-    const group = groups.get(key)
-      ?? { result: p.app_device_result, asset, assetId: null, numbers: [] };
-    group.assetId ??= p.app_device_asset_id ?? null;
-    group.numbers.push(i + 1);
-    groups.set(key, group);
-  });
-  return [...groups.values()];
-}
 
 export function ChatPhotoBatchCard({ message, batch, lang }: {
   message: ChatMessage;
@@ -47,7 +29,6 @@ export function ChatPhotoBatchCard({ message, batch, lang }: {
   const photos = (batch.photos ?? []).filter(p => p.lg || p.sm);
   const role = lesseeRoleLabel(batch.taken_by_role, t);
   const name = message.sender_name?.trim() || t('chat.customer');
-  const devices = deviceGroups(photos);
   const time = formatSmart(batch.last_at, lang);
   const hidden = photos.length - MAX_THUMBS;
 
@@ -84,27 +65,26 @@ export function ChatPhotoBatchCard({ message, batch, lang }: {
                     +{more}
                   </div>
                 )}
+                {more === 0 && (
+                  <AppDeviceMark
+                    result={p.app_device_result}
+                    asset={p.app_device_asset}
+                    assetId={p.app_device_asset_id}
+                    size={16}
+                    onImage
+                    className="absolute bottom-0.5 right-0.5"
+                  />
+                )}
               </div>
             );
           })}
         </div>
 
-        {(batch.any_location_simulated === true || devices.length > 0) && (
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            {batch.any_location_simulated === true && (
-              <Badge size="xs" color="warning" startIcon={<MapPin />} data-testid="chat-photo-simulated">
-                {t('chat.photoBatch.simulatedAny')}
-              </Badge>
-            )}
-            {devices.map(d => (
-              <span key={`${d.result}|${d.asset ?? ''}`} className="inline-flex items-baseline gap-1.5 max-w-full">
-                {/* A badge that doesn't speak for every photo says which ones. */}
-                {d.numbers.length < photos.length && (
-                  <span className="text-[11px] shrink-0 max-w-1/2">{t('chat.photoBatch.photoNo', { list: d.numbers.join(', ') })}</span>
-                )}
-                <AppDeviceBadge result={d.result} asset={d.asset} assetId={d.assetId} />
-              </span>
-            ))}
+        {batch.any_location_simulated === true && (
+          <div>
+            <Badge size="xs" color="warning" startIcon={<MapPin />} data-testid="chat-photo-simulated">
+              {t('chat.photoBatch.simulatedAny')}
+            </Badge>
           </div>
         )}
       </div>
@@ -134,10 +114,11 @@ function PhotoFacts({ photo }: { photo: ChatBatchPhoto }) {
       {photo.location_simulated === true && (
         <Badge size="xs" color="warning" startIcon={<MapPin />}>{t('photoPoint.simulated')}</Badge>
       )}
-      <AppDeviceBadge
+      <AppDeviceMark
         result={photo.app_device_result}
         asset={photo.app_device_asset}
         assetId={photo.app_device_asset_id}
+        showLabel
       />
     </div>
   );

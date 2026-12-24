@@ -8,6 +8,7 @@ import {
 import { ArrowLeft, ArrowRightFromLine, CheckCircle, ChevronLeft, ChevronRight, Inbox, ListChecks, StickyNote, Columns2 } from 'lucide-react';
 import { apiClient } from '../lib/api';
 import { bangkokDaysAgo, bangkokTime, fmtCurrency, formatRelativeAgo } from '../lib/format';
+import { AppDeviceMark } from '../components/appDevice/AppDeviceMark';
 import { SlipSentDayTag } from '../components/SlipSentDay';
 import { isSearchable } from '../lib/searchKeyword';
 import { useAuth } from '../contexts/AuthContext';
@@ -304,6 +305,9 @@ export function PaymentSubmissionsPage() {
           )}
           {row.submit_channel && (
             <Badge size="xs" variant="outline" color="default">{row.submit_channel}</Badge>
+          )}
+          {row.submit_channel === 'APP' && (
+            <AppDeviceMark result={row.app_device_result} asset={row.app_device_asset} assetId={row.app_device_asset_id} />
           )}
           <Badge size="xs" color={row.is_staff_submitted ? 'info' : 'default'}>{byLabel}</Badge>
           {row.recon_checked_at && (

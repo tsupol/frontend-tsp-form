@@ -6,7 +6,7 @@ import { Badge, IconText } from 'tsp-form';
 import { ExternalLink, MapPin } from 'lucide-react';
 import { DateTime } from '../../components/DateTime';
 import type { PhotoPoint } from './captureEvidence';
-import { AppDeviceBadge } from '../../components/appDevice/AppDeviceBadge';
+import { AppDeviceMark } from '../../components/appDevice/AppDeviceMark';
 import { lesseeRoleLabel } from '../chat/chatStatus';
 
 const place = (...parts: (string | null)[]) => parts.filter(Boolean).join(', ');
@@ -34,7 +34,7 @@ export function PhotoPointPanel({ point }: { point: PhotoPoint }) {
       {/* WO 2053: which phone took it, for a photo from the customer's app only. */}
       {point.channel === 'APP' && (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs empty:hidden">
-          <AppDeviceBadge result={point.app_device_result} asset={point.app_device_asset} assetId={point.app_device_asset_id} />
+          <AppDeviceMark result={point.app_device_result} asset={point.app_device_asset} assetId={point.app_device_asset_id} showLabel />
           {/* iOS's own word on the location (WO 2026-12-16 §5): shown, never judged. */}
           {point.location_simulated === true && (
             <Badge size="xs" color="warning" startIcon={<MapPin />} data-testid="photo-point-simulated">

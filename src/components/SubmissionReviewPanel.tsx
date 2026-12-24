@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { AppDeviceBadge } from './appDevice/AppDeviceBadge';
+import { AppDeviceMark } from './appDevice/AppDeviceMark';
 import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -1055,13 +1055,24 @@ export function useSubmissionReview({
                       const thumbKey = v.sm || v.thumb || v.md || v.medium || v.original || m.storage_path;
                       const fullKey = v.original || v.lg || v.md || v.medium || m.storage_path;
                       return (
-                        <MediaThumbButton
-                          key={m.entity_media_id}
-                          mediaKey={normalizeKey(thumbKey)}
-                          alt="slip"
-                          className="w-36 h-36 border border-line rounded-md overflow-hidden bg-surface cursor-zoom-in p-0"
-                          onClick={() => setZoomedKey(normalizeKey(fullKey))}
-                        />
+                        <div key={m.entity_media_id} className="relative flex">
+                          <MediaThumbButton
+                            mediaKey={normalizeKey(thumbKey)}
+                            alt="slip"
+                            className="w-36 h-36 border border-line rounded-md overflow-hidden bg-surface cursor-zoom-in p-0"
+                            onClick={() => setZoomedKey(normalizeKey(fullKey))}
+                          />
+                          {row.submit_channel === 'APP' && (
+                            <AppDeviceMark
+                              result={row.app_device_result}
+                              asset={row.app_device_asset}
+                              assetId={row.app_device_asset_id}
+                              size={18}
+                              onImage
+                              className="absolute bottom-1 right-1"
+                            />
+                          )}
+                        </div>
                       );
                     })
                   )}
@@ -1144,7 +1155,7 @@ export function useSubmissionReview({
                     )}
                     {/* WO 2053: beside the sender, only for a slip sent from the app. */}
                     {row.submit_channel === 'APP' && (
-                      <AppDeviceBadge result={row.app_device_result} asset={row.app_device_asset} assetId={row.app_device_asset_id} />
+                      <AppDeviceMark result={row.app_device_result} asset={row.app_device_asset} assetId={row.app_device_asset_id} showLabel />
                     )}
                   </span>
                 </DetailRow>

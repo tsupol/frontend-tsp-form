@@ -3662,7 +3662,6 @@
       "title_one": "{{name}} ส่งรูป {{count}} รูป",
       "title_other": "{{name}} ส่งรูป {{count}} รูป",
       "simulatedAny": "มีรูปที่พิกัดอาจถูกจำลอง",
-      "photoNo": "รูปที่ {{list}}",
       "open": "เปิดรูปที่ {{n}}",
       "more": "ดูรูปอีก {{count}} รูป"
     }
@@ -15963,8 +15962,7 @@
       "CONTRACT_DEVICE": "เครื่องในสัญญา",
       "OTHER_CONTRACT_DEVICE": "เครื่องของสัญญาอื่น",
       "OUR_DEVICE_NO_CONTRACT": "เครื่องของเรา ไม่ได้อยู่ในสัญญา",
-      "NOT_CONTRACT_DEVICE": "ไม่ได้มาจากเครื่องในสัญญา",
-      "NOT_PROVEN": "ยังยืนยันไม่ได้"
+      "NOT_CONTRACT_DEVICE": "ไม่ได้มาจากเครื่องในสัญญา"
     },
     "lastContact": "เครื่องในสัญญาติดต่อล่าสุด",
     "by": "โดย {{name}}",

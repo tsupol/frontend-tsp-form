@@ -35,7 +35,7 @@ import { ChatPhotoBatchCard } from './ChatPhotoBatchCard';
 import { isKnownShortcut, shortcutIcon, shortcutReasonText } from './chatShortcuts';
 import { DunningZoneMark } from '../../components/dunningZone/DunningZoneMark';
 import { HomePin } from '../../components/homePin/HomePin';
-import { AppDeviceBadge, isKnownAppDevice } from '../../components/appDevice/AppDeviceBadge';
+import { AppDeviceLabel, AppDeviceMark, hasAppDeviceMark } from '../../components/appDevice/AppDeviceMark';
 import {
   ChatStatusBadge, ChatStatusSetterLine, ChatThreadActionsMenu, ChatPinnedNoteRow,
 } from './ChatStatusHeader';
@@ -1132,9 +1132,10 @@ export function ChatThreadPanel({
     () => buildChatTimeline(messages, submissions, unreadAnchorId),
     [messages, submissions, unreadAnchorId],
   );
-  // WO 2053: a customer message shows its device badge only when the phone differs from that
-  // same customer's previous message (else every bubble repeats it). Compared per sender_id,
-  // result and asset together, so a switch to another of our phones shows too.
+  // Every customer message carries its device shield; the words come only when the phone differs
+  // from that same customer's previous message (else every bubble repeats them). Compared per
+  // sender_id, result and asset together, so a switch to another of our phones shows too. A result
+  // that draws nothing still counts as "previous": verified → not proven → verified says it again.
   const deviceChangeIds = useMemo(() => {
     const ids = new Set<string>();
     const last = new Map<number | null, string>();
@@ -1142,7 +1143,7 @@ export function ChatThreadPanel({
       if (item.kind !== 'message' || item.data.sender_type === 'STAFF') continue;
       const m = item.data;
       const key = `${m.app_device_result ?? ''}|${m.app_device_asset ?? ''}`;
-      if (isKnownAppDevice(m.app_device_result) && last.get(m.sender_id) !== key) ids.add(item.id);
+      if (hasAppDeviceMark(m.app_device_result) && last.get(m.sender_id) !== key) ids.add(item.id);
       last.set(m.sender_id, key);
     }
     return ids;
@@ -1383,7 +1384,7 @@ export function ChatThreadPanel({
                   showSender = false;
                 }
               }
-              // WO 2053: the device badge never stands without the sender's name and role.
+              // WO 2053: the device words never stand without the sender's name and role.
               if (showDevice) showSender = true;
               return (
                 <TimelineRow
@@ -1941,13 +1942,16 @@ function TimelineRow({ item, showSender, showDevice = false, currentUserId, lang
           {showReceipt && <ReadReceipt isRead={m.is_read} readAt={m.read_at} lang={lang} />}
         </span>
       )}
-      <span className="chat-meta-fg tabular-nums">{clock}</span>
+      <span className="flex items-center gap-1">
+        <span className="chat-meta-fg tabular-nums">{clock}</span>
+        {!isStaff && <AppDeviceMark result={m.app_device_result} asset={m.app_device_asset} assetId={m.app_device_asset_id} />}
+      </span>
     </span>
   );
   // Co-lessee tag beside the sender name (mig 843). Only for CO_LESSEE
   // customers — STAFF sender_role is null, PRIMARY is the default and skipped
   // to avoid clutter. Unknown roles fall back to the raw code.
-  // With the device badge the role always shows, PRIMARY too (WO 2053: a co-lessee on
+  // With the device words the role always shows, PRIMARY too (WO 2053: a co-lessee on
   // their own phone is normal, so the reader needs to see who sent it).
   const showCoLesseeTag = !isStaff && (m.sender_role === 'CO_LESSEE' || (showDevice && !!m.sender_role));
   return (
@@ -1981,9 +1985,9 @@ function TimelineRow({ item, showSender, showDevice = false, currentUserId, lang
           onJumpTo={messageActions.onJumpTo}
         />
       </div>
-      {/* WO 2053: under the bubble, only when the phone differs from this customer's last message. */}
+      {/* What the shield beside the time says, only when the phone differs from this customer's last message. */}
       {showDevice && !isStaff && (
-        <div className="px-1"><AppDeviceBadge result={m.app_device_result} asset={m.app_device_asset} assetId={m.app_device_asset_id} /></div>
+        <div className="px-1"><AppDeviceLabel result={m.app_device_result} asset={m.app_device_asset} assetId={m.app_device_asset_id} /></div>
       )}
     </div>
   );

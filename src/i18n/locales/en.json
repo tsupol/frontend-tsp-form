@@ -3670,7 +3670,6 @@
       "title_one": "{{name}} sent {{count}} photo",
       "title_other": "{{name}} sent {{count}} photos",
       "simulatedAny": "A photo's location may be simulated",
-      "photoNo": "Photo {{list}}",
       "open": "Open photo {{n}}",
       "more": "See {{count}} more"
     }
@@ -16047,8 +16046,7 @@
       "CONTRACT_DEVICE": "Contract device",
       "OTHER_CONTRACT_DEVICE": "Another contract's device",
       "OUR_DEVICE_NO_CONTRACT": "Our device, not in a contract",
-      "NOT_CONTRACT_DEVICE": "Not from the contract device",
-      "NOT_PROVEN": "Not confirmed yet"
+      "NOT_CONTRACT_DEVICE": "Not from the contract device"
     },
     "lastContact": "Contract device last in touch",
     "by": "by {{name}}",

@@ -222,7 +222,7 @@ export interface ChatMessage {
   can_unsend?: boolean;
 
   /** WO 2053 (mig 2053): which phone a CUSTOMER message came from. null = draw nothing
-   *  (switch off, staff message). See components/appDevice/AppDeviceBadge. */
+   *  (switch off, staff message). See components/appDevice/AppDeviceMark. */
   app_device_result?: string | null;
   app_device_asset?: string | null;
   /** mig 2058: the asset's id, for the link. null = the code is plain text. */
