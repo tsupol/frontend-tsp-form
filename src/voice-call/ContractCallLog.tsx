@@ -1,6 +1,7 @@
 // "สายในแอป" of one contract (IMPLEMENT 2026-12-15 contract_call_log_2028_2029):
 // every call made through the app on this contract, newest first — the staff's
-// calls (CUSTOMER) and the welcome call the system makes after hand-over (WELCOME).
+// calls (CUSTOMER) and the calls the system makes by itself: after hand-over (WELCOME)
+// and about an overdue amount (OVERDUE, mig 2082).
 // Read only: no call-again button here (owner 12-15).
 //
 // - fn_contract_voice_calls, 20 a page, the next page from the last row's id.
@@ -8,13 +9,14 @@
 //   (CallProvider's refresh) reads the first page again. Nothing polls.
 // - Talk time is the backend's talk_seconds, the outcome its end_reason: never
 //   worked out from timestamps.
-// - A WELCOME row's caller is "ระบบ NNF · สายต้อนรับ" — its staff is the system
-//   account, whose username must never reach the screen.
+// - The caller of a system call is "ระบบ NNF · …" — its staff is the system account
+//   (staff_user_id 0), whose username must never reach the screen, also for a kind
+//   this file does not know yet.
 
 import { useMemo } from 'react';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { Ban, Loader2, PhoneCall, PhoneOff, PhoneOutgoing, Sparkles, type LucideIcon } from 'lucide-react';
+import { Ban, BellRing, Bot, Loader2, PhoneCall, PhoneOff, PhoneOutgoing, Sparkles, type LucideIcon } from 'lucide-react';
 import { Alert, Badge, Button, DataTable } from 'tsp-form';
 import { DateTime } from '../components/DateTime';
 import { formatRelativeAgo } from '../lib/format';
@@ -24,7 +26,7 @@ import type { CallState, EndReason, LesseeRole, Side } from './types';
 
 export interface ContractCall {
   id: number;
-  kind: 'CUSTOMER' | 'WELCOME';
+  kind: 'CUSTOMER' | 'WELCOME' | 'OVERDUE';
   state: CallState;
   created_at: string;
   ended_at: string | null;
@@ -38,6 +40,8 @@ export interface ContractCall {
   /** The name the customer's screen showed. */
   display_name: string | null;
   customer_role: LesseeRole | null;
+  /** 0 = the system made the call. */
+  staff_user_id: number | null;
   staff_username: string | null;
   /** mig 2029; null for the system's own calls. */
   staff_display_name: string | null;
@@ -83,6 +87,14 @@ const outcomeOf = (c: ContractCall): Outcome =>
   : c.talk_seconds != null ? 'talked'
   : 'notAnswered';
 
+/** The calls the system makes: their own icon, and the words for who called. */
+const SYSTEM_CALL: Partial<Record<ContractCall['kind'], { Icon: LucideIcon; caller: string; legend: string }>> = {
+  WELCOME: { Icon: Sparkles, caller: 'welcomeCaller', legend: 'welcomeLegend' },
+  OVERDUE: { Icon: BellRing, caller: 'overdueCaller', legend: 'overdueLegend' },
+};
+const systemCallOf = (c: ContractCall) =>
+  SYSTEM_CALL[c.kind] ?? (c.staff_user_id === 0 ? { Icon: Bot, caller: 'systemCaller' } : null);
+
 const STATE_KEY: Record<CallState, string> = {
   DIALING: 'calling', RINGING: 'ringing', CONNECTING: 'connecting', IN_CALL: 'talking', ENDED: 'talking',
 };
@@ -96,9 +108,10 @@ export function ContractCallLog({ contractId }: { contractId: number }) {
 
   const row = (c: ContractCall) => {
     const outcome = outcomeOf(c);
-    const { Icon, tint, text } = OUTCOME[outcome];
-    const welcome = c.kind === 'WELCOME';
-    const who = welcome ? t('voiceCall.contractLog.welcomeCaller') : (c.staff_display_name?.trim() || c.staff_username || '—');
+    const { tint, text } = OUTCOME[outcome];
+    const system = systemCallOf(c);
+    const Icon = system?.Icon ?? OUTCOME[outcome].Icon;
+    const who = system ? t(`voiceCall.contractLog.${system.caller}`) : (c.staff_display_name?.trim() || c.staff_username || '—');
     const sub = [
       c.customer_role === 'CO_LESSEE' ? t('voiceCall.contractLog.toCoLessee') : null,
       c.ended_by ? t(`voiceCall.contractLog.endedBy.${c.ended_by}`, { defaultValue: '' }) || null : null,
@@ -107,10 +120,10 @@ export function ContractCallLog({ contractId }: { contractId: number }) {
       <div className="flex items-center gap-3 px-3 py-2" data-testid="contract-call" data-kind={c.kind} data-outcome={outcome}>
         <span className={`shrink-0 w-8 h-8 rounded-full flex items-center justify-center ${tint}`} role="img"
           aria-label={t(`voiceCall.contractLog.outcome.${outcome}`)}>
-          {welcome ? <Sparkles size={16} aria-hidden /> : <Icon size={16} aria-hidden />}
+          <Icon size={16} aria-hidden />
         </span>
         <div className="min-w-0 flex-1">
-          <div className="text-sm font-medium truncate">{who}</div>
+          <div className={`text-sm font-medium ${system ? '' : 'truncate'}`}>{who}</div>
           <div className="text-xs text-subtle">
             <DateTime value={c.created_at} /> · {formatRelativeAgo(c.created_at, i18n.language, { thSuffix: true }).rel}
             {sub.length > 0 && <> · {sub.join(' · ')}</>}
@@ -145,9 +158,11 @@ export function ContractCallLog({ contractId }: { contractId: number }) {
             </span>
           );
         })}
-        <span className="inline-flex items-center gap-1">
-          <Sparkles size={12} aria-hidden />{t('voiceCall.contractLog.welcomeLegend')}
-        </span>
+        {Object.values(SYSTEM_CALL).map(({ Icon, legend }) => (
+          <span key={legend} className="inline-flex items-center gap-1">
+            <Icon size={12} aria-hidden />{t(`voiceCall.contractLog.${legend}`)}
+          </span>
+        ))}
       </div>
       {q.isError && (
         <Alert

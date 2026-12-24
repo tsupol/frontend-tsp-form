@@ -423,7 +423,7 @@ export function CompanyConfigDetail({ companyId, isMobile, isDirtyRef }: {
               <ChargeOwnerSection companyId={config.company_id} />
               <CompanyCallingSection companyId={config.company_id} companyName={config.company_name} />
               {/* SYSTEM_DEV only — the view returns no rows to anyone else. */}
-              <CallingRolesSection companyId={config.company_id} className="@xl/instant:col-span-2" />
+              <CallingRolesSection companyId={config.company_id} companyName={config.company_name} className="@xl/instant:col-span-2" />
             </div>
             </div>
           )}

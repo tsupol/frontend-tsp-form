@@ -13,7 +13,7 @@ import { apiClient } from '../lib/api';
 // 'MDM' is for the settings switch only: whether to show MDM is useMdmEnabled().
 // The calling codes too: whether someone may call a customer is fn_voice_call_options.
 export type CompanyFeatureCode = 'SAVING' | 'CREDIT' | 'INSURANCE' | 'REWARD' | 'MDM'
-  | 'VOICE_CALL' | 'WELCOME_CALL' | 'VOICE_CALL_CUSTOMER';
+  | 'VOICE_CALL' | 'WELCOME_CALL' | 'VOICE_CALL_CUSTOMER' | 'OVERDUE_CALL';
 
 export interface CompanyFeatureRow {
   company_id: number;

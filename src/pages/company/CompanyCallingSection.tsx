@@ -1,15 +1,18 @@
 // Calling switches (IMPLEMENT 2026-12-23, mig 2074a/b): the same ones as the ops
 // console, on the company settings page. Two boxes:
-//   CompanyCallingSection — per company: calling, welcome call, calling customers.
-//   CallingRolesSection   — which roles may call customers, per company TYPE.
+//   CompanyCallingSection — per company: calling, welcome call, calling customers,
+//                           overdue-notice call (mig 2082).
+//   CallingRolesSection   — which of THIS company's roles may call customers (mig 2080;
+//                           it was one setting per company type, shared between companies).
 //
 // ⛔ The word beside a switch is its state NOW, never what pressing it does. The owner
 //    once read a "turn off" button as the state and switched calling off for three
 //    real companies. So: no command buttons here, and every flip asks first.
-// ⛔ "Working or not" is the view's `is_effective`, never worked out from the parent row.
+// ⛔ "Working or not" is the view's `is_effective` (roles: also `switch_on`), never worked out
+//    from the parent row.
 // ⛔ Who may flip is `can_set`; who sees the roles box is "does the view return rows".
 
-import { useMemo, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -18,12 +21,11 @@ import { apiClient } from '../../lib/api';
 import { translateApiErrorNoRaw } from '../../lib/apiErrors';
 import { DateTime } from '../../components/DateTime';
 import { ModalErrorBand } from '../../components/ModalErrorBand';
-import { useCompanyTypes } from '../../hooks/useCompanyTypes';
 import type { CompanyFeatureCode, CompanyFeatureRow } from '../../hooks/useCompanyFeatures';
 import { ActionDoneView, type BadgeColor } from '../contracts/ActionDoneView';
 import { SettingsBox, SETTINGS_BOX_ROWS } from './SettingsBox';
 
-const CALLING_CODES: CompanyFeatureCode[] = ['VOICE_CALL', 'WELCOME_CALL', 'VOICE_CALL_CUSTOMER'];
+const CALLING_CODES: CompanyFeatureCode[] = ['VOICE_CALL', 'WELCOME_CALL', 'VOICE_CALL_CUSTOMER', 'OVERDUE_CALL'];
 
 /** `idle` = set on, but not working because the switch it depends on is off. */
 type SwitchState = 'on' | 'idle' | 'off';
@@ -70,7 +72,7 @@ interface Flip {
 }
 
 /** Asks "now X, will become Y" before a flip, then shows what was saved. */
-function useFlipConfirm(refetchKey: string): { ask: (flip: Flip) => void; modal: ReactNode } {
+function useFlipConfirm(): { ask: (flip: Flip) => void; modal: ReactNode } {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   // Not cleared on close, so the words stay while the modal animates shut.
@@ -103,7 +105,9 @@ function useFlipConfirm(refetchKey: string): { ask: (flip: Flip) => void; modal:
       savingRef.current = false;
       setSaving(false);
       // Also after a refusal: the account may have changed under the page.
-      queryClient.invalidateQueries({ queryKey: [refetchKey] });
+      // Both boxes: whether a role works depends on the company's switches.
+      queryClient.invalidateQueries({ queryKey: ['company-features'] });
+      queryClient.invalidateQueries({ queryKey: ['calling-roles'] });
     }
   };
 
@@ -155,7 +159,7 @@ function useFlipConfirm(refetchKey: string): { ask: (flip: Flip) => void; modal:
 
 export function CompanyCallingSection({ companyId, companyName }: { companyId: number; companyName: string }) {
   const { t } = useTranslation();
-  const { ask, modal } = useFlipConfirm('company-features');
+  const { ask, modal } = useFlipConfirm();
 
   const { data: rows = [], isLoading } = useQuery({
     queryKey: ['company-features', companyId],
@@ -220,11 +224,15 @@ export function CompanyCallingSection({ companyId, companyName }: { companyId: n
 }
 
 interface CallingRoleRow {
-  company_type: string;
+  company_id: number;
   role_code: string;
   role_name: string;
   role_scope: string;
+  /** What is set. Works only while `switch_on`. */
   is_enabled: boolean;
+  /** Calling and calling customers are both on for this company. */
+  switch_on: boolean;
+  is_effective: boolean;
   staff_count: number;
   note: string | null;
   updated_at: string | null;
@@ -232,32 +240,23 @@ interface CallingRoleRow {
   can_set: boolean;
 }
 
-/** One setting for every company of a type, not just the company whose page this is. */
-export function CallingRolesSection({ companyId, className }: { companyId: number; className?: string }) {
+/** Which roles may call customers, for the company whose page this is and no other. */
+export function CallingRolesSection({ companyId, companyName, className }: {
+  companyId: number;
+  companyName: string;
+  className?: string;
+}) {
   const { t } = useTranslation();
-  const { types: companyTypes, typeName } = useCompanyTypes();
-  const { ask, modal } = useFlipConfirm('calling-roles');
-  const [picked, setPicked] = useState<string | null>(null);
+  const { ask, modal } = useFlipConfirm();
 
   const { data: rows = [] } = useQuery({
-    queryKey: ['calling-roles'],
-    queryFn: () => apiClient.get<CallingRoleRow[]>('/v_voice_call_customer_roles?order=role_scope,role_code'),
+    queryKey: ['calling-roles', companyId],
+    queryFn: () => apiClient.get<CallingRoleRow[]>(
+      `/v_voice_call_customer_roles?company_id=eq.${companyId}&order=role_scope,role_code`,
+    ),
   });
-  // Same key as CompanyTelegramSection: opens on the type of the company being looked at.
-  const { data: ownType } = useQuery({
-    queryKey: ['company-type', companyId],
-    queryFn: async () => (await apiClient.get<{ company_type: string }[]>(`/v_companies?id=eq.${companyId}&select=company_type`))[0]?.company_type ?? null,
-    staleTime: 10 * 60_000,
-  });
-
-  const types = useMemo(() => {
-    const order = (code: string) => companyTypes.find(c => c.code === code)?.sort_order ?? Infinity;
-    return [...new Set(rows.map(r => r.company_type))].sort((a, b) => order(a) - order(b));
-  }, [rows, companyTypes]);
   // The view answers [] to anyone but SYSTEM_DEV: the box is not for them.
   if (rows.length === 0) return null;
-
-  const type = [picked, ownType].find(c => c != null && types.includes(c)) ?? types[0];
 
   return (
     <SettingsBox
@@ -266,25 +265,19 @@ export function CallingRolesSection({ companyId, className }: { companyId: numbe
       testId="calling-roles"
       className={className}
     >
-      <div role="tablist" className="inline-flex border border-line rounded-md p-0.5 self-start bg-surface-shallow mb-3">
-        {types.map(code => (
-          <button
-            key={code}
-            type="button"
-            role="tab"
-            aria-selected={type === code}
-            onClick={() => setPicked(code)}
-            className={`px-3 py-1.5 text-sm rounded transition-colors cursor-pointer ${
-              type === code ? 'bg-item-active-bg text-item-active-fg font-medium' : 'text-subtle hover:text-fg'
-            }`}
-          >
-            {typeName(code)}
-          </button>
-        ))}
-      </div>
+      {/* One line for the box: the switches it waits for are the company's, the same for every role. */}
+      {rows.some(r => !r.switch_on) && (
+        <p className="text-xs text-warning-fg mb-3" data-testid="calling-roles-waiting">
+          {t('settings.config.calling.rolesNeedSwitch', {
+            calling: t('settings.config.feature_VOICE_CALL'),
+            customers: t('settings.config.feature_VOICE_CALL_CUSTOMER'),
+          })}
+        </p>
+      )}
       <div className={`${SETTINGS_BOX_ROWS} -mb-4`}>
-        {rows.filter(r => r.company_type === type).map(row => {
+        {rows.map(row => {
           const name = t(`role.${row.role_code}`, { defaultValue: row.role_name });
+          const state: SwitchState = !row.is_enabled ? 'off' : row.is_effective ? 'on' : 'idle';
           return (
             <div key={row.role_code} className="flex items-start justify-between gap-3 px-4 py-2.5" data-testid="calling-role-row">
               <div className="min-w-0">
@@ -309,17 +302,17 @@ export function CallingRolesSection({ companyId, className }: { companyId: numbe
                 </div>
               </div>
               <StateSwitch
-                state={row.is_enabled ? 'on' : 'off'}
+                state={state}
                 name={name}
-                disabled={!row.can_set}
+                disabled={!row.can_set || !row.switch_on}
                 testId={`calling-role-${row.role_code}`}
                 onPress={() => ask({
-                  subject: `${name} · ${typeName(row.company_type)}`,
-                  from: row.is_enabled ? 'on' : 'off',
+                  subject: `${name} · ${companyName}`,
+                  from: state,
                   to: !row.is_enabled,
-                  effect: t(`settings.config.calling.effectRole_${row.is_enabled ? 'off' : 'on'}`, { type: typeName(row.company_type) }),
+                  effect: t(`settings.config.calling.effectRole_${row.is_enabled ? 'off' : 'on'}`, { company: companyName }),
                   save: () => apiClient.rpc('fn_voice_call_customer_role_set', {
-                    p_company_type: row.company_type,
+                    p_company_id: companyId,
                     p_role_code: row.role_code,
                     p_enabled: !row.is_enabled,
                   }),
