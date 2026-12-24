@@ -3,7 +3,6 @@ import { useMdmEnabled } from '../../hooks/useMdmEnabled';
 import { OverflowTabs } from '../../components/OverflowTabs';
 import { DownPctBadge } from '../../components/DownPctBadge';
 import { useState, useRef, useEffect, useCallback, useMemo } from 'react';
-import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import { Alert, Badge, Button, IconText, Input, Modal, TextArea, Tooltip, useSnackbarContext, resizeToVariants } from 'tsp-form';
@@ -15,8 +14,8 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { useMutation } from '@tanstack/react-query';
 import { ApiError } from '../../lib/api';
 import { getUploadSpec, mimeFromKey } from '../../lib/upload';
-import { printWithMarker } from '../../lib/printDoc';
-import { useBillPdfDownload } from '../../hooks/useBillPdfDownload';
+import { useBillPaper, useDamageReceiptBills } from '../../hooks/useBillPaper';
+import { DamageReceiptButtons } from '../../components/DamageReceiptButtons';
 import { usePaidOpenBillConfirm } from '../../hooks/useBillSettle';
 import { beMediaUploadFromImage } from '../../lib/beMedia';
 import { toStoragePath, normalizeKey } from '../../lib/mediaPath';
@@ -44,7 +43,6 @@ import { ContactLogPanel } from '../call-center/ContactLogPanel';
 import { ContractNotifyTab } from './ContractNotifyTab';
 import { AppointmentsSection } from './AppointmentsSection';
 import { CommissionOwnerModal } from './CommissionOwnerModal';
-import { BillReceipt } from './workspace/BillReceipt';
 import { ContractAddonModal } from './ContractAddonModal';
 import { useNavGuard } from '../../contexts/NavGuardContext';
 import { CustomerPickerModal } from './CustomerPickerModal';
@@ -2633,7 +2631,9 @@ function BillsTab({ contractId, contract, t }: {
   t: ReturnType<typeof useTranslation>['t'];
 }) {
   const queryClient = useQueryClient();
-  const { downloadingId, download: downloadPdf } = useBillPdfDownload();
+  const paper = useBillPaper();
+  // A fund contract's paid damage bills hand out their own receipt instead of the bill's.
+  const damageBills = useDamageReceiptBills({ contractId, branchId: contract.branch_id });
 
   // Add-on (CONTRACT_ADDON) — sell or gift an accessory on an ACTIVE contract.
   // Restricted to ACTIVE because ref_bill_purposes.allowed_states={ACTIVE}; the
@@ -2675,36 +2675,6 @@ function BillsTab({ contractId, contract, t }: {
       `/v_entity_media?entity_type=eq.CONTRACT&entity_id=eq.${contractId}&usage_type=eq.PAYMENT_SLIP&order=sort_order`,
     ),
   });
-
-  // Print: render receipt off-screen and call window.print().
-  // No modal — tsp-form Modal portals into a fixed/overflow-hidden container
-  // that doesn't translate to the @page box, so the receipt gets clipped.
-  const [printBillId, setPrintBillId] = useState<number | null>(null);
-  const [printReady, setPrintReady] = useState(false);
-  const handlePrint = useCallback(async (billId: number) => {
-    setPrintBillId(billId);
-    try {
-      const billRows = await queryClient.fetchQuery({
-        queryKey: ['bill-detail', billId],
-        queryFn: () => apiClient.get<unknown[]>(`/v_bill_detail?bill_id=eq.${billId}`).then(rows => rows[0] ?? null),
-      });
-      const branchId = (billRows as { branch_id?: number } | null)?.branch_id;
-      if (branchId != null) {
-        await queryClient.fetchQuery({
-          queryKey: ['branch-info', branchId],
-          queryFn: () => apiClient.get(`/v_branches?id=eq.${branchId}&select=id,name,address`).then((rows: unknown) => (rows as unknown[])[0] ?? null),
-        });
-      }
-    } catch {
-      // Fall through — receipt will show its loading state and still print empty if data fails.
-    }
-    setPrintReady(true);
-    requestAnimationFrame(() => requestAnimationFrame(() => {
-      printWithMarker('bill');
-      setPrintReady(false);
-      setPrintBillId(null);
-    }));
-  }, [queryClient]);
 
   // The add-on button is part of the tab chrome, not the list — it must stay
   // reachable when the contract has no bills yet (a first add-on is a normal
@@ -2777,18 +2747,18 @@ function BillsTab({ contractId, contract, t }: {
                       : t(`contract.billStatus_${bill.status}`, { defaultValue: bill.status })}
                   </Badge>
                 </div>
-                <div className="flex items-center gap-1 shrink-0">
+                {damageBills.has(bill.id) ? <DamageReceiptButtons billId={bill.id} paper={paper} /> : <div className="flex items-center gap-1 shrink-0">
                   <Tooltip content={t('wizard.receipt_download')}>
                     <Button
                       variant="outline"
                       color="default"
                       size="sm"
                       className="btn-icon-xs"
-                      disabled={downloadingId === bill.id}
-                      onClick={() => downloadPdf(bill.id)}
+                      disabled={paper.busy}
+                      onClick={() => paper.download(bill.id)}
                       aria-label={t('wizard.receipt_download')}
                     >
-                      {downloadingId === bill.id ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />}
+                      {paper.isBusy(bill.id, 'pdf') ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />}
                     </Button>
                   </Tooltip>
                   <Tooltip content={t('wizard.receipt_print')}>
@@ -2797,13 +2767,14 @@ function BillsTab({ contractId, contract, t }: {
                       color="default"
                       size="sm"
                       className="btn-icon-xs"
-                      onClick={() => handlePrint(bill.id)}
+                      disabled={paper.busy}
+                      onClick={() => paper.print(bill.id)}
                       aria-label={t('wizard.receipt_print')}
                     >
-                      <Printer size={14} />
+                      {paper.isBusy(bill.id, 'print') ? <Loader2 size={14} className="animate-spin" /> : <Printer size={14} />}
                     </Button>
                   </Tooltip>
-                </div>
+                </div>}
               </div>
               <div className="flex items-center justify-between gap-3 mt-2">
                 <div className="min-w-0">
@@ -2844,12 +2815,7 @@ function BillsTab({ contractId, contract, t }: {
         })}
       </div>
 
-      {printReady && printBillId != null && createPortal(
-        <div className="print-only-receipt" aria-hidden>
-          <BillReceipt billId={printBillId} hidePrintButton />
-        </div>,
-        document.body,
-      )}
+      {paper.portal}
 
       {addonModal}
     </div>

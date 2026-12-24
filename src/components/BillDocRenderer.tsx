@@ -17,6 +17,7 @@ import {
   type DocLine,
   type DocCol,
   type Emphasis,
+  type TextSize,
   resolveText,
   MAX_GROUP_DEPTH,
 } from '../lib/billDoc';
@@ -26,6 +27,8 @@ function emphasisClass(e: Emphasis | undefined): string {
   if (e === 'muted') return 'opacity-70';
   return '';
 }
+
+const SIZE_CLASS: Record<TextSize, string> = { small: 'text-[10px]', hero: 'text-[20px] leading-tight pb-1' };
 
 function alignClass(a: DocCol['align']): string {
   if (a === 'right') return 'text-right';
@@ -67,7 +70,7 @@ function Line({ line, t }: { line: DocLine; t: ReturnType<typeof useTranslation>
     cols = line.cols;
   }
   return (
-    <div className="flex items-start gap-2 text-[11px]">
+    <div className={`flex items-start gap-2 ${(line.template === 'text' && line.size && SIZE_CLASS[line.size]) || 'text-[11px]'}`}>
       {cols.map((c, i) => (
         <Col key={i} col={c} t={t} />
       ))}
@@ -193,7 +196,7 @@ function Block({
       );
 
     case 'text':
-      return <Line line={{ template: 'text', text: block.text, align: block.align, emphasis: block.emphasis, wrap: block.wrap }} t={t} />;
+      return <Line line={{ template: 'text', text: block.text, align: block.align, emphasis: block.emphasis, wrap: block.wrap, size: block.size }} t={t} />;
 
     case 'rows':
       return (
@@ -262,7 +265,7 @@ export function BillDocRenderer({ doc, hidePrintButton, preview }: BillDocRender
       )}
 
       <div className={`${markerClass} relative`}>
-        {watermark && <div className="receipt-watermark">{watermark}</div>}
+        {watermark && <div className="receipt-watermark"><span>{watermark}</span></div>}
         <div className="flex flex-col gap-1">
           {doc.blocks.map((b, i) => <Block key={i} block={b} t={t} depth={0} />)}
         </div>

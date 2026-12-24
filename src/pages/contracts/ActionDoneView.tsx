@@ -1,14 +1,9 @@
-import { useCallback, useState, type ReactNode } from 'react';
-import { createPortal } from 'react-dom';
+import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { useQueryClient } from '@tanstack/react-query';
 import { Badge, Button, IconText } from 'tsp-form';
 import { AlertTriangle, ArrowRight, CheckCircle, ExternalLink, Info, Printer, Download, Loader2, XOctagon } from 'lucide-react';
-import { apiClient } from '../../lib/api';
-import { printWithMarker } from '../../lib/printDoc';
-import { useBillPdfDownload } from '../../hooks/useBillPdfDownload';
-import { BillReceipt } from './workspace/BillReceipt';
+import { useBillPaper } from '../../hooks/useBillPaper';
 import { middleClick } from '../../lib/middleClick';
 
 export type ActionDoneTone = 'success' | 'warning' | 'danger' | 'neutral';
@@ -109,35 +104,7 @@ export function ActionDoneView({
   onClose,
 }: ActionDoneViewProps) {
   const { t } = useTranslation();
-  const queryClient = useQueryClient();
-  const { downloading: downloadingPdf, download: downloadPdf } = useBillPdfDownload();
-  const [printReady, setPrintReady] = useState(false);
-
-  // Direct print — no preview modal. Same portal pattern as BillsPage/ContractDetailPanel
-  // so the @page box gets the receipt unscaled and unclipped.
-  const handlePrintBill = useCallback(async () => {
-    if (billId == null) return;
-    try {
-      const billRows = await queryClient.fetchQuery({
-        queryKey: ['bill-detail', billId],
-        queryFn: () => apiClient.get<unknown[]>(`/v_bill_detail?bill_id=eq.${billId}`).then(rows => rows[0] ?? null),
-      });
-      const branchId = (billRows as { branch_id?: number } | null)?.branch_id;
-      if (branchId != null) {
-        await queryClient.fetchQuery({
-          queryKey: ['branch-info', branchId],
-          queryFn: () => apiClient.get(`/v_branches?id=eq.${branchId}&select=id,name,address`).then((rows: unknown) => (rows as unknown[])[0] ?? null),
-        });
-      }
-    } catch {
-      // Fall through — receipt will show its loading state and still print empty if data fails.
-    }
-    setPrintReady(true);
-    requestAnimationFrame(() => requestAnimationFrame(() => {
-      printWithMarker('bill');
-      setPrintReady(false);
-    }));
-  }, [billId, queryClient]);
+  const paper = useBillPaper();
 
   const Icon = TONE_ICON[tone];
   const iconClass = TONE_COLOR_CLASS[tone];
@@ -155,13 +122,18 @@ export function ActionDoneView({
     <>
       <Button
         variant="outline"
-        startIcon={downloadingPdf ? <Loader2 size={16} className="animate-spin" /> : <Download size={16} />}
-        disabled={downloadingPdf}
-        onClick={() => downloadPdf(billId)}
+        startIcon={paper.isBusy(billId, 'pdf') ? <Loader2 size={16} className="animate-spin" /> : <Download size={16} />}
+        disabled={paper.busy}
+        onClick={() => paper.download(billId)}
       >
         {t('wizard.receipt_download')}
       </Button>
-      <Button variant="outline" startIcon={<Printer size={16} />} onClick={handlePrintBill}>
+      <Button
+        variant="outline"
+        startIcon={paper.isBusy(billId, 'print') ? <Loader2 size={16} className="animate-spin" /> : <Printer size={16} />}
+        disabled={paper.busy}
+        onClick={() => paper.print(billId)}
+      >
         {t('wizard.receipt_print')}
       </Button>
     </>
@@ -234,12 +206,7 @@ export function ActionDoneView({
         {isNextStep && billButtons}
       </div>
 
-      {printReady && billId != null && createPortal(
-        <div className="print-only-receipt" aria-hidden>
-          <BillReceipt billId={billId} hidePrintButton />
-        </div>,
-        document.body,
-      )}
+      {paper.portal}
     </>
   );
 }

@@ -125,6 +125,11 @@ fine as a bill, but my doc doesn't start at the top"):
 }
 ```
 
+`.bill-receipt` resets to `relative`, not `static`: its watermark (`.receipt-watermark`, absolute) must
+centre on the receipt; with `static` it centred on the sheet (2026-12-24).
+Tilt the word (`> span`), never the full-size box: the tilted box is wider than the paper and Chrome
+shrinks the whole receipt to fit it.
+
 Verify the printable's on-screen container is NOT a positioned/`overflow:hidden`
 ancestor either — that's the same failure as mounting inside a Modal (Gotcha 2).
 The `createPortal(..., document.body)` mount is what guarantees a clean top.

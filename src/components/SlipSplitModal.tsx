@@ -17,6 +17,8 @@ import { fmtCurrency } from '../lib/format';
 import { translateApiErrorNoRaw } from '../lib/apiErrors';
 import { billDayShiftedText, type BillDay } from '../lib/billDay';
 import { useBillDatePreview, useBillDayConfirm } from '../hooks/useBillDay';
+import { useBillPaper, useDamageReceiptBills } from '../hooks/useBillPaper';
+import { DamageReceiptButtons } from './DamageReceiptButtons';
 import { ActionDoneView, type ActionDoneDetailRow } from '../pages/contracts/ActionDoneView';
 import { ModalErrorBand } from './ModalErrorBand';
 import { BillDayBlockedNotice } from './BillDayPreview';
@@ -180,6 +182,14 @@ export function SlipSplitModal({
     retry: false,
   });
   const preview = previewQuery.data;
+  // After the split: a damage bill it paid gets its receipt button in that part's row. Quiet when
+  // the list is slow or fails — the money is in, the box must keep saying so.
+  const paper = useBillPaper();
+  const damageBills = useDamageReceiptBills({
+    contractId: result?.contract.contract_id,
+    isFund: preview?.company_type === 'FINANCIER',
+    enabled: view === 'done' && !!result?.parts.some(p => p.kind === 'BILL'),
+  });
 
   const applyParts = (parts: SplitPart[] | null | undefined) => {
     const list = parts ?? [];
@@ -361,6 +371,7 @@ export function SlipSplitModal({
           <Badge size="xs" color={p.bill_status === 'PAID' ? 'success' : 'default'}>
             {t(`paymentSubmissions.billStatus_${p.bill_status}`, { defaultValue: p.bill_status })}
           </Badge>
+          {p.kind === 'BILL' && damageBills.has(p.bill_id) && <DamageReceiptButtons billId={p.bill_id} paper={paper} />}
         </span>
       ),
     })),
@@ -382,6 +393,7 @@ export function SlipSplitModal({
 
   return (
     <>
+      {paper.portal}
       <Modal open={open} onClose={handleClose} maxWidth="36rem" width="100%" ariaLabel={t('slipSplit.title')}>
         <div className="flex flex-col overflow-hidden" style={{ maxHeight: '90dvh' }} data-testid="slip-split">
           <div className="modal-header">

@@ -43,11 +43,14 @@ export function resolveText(t: TFunction, v: TextValue | null | undefined): stri
 // ── Line primitives ──
 export type ColAlign = 'left' | 'right' | 'center';
 export type Emphasis = 'normal' | 'strong' | 'muted';
+/** Text size of a full-width line. `hero` = the one figure that matters most on the paper. */
+export type TextSize = 'small' | 'hero';
 
 /** One cell within a line. Semantic props only — no CSS strings. */
 export interface DocCol {
   text: TextValue;
-  /** Proportional width weight (like flex-grow). Default 1. */
+  /** Proportional width weight (like flex-grow). Default 1. Give every column of a line one (with
+   *  `wrap`) and the lines of a table line up under each other, on paper and in the PDF. */
   flex?: number;
   align?: ColAlign;
   /** Tabular numerals — use for money / codes so columns align. */
@@ -66,7 +69,7 @@ export interface DocCol {
  */
 export type DocLine =
   | { template: 'kv'; label: TextValue; value: TextValue; valueMono?: boolean; emphasis?: Emphasis }
-  | { template: 'text'; text: TextValue; align?: ColAlign; emphasis?: Emphasis; wrap?: boolean }
+  | { template: 'text'; text: TextValue; align?: ColAlign; emphasis?: Emphasis; wrap?: boolean; size?: TextSize }
   | { template: 'cols'; cols: DocCol[] };
 
 // ── Structured data carried by predefined blocks ──
@@ -117,7 +120,7 @@ export type DocBlock =
     }
   | { type: 'void_notice'; data: { text: TextValue; lines?: DocLine[] } }
   // generic / freeform
-  | { type: 'text'; text: TextValue; align?: ColAlign; emphasis?: Emphasis; wrap?: boolean }
+  | { type: 'text'; text: TextValue; align?: ColAlign; emphasis?: Emphasis; wrap?: boolean; size?: TextSize }
   | { type: 'rows'; lines: DocLine[] }
   | { type: 'divider'; rule?: boolean }   // rule=true → solid line, else dashed
   | { type: 'space'; size?: number }      // vertical gap in px
@@ -128,7 +131,7 @@ export type DocBlock =
 export interface BillDoc {
   format: number;          // BILL_DOC_FORMAT
   paper?: '80mm';          // only thermal for now
-  watermark?: TextValue | null;  // e.g. "VOID"
+  watermark?: TextValue | null;  // e.g. "VOID" — drawn on paper and in the PDF
   blocks: DocBlock[];
 }
 

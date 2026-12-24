@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { createPortal } from 'react-dom';
 import { useNavigate, useParams, useSearchParams, Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
@@ -21,8 +20,8 @@ import { BranchPinInput } from '../../components/BranchPinInput';
 import { BillCancelModal } from './BillCancelModal';
 import { fmtCurrency } from '../../lib/format';
 import { EntityCodeLink } from '../../components/EntityCodeLink';
-import { printWithMarker } from '../../lib/printDoc';
-import { useBillPdfDownload } from '../../hooks/useBillPdfDownload';
+import { damageReceiptsKey, useBillPaper, useDamageReceiptBills } from '../../hooks/useBillPaper';
+import { DamageReceiptButtons } from '../../components/DamageReceiptButtons';
 import { type Branch, type BillRow, type BillDetail, type BillPayment, type BillLineItem, type BillLineRetypeOption, todayISO } from './accountingTypes';
 import { CorrectLineModal } from './CorrectLineModal';
 import { RetypeLineModal, useChargeTypeLabel, type RetypeTarget } from './RetypeLineModal';
@@ -34,7 +33,6 @@ import { useVoidReasons } from '../../hooks/useVoidReasons';
 import { SearchInput } from '../../components/SearchInput';
 import { BankAccountSelect } from '../../components/BankAccountSelect';
 import { BankAccountInline } from '../../components/BankAccountLine';
-import { BillReceipt } from '../contracts/workspace/BillReceipt';
 import { blockingReasonText, translateApiError } from '../../lib/apiErrors';
 import { middleClick } from '../../lib/middleClick';
 import { PanelHeaderCode } from '../../components/PanelHeaderCode';
@@ -502,43 +500,11 @@ function BillDetailPanel({ billId, onBillChanged }: { billId: number; onBillChan
   // Line-amount correction — the line the user chose to fix (opens the modal)
   const [correctLine, setCorrectLine] = useState<BillLineItem | null>(null);
 
-  // Print: render receipt off-screen in this page and call window.print().
-  // No modal — tsp-form Modal portals into a fixed/overflow-hidden container
-  // that doesn't translate to the @page box, so the receipt gets clipped.
-  const [printReady, setPrintReady] = useState(false);
-  const handlePrint = useCallback(async () => {
-    // Warm both queries the receipt depends on before mounting it, so the
-    // printable content is already painted when we open the print dialog.
-    try {
-      const billRows = await queryClient.fetchQuery({
-        queryKey: ['bill-detail', billId],
-        queryFn: () => apiClient.get<BillDetail[]>(`/v_bill_detail?bill_id=eq.${billId}`).then(rows => rows[0] ?? null),
-      });
-      const branchId = (billRows as BillDetail | null)?.branch_id;
-      if (branchId != null) {
-        await queryClient.fetchQuery({
-          queryKey: ['branch-info', branchId],
-          queryFn: () => apiClient.get(`/v_branches?id=eq.${branchId}&select=id,name,address`).then((rows: unknown) => (rows as unknown[])[0] ?? null),
-        });
-      }
-    } catch {
-      // Fall through — receipt will show its loading state and still print empty if data fails.
-    }
-    setPrintReady(true);
-    // Two RAFs to let React commit + browser paint, then open the print dialog.
-    requestAnimationFrame(() => requestAnimationFrame(() => {
-      printWithMarker('bill');
-      setPrintReady(false);
-    }));
-  }, [billId, queryClient]);
-
-  // Download PDF — device-independent fallback to browser print (iPad Safari
-  // can't isolate the receipt for window.print()). See useBillPdfDownload.
-  const { downloading: downloadingPdf, download: downloadPdf } = useBillPdfDownload();
-  const handleDownloadPdf = useCallback(() => downloadPdf(billId), [downloadPdf, billId]);
-
+  const paper = useBillPaper();
 
   const detail = details?.[0];
+  // A fund contract's paid damage bill hands out its own receipt instead of the bill's.
+  const hasDamageReceipt = useDamageReceiptBills({ contractId: detail?.contract_id, branchId: detail?.branch_id }).has(billId);
 
   // Reset payment lines when bill changes
   const remaining = detail?.remaining ?? 0;
@@ -610,6 +576,7 @@ function BillDetailPanel({ billId, onBillChanged }: { billId: number; onBillChan
     queryClient.invalidateQueries({ queryKey: ['bill-actions', billId] });
     const contractId = detail.contract_id;
     if (contractId) {
+      queryClient.invalidateQueries({ queryKey: damageReceiptsKey(contractId) });
       queryClient.invalidateQueries({ queryKey: ['contract-detail', contractId] });
       queryClient.invalidateQueries({ queryKey: ['contract-installments', contractId] });
       queryClient.invalidateQueries({ queryKey: ['contract-installments-due-count', contractId] });
@@ -742,27 +709,28 @@ function BillDetailPanel({ billId, onBillChanged }: { billId: number; onBillChan
             {t(`accounting.bills.purposeLabel.${detail.bill_purpose}`, { defaultValue: detail.bill_purpose.replace(/_/g, ' ') })}
           </div>
         </div>
-        <div className="flex items-center gap-2">
+        {hasDamageReceipt ? <DamageReceiptButtons billId={billId} paper={paper} /> : <div className="flex items-center gap-2">
           <Tooltip content={t('accounting.bills.actionLabel.DOWNLOAD_PDF', { defaultValue: 'Download PDF' })} placement="bottom">
             <Button
               size="sm"
               variant="outline"
-              startIcon={downloadingPdf ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />}
+              startIcon={paper.isBusy(billId, 'pdf') ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />}
               aria-label={t('accounting.bills.actionLabel.DOWNLOAD_PDF', { defaultValue: 'Download PDF' })}
-              disabled={downloadingPdf}
-              onClick={handleDownloadPdf}
+              disabled={paper.busy}
+              onClick={() => paper.download(billId)}
             />
           </Tooltip>
           <Tooltip content={t('accounting.bills.actionLabel.PRINT', { defaultValue: 'Print' })} placement="bottom">
             <Button
               size="sm"
               variant="outline"
-              startIcon={<Printer size={14} />}
+              startIcon={paper.isBusy(billId, 'print') ? <Loader2 size={14} className="animate-spin" /> : <Printer size={14} />}
               aria-label={t('accounting.bills.actionLabel.PRINT', { defaultValue: 'Print' })}
-              onClick={handlePrint}
+              disabled={paper.busy}
+              onClick={() => paper.print(billId)}
             />
           </Tooltip>
-        </div>
+        </div>}
       </div>
 
       {/* Fund charge bill (mig 1997, split by mig 2047): say whose money each
@@ -1088,16 +1056,8 @@ function BillDetailPanel({ billId, onBillChanged }: { billId: number; onBillChan
         onWaiveLateFee={() => setWaiveLateFeeOpen(true)}
       />
 
-      {/* ── Print render — portaled into body so no panel ancestor becomes the
-           positioning context for .bill-receipt (the print rule sets it to
-           position:absolute and expects the page as its containing block).
-           Hidden on screen via .print-only-receipt rule in app.css. */}
-      {printReady && createPortal(
-        <div className="print-only-receipt" aria-hidden>
-          <BillReceipt billId={billId} hidePrintButton />
-        </div>,
-        document.body,
-      )}
+      {/* The paper while the print window is open (portaled into body). */}
+      {paper.portal}
 
       <BillCancelModal
         open={voidOpen}

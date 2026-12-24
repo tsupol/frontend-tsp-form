@@ -1932,5 +1932,10 @@
   "blockingReason.charge_bill_already_open": "มีบิลชนิดนี้ค้างชำระอยู่",
   "blockingReason.fund_contract_only": "ใช้ได้เฉพาะสัญญากองทุน",
   "sale.state.damage_settled_bill_locked": "สัญญาปิดด้วยค่าชดใช้แล้ว — แจ้งผู้ดูแลระบบเพื่อแก้ไข",
-  "blockingReason.damage_settled_locked": "สัญญาปิดด้วยค่าชดใช้แล้ว — แจ้งผู้ดูแลระบบเพื่อแก้ไข"
+  "blockingReason.damage_settled_locked": "สัญญาปิดด้วยค่าชดใช้แล้ว — แจ้งผู้ดูแลระบบเพื่อแก้ไข",
+  "sale.state.damage_receipt_not_available_cancelled": "บิลนี้ถูกยกเลิกแล้ว จึงออกใบรับเงินไม่ได้",
+  "sale.state.damage_receipt_not_available_not_paid": "บิลนี้ยังไม่ได้รับเงินครบ จึงออกใบรับเงินไม่ได้",
+  "sale.state.damage_receipt_not_available": "ออกใบรับเงินของบิลนี้ไม่ได้",
+  "sale.state.damage_receipt_party_missing": "ใบสัญญาไม่มีชื่อผู้ให้เช่าหรือผู้เช่า ออกใบรับเงินไม่ได้ — แจ้งผู้ดูแลระบบ",
+  "sale.validation.not_damage_bill": "บิลนี้ไม่ใช่บิลค่าชดใช้ความเสียหาย"
 }

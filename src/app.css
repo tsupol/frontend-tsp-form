@@ -304,8 +304,8 @@ input[type="number"
     font-weight: 700;
     letter-spacing: 0.15em;
     color: rgba(220, 38, 38, 0.18);
-    transform: rotate(-18deg);
 }
+.bill-receipt-preview .receipt-watermark > span { transform: rotate(-18deg); }
 
 .bill-receipt-screen {
     /* On-screen affordance: paper-like card so the user knows this is what prints. */
@@ -335,6 +335,8 @@ input[type="number"
     border-top: 1px solid currentColor;
     margin: 4px 0;
 }
+/* The word is tilted, never the box: a tilted full-height box is wider than the paper and Chrome
+   shrinks the whole receipt to fit it. */
 .bill-receipt .receipt-watermark {
     position: absolute;
     inset: 0;
@@ -346,8 +348,8 @@ input[type="number"
     font-weight: 700;
     letter-spacing: 0.15em;
     color: rgba(220, 38, 38, 0.18);
-    transform: rotate(-18deg);
 }
+.bill-receipt .receipt-watermark > span { transform: rotate(-18deg); }
 
 /* Screen: hide off-page print-only receipt while it's mounted briefly during
    the print flow. The wrapper uses display:contents (no box), so we can't
@@ -488,7 +490,8 @@ input[type="number"
         margin: 0 !important;
         width: 72mm;
         padding: 3mm 4mm;
-        position: static !important;
+        /* relative, not static: the watermark centres on the receipt, not on the page. */
+        position: relative !important;
         left: auto !important;
         top: auto !important;
         background: #fff !important;

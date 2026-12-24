@@ -34,7 +34,7 @@ const PAGE_W = 80 * MM;
 const MARGIN = 4 * MM;
 
 // Font sizes mirror the on-screen receipt (px → pt at the receipt's scale).
-const FS = { body: 8, small: 7, tiny: 6.5, title: 10, total: 9 } as const;
+const FS = { body: 8, small: 7, tiny: 6.5, title: 10, total: 9, hero: 15 } as const;
 
 type PdfNode = Record<string, unknown>;
 
@@ -61,16 +61,19 @@ function lineToNode(line: DocLine, t: TFunction): PdfNode {
   } else {
     cols = line.cols;
   }
+  const fontSize = line.template === 'text' && line.size ? FS[line.size] : FS.body;
+  // Every column weighted (see DocCol.flex) → fixed shares, so a table's rows line up.
+  const weights = cols.length > 1 && cols.every((c) => c.flex != null) ? cols.reduce((sum, c) => sum + c.flex!, 0) : null;
   return {
     columns: cols.map((c) => ({
       text: resolveText(t, c.text),
       alignment: alignOf(c.align),
-      fontSize: FS.body,
-      width: cols.length === 1 ? '*' : c.align === 'right' ? 'auto' : '*',
+      fontSize,
+      width: weights ? `${(c.flex! / weights) * 100}%` : cols.length === 1 ? '*' : c.align === 'right' ? 'auto' : '*',
       ...emphasisStyle(c.emphasis),
     })),
     columnGap: 6,
-    margin: [0, 0.5, 0, 0.5],
+    margin: [0, 0.5, 0, line.template === 'text' && line.size === 'hero' ? 3 : 0.5],
   };
 }
 
@@ -197,7 +200,7 @@ function blockToNodes(block: DocBlock, t: TFunction, depth: number): PdfNode[] {
     }
 
     case 'text':
-      return [lineToNode({ template: 'text', text: block.text, align: block.align, emphasis: block.emphasis, wrap: block.wrap }, t)];
+      return [lineToNode({ template: 'text', text: block.text, align: block.align, emphasis: block.emphasis, wrap: block.wrap, size: block.size }, t)];
 
     case 'rows':
       return block.lines.map((ln) => lineToNode(ln, t));
@@ -220,11 +223,14 @@ function blockToNodes(block: DocBlock, t: TFunction, depth: number): PdfNode[] {
 /** Map a BillDoc to a pdfmake document definition (80mm continuous paper). */
 export function billDocToPdfDef(doc: BillDoc, t: TFunction): Record<string, unknown> {
   const content = doc.blocks.flatMap((b) => blockToNodes(b, t, 0));
+  const watermark = doc.watermark ? resolveText(t, doc.watermark) : '';
   return {
     pageSize: { width: PAGE_W, height: 'auto' },
     pageMargins: [MARGIN, MARGIN, MARGIN, MARGIN],
     defaultStyle: { font: 'Sarabun', fontSize: FS.body, color: '#000000', lineHeight: 1.1 },
     content,
+    // Size and angle are given: pdfmake works its own out from the page height, which is 'auto' here.
+    ...(watermark ? { watermark: { text: watermark, fontSize: 36, angle: -18, bold: true, color: '#dc2626', opacity: 0.18 } } : {}),
   };
 }
 

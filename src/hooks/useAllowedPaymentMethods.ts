@@ -95,20 +95,22 @@ export function useAllowedPaymentMethods(
   };
 }
 
+/** The branch's kind and its company's kind: one cache entry for the hook below and for reads made at a press. */
+export const branchTypeQuery = (branchId: number | null | undefined) => ({
+  queryKey: ['branch-type', branchId] as const,
+  queryFn: () => apiClient.get<{ branch_type: string; company_type: string | null }[]>(
+    `/v_branches?id=eq.${branchId}&select=branch_type,company_type`,
+  ).then(rows => rows[0] ?? null),
+  staleTime: 30 * 60 * 1000,
+});
+
 /**
  * The branch type of one branch, for the "is this bill a partner-branch bill?"
  * question above. Kept tiny and cached: a branch never changes type in a
  * session, and several payment modals ask about the same branch.
  */
 export function useBranchIsPartner(branchId: number | null | undefined) {
-  const { data, isLoading } = useQuery({
-    queryKey: ['branch-type', branchId],
-    queryFn: () => apiClient.get<{ branch_type: string; company_type: string | null }[]>(
-      `/v_branches?id=eq.${branchId}&select=branch_type,company_type`,
-    ).then(rows => rows[0] ?? null),
-    enabled: branchId != null,
-    staleTime: 30 * 60 * 1000,
-  });
+  const { data, isLoading } = useQuery({ ...branchTypeQuery(branchId), enabled: branchId != null });
 
   const unknown = branchId != null && (isLoading || data === undefined);
 
