@@ -14,6 +14,7 @@ import { useSimulationLive } from './useSimulationLive';
 import type { Focus, PersonPick, SceneHandle } from './SimulationScene';
 import { SimPersonWindow, SimWaitingLines } from './SimPersonWindow';
 import { useChatters, useCustomers } from './useCustomers';
+import { useOverdueCalls } from './useOverdueCalls';
 import { PILE_ICON } from './simulationIcons';
 import { SimulationCollection } from './SimulationCollection';
 import { SimulationOpened } from './SimulationOpened';
@@ -22,6 +23,7 @@ import { BranchRanking } from '../../components/BranchRanking';
 import { HqPoolCard } from './HqPoolCard';
 import { HqTeamCard } from './HqTeamCard';
 import { SimColorPanel } from './SimColorPanel';
+import { SimCalls } from './SimCalls';
 import { SimCompanySwitch } from './SimCompanySwitch';
 import { Money } from './SimMoney';
 import { SimWindow } from './SimWindow';
@@ -246,6 +248,9 @@ function SimulationFloor({ ready, isMobile }: { ready: boolean; isMobile: boolea
   const { data, failed } = useSimulationLive(company, ready, onForbidden);
   const customers = useCustomers(data);
   const chatters = useChatters(data);
+  // Asked for the company in the picture, never the remembered one: null would mean "the first
+  // company that has the calls", which may be another.
+  const calls = useOverdueCalls(data?.company_id ?? null);
 
   const [focusKey, setFocusKey] = useState<string | null>(null);
   const focusTimer = useRef(0);
@@ -603,6 +608,17 @@ function SimulationFloor({ ready, isMobile }: { ready: boolean; isMobile: boolea
                   )}
                 </div>
               )}
+              {/* Company level only: a branch viewer's `summary` is their own shop's, and would read as
+                  the whole company's here. */}
+              {calls && canProfit && (
+                <div className="sim__overview-calls">
+                  <SimCalls data-testid="sim-company-calls" summary={calls.summary} forecast={!!calls.is_forecast}
+                    notices={[
+                      ...(calls.is_service_ready === false ? [t('simulation.calls.notReady')] : []),
+                      ...(calls.is_list_failed ? [t('simulation.calls.listFailed')] : []),
+                    ]} />
+                </div>
+              )}
               <DataTable<SimBranch>
                 data={ranked}
                 enablePagination={false}
@@ -696,6 +712,11 @@ function SimulationFloor({ ready, isMobile }: { ready: boolean; isMobile: boolea
                     </Button>
                   )}
                 </div>
+                {calls && (
+                  <div className="mb-2">
+                    <SimCalls data-testid="sim-shop-calls" summary={calls.branches?.find(b => b.branch_id === detail.id)?.summary} forecast={!!calls.is_forecast} />
+                  </div>
+                )}
                 <dl>
                   <dt>{t('simulation.kpi.contracts')}</dt><dd>{t('simulation.contractUnit', { n: detail.opened.length, count: detail.opened.length })}</dd>
                   {isFund ? (

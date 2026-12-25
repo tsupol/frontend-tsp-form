@@ -163,7 +163,6 @@
 .sim__zoom .btn { width: calc(var(--sim-row-h) - 2px); height: 100%; padding: 0; border-radius: 0; }
 .sim__zoom .btn:first-child { border-radius: 7px 0 0 7px; }
 .sim__zoom .btn:last-child { border-radius: 0 7px 7px 0; }
-.sim__zoom .btn + .btn { border-left: 1px solid var(--color-line); }
 
 .sim__panel { position: absolute; right: 12px; top: 12px; bottom: 12px; width: 300px; display: flex; flex-direction: column; overflow: hidden; }
 .sim__panel-toggle { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; height: 30px; padding: 0 8px 0 12px; border: 0; border-bottom: 1px solid var(--color-line); background: var(--color-surface-hover); color: var(--color-subtle); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
@@ -185,6 +184,19 @@ div.sim__panel-toggle:hover, div.sim__legend-toggle:hover { color: var(--color-s
 .sim__actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .sim__actions > :last-child:nth-child(odd) { grid-column: 1 / -1; }
 .sim__actions > .btn { white-space: nowrap; }
+/* Today's overdue-notice calls (2085), under a card's buttons: a flat tint with no border, so it
+   doesn't look pressable. On the branch card it takes over the buttons' line to the list. */
+.sim__overview-calls { flex: none; padding: 0 12px 8px; border-bottom: 1px solid var(--color-line); }
+.sim__overview-actions:has(+ .sim__overview-calls) { border-bottom: 0; }
+.sim__calls { padding: 6px 8px; border-radius: 6px; background: var(--color-surface-hover); font-size: 12px; line-height: 18px; }
+.sim__calls-head { display: flex; align-items: baseline; gap: 6px; }
+.sim__calls-head svg { color: var(--color-success-fg); }
+.sim__calls-head > strong { margin-left: auto; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+/* Two columns: four facts in a run always broke over two lines, with a dot left hanging. */
+.sim__calls-facts { display: grid; grid-template-columns: 1fr 1fr; column-gap: 8px; color: var(--color-subtle); font-variant-numeric: tabular-nums; }
+.sim__calls-facts > span { white-space: nowrap; }
+.sim__calls-facts > :only-child { grid-column: 1 / -1; }
+.sim__calls-notice { color: var(--color-danger-fg); }
 /* The panel's two halves: one column on a wide screen, side by side on a portrait iPad. */
 .sim__col { display: contents; }
 /* A shop row: the rank in column 1 (first line only), every line in column 2, so they all
