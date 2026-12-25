@@ -209,7 +209,7 @@ behalf (ours). Showing both together is the point: it's how the operator picks t
 ## Build & deploy
 - Build check is **`npx tsc -b`** — NOT `tsc --noEmit`. Production build has `noUnusedLocals`, which
   `--noEmit` misses (broke a deploy once).
-- Deploy: `just deploy` from repo root (static tar-ship of dist/) → https://nnfui.czynet.dev. Never
+- Deploy: `just deploy` from repo root (see `server-and-deploy.md`) → https://nnfui.czynet.dev. Never
   commit/push/deploy unprompted.
 - i18n: both `en.json` + `th.json` in the same commit; keep parity. Error keys go in `errors.*.json`
   (namespace `apiErrors`) via `parseMdmError`.

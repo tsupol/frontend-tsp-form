@@ -6,7 +6,7 @@
 - **Name a page by its route, never by its file**, without `/admin/`: `branch-expense/summary`, not `ExpenseSummaryPage.tsx`.
 - **`guarantor` is now `co_lessee`** (renamed 2026-06-22, ผู้ค้ำประกัน → ผู้เช่าร่วม). Pure rename, behavior unchanged. The full mapping (incl. the abbreviated `signing_sealed_add_colessee_staff` event_type and which i18n keys are backend-locked vs FE-internal) is in `.claude/_RENAME_SPEC.md` — a temporary historical artifact, not standing guidance. If you see `guarantor` anywhere in `src/`, it's a leftover; apply that spec. Don't introduce new `guarantor` naming.
 - **Dev server:** if `https://localhost:5173` isn't answering, start it yourself (`npm run dev`, in the background) — don't ask.
-- **Deploying or SSHing to the server** — read `.claude/server-and-deploy.md` first. `just deploy` does not work on this box.
+- **Deploying or SSHing to the server** — read `.claude/server-and-deploy.md` first. Deploy with `just deploy` only, never its commands by hand.
 - **Never create a git branch — solo dev, commit straight to `main`.**
 - **Multiple agents run in parallel — a dirty tree is normal, don't investigate it.** If `git status` shows files you didn't touch as modified/staged (especially `en.json`/`th.json`), that's another agent working — not a problem to solve. Don't stash, reset, checkout, or reason about it. Stage your own paths, commit, done.
 - **Dev server URL**: `https://localhost:5173` (HTTPS, not HTTP)

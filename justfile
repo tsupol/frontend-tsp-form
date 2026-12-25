@@ -4,25 +4,37 @@ image_name := "nnf-ui"
 container_name := "nnf-ui"
 remote_dir := "/home/nnfsup/nnf-ui"
 dist_dir := "/home/nnfsup/nnf-ui-dist"
+releases_dir := "/home/nnfsup/nnf-ui-releases"
 conf_dir := "/home/nnfsup/nnf-ui-conf"
 container_port := "80"
 host_rule := "nnfui.czynet.dev"
+site_url := "https://" + host_rule
+head := `git rev-parse --short HEAD`
 
 # ── Static deploy (default) ─────────────────────────────────────────────────
-# Build locally, ship only the dist/ over ssh (tar+gzip stream). The server runs
-# a persistent nginx:alpine that mounts {{dist_dir}} as its html root, so there is
-# NO image transfer and NO container restart — nginx serves the new files at once.
-# A few MB on the wire vs the whole image; deploys take seconds.
-#
-# tar --delete of the remote dir before extract clears removed/renamed bundles
-# (hashed filenames would otherwise accumulate). index.html is uncached (nginx.conf).
-deploy: build
-    ssh {{droplet_user}}@{{droplet_ip}} "rm -rf {{dist_dir}}/* {{dist_dir}}/.[!.]*" 2>/dev/null || true
-    tar -C dist -czf - . | ssh {{droplet_user}}@{{droplet_ip}} "tar -C {{dist_dir}} -xzf -"
-    @echo "Deployed to https://{{host_rule}}"
+# Build here, send dist/ to a staging dir on the server, put the new files beside
+# the old ones, switch the html last. The site is never down, and tabs opened
+# before the deploy keep their files for 14 days. Stops when anything outside
+# .claude/ is not committed. A persistent nginx:alpine mounts {{dist_dir}}, so
+# there is no image and no restart. Details: .claude/server-and-deploy.md
+deploy: _check build _check-after _ship
 
+# The html of the release before this one (still on the server for 14 days).
+rollback:
+    @sh scripts/deploy.sh rollback {{droplet_user}}@{{droplet_ip}} {{dist_dir}} {{releases_dir}} "{{site_url}}"
+
+_check:
+    @sh scripts/deploy.sh check {{head}}
+
+_check-after:
+    @sh scripts/deploy.sh check {{head}}
+
+_ship:
+    @sh scripts/deploy.sh ship {{droplet_user}}@{{droplet_ip}} {{dist_dir}} {{releases_dir}} "{{site_url}}"
+
+# PATH: started from PowerShell, npm would otherwise pick WSL's bash and fail.
 build:
-    npm run build
+    PATH="/usr/bin:/mingw64/bin:$PATH" npm run build
 
 # ── One-time / recovery: (re)create the persistent nginx container ──────────
 # Serves {{dist_dir}} with {{conf_dir}}/default.conf, wired to Traefik. Run after

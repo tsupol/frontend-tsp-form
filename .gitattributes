@@ -1,0 +1,2 @@
+# Shell scripts run by sh and by bash on the server: CRLF breaks both.
+*.sh text eol=lf
