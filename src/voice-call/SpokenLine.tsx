@@ -23,6 +23,9 @@ export interface Spoken {
   installments: number;
   amount: number;
   result: SpokenResult;
+  /** mig 2088: stayed until the words "ยอดค้างชำระ" were said, which is when the backend counts the
+   *  customer as told and stops calling. Absent only before that migration. */
+  heard_notice?: boolean;
   /** null = nothing was played, or not known. */
   heard_ms: number | null;
   total_ms: number | null;
@@ -31,11 +34,17 @@ export interface Spoken {
   script: SpokenPhrase[] | null;
 }
 
+/** HEARD_NOTICE is ours, not a code of the backend: told, but hung up before the amount ended. */
+type LineKey = SpokenResult | 'HEARD_NOTICE';
+const lineKeyOf = (s: Spoken): LineKey =>
+  s.result === 'LEFT_BEFORE_AMOUNT' && s.heard_notice ? 'HEARD_NOTICE' : s.result;
+
 /** NOT_PLAYED has no line: the call's own outcome already says it. The ones who
- *  never heard the amount stand out: they are who the staff must tell again. */
-const RESULT: Partial<Record<SpokenResult, { Icon: LucideIcon; tone: string; told: boolean }>> = {
+ *  never heard the notice stand out: they are who the staff must tell again. */
+const RESULT: Partial<Record<LineKey, { Icon: LucideIcon; tone: string; told: boolean }>> = {
   HEARD_ALL: { Icon: Ear, tone: '', told: true },
   HEARD_AMOUNT: { Icon: Ear, tone: '', told: true },
+  HEARD_NOTICE: { Icon: Ear, tone: '', told: true },
   LEFT_BEFORE_AMOUNT: { Icon: EarOff, tone: 'text-warning-fg', told: true },
   LEFT_BEFORE_SPEECH: { Icon: EarOff, tone: 'text-warning-fg', told: false },
   UNKNOWN: { Icon: CircleHelp, tone: 'text-subtle', told: false },
@@ -63,7 +72,8 @@ function Phrase({ phrase, heardMs }: { phrase: SpokenPhrase; heardMs: number | n
 export function SpokenLine({ spoken, ended }: { spoken: Spoken | null | undefined; ended: boolean }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
-  const look = spoken && ended ? RESULT[spoken.result] : undefined;
+  const lineKey = spoken && ended ? lineKeyOf(spoken) : undefined;
+  const look = lineKey && RESULT[lineKey];
   if (!spoken || !look) return null;
 
   const { script, heard_ms, result } = spoken;
@@ -78,7 +88,7 @@ export function SpokenLine({ spoken, ended }: { spoken: Spoken | null | undefine
         startIcon={<Icon className={tone || 'text-subtle'} />}
         endIcon={canOpen ? <Chevron direction="down" open={open} className="text-subtle" /> : undefined}
       >
-        {t(`voiceCall.contractLog.spoken.${result}`)}
+        {t(`voiceCall.contractLog.spoken.${lineKey}`)}
       </IconText>
     </span>
   );

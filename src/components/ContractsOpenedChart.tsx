@@ -521,7 +521,7 @@ export function OpenedMetricStrip({ cells, framed, size = 'lg', oneRow }: {
         <div key={c.key} className={`min-w-0 border-r border-b border-line -mr-px -mb-px max-sm:px-2 max-sm:py-1.5 ${size === 'lg' ? 'px-4 py-2.5' : 'px-3 py-2'}`}>
           <div className="text-xs text-subtle truncate max-sm:whitespace-normal max-sm:leading-tight">{c.label}</div>
           {c.badge ? (
-            <div className="flex items-center gap-1.5 min-w-0">
+            <div className="flex items-center gap-x-1.5 min-w-0 max-sm:flex-wrap">
               <span className={`${size === 'lg' ? 'text-lg' : 'text-base'} max-sm:text-sm font-semibold tabular-nums truncate`}>{c.value}</span>
               {c.badge}
             </div>

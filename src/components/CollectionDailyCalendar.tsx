@@ -1,7 +1,7 @@
-import { useMemo, useRef, useState } from 'react';
-import { flushSync } from 'react-dom';
+import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Badge, PopOver } from 'tsp-form';
+import { useDayHover, useMonthGrid } from './monthGrid';
 import { fmtCompact, type DayHoliday } from './ContractsOpenedChart';
 import { CollectionDayTip, CollectionStrip, SWATCH_TEXT_SHIFT } from './CollectionDailyChart';
 import { CALENDAR_GROUPS, GROUP_COLOR, shownFigure, type CollectionDay } from '../pages/accounting/collectionDailyTypes';
@@ -20,12 +20,6 @@ import { CALENDAR_GROUPS, GROUP_COLOR, shownFigure, type CollectionDay } from '.
  * Today is the RPC's `is_today`, never the device clock.
  * ─────────────────────────────────────────────────────────────────────────── */
 
-function isoDate(y: number, m: number, d: number): string {
-  return `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-}
-
-interface Cell { iso: string; dayNum: number; inMonth: boolean; weekend: boolean }
-
 export function CollectionDailyCalendar({ month, days, holidaysByDay, showCompany, selectedDay, onDayClick }: {
   month: Date;
   days: CollectionDay[];
@@ -37,49 +31,8 @@ export function CollectionDailyCalendar({ month, days, holidaysByDay, showCompan
   const { t, i18n } = useTranslation();
   const dayByIso = useMemo(() => new Map(days.map(d => [d.day, d])), [days]);
 
-  const cells = useMemo<Cell[]>(() => {
-    const y = month.getFullYear();
-    const m = month.getMonth();
-    const lead = new Date(y, m, 1).getDay();
-    const daysInMonth = new Date(y, m + 1, 0).getDate();
-    const total = Math.ceil((lead + daysInMonth) / 7) * 7;
-    const out: Cell[] = [];
-    for (let i = 0; i < total; i++) {
-      const d = new Date(y, m, 1 - lead + i);
-      const dow = d.getDay();
-      out.push({
-        iso: isoDate(d.getFullYear(), d.getMonth(), d.getDate()),
-        dayNum: d.getDate(),
-        inMonth: d.getMonth() === m,
-        weekend: dow === 0 || dow === 6,
-      });
-    }
-    return out;
-  }, [month]);
-
-  const weekdayLabels = useMemo(() => {
-    const locale = i18n.language === 'th' ? 'th-TH' : 'en-GB';
-    return Array.from({ length: 7 }, (_, i) =>
-      new Date(2023, 0, 1 + i).toLocaleDateString(locale, { weekday: 'short' }));
-  }, [i18n.language]);
-
-  // One hover tip for the grid, anchored to the day under the mouse. Nothing
-  // in it is reachable, so it closes as soon as the pointer leaves the day.
-  const [hoverDay, setHoverDay] = useState<string | null>(null);
-  const anchorRef = useRef<HTMLElement | null>(null);
-  const closeTimer = useRef<number | undefined>(undefined);
-  const cancelClose = () => window.clearTimeout(closeTimer.current);
-  const scheduleClose = () => {
-    cancelClose();
-    closeTimer.current = window.setTimeout(() => setHoverDay(null), 80);
-  };
-  const openAt = (el: HTMLElement, iso: string) => {
-    cancelClose();
-    if (hoverDay === iso) return;
-    anchorRef.current = el;
-    if (hoverDay) flushSync(() => setHoverDay(null));
-    setHoverDay(iso);
-  };
+  const { cells, weekdayLabels } = useMonthGrid(month, i18n.language);
+  const { hoverDay, anchorRef, close, scheduleClose, openAt } = useDayHover();
   const hoverPoint = hoverDay ? dayByIso.get(hoverDay) : undefined;
   const hoverHolidays = hoverDay ? holidaysByDay.get(hoverDay) : undefined;
 
@@ -116,7 +69,7 @@ export function CollectionDailyCalendar({ month, days, holidaysByDay, showCompan
                   ${!c.inMonth ? 'opacity-40 border-transparent bg-transparent' : ''}`}
                 onPointerEnter={hasTip ? (e) => { if (e.pointerType === 'mouse') openAt(e.currentTarget, c.iso); } : undefined}
                 onPointerLeave={hasTip ? (e) => { if (e.pointerType === 'mouse') scheduleClose(); } : undefined}
-                onClick={d ? () => { setHoverDay(null); onDayClick(d); } : undefined}
+                onClick={d ? () => { close(); onDayClick(d); } : undefined}
                 onKeyDown={d ? (e) => {
                   if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onDayClick(d); }
                 } : undefined}
@@ -184,7 +137,7 @@ export function CollectionDailyCalendar({ month, days, holidaysByDay, showCompan
 
       <PopOver
         isOpen={!!hoverPoint || !!hoverHolidays?.length}
-        onClose={() => setHoverDay(null)}
+        onClose={close}
         triggerRef={anchorRef}
         placement="bottom"
         align="center"

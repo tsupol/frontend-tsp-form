@@ -7,7 +7,7 @@ import { type ReactNode } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Badge } from 'tsp-form';
-import { Smartphone, MonitorSmartphone, ListChecks, MapPinned, Map as MapIcon, MonitorX, LockKeyhole, ScanEye, Replace, Radar } from 'lucide-react';
+import { Smartphone, MonitorSmartphone, ListChecks, MapPinned, Map as MapIcon, MonitorX, LockKeyhole, ScanEye, Replace, Radar, PhoneCall } from 'lucide-react';
 import { useNavGuard } from '../../contexts/NavGuardContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { useLocationViewCan } from '../../components/deviceLocation/deviceLocationApi';
@@ -15,6 +15,7 @@ import { useSilentWatchCan } from './silentWatch/silentWatchApi';
 import { usePartsTaskCan } from './partsTask/partsApi';
 import { useNavCounts, NAV_COUNT_CAP } from '../../hooks/useNavCounts';
 import { useMdmEnabled } from '../../hooks/useMdmEnabled';
+import { useOverdueCallEnabled } from '../../hooks/useOverdueCallEnabled';
 
 type Item = { path: string; labelKey: string; icon: typeof ListChecks; count?: number; prefix?: boolean };
 
@@ -22,6 +23,7 @@ const NAV_ITEMS: Item[] = [
   { path: '/admin/nnf-extra/mdm-devices', labelKey: 'nav.mdmDevices', icon: ListChecks },
 ];
 const MDM_DETECTION_ITEM: Item = { path: '/admin/nnf-extra/mdm', labelKey: 'nav.mdmDetection', icon: MonitorSmartphone };
+const OVERDUE_CALL_ITEM: Item = { path: '/admin/nnf-extra/overdue-call', labelKey: 'nav.overdueCall', icon: PhoneCall };
 const APP_DETECTION_ITEM: Item = { path: '/admin/nnf-extra/app', labelKey: 'nav.appDetection', icon: Smartphone };
 const CUSTOMER_MAP_ITEM: Item = { path: '/admin/nnf-extra/customer-map', labelKey: 'nav.customerMap', icon: MapIcon };
 const LOCATION_ACCESS_ITEM: Item = { path: '/admin/nnf-extra/location-access', labelKey: 'nav.locationAccess', icon: MapPinned };
@@ -37,6 +39,7 @@ export function NnfExtraLayout({ children }: { children: ReactNode }) {
   const { silentWatchCount, lostModeStuckCount, partsTaskCount, fieldFindCount } = useNavCounts();
   // A company without MDM keeps only the pages that are not about MDM.
   const mdmEnabled = useMdmEnabled();
+  const overdueCallEnabled = useOverdueCallEnabled();
   const items: Item[] = [
     ...(mdmEnabled ? NAV_ITEMS : []),
     ...(mdmEnabled && canViewSilent
@@ -52,6 +55,7 @@ export function NnfExtraLayout({ children }: { children: ReactNode }) {
          { path: '/admin/nnf-extra/device-watch', labelKey: 'nav.deviceWatch', icon: ScanEye }]
       : []),
     ...(mdmEnabled ? [MDM_DETECTION_ITEM] : []),
+    ...(overdueCallEnabled ? [OVERDUE_CALL_ITEM] : []),
     APP_DETECTION_ITEM,
     ...(locationCan?.can_view ? [CUSTOMER_MAP_ITEM] : []),
     ...(locationCan?.can_grant ? [LOCATION_ACCESS_ITEM] : []),

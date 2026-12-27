@@ -59,7 +59,7 @@ import {
   Undo2,
   ArchiveRestore,
   UserX,
-  Phone,
+  Phone, PhoneCall,
   Hourglass,
   KeySquare,
   // Fund company — cash position, passbook, daily money summary + reconciliation history
@@ -100,6 +100,7 @@ import { useCanSeeCollectionDaily } from './hooks/useCanSeeCollectionDaily';
 import { useMyCommercialModels } from './hooks/useMyCommercialModels';
 import { useMyPermissions } from './hooks/useMyPermissions';
 import { useMdmEnabled } from './hooks/useMdmEnabled';
+import { useOverdueCallEnabled } from './hooks/useOverdueCallEnabled';
 import { useApprovalScope, useScopedPendingApprovalCount } from './hooks/useApprovalScope';
 import { useChatDock } from './contexts/ChatDockContext';
 import { NotificationMenuItem } from './components/NotificationMenu';
@@ -326,6 +327,7 @@ export const AppSideNav = () => {
   // Parts-change tasks: the same rule — fn_parts_task_can alone (work order 2026-12-06 §2).
   const canViewParts = usePartsTaskCan().data?.can_view === true;
   const mdmEnabled = useMdmEnabled();
+  const overdueCallEnabled = useOverdueCallEnabled();
   // Company inventory approves POs and buybacks only (NOTICE 2026-10-30), so its
   // badge counts those kinds rather than counters.pending_approvals.
   const approvalScope = useApprovalScope();
@@ -623,6 +625,10 @@ export const AppSideNav = () => {
           : []),
         ...(mdmEnabled
           ? [{ key: 'nnf-mdm', icon: <MonitorSmartphone size="1rem" />, label: t('nav.mdmDetection'), path: '/admin/nnf-extra/mdm' }]
+          : []),
+        // The system's overdue-notice calls (UI 189): not MDM work, every staff role, no count.
+        ...(overdueCallEnabled
+          ? [{ key: 'overdue-call', icon: <PhoneCall size="1rem" />, label: t('nav.overdueCall'), path: '/admin/nnf-extra/overdue-call' }]
           : []),
         { key: 'nnf-app', icon: <Smartphone size="1rem" />, label: t('nav.appDetection'), path: '/admin/nnf-extra/app' },
         ...(canViewLocation

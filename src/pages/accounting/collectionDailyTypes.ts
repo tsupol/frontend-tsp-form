@@ -9,6 +9,7 @@
  * to `expected_total` because the database guarantees it, not because we sum.
  * ─────────────────────────────────────────────────────────────────────────── */
 
+import type { CSSProperties } from 'react';
 import type { PaySignalFields } from '../../components/paySignal/PaySignal';
 import { dunningZoneColor, type DunningZone } from '../../components/dunningZone/DunningZoneIcon';
 
@@ -228,4 +229,15 @@ export const CALENDAR_GROUPS: ShownGroup[] = [...ACTION_GROUPS, ...REPO_LEGAL_ST
 /** Label key of the green part: a future day's money came in early. */
 export function collectedLabelKey(day: { is_future?: boolean } | null | undefined): string {
   return day?.is_future ? 'collectionDaily.paidAhead' : 'collectionDaily.collected';
+}
+
+/** WO 2070 §3.7 — a REPO_LEGAL row's badge says its status in the colour of the icon on the same
+ *  row. tsp-form's Badge has no violet, so the solid default badge is given the status's colour
+ *  through its own tokens: a light tint of it behind, the colour itself as the words (a 12% tint
+ *  keeps the words at ≥ 4.5:1 in both themes; 15% left the light violet at 4.4). */
+export function tintBadgeStyle(c: string): CSSProperties {
+  return {
+    '--color-badge-default-bg': `color-mix(in srgb, ${c} 12%, var(--color-surface))`,
+    '--color-badge-default-fg': c,
+  } as CSSProperties;
 }

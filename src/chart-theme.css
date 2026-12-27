@@ -75,6 +75,12 @@
   --chart-collect-not-due: #d1d1d1;
   --chart-collect-closed: #5e6a77;
 
+  /* โทรแจ้งค้างชำระ: what became of a call (UI 189 §4: green · orange · red · violet). */
+  --chart-call-heard: var(--color-success);
+  --chart-call-early: var(--color-warning);
+  --chart-call-missed: var(--color-danger);
+  --chart-call-fault: #7c3aed;
+
   /* Semantic aliases — reference these in chart code, not the slot numbers. */
   --chart-sold: var(--chart-1); /* retail sold  */
   --chart-gift: var(--chart-4); /* gift / promo */
@@ -103,6 +109,7 @@
     --dunning-zone-legal: var(--dunning-zone-legal-dark);
     --field-find: #f472b6;
     --chart-collect-not-due: #bebebe;
+    --chart-call-fault: #a78bfa;
   }
 }
 
@@ -117,4 +124,5 @@
   --dunning-zone-legal: var(--dunning-zone-legal-dark);
   --field-find: #f472b6;
   --chart-collect-not-due: #bebebe;
+  --chart-call-fault: #a78bfa;
 }

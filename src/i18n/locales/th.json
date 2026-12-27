@@ -7423,6 +7423,7 @@
     "fundPartnerPayoutAccounts": "บัญชีรับเงินจากกองทุน",
     "locationAccess": "Location Access",
     "customerMap": "Customer Map",
+    "overdueCall": "โทรแจ้งค้างชำระ",
     "silentWatch": "Silent Watch",
     "partsTask": "Parts Change",
     "lostModeStuck": "Lost Mode Stuck",
@@ -12941,7 +12942,7 @@
       "count": "{{n}} สาย",
       "rung": "โทรแล้ว {{n}} คน",
       "answered": "รับสาย {{n}}",
-      "heard": "ฟังถึงยอด {{n}}",
+      "heard": "ฟังจนถึงค้างชำระ {{n}}",
       "paidAfter": "จ่ายหลังระบบโทร {{n}}",
       "forecast": "วันนี้คาดว่าจะโทร {{n}} คน",
       "none": "วันนี้ไม่มีคนต้องโทร",
@@ -14708,7 +14709,74 @@
     "contractDevice": "เครื่องของสัญญา",
     "noDeviceData": "ไม่มีข้อมูลเครื่อง"
   },
+  "overdueCall": {
+    "allCompanies": "ทุกบริษัท",
+    "outcome": {
+      "HEARD": "ฟังจนถึงค้างชำระ",
+      "EARLY": "รับแล้ววางก่อนถึงค้างชำระ",
+      "MISSED": "ไม่ได้รับสาย",
+      "FAULT": "ระบบขัดข้อง",
+      "OTHER": "อื่น ๆ"
+    },
+    "callOutcome": {
+      "HEARD": "ฟังจนถึงค้างชำระ",
+      "EARLY": "วางก่อนถึงค้างชำระ",
+      "MISSED": "ไม่ได้รับสาย",
+      "FAULT": "ระบบขัดข้อง",
+      "OTHER": "อื่น ๆ"
+    },
+    "colCalled": "ระบบโทร",
+    "colWaiting": "ยังรอโทร",
+    "answered": "รับสาย",
+    "answeredHeard": "รับสาย ฟัง {{heard}} จาก {{total}} วินาที",
+    "paidAfter": "จ่ายหลังระบบโทร",
+    "paid": "จ่ายแล้ว",
+    "cases": "{{count}} ราย",
+    "people": "{{count}} คน",
+    "peopleUnit": "คน",
+    "calls": "{{count}} สาย",
+    "cellWaiting": "รอโทร {{count}}",
+    "cellPaid": "จ่ายแล้ว {{count}}",
+    "moreBranches": "อีก {{count}} สาขา/ร้าน",
+    "noCalls": "ไม่มีสายในช่วงนี้",
+    "noCallsOnDay": "ไม่มีสายในวันที่เลือก",
+    "startedAt": "ระบบเริ่มโทร",
+    "notEnabled": "บริษัทนี้ยังไม่ได้เปิดระบบโทรแจ้งค้างชำระ",
+    "cycle": "รอบหนี้นี้โทรแล้ว {{calls}} สาย ใน {{days}} วัน",
+    "cycleNeverAnswered": "ยังไม่เคยรับสาย",
+    "state": {
+      "nextCall": "ระบบจะโทรอีก",
+      "WAITING": "ระบบรอรอบโทรถัดไป",
+      "CALLING": "ระบบกำลังโทร",
+      "ACKNOWLEDGED": "ลูกค้ารับทราบแล้ว ระบบไม่โทรอีก",
+      "CLOSED": "ระบบเลิกโทรแล้ว"
+    },
+    "closeReason": {
+      "PAID": "จ่ายแล้ว",
+      "WINDOW_END": "พ้นช่วงโทร",
+      "CONTRACT_NOT_ACTIVE": "สัญญาไม่ได้ใช้งานแล้ว",
+      "NOT_IN_WINDOW": "ไม่อยู่ในช่วงโทร",
+      "AMOUNT_NOT_SAYABLE": "ยอดนี้ระบบพูดไม่ได้",
+      "NO_PRIMARY": "ไม่พบผู้เช่าหลัก"
+    },
+    "today": {
+      "notReady": "ระบบโทรไม่พร้อมตอนนี้",
+      "listLater": "รายชื่อของวันนี้จะพร้อมหลัง 08:00",
+      "waiting": "วันนี้รอโทรอีก {{count}} คน",
+      "running": "กำลังโทรรอบนี้",
+      "nextRound": "รอบถัดไป {{time}}",
+      "none": "วันนี้ไม่มีคนรอโทร",
+      "held": "ระบบพักไว้ {{count}} คน"
+    },
+    "hint": {
+      "title": "ตัวเลขของหน้านี้",
+      "month": "ยอดของเดือนนับเป็นราย (สัญญาต่อรอบหนี้) คนที่ถูกโทรหลายวันนับครั้งเดียว จึงไม่เท่ากับผลบวกของทุกวัน",
+      "heard": "ฟังจนถึงค้างชำระ = ลูกค้ายังอยู่ในสายตอนระบบพูดคำว่า \"ยอดค้างชำระ\" จบ ระบบจะไม่โทรซ้ำ",
+      "paid": "จ่ายหลังระบบโทร บอกแค่ว่าจ่ายทีหลังสาย ไม่ได้แปลว่าจ่ายเพราะสายนั้น"
+    }
+  },
   "collectionDaily": {
+    "groupOther": "อื่น ๆ",
     "title": "เก็บค่างวด(รายวัน)",
     "today": "วันนี้",
     "futureDay": "ยังไม่ถึงวัน",
@@ -15064,7 +15132,8 @@
         "told": "แจ้งยอด {{amount}} บาท",
         "HEARD_ALL": "ฟังจนจบ",
         "HEARD_AMOUNT": "ฟังถึงยอดแล้ว",
-        "LEFT_BEFORE_AMOUNT": "วางก่อนฟังยอดจบ",
+        "HEARD_NOTICE": "ฟังถึงค้างชำระ วางก่อนจบยอดเงิน",
+        "LEFT_BEFORE_AMOUNT": "วางก่อนถึงค้างชำระ",
         "LEFT_BEFORE_SPEECH": "วางก่อนระบบเริ่มพูด",
         "UNKNOWN": "ไม่ทราบว่าฟังถึงไหน",
         "legendHeard": "ตัวชัด = ฟังแล้ว",

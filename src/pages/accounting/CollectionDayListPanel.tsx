@@ -16,7 +16,7 @@ import { useChatDock } from '../../contexts/ChatDockContext';
 import { ContractMdmStoryWindow, MdmStatusButton } from '../inventory/mdm/ContractMdmStory';
 import { PaySignal } from '../../components/paySignal/PaySignal';
 import {
-  GROUP_COLOR, REPO_LEGAL_STATUSES, collectedLabelKey, groupLabelKey, holderParam, isRepoLegalStatus,
+  GROUP_COLOR, REPO_LEGAL_STATUSES, collectedLabelKey, groupLabelKey, holderParam, isRepoLegalStatus, tintBadgeStyle,
   type CollectionDay, type CollectionDayList, type DayListRow, type GroupCode, type HolderFilter, type ShownGroup,
 } from './collectionDailyTypes';
 import { Baht } from '../../components/Baht';
@@ -51,18 +51,6 @@ const BADGE: Record<Exclude<GroupCode, 'REPO_LEGAL'>, { color: 'success' | 'warn
   PAID: { color: 'success', variant: 'solid' },
   CLOSED: { color: 'secondary', variant: 'outline' },
 };
-
-/** WO 2070 §3.7 — a REPO_LEGAL row's badge says its status in the colour of the icon on the same
- *  row. tsp-form's Badge has no violet, so the solid default badge is given the status's colour
- *  through its own tokens: a light tint of it behind, the colour itself as the words (a 12% tint
- *  keeps the words at ≥ 4.5:1 in both themes; 15% left the light violet at 4.4). */
-function zoneBadgeStyle(status: ShownGroup): React.CSSProperties {
-  const c = GROUP_COLOR[status];
-  return {
-    '--color-badge-default-bg': `color-mix(in srgb, ${c} 12%, var(--color-surface))`,
-    '--color-badge-default-fg': c,
-  } as React.CSSProperties;
-}
 
 /** One filter button: a group, or a REPO_LEGAL status (WO 2070 §3.6). */
 interface GroupChip { code: ShownGroup; installments: number; remaining: number }
@@ -315,11 +303,11 @@ function MdmChip({ code, onOpen }: { code: string | null; onOpen: () => void }) 
 }
 
 /** A figure inside a grey summary line. */
-function Fig({ children }: { children?: React.ReactNode }) {
+export function Fig({ children }: { children?: React.ReactNode }) {
   return <span className="text-fg font-medium">{children}</span>;
 }
 
-function EmptyState({ text, children }: { text: string; children?: React.ReactNode }) {
+export function EmptyState({ text, children }: { text: string; children?: React.ReactNode }) {
   return (
     <div className="flex-1 flex flex-col items-center justify-center gap-2 p-6 text-subtler">
       <Inbox size={28} strokeWidth={1.5} />
@@ -329,89 +317,121 @@ function EmptyState({ text, children }: { text: string; children?: React.ReactNo
   );
 }
 
-function DayRow({ r, onChat, onMdm }: { r: DayListRow; onChat: () => void; onMdm: () => void }) {
+/** The contract and customer of a row; the rest is the instalment's situation. */
+type RowSubject = 'contract_id' | 'contract_code_display' | 'customer_name' | 'tel' | 'branch_name';
+/** A row whose situation may be missing (โทรแจ้งค้างชำระ: the instalment the calls were about is
+ *  gone, e.g. the contract was cancelled). Then every situation field is null together. */
+export type DayRowData = Pick<DayListRow, RowSubject> & { [K in keyof Omit<DayListRow, RowSubject>]: DayListRow[K] | null };
+
+/** One contract of the day. Shared with โทรแจ้งค้างชำระ (UI 189 §6), which passes `calls`: they go
+ *  under the contract at the row's full width, with `more` at the end of the follow-up facts. */
+export function DayRow({ r: row, onChat, onMdm, to, calls, more }: {
+  r: DayRowData;
+  onChat: () => void;
+  onMdm: () => void;
+  to?: string;
+  calls?: React.ReactNode;
+  more?: React.ReactNode;
+}) {
   const { t } = useTranslation();
+  const r = row.group_code != null ? row as DayListRow : null;
+  const facts = (r || more) && (
+    <div className="text-xs text-subtle flex flex-wrap gap-x-3 gap-y-0.5">
+      {r?.promise_date && (
+        <span>
+          {t(r.group_code === 'BROKEN' ? 'collectionDaily.brokenPromise' : 'collectionDaily.promiseDate')}{' '}
+          <DateTime value={r.promise_date} showTime={false} />
+          {r.promise_note && <span className="text-subtler"> · {r.promise_note}</span>}
+        </span>
+      )}
+      {r && r.pending_slip_amount > 0 && (
+        <span>{t('collectionDaily.pendingSlip')} <Baht value={r.pending_slip_amount} /></span>
+      )}
+      {r && r.overdue_days > 0 && <span>{t('collectionDaily.overdueDays', { count: r.overdue_days })}</span>}
+      {r?.paid_at && (
+        <span>{t('collectionDaily.approvedAt')} <DateTime value={r.paid_at} showTime={true} /></span>
+      )}
+      {r && <span>{t('collectionDaily.collector')}: {r.collector_name ?? '-'}</span>}
+      {more}
+    </div>
+  );
   // A REPO_LEGAL row: its status (dunning_status), in the icon's colour (WO 2070 §3.7).
-  const zone = r.group_code === 'REPO_LEGAL' && isRepoLegalStatus(r.dunning_status) ? r.dunning_status : null;
-  const b = r.group_code === 'REPO_LEGAL' ? null : BADGE[r.group_code];
+  const zone = r?.group_code === 'REPO_LEGAL' && isRepoLegalStatus(r.dunning_status) ? r.dunning_status : null;
+  const b = !r || r.group_code === 'REPO_LEGAL' ? null : BADGE[r.group_code];
   return (
     // No row click: the code is the way to the contract (Ton 2026-12-22: a row that opened the
     // contract made every other click in it a gamble).
-    <div className="w-full px-4 py-2.5 flex gap-3" data-contract-id={r.contract_id}>
-      <div className="flex-1 min-w-0 flex flex-col gap-0.5">
-        {/* Line 1, the contract: its code, then its marks touching, as in the contract header and
-            the call-center queue: pay signal (UI 180, the contract's, not this installment's) or
-            the repo / legal mark in its place, then the home pin (WO 2051). The badges get line 2
-            on every row: beside the code they fit on some rows and wrapped on others (measured
-            in the 258px the amounts leave), so rows came out different shapes. */}
-        <div className="flex items-center gap-2 min-w-0">
-          <EntityCodeLink to={`/admin/contracts/search/${r.contract_id}`} code={r.contract_code_display} className="text-small" />
-          <span className="inline-flex items-center shrink-0">
-            {/* The badge on line 2 already names a repo / legal status: that mark gets no tooltip. */}
-            <PaySignal row={r} contractId={r.contract_id} size={16} zoneNameShown={zone !== null} />
-            <HomePin contractId={r.contract_id} known={r.home_known} canView={r.can_view_location} size={16} />
-          </span>
-        </div>
-        <div className="flex items-center gap-x-2 gap-y-1 flex-wrap">
-          {zone ? (
-            <Badge color="default" variant="solid" size="xs" style={zoneBadgeStyle(zone)} data-zone={zone}>{t(groupLabelKey(zone))}</Badge>
-          ) : (
-            <Badge color={b?.color ?? 'default'} variant={b?.variant ?? 'outline'} size="xs">{t(groupLabelKey(r.group_code))}</Badge>
-          )}
-          {r.is_late && <Badge color="warning" variant="outline" size="xs">{t('collectionDaily.lateBadge')}</Badge>}
-          <MdmChip code={r.mdm_status_code} onOpen={onMdm} />
-        </div>
-        <div className="text-xs text-subtle truncate min-w-0">
-          {r.customer_name ?? '-'} · {r.branch_name} · {t('collectionDaily.payNo', { no: r.pay_no, total: r.total_installments })}
-        </div>
-        {r.tel && (
-          <IconText
-            className="text-xs text-subtle"
-            endIcon={<Phone />}
-            endIconLabel={t('collectionDaily.call')}
-            onEndIconClick={() => { window.location.href = `tel:${r.tel}`; }}
-          >
-            {formatTel(r.tel)}
-          </IconText>
-        )}
-        {/* Follow-up facts — only the ones that are set. */}
-        <div className="text-xs text-subtle flex flex-wrap gap-x-3 gap-y-0.5">
-          {r.promise_date && (
-            <span>
-              {t(r.group_code === 'BROKEN' ? 'collectionDaily.brokenPromise' : 'collectionDaily.promiseDate')}{' '}
-              <DateTime value={r.promise_date} showTime={false} />
-              {r.promise_note && <span className="text-subtler"> · {r.promise_note}</span>}
-            </span>
-          )}
-          {r.pending_slip_amount > 0 && (
-            <span>{t('collectionDaily.pendingSlip')} <Baht value={r.pending_slip_amount} /></span>
-          )}
-          {r.overdue_days > 0 && <span>{t('collectionDaily.overdueDays', { count: r.overdue_days })}</span>}
-          {r.paid_at && (
-            <span>{t('collectionDaily.approvedAt')} <DateTime value={r.paid_at} showTime={true} /></span>
-          )}
-          <span>{t('collectionDaily.collector')}: {r.collector_name ?? '-'}</span>
-        </div>
-      </div>
-      <div className="shrink-0 flex flex-col items-end gap-1">
-        <div className="text-right text-xs tabular-nums leading-tight">
-          <div><span className="text-subtle">{t('collectionDaily.dueAmount')}</span> {fmtCurrency(r.due_amount)}</div>
-          {/* Collected in full (the backend's remaining_amount is 0): a small check in front,
-              so the figures above and below stay lined up on the right. */}
-          {r.paid_amount > 0 && (
-            <div className="text-success-fg" data-full={r.remaining_amount <= 0 || undefined}>
-              {r.remaining_amount <= 0
-                ? <IconText startIcon={<Check strokeWidth={3} />}><span className="text-subtle">{t('collectionDaily.paidAmount')}</span> {fmtCurrency(r.paid_amount)}<span className="sr-only"> {t('collectionDaily.paidInFull')}</span></IconText>
-                : <><span className="text-subtle">{t('collectionDaily.paidAmount')}</span> {fmtCurrency(r.paid_amount)}</>}
+    <div className="w-full px-4 py-2.5 flex flex-col gap-1.5" data-contract-id={row.contract_id}>
+      <div className="flex gap-3">
+        <div className="flex-1 min-w-0 flex flex-col gap-0.5">
+          {/* Line 1, the contract: its code, then its marks touching, as in the contract header and
+              the call-center queue: pay signal (UI 180, the contract's, not this installment's) or
+              the repo / legal mark in its place, then the home pin (WO 2051). The badges get line 2
+              on every row: beside the code they fit on some rows and wrapped on others (measured
+              in the 258px the amounts leave), so rows came out different shapes. */}
+          <div className="flex items-center gap-2 min-w-0">
+            <EntityCodeLink to={to ?? `/admin/contracts/search/${row.contract_id}`} code={row.contract_code_display} className="text-small" />
+            {r && (
+              <span className="inline-flex items-center shrink-0">
+                {/* The badge on line 2 already names a repo / legal status: that mark gets no tooltip. */}
+                <PaySignal row={r} contractId={r.contract_id} size={16} zoneNameShown={zone !== null} />
+                <HomePin contractId={r.contract_id} known={r.home_known} canView={r.can_view_location} size={16} />
+              </span>
+            )}
+          </div>
+          {r && (
+            <div className="flex items-center gap-x-2 gap-y-1 flex-wrap">
+              {zone ? (
+                <Badge color="default" variant="solid" size="xs" style={tintBadgeStyle(GROUP_COLOR[zone])} data-zone={zone}>{t(groupLabelKey(zone))}</Badge>
+              ) : (
+                <Badge color={b?.color ?? 'default'} variant={b?.variant ?? 'outline'} size="xs">
+                  {t(groupLabelKey(r.group_code), { defaultValue: t('collectionDaily.groupOther') })}
+                </Badge>
+              )}
+              {r.is_late && <Badge color="warning" variant="outline" size="xs">{t('collectionDaily.lateBadge')}</Badge>}
+              <MdmChip code={r.mdm_status_code} onOpen={onMdm} />
             </div>
           )}
-          {r.remaining_amount > 0 && <div className="font-semibold"><span className="text-subtle font-normal">{t('collectionDaily.remainingAmount')}</span> {fmtCurrency(r.remaining_amount)}</div>}
+          <div className="text-xs text-subtle truncate min-w-0">
+            {row.customer_name ?? '-'} · {row.branch_name}{r && <> · {t('collectionDaily.payNo', { no: r.pay_no, total: r.total_installments })}</>}
+          </div>
+          {row.tel && (
+            <IconText
+              className="text-xs text-subtle"
+              endIcon={<Phone />}
+              endIconLabel={t('collectionDaily.call')}
+              onEndIconClick={() => { window.location.href = `tel:${row.tel}`; }}
+            >
+              {formatTel(row.tel)}
+            </IconText>
+          )}
+          {/* Follow-up facts — only the ones that are set. */}
+          {!calls && facts}
         </div>
-        <div className="flex items-center gap-0.5">
-          <Button size="sm" variant="ghost" className="btn-icon-sm" startIcon={<MessageSquare />} onClick={onChat} aria-label={t('nav.chat')} />
-          <ForbearanceHistoryButton contractId={r.contract_id} iconOnly />
+        <div className="shrink-0 flex flex-col items-end gap-1">
+          {r && (
+            <div className="text-right text-xs tabular-nums leading-tight">
+              <div><span className="text-subtle">{t('collectionDaily.dueAmount')}</span> {fmtCurrency(r.due_amount)}</div>
+              {/* Collected in full (the backend's remaining_amount is 0): a small check in front,
+                  so the figures above and below stay lined up on the right. */}
+              {r.paid_amount > 0 && (
+                <div className="text-success-fg" data-full={r.remaining_amount <= 0 || undefined}>
+                  {r.remaining_amount <= 0
+                    ? <IconText startIcon={<Check strokeWidth={3} />}><span className="text-subtle">{t('collectionDaily.paidAmount')}</span> {fmtCurrency(r.paid_amount)}<span className="sr-only"> {t('collectionDaily.paidInFull')}</span></IconText>
+                    : <><span className="text-subtle">{t('collectionDaily.paidAmount')}</span> {fmtCurrency(r.paid_amount)}</>}
+                </div>
+              )}
+              {r.remaining_amount > 0 && <div className="font-semibold"><span className="text-subtle font-normal">{t('collectionDaily.remainingAmount')}</span> {fmtCurrency(r.remaining_amount)}</div>}
+            </div>
+          )}
+          <div className="flex items-center gap-0.5">
+            <Button size="sm" variant="ghost" className="btn-icon-sm" startIcon={<MessageSquare />} onClick={onChat} aria-label={t('nav.chat')} />
+            <ForbearanceHistoryButton contractId={row.contract_id} iconOnly />
+          </div>
         </div>
       </div>
+      {calls}
+      {calls && facts}
     </div>
   );
 }

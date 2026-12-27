@@ -93,6 +93,7 @@ import { PartsTaskPage } from './pages/nnf-extra/partsTask/PartsTaskPage';
 import { LostModeStuckPage } from './pages/nnf-extra/LostModeStuckPage';
 import { FieldFindListPage } from './pages/nnf-extra/FieldFindListPage';
 import { DeviceWatchPage } from './pages/nnf-extra/deviceWatch/DeviceWatchPage';
+import { OverdueCallPage } from './pages/nnf-extra/overdueCall/OverdueCallPage';
 import { PaymentSubmissionsPage } from './pages/PaymentSubmissionsPage';
 import { SlipReconcilePage } from './pages/SlipReconcilePage';
 import { ContractsLayout } from './pages/contracts/ContractsLayout';
@@ -1558,6 +1559,16 @@ function App() {
               <NnfExtraLayout><MdmDevicesPage /></NnfExtraLayout>
             </AdminLayout>
           </MdmRoute>
+        }
+      />
+      <Route
+        path="/admin/nnf-extra/overdue-call"
+        element={
+          <ProtectedRoute>
+            <AdminLayout>
+              <NnfExtraLayout><OverdueCallPage /></NnfExtraLayout>
+            </AdminLayout>
+          </ProtectedRoute>
         }
       />
       <Route
