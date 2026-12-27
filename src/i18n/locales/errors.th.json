@@ -1937,5 +1937,18 @@
   "sale.state.damage_receipt_not_available_not_paid": "บิลนี้ยังไม่ได้รับเงินครบ จึงออกใบรับเงินไม่ได้",
   "sale.state.damage_receipt_not_available": "ออกใบรับเงินของบิลนี้ไม่ได้",
   "sale.state.damage_receipt_party_missing": "ใบสัญญาไม่มีชื่อผู้ให้เช่าหรือผู้เช่า ออกใบรับเงินไม่ได้ — แจ้งผู้ดูแลระบบ",
-  "sale.validation.not_damage_bill": "บิลนี้ไม่ใช่บิลค่าชดใช้ความเสียหาย"
+  "sale.validation.not_damage_bill": "บิลนี้ไม่ใช่บิลค่าชดใช้ความเสียหาย",
+  "config.validation.company_required": "เลือก Company ก่อน",
+  "config.validation.holiday_name_required": "ใส่ชื่อวันหยุด",
+  "config.validation.holiday_date_invalid": "วันที่ไม่ถูกต้อง",
+  "config.validation.holiday_range_invalid": "วันสุดท้ายต้องไม่ก่อนวันแรก และหยุดได้ไม่เกิน {{max_days}} วัน",
+  "config.validation.holiday_in_past": "วันแรกต้องเป็นวันนี้หรือหลังจากนี้",
+  "config.validation.holiday_text_required": "ใส่ข้อความ หรือปิดการตอบเรื่องนี้",
+  "config.validation.holiday_text_too_long": "ข้อความยาวเกิน {{max}} ตัวอักษร",
+  "config.validation.holiday_text_unknown_token": "ระบบไม่รู้จัก {{token}} ใช้ได้เฉพาะปุ่มแทรก",
+  "config.conflict.holiday_overlap": "ชนกับ {{name}} ({{start_date}} – {{end_date}})",
+  "config.state.holiday_passed": "วันหยุดนี้ผ่านไปแล้ว แก้ไม่ได้",
+  "config.state.holiday_start_locked": "เริ่มหยุดแล้ว เปลี่ยนวันแรกไม่ได้",
+  "config.not_found.holiday": "ไม่พบวันหยุดนี้ หรือถูกยกเลิกไปแล้ว",
+  "config.auth.permission_denied": "คุณไม่มีสิทธิ์ทำรายการนี้"
 }

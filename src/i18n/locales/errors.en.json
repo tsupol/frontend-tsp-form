@@ -1936,5 +1936,18 @@
   "sale.state.damage_receipt_not_available_not_paid": "This bill is not fully paid yet, so it has no receipt",
   "sale.state.damage_receipt_not_available": "This bill can't have a receipt",
   "sale.state.damage_receipt_party_missing": "The contract has no lessor or lessee name, so the receipt can't be made — ask the system admin",
-  "sale.validation.not_damage_bill": "This is not a damage compensation bill"
+  "sale.validation.not_damage_bill": "This is not a damage compensation bill",
+  "config.validation.company_required": "Pick a company first",
+  "config.validation.holiday_name_required": "Enter the holiday's name",
+  "config.validation.holiday_date_invalid": "The date is not valid",
+  "config.validation.holiday_range_invalid": "The last day can't be before the first, and a holiday is at most {{max_days}} days",
+  "config.validation.holiday_in_past": "The first day must be today or later",
+  "config.validation.holiday_text_required": "Enter a message, or turn this answer off",
+  "config.validation.holiday_text_too_long": "The message is longer than {{max}} characters",
+  "config.validation.holiday_text_unknown_token": "{{token}} is not recognised. Use the insert buttons only",
+  "config.conflict.holiday_overlap": "Overlaps {{name}} ({{start_date}} – {{end_date}})",
+  "config.state.holiday_passed": "This holiday has passed and can't be changed",
+  "config.state.holiday_start_locked": "The holiday has started, the first day can't change",
+  "config.not_found.holiday": "This holiday was not found, or is already cancelled",
+  "config.auth.permission_denied": "You don't have permission to do this"
 }
