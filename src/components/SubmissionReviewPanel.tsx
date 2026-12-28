@@ -1082,7 +1082,14 @@ export function useSubmissionReview({
                 <div className="@container min-w-0 flex-1 text-sm">
                   <div className="grid gap-x-4 gap-y-2.5 @min-[18rem]:grid-cols-2">
                     <div className="col-span-full">
-                      <div className="text-xs text-subtle">{t('paymentSubmissions.amount')}</div>
+                      <div className="flex items-center justify-between gap-2 flex-wrap text-xs text-subtle">
+                        {t('paymentSubmissions.amount')}
+                        {/* Who compared the slip, once per panel: a bank's confirmation will be another
+                            source, and "matches" must not read as "the money arrived" (2095). */}
+                        {row.ocr_status === 'DONE' && (row.ocr_amount_match != null || row.ocr_date_match != null) && (
+                          <Badge size="xs" color="info" data-testid="slip-checked-by">{t('slipAssist.source.NNF')}</Badge>
+                        )}
+                      </div>
                       {/* Baseline: the mark's small text sits on the amount's line, not centred on it. */}
                       <div className="flex items-baseline gap-x-2 gap-y-1 flex-wrap">
                         <span className="text-2xl font-semibold tabular-nums leading-8" data-testid="slip-amount">{fmtCurrency(row.amount)}</span>
@@ -1366,7 +1373,7 @@ function OcrAdvisory({ row }: { row: SubmissionRow }) {
   );
 }
 
-/** "⚠ ไม่ตรงกับสลิป · บนสลิป 1,780" beside one value the picture disagrees
+/** "⚠ ไม่ตรงกับที่ระบบอ่าน · บนสลิป 1,780" beside one value the picture disagrees
  *  with — this slip's own picture, never the duplicate's. */
 function OcrMismatchMark({ row, testId, children }: { row: SubmissionRow; testId: string; children: React.ReactNode }) {
   const { t } = useTranslation();
@@ -1381,7 +1388,7 @@ function OcrMismatchMark({ row, testId, children }: { row: SubmissionRow; testId
   );
 }
 
-/** "ตรงกับสลิป" beside one value the picture agrees with. Not said while the
+/** "ตรงกับที่ระบบอ่าน" beside one value the picture agrees with. Not said while the
  *  picture could not be read well. */
 function OcrMatchMark({ row }: { row: SubmissionRow }) {
   const { t } = useTranslation();

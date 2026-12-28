@@ -81,6 +81,13 @@
   --chart-call-missed: var(--color-danger);
   --chart-call-fault: #7c3aed;
 
+  /* ช่วยตรวจสลิป: what the system found on a slip (UI 191 §4: green · orange · red · greys). */
+  --chart-slip-match: var(--color-success);
+  --chart-slip-flagged: var(--color-warning);
+  --chart-slip-auto-rejected: var(--color-danger);
+  --chart-slip-unreadable: var(--chart-collect-closed);
+  --chart-slip-reading: var(--chart-collect-not-due);
+
   /* Semantic aliases — reference these in chart code, not the slot numbers. */
   --chart-sold: var(--chart-1); /* retail sold  */
   --chart-gift: var(--chart-4); /* gift / promo */

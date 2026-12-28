@@ -109,8 +109,10 @@ export function PaymentSubmissionsPage() {
   const selectedId = idParam && /^\d+$/.test(idParam) ? Number(idParam) : null;
 
   const [branchFilter, setBranchFilter] = useState<number | null>(null);
-  const [search, setSearch] = useState('');
-  const [debouncedSearch, setDebouncedSearch] = useState('');
+  // A link to one slip may bring its code as `q`: the panel only opens a slip the rail holds,
+  // and the rail starts at the newest 15 (ช่วยตรวจสลิป links to slips of any age, 2095).
+  const [search, setSearch] = useState(() => searchParams.get('q') ?? '');
+  const [debouncedSearch, setDebouncedSearch] = useState(search);
   const [pageIndex, setPageIndex] = useState(0);
   const [pageSize, setPageSize] = useState(15);
   // The มีโน้ต badge was pressed: open that slip at its staff note.

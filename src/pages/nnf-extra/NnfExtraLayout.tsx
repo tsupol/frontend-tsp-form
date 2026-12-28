@@ -7,7 +7,7 @@ import { type ReactNode } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Badge } from 'tsp-form';
-import { Smartphone, MonitorSmartphone, ListChecks, MapPinned, Map as MapIcon, MonitorX, LockKeyhole, ScanEye, Replace, Radar, PhoneCall } from 'lucide-react';
+import { Smartphone, MonitorSmartphone, ListChecks, MapPinned, Map as MapIcon, MonitorX, LockKeyhole, ScanEye, Replace, Radar, PhoneCall, ScanText } from 'lucide-react';
 import { useNavGuard } from '../../contexts/NavGuardContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { useLocationViewCan } from '../../components/deviceLocation/deviceLocationApi';
@@ -24,6 +24,7 @@ const NAV_ITEMS: Item[] = [
 ];
 const MDM_DETECTION_ITEM: Item = { path: '/admin/nnf-extra/mdm', labelKey: 'nav.mdmDetection', icon: MonitorSmartphone };
 const OVERDUE_CALL_ITEM: Item = { path: '/admin/nnf-extra/overdue-call', labelKey: 'nav.overdueCall', icon: PhoneCall };
+const SLIP_ASSIST_ITEM: Item = { path: '/admin/nnf-extra/slip-assist', labelKey: 'nav.slipAssist', icon: ScanText };
 const APP_DETECTION_ITEM: Item = { path: '/admin/nnf-extra/app', labelKey: 'nav.appDetection', icon: Smartphone };
 const CUSTOMER_MAP_ITEM: Item = { path: '/admin/nnf-extra/customer-map', labelKey: 'nav.customerMap', icon: MapIcon };
 const LOCATION_ACCESS_ITEM: Item = { path: '/admin/nnf-extra/location-access', labelKey: 'nav.locationAccess', icon: MapPinned };
@@ -56,6 +57,7 @@ export function NnfExtraLayout({ children }: { children: ReactNode }) {
       : []),
     ...(mdmEnabled ? [MDM_DETECTION_ITEM] : []),
     ...(overdueCallEnabled ? [OVERDUE_CALL_ITEM] : []),
+    ...(!isDealPartner ? [SLIP_ASSIST_ITEM] : []),
     APP_DETECTION_ITEM,
     ...(locationCan?.can_view ? [CUSTOMER_MAP_ITEM] : []),
     ...(locationCan?.can_grant ? [LOCATION_ACCESS_ITEM] : []),

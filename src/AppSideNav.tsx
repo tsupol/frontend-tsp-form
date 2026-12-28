@@ -59,7 +59,7 @@ import {
   Undo2,
   ArchiveRestore,
   UserX,
-  Phone, PhoneCall,
+  Phone, PhoneCall, ScanText,
   Hourglass,
   KeySquare,
   // Fund company — cash position, passbook, daily money summary + reconciliation history
@@ -629,6 +629,10 @@ export const AppSideNav = () => {
         // The system's overdue-notice calls (UI 189): not MDM work, every staff role, no count.
         ...(overdueCallEnabled
           ? [{ key: 'overdue-call', icon: <PhoneCall size="1rem" />, label: t('nav.overdueCall'), path: '/admin/nnf-extra/overdue-call' }]
+          : []),
+        // What the system found on each slip (UI 191): every staff role, no feature flag, no count.
+        ...(!isDealPartner
+          ? [{ key: 'slip-assist', icon: <ScanText size="1rem" />, label: t('nav.slipAssist'), path: '/admin/nnf-extra/slip-assist' }]
           : []),
         { key: 'nnf-app', icon: <Smartphone size="1rem" />, label: t('nav.appDetection'), path: '/admin/nnf-extra/app' },
         ...(canViewLocation

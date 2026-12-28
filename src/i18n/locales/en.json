@@ -7434,6 +7434,7 @@
     "locationAccess": "Location Access",
     "customerMap": "Customer Map",
     "overdueCall": "Auto Overdue Calls",
+    "slipAssist": "Slip Assist",
     "silentWatch": "Silent Watch",
     "partsTask": "Parts Change",
     "lostModeStuck": "Lost Mode Stuck",
@@ -8822,10 +8823,10 @@
     "billStatus_CANCELLED": "Cancelled",
     "billStatus_VOIDED": "Voided",
     "ocrReading": "Reading slip…",
-    "ocrMatch": "Matches the slip",
+    "ocrMatch": "Matches what the system read",
     "ocrNonSlip": "This image may not be a bank slip — check before approving.",
     "ocrNonSlipShort": "Not a slip?",
-    "ocrMismatch": "Doesn't match the slip",
+    "ocrMismatch": "Doesn't match what the system read",
     "ocrOnSlip": "slip reads",
     "ocrReviewNeeded": "OCR reading unclear — check the image.",
     "reviewedBySystem": "System",
@@ -14836,6 +14837,97 @@
     "loanerDevice": "Loaner device",
     "contractDevice": "Contract device",
     "noDeviceData": "No device data"
+  },
+  "slipAssist": {
+    "slips_one": "{{count, number}} slip",
+    "slips_other": "{{count, number}} slips",
+    "slipsUnit_one": "slip",
+    "slipsUnit_other": "slips",
+    "colSlips": "Slips",
+    "waiting": "Waiting",
+    "waitingNow": "Waiting now",
+    "cellWaiting": "Waiting {{count}}",
+    "waitingTitle": "Slips waiting",
+    "waitingOrder": "Every day still open, longest wait first",
+    "noneWaiting": "No slips waiting",
+    "noSlips": "No slips in this period",
+    "noSlipsOnDay": "No slips on this day",
+    "noneInFilter": "No slips like this",
+    "startedAt": "Data starts on",
+    "viewSlips": "See this day's slips",
+    "showAllSlips": "All slips",
+    "showFlagged": "Flagged only",
+    "allFlagged": "All flagged",
+    "part": {
+      "MATCH": "Matches what the system read",
+      "FLAGGED": "Flagged",
+      "AUTO_REJECTED": "Rejected by system",
+      "UNREADABLE": "Could not be read",
+      "READING": "Reading"
+    },
+    "partShort": {
+      "FLAGGED": "Flagged",
+      "AUTO_REJECTED": "Rejected"
+    },
+    "result": {
+      "MATCH": "Matches what the system read",
+      "AMOUNT_DIFF": "Amount differs",
+      "DUPLICATE": "Duplicate slip",
+      "DATE_DIFF": "Transfer date differs",
+      "AUTO_REJECTED": "Rejected by system",
+      "UNREADABLE": "Could not be read",
+      "READING": "Reading",
+      "OTHER": "Other"
+    },
+    "staff": {
+      "WAITING": "Waiting",
+      "APPROVED": "Approved",
+      "ADJUSTED_APPROVED": "Amount corrected, then approved",
+      "REJECTED": "Rejected",
+      "AUTO_REJECTED": "Rejected by system",
+      "CANCELLED": "Cancelled by customer",
+      "OTHER": "Other status"
+    },
+    "source": {
+      "NNF": "Pre-checked by NNF",
+      "BANK": "Confirmed by the bank",
+      "OTHER": "Other source"
+    },
+    "bar": {
+      "waiting_one": "{{count}} slip waiting for staff",
+      "waiting_other": "{{count}} slips waiting for staff",
+      "over24h": "{{count}} over 24 hours",
+      "open": "See waiting slips"
+    },
+    "detail": {
+      "flagged": "Flagged for:",
+      "amountOutcome": "Slips where the amount differed:",
+      "approvedAsIs": "Approved unchanged"
+    },
+    "typedAmount": "Amount entered",
+    "typed": "Entered",
+    "adjustedTo": "new amount",
+    "sentAt": "Sent",
+    "sentBy": "sent by {{name}}",
+    "reason": "Reason",
+    "beforeRead": "Reviewed before the system finished reading",
+    "minutes": "{{count}} min",
+    "hours": "{{count}} hr",
+    "days_one": "{{count}} day",
+    "days_other": "{{count}} days",
+    "dup": {
+      "with": "Same as",
+      "ofContract": "on contract",
+      "otherShop": "another shop's",
+      "otherCustomer": "different customer",
+      "count": "{{count}} copies"
+    },
+    "hint": {
+      "title": "The system reads the slip picture and compares it with what was entered",
+      "money": "It can't tell whether the money arrived; staff still have to check",
+      "day": "Counted by the day the slip was sent; each slip is in one group",
+      "amount": "Slips still waiting are already counted in these groups"
+    }
   },
   "overdueCall": {
     "allCompanies": "All companies",

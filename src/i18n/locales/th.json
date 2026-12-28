@@ -7424,6 +7424,7 @@
     "locationAccess": "Location Access",
     "customerMap": "Customer Map",
     "overdueCall": "โทรแจ้งค้างชำระ",
+    "slipAssist": "ช่วยตรวจสลิป",
     "silentWatch": "Silent Watch",
     "partsTask": "Parts Change",
     "lostModeStuck": "Lost Mode Stuck",
@@ -8802,10 +8803,10 @@
     "billStatus_CANCELLED": "ยกเลิกแล้ว",
     "billStatus_VOIDED": "ยกเลิกแล้ว",
     "ocrReading": "กำลังอ่านสลิป…",
-    "ocrMatch": "ตรงกับสลิป",
+    "ocrMatch": "ตรงกับที่ระบบอ่าน",
     "ocrNonSlip": "รูปนี้อาจไม่ใช่สลิปธนาคาร — ตรวจก่อนอนุมัติ",
     "ocrNonSlipShort": "อาจไม่ใช่สลิป",
-    "ocrMismatch": "ไม่ตรงกับสลิป",
+    "ocrMismatch": "ไม่ตรงกับที่ระบบอ่าน",
     "ocrOnSlip": "บนสลิป",
     "ocrReviewNeeded": "OCR อ่านไม่ชัด ดูรูปประกอบ",
     "reviewedBySystem": "ระบบ",
@@ -14759,6 +14760,93 @@
     "loanerDevice": "เครื่องสำรอง",
     "contractDevice": "เครื่องของสัญญา",
     "noDeviceData": "ไม่มีข้อมูลเครื่อง"
+  },
+  "slipAssist": {
+    "slips": "{{count, number}} ใบ",
+    "slipsUnit": "ใบ",
+    "colSlips": "สลิป",
+    "waiting": "รอตรวจ",
+    "waitingNow": "รอตรวจตอนนี้",
+    "cellWaiting": "รอตรวจ {{count}}",
+    "waitingTitle": "สลิปรอตรวจ",
+    "waitingOrder": "ทุกวันที่ยังค้าง ใบที่รอนานที่สุดอยู่บน",
+    "noneWaiting": "ไม่มีสลิปรอตรวจ",
+    "noSlips": "ไม่มีสลิปในช่วงนี้",
+    "noSlipsOnDay": "ไม่มีสลิปในวันที่เลือก",
+    "noneInFilter": "ไม่มีสลิปแบบนี้",
+    "startedAt": "ข้อมูลเริ่มวันที่",
+    "viewSlips": "ดูสลิปของวันนี้",
+    "showAllSlips": "ทุกใบ",
+    "showFlagged": "เฉพาะที่ระบบทัก",
+    "allFlagged": "ระบบทักทั้งหมด",
+    "part": {
+      "MATCH": "ตรงกับที่ระบบอ่าน",
+      "FLAGGED": "ระบบทัก",
+      "AUTO_REJECTED": "ระบบปฏิเสธเอง",
+      "UNREADABLE": "ระบบอ่านไม่ได้",
+      "READING": "ระบบกำลังอ่าน"
+    },
+    "partShort": {
+      "FLAGGED": "ทัก",
+      "AUTO_REJECTED": "ปฏิเสธเอง"
+    },
+    "result": {
+      "MATCH": "ตรงกับที่ระบบอ่าน",
+      "AMOUNT_DIFF": "ยอดไม่ตรง",
+      "DUPLICATE": "สลิปซ้ำ",
+      "DATE_DIFF": "วันโอนไม่ตรง",
+      "AUTO_REJECTED": "ระบบปฏิเสธเอง",
+      "UNREADABLE": "ระบบอ่านไม่ได้",
+      "READING": "ระบบกำลังอ่าน",
+      "OTHER": "อื่น ๆ"
+    },
+    "staff": {
+      "WAITING": "รอตรวจ",
+      "APPROVED": "อนุมัติ",
+      "ADJUSTED_APPROVED": "แก้ยอดแล้วอนุมัติ",
+      "REJECTED": "ปฏิเสธ",
+      "AUTO_REJECTED": "ระบบปฏิเสธเอง",
+      "CANCELLED": "ลูกค้ายกเลิก",
+      "OTHER": "สถานะอื่น"
+    },
+    "source": {
+      "NNF": "ช่วยตรวจโดยระบบ NNF",
+      "BANK": "ยืนยันโดยธนาคาร",
+      "OTHER": "แหล่งอื่น"
+    },
+    "bar": {
+      "waiting": "รอพนักงานตรวจ {{count}} ใบ",
+      "over24h": "รอเกิน 24 ชม. {{count}} ใบ",
+      "open": "ดูใบที่รอ"
+    },
+    "detail": {
+      "flagged": "ระบบทักเรื่อง:",
+      "amountOutcome": "ผลของใบที่ยอดไม่ตรง:",
+      "approvedAsIs": "อนุมัติตามยอดเดิม"
+    },
+    "typedAmount": "ยอดที่กรอก",
+    "typed": "กรอก",
+    "adjustedTo": "ยอดใหม่",
+    "sentAt": "ส่ง",
+    "sentBy": "ส่งโดย {{name}}",
+    "reason": "เหตุผล",
+    "beforeRead": "ตรวจก่อนระบบอ่านเสร็จ",
+    "minutes": "{{count}} นาที",
+    "hours": "{{count}} ชม.",
+    "days": "{{count}} วัน",
+    "dup": {
+      "with": "ซ้ำกับ",
+      "ofContract": "ของสัญญา",
+      "otherShop": "ของร้านอื่น",
+      "otherCustomer": "ลูกค้าคนละคน",
+      "count": "ซ้ำ {{count}} ใบ"
+    },
+    "hint": {
+      "title": "ระบบอ่านจากรูปสลิป แล้วเทียบกับที่กรอก",
+      "money": "ระบบไม่รู้ว่าเงินเข้าบัญชีจริงไหม พนักงานยังต้องตรวจเอง",
+      "day": "นับตามวันที่ส่งสลิป หนึ่งใบอยู่ในกลุ่มเดียว",
+      "amount": "ใบที่รอตรวจนับรวมอยู่ในกลุ่มพวกนี้แล้ว"
+    }
   },
   "overdueCall": {
     "allCompanies": "ทุกบริษัท",

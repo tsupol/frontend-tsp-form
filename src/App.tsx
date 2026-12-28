@@ -94,6 +94,7 @@ import { LostModeStuckPage } from './pages/nnf-extra/LostModeStuckPage';
 import { FieldFindListPage } from './pages/nnf-extra/FieldFindListPage';
 import { DeviceWatchPage } from './pages/nnf-extra/deviceWatch/DeviceWatchPage';
 import { OverdueCallPage } from './pages/nnf-extra/overdueCall/OverdueCallPage';
+import { SlipAssistPage } from './pages/nnf-extra/slipAssist/SlipAssistPage';
 import { PaymentSubmissionsPage } from './pages/PaymentSubmissionsPage';
 import { SlipReconcilePage } from './pages/SlipReconcilePage';
 import { ContractsLayout } from './pages/contracts/ContractsLayout';
@@ -1567,6 +1568,16 @@ function App() {
           <ProtectedRoute>
             <AdminLayout>
               <NnfExtraLayout><OverdueCallPage /></NnfExtraLayout>
+            </AdminLayout>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/admin/nnf-extra/slip-assist"
+        element={
+          <ProtectedRoute>
+            <AdminLayout>
+              <NnfExtraLayout><SlipAssistPage /></NnfExtraLayout>
             </AdminLayout>
           </ProtectedRoute>
         }

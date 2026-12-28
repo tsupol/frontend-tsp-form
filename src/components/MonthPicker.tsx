@@ -11,7 +11,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
  *  to a `size="sm"` Select lines up instead of standing 4px taller. */
 const SIZE_H = { sm: 'h-7', md: 'h-8', lg: 'h-10' } as const;
 
-export function MonthPicker({ value, onChange, lang, size = 'sm', max }: {
+export function MonthPicker({ value, onChange, lang, size = 'sm', min, max }: {
   value: Date;
   onChange: (d: Date) => void;
   lang: string;
@@ -19,6 +19,8 @@ export function MonthPicker({ value, onChange, lang, size = 'sm', max }: {
   /** Latest month that may be picked (any day in it) — later months and the
    *  next arrow past it are disabled. Omit for no limit. */
   max?: Date;
+  /** Earliest month that may be picked, the same way round. */
+  min?: Date;
 }) {
   const [open, setOpen] = useState(false);
   const [viewYear, setViewYear] = useState(value.getFullYear());
@@ -34,6 +36,8 @@ export function MonthPicker({ value, onChange, lang, size = 'sm', max }: {
 
   const monthIndex = (y: number, m: number) => y * 12 + m;
   const maxIndex = max ? monthIndex(max.getFullYear(), max.getMonth()) : Infinity;
+  const minIndex = min ? monthIndex(min.getFullYear(), min.getMonth()) : -Infinity;
+  const atMin = monthIndex(value.getFullYear(), value.getMonth()) <= minIndex;
   const atMax = monthIndex(value.getFullYear(), value.getMonth()) >= maxIndex;
   const step = (delta: number) => onChange(new Date(value.getFullYear(), value.getMonth() + delta, 1));
   const pick = (m: number) => { onChange(new Date(viewYear, m, 1)); setOpen(false); };
@@ -42,8 +46,9 @@ export function MonthPicker({ value, onChange, lang, size = 'sm', max }: {
     <div className={`input-group ${SIZE_H[size]}`}>
       <button
         type="button"
-        className="flex items-center justify-center px-1.5 text-subtle hover:text-fg cursor-pointer bg-transparent border-none"
+        className="flex items-center justify-center px-1.5 text-subtle enabled:hover:text-fg cursor-pointer disabled:text-subtler disabled:cursor-not-allowed bg-transparent border-none"
         aria-label="Previous month"
+        disabled={atMin}
         onClick={() => step(-1)}
       >
         <ChevronLeft size={16} />
@@ -60,7 +65,7 @@ export function MonthPicker({ value, onChange, lang, size = 'sm', max }: {
       <div className="input-group-divider" />
       <button
         type="button"
-        className="flex items-center justify-center px-1.5 text-subtle hover:text-fg cursor-pointer bg-transparent border-none"
+        className="flex items-center justify-center px-1.5 text-subtle enabled:hover:text-fg cursor-pointer disabled:text-subtler disabled:cursor-not-allowed bg-transparent border-none"
         aria-label="Next month"
         disabled={atMax}
         onClick={() => step(1)}
@@ -75,6 +80,7 @@ export function MonthPicker({ value, onChange, lang, size = 'sm', max }: {
               type="button"
               className="btn-icon-sm cursor-pointer text-subtle hover:text-fg bg-transparent border-none"
               aria-label="Previous year"
+              disabled={monthIndex(viewYear - 1, 11) < minIndex}
               onClick={() => setViewYear(y => y - 1)}
             >
               <ChevronLeft size={16} />
@@ -93,7 +99,7 @@ export function MonthPicker({ value, onChange, lang, size = 'sm', max }: {
           <div className="grid grid-cols-3 gap-1">
             {monthNames.map((name, m) => {
               const selected = viewYear === value.getFullYear() && m === value.getMonth();
-              const disabled = monthIndex(viewYear, m) > maxIndex;
+              const disabled = monthIndex(viewYear, m) > maxIndex || monthIndex(viewYear, m) < minIndex;
               return (
                 <button
                   key={m}
