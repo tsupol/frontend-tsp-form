@@ -1,7 +1,7 @@
 // Company holidays: each one a run of days with the two messages customers get while the company is
 // closed (UI 190). What a user may do comes from the backend's flags, never from the role.
 
-import { useState } from 'react';
+import { useMemo, useState, type CSSProperties, type MouseEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -19,6 +19,16 @@ interface Company {
   company_id: number;
   company_name: string;
 }
+
+/** One table, two groups: each group's heading is a row that sticks to the top of the frame while
+ *  its own holidays scroll under it, the way a column table's header does. */
+type HolidayLine =
+  | { kind: 'group'; group: 'upcoming' | 'past'; count: number }
+  | { kind: 'period'; period: HolidayPeriod }
+  | { kind: 'none' };
+
+const GROUP_ROW_STYLE: CSSProperties = { position: 'sticky', top: 0, zIndex: 1, background: 'var(--color-table-header-bg)' };
+const GROUP_CLASS = 'flex items-center gap-2 px-4 h-10';
 
 export function HolidaysPage() {
   const { t } = useTranslation();
@@ -43,6 +53,24 @@ export function HolidaysPage() {
     queryFn: () => apiClient.rpc<HolidayBook>('fn_company_holiday_get', pickCompany ? { p_company_id: picked } : {}),
     enabled: !companiesQuery.isLoading && (!pickCompany || picked != null),
   });
+
+  const lines = useMemo<HolidayLine[]>(() => {
+    if (!book) return [];
+    const rows = (list: HolidayPeriod[]) => list.map((period): HolidayLine => ({ kind: 'period', period }));
+    return [
+      { kind: 'group', group: 'upcoming', count: book.upcoming.length },
+      ...(book.upcoming.length ? rows(book.upcoming) : [{ kind: 'none' } as const]),
+      ...(book.past.length ? [{ kind: 'group', group: 'past', count: book.past.length } as const] : []),
+      ...(pastOpen ? rows(book.past) : []),
+    ];
+  }, [book, pastOpen]);
+
+  // The heading can sit at the bottom edge of the frame: opening it brings its first row into view.
+  const togglePast = (e: MouseEvent<HTMLButtonElement>) => {
+    const heading = e.currentTarget.closest('.data-table-freeform-row');
+    setPastOpen(v => !v);
+    if (!pastOpen) requestAnimationFrame(() => heading?.nextElementSibling?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }));
+  };
 
   const canAdd = !!book?.can_manage_days;
   const add = () => setForm({ open: true, period: null });
@@ -102,7 +130,7 @@ export function HolidaysPage() {
           </div>
         )}
 
-        <div className="flex-1 min-h-0 better-scroll pb-8">
+        <div className="flex-1 min-h-0 pb-4">
           {error ? (
             <Alert color="danger" icon={<XCircle />} description={translateApiErrorNoRaw(error, t)} />
           ) : pickCompany && picked == null ? (
@@ -110,42 +138,37 @@ export function HolidaysPage() {
           ) : !book ? (
             <Skeleton className="h-20 w-full" />
           ) : (
-            <div className="flex flex-col gap-4">
-              <DataTable<HolidayPeriod>
-                outlined
-                data={book.upcoming}
-                renderRow={(row) => (
+            <DataTable<HolidayLine>
+              outlined
+              data={lines}
+              getRowProps={(row) => (row.original.kind === 'group' ? { style: GROUP_ROW_STYLE } : {})}
+              renderRow={({ original: line }) => (
+                line.kind === 'none' ? (
+                  <div className="p-6 text-center text-sm text-subtle">{t('settings.holidays.empty')}</div>
+                ) : line.kind === 'period' ? (
                   <HolidayRow
-                    period={row.original}
-                    onOpen={() => openPeriod(row.original)}
-                    onCancel={() => setCancel({ open: true, period: row.original })}
+                    period={line.period}
+                    onOpen={() => openPeriod(line.period)}
+                    onCancel={() => setCancel({ open: true, period: line.period })}
                   />
-                )}
-                noResults={<div className="p-8 text-center text-subtle">{t('settings.holidays.empty')}</div>}
-              />
-              {book.past.length > 0 && (
-                <div className="flex flex-col gap-2">
-                  <div>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      endIcon={<Chevron direction="down" open={pastOpen} />}
-                      aria-expanded={pastOpen}
-                      onClick={() => setPastOpen(v => !v)}
-                    >
-                      {t('settings.holidays.past', { count: book.past.length })}
-                    </Button>
+                ) : line.group === 'upcoming' ? (
+                  <div className={GROUP_CLASS}>
+                    <GroupTitle title={t('settings.holidays.upcoming')} count={t('settings.holidays.items', { count: line.count })} />
                   </div>
-                  {pastOpen && (
-                    <DataTable<HolidayPeriod>
-                      outlined
-                      data={book.past}
-                      renderRow={(row) => <HolidayRow period={row.original} onOpen={() => openPeriod(row.original)} />}
-                    />
-                  )}
-                </div>
+                ) : (
+                  <button
+                    type="button"
+                    className={`${GROUP_CLASS} w-full text-left bg-transparent border-none text-current cursor-pointer hover:bg-surface-hover transition-colors`}
+                    aria-expanded={pastOpen}
+                    onClick={togglePast}
+                    data-testid="holiday-past-toggle"
+                  >
+                    <GroupTitle title={t('settings.holidays.passed')} count={t('settings.holidays.latest', { count: line.count })} />
+                    <Chevron direction="down" open={pastOpen} size={16} className="ml-auto" />
+                  </button>
+                )
               )}
-            </div>
+            />
           )}
         </div>
       </div>
@@ -172,36 +195,49 @@ export function HolidaysPage() {
   );
 }
 
+/** Two sizes on one line share a baseline; centred, the smaller one floats. */
+function GroupTitle({ title, count }: { title: string; count: string }) {
+  return (
+    <span className="flex items-baseline gap-2 min-w-0">
+      <span className="text-sm font-semibold" data-gt="title">{title}</span>
+      <span className="text-xs" data-gt="count">{count}</span>
+    </span>
+  );
+}
+
 function HolidayRow({ period: p, onOpen, onCancel }: {
   period: HolidayPeriod;
   onOpen: () => void;
-  onCancel?: () => void;
+  onCancel: () => void;
 }) {
   const { t, i18n } = useTranslation();
-  const isMobile = useMediaQuery('(max-width: 767px)');
+  // On an upright iPad (820px, menu open) words on the buttons left the name no room.
+  const isNarrow = useMediaQuery('(max-width: 1023px)');
   const past = p.status === 'PAST';
   const canEdit = p.can_edit_days || p.can_edit_texts;
   const openLabel = canEdit ? t('common.edit') : t('common.view');
 
   return (
-    <div className="flex items-start gap-3 px-4 py-3" data-holiday={p.start_date}>
-      <div className="flex-1 min-w-0 flex flex-col gap-1">
-        <div className="flex items-center gap-x-2 gap-y-1 flex-wrap">
-          <span className="font-semibold text-sm break-words min-w-0">{p.name}</span>
-          {p.status === 'ACTIVE' && (
-            <Badge size="sm" color="info" startIcon={<Pause />}>{t('settings.holidays.activeNow')}</Badge>
+    <div className={`flex gap-3 px-4 ${past ? 'items-center py-2' : 'items-start py-3'}`} data-holiday={p.start_date} data-status={p.status}>
+      <div className="flex-1 min-w-0 flex flex-col md:flex-row gap-x-4 gap-y-1">
+        <div className={`md:w-44 shrink-0 flex items-baseline gap-x-2 gap-y-1 ${past ? 'flex-wrap' : 'md:flex-col'}`}>
+          <span className="text-sm">{formatHolidayRange(p.start_date, p.end_date, i18n.language)}</span>
+          <span className="text-xs whitespace-nowrap">{t('settings.holidays.days', { count: p.day_count })}</span>
+        </div>
+        <div className="flex-1 min-w-0 flex flex-col gap-1">
+          <div className="flex items-center gap-x-2 gap-y-1 flex-wrap">
+            <span className={`text-sm break-words min-w-0 ${past ? '' : 'font-semibold'}`}>{p.name}</span>
+            {p.status === 'ACTIVE' && (
+              <Badge size="sm" color="info" startIcon={<Pause />}>{t('settings.holidays.activeNow')}</Badge>
+            )}
+            {!past && (p.is_reply_ready
+              ? <Badge size="sm" color="success" startIcon={<Check />}>{t('settings.holidays.replyReady')}</Badge>
+              : <Badge size="sm" color="warning" startIcon={<AlertTriangle />}>{t('settings.holidays.replyNotReady')}</Badge>)}
+          </div>
+          {!past && (
+            <div className="text-xs">{t('settings.holidays.opensOn', { date: formatHolidayDay(p.next_open_date, i18n.language) })}</div>
           )}
-          {!past && (p.is_reply_ready
-            ? <Badge size="sm" color="success" startIcon={<Check />}>{t('settings.holidays.replyReady')}</Badge>
-            : <Badge size="sm" color="warning" startIcon={<AlertTriangle />}>{t('settings.holidays.replyNotReady')}</Badge>)}
         </div>
-        <div className="text-sm flex items-baseline gap-x-2 flex-wrap">
-          <span className="whitespace-nowrap">{formatHolidayRange(p.start_date, p.end_date, i18n.language)}</span>
-          <span className="whitespace-nowrap">({t('settings.holidays.days', { count: p.day_count })})</span>
-        </div>
-        {!past && (
-          <div className="text-xs">{t('settings.holidays.opensOn', { date: formatHolidayDay(p.next_open_date, i18n.language) })}</div>
-        )}
       </div>
       <div className="flex items-center gap-2 shrink-0">
         <Button
@@ -211,9 +247,9 @@ function HolidayRow({ period: p, onOpen, onCancel }: {
           aria-label={openLabel}
           onClick={onOpen}
         >
-          {isMobile ? undefined : openLabel}
+          {isNarrow ? undefined : openLabel}
         </Button>
-        {p.can_cancel && onCancel && (
+        {p.can_cancel && (
           <Button
             size="sm"
             variant="outline"
@@ -221,7 +257,7 @@ function HolidayRow({ period: p, onOpen, onCancel }: {
             aria-label={t('settings.holidays.cancelHoliday')}
             onClick={onCancel}
           >
-            {isMobile ? undefined : t('settings.holidays.cancelHoliday')}
+            {isNarrow ? undefined : t('settings.holidays.cancelHoliday')}
           </Button>
         )}
       </div>
