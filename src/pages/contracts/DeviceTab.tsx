@@ -282,8 +282,9 @@ export function DeviceTab({ contract, onRequestAction }: DeviceTabProps) {
   const primaryBucket = contract.device_current_bucket;
   const primaryWithCustomer = primaryBucket === 'WITH_CUSTOMER_ACTIVE';
   const canViewLocation = useLocationViewCan().data?.can_view === true;
-  // iCloud menu box: Apple phones only, and absent on the shop's contract view.
-  const showIcloudLock = mdmEnabled && contract.icloud_lock_source !== undefined
+  // iCloud menu box: Apple phones only, and never for a shop, which about MDM knows
+  // only enrolment (IMPLEMENT 2026-12-28); its contract view still sends the fields.
+  const showIcloudLock = mdmEnabled && !isDealPartner && contract.icloud_lock_source !== undefined
     && (!hasPrimary || (primaryAsset != null && isAppleBrand(primaryAsset.brand_name)));
 
   return (

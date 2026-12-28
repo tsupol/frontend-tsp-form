@@ -214,6 +214,17 @@ behalf (ours). Showing both together is the point: it's how the operator picks t
 - i18n: both `en.json` + `th.json` in the same commit; keep parity. Error keys go in `errors.*.json`
   (namespace `apiErrors`) via `parseMdmError`.
 
+## Deal-partner shop sees enrolment only (2026-12-28)
+A shop session (`isDealPartner`) knows whether a device is enrolled, nothing after that:
+- Asset → MDM tab: only the enrol sub-tab; no location button, relief bar or iCloud menu box.
+- Contract → Device tab: no story card, no iCloud lock box. The readiness strip stays.
+- Never fetched in a shop session: `v_contract_mdm_story`, `v_contract_device_signals`, the asset story,
+  `fn_asset_mdm_life_end`, `fn_mdm_relief_24h_status`. `v_asset_mdm_status` still is.
+- A new MDM fact added to a screen the shop can open needs the same gate, on the query as well as the drawing.
+
+`end_reason_code = PARTNER_STOCK_EXIT` in life-end = the shop took its own device out of stock: same rows,
+no contract in the header.
+
 ## Known open BE items
 - Pending-command count vs queue mismatch: `v_asset_mdm_status` can report a pending
   `REQUEST_LOCATION` (spinner shows) that has no matching pending row in `v_mdm_recent_intents`.

@@ -11,6 +11,7 @@
 //    pushes can't reach the customer, lost mode on).
 //  · mdm_enrolled = false means "this device has no MDM", never "the customer
 //    removed it" — most devices never had one.
+//  · Never asked in a deal-partner shop session (IMPLEMENT 2026-12-28 §3.7).
 
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -22,6 +23,7 @@ import { DateTime } from './DateTime';
 import { DetailLine } from './DetailLine';
 import { DeviceLocationButton } from './deviceLocation/DeviceLocationDialog';
 import { useMdmEnabled } from '../hooks/useMdmEnabled';
+import { useAuth } from '../contexts/AuthContext';
 
 export interface ContractDeviceSignals {
   contract_id: number;
@@ -66,9 +68,11 @@ export function signalsBusy(s: ContractDeviceSignals | null | undefined): boolea
 }
 
 export function useDeviceSignals(contractId: number, opts: { poll?: boolean } = {}) {
+  const { isDealPartner } = useAuth();
   return useQuery({
     queryKey: deviceSignalsKey(contractId),
     queryFn: () => fetchDeviceSignals(contractId),
+    enabled: !isDealPartner,
     // Device state changes without anyone touching this screen.
     staleTime: 0,
     refetchOnWindowFocus: true,

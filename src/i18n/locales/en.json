@@ -1209,6 +1209,15 @@
     "allBrands": "All brands",
     "allFamilies": "All families",
     "selectToView": "Select an asset to view details",
+    "place": {
+      "label": "Where the devices are",
+      "shop": "At the shop",
+      "customer": "With customers",
+      "out": "Left stock",
+      "all": "All",
+      "searchAll": "Searching all devices",
+      "empty": "No devices in this group"
+    },
     "outOfScope": "Asset not found, or you don't have access to it.",
     "search": "Search code, serial, IMEI...",
     "searchByIdentifier": "Code / Serial / IMEI",
@@ -2012,15 +2021,18 @@
       "lifeEnd": {
         "direction": {
           "RELEASE_TO_CUSTOMER": "Release to customer (paid up)",
+          "PARTNER_STOCK_EXIT": "Release a device the shop took out",
           "RESELL_PREP": "Prepare for resale"
         },
         "endReason": {
           "NORMAL": "Paid in full",
+          "PARTNER_STOCK_EXIT": "Taken out by the shop",
           "EARLY_PAYOFF": "Early payoff"
         },
         "contract": "Contract",
         "closedAt": "Closed",
         "unboundAt": "Unbound from contract",
+        "shopExitAt": "Taken out",
         "serial": "Serial",
         "releaseId": "Release #{{id}}",
         "endNote": "Note when unbinding",
@@ -7590,6 +7602,8 @@
       "silent_device_task_staff": "Device silent {{days}} days · {{code}}",
       "lost_mode_stuck_staff": "Device stuck in Lost Mode {{elapsed}} · {{code}}",
       "voice_call_missed_staff": "Missed call",
+      "partner_asset_exit_staff": "Shop took a device out of stock",
+      "partner_asset_return_staff": "Shop put a device back into stock",
       "negotiation_submitted_staff": "Discount approval requested",
       "negotiation_approved_staff": "Discount approved",
       "negotiation_rejected_staff": "Discount not approved",

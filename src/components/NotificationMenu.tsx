@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 import clsx from 'clsx';
 import { apiClient } from '../lib/api';
-import { formatDateTime } from '../lib/format';
+import { formatDateTime, formatEntityCode } from '../lib/format';
 import { approvalPath } from '../lib/approvalLinks';
 import { usePartnerCaseReturnReasons } from '../pages/partner-cases/usePartnerCases';
 import { useSettlementReturnReasons } from '../pages/partner-settlement/usePartnerSettlement';
@@ -71,6 +71,13 @@ export type NotificationRow = {
     silent_days?: number;
     asset_id?: number;
     reason_code?: string;
+    // A shop took its device out of stock / put it back (mig 2096), with
+    // asset_id, branch_name, reason_code and reason_text beside these.
+    asset_code?: string;
+    product_name?: string;
+    reason_text_en?: string;
+    todo_text?: string;
+    todo_text_en?: string;
     elapsed?: string;
     elapsed_en?: string;
     // Shop credit request (mig 1449). reason_text is "reason name — note",
@@ -203,6 +210,8 @@ export function customerNameOf(row: NotificationRow): string | null {
   return row.payload?.customer_full_name ?? null;
 }
 
+const SHOP_STOCK_EVENTS = new Set(['partner_asset_exit_staff', 'partner_asset_return_staff']);
+
 // FE owns deeplinks. event_type + payload → route.
 export function deeplinkFor(row: NotificationRow): string | null {
   const evt = row.event_type;
@@ -254,6 +263,12 @@ export function deeplinkFor(row: NotificationRow): string | null {
     const aid = row.payload?.asset_id;
     return aid ? `/admin/nnf-extra/lost-mode-stuck?asset=${aid}` : '/admin/nnf-extra/lost-mode-stuck';
   }
+  // A shop's device left its stock or came back (mig 2096): that device's MDM tab,
+  // where the fund releases it.
+  if (SHOP_STOCK_EVENTS.has(evt)) {
+    const aid = row.payload?.asset_id;
+    return aid ? `/admin/inventory/assets/${aid}?tab=mdm` : null;
+  }
   // Bank SMS: the inbox, already filtered to the phone that sent it.
   if (evt === 'sms_received') {
     const sid = row.payload?.source_id;
@@ -300,10 +315,10 @@ export function deeplinkFor(row: NotificationRow): string | null {
 // Events that are not about a contract, so the "customer · contract code"
 // subtitle never applies to them even though the FE does have a title template.
 // The two device-watch events name the contract in their title already.
-const NON_CONTRACT_EVENTS = new Set(['abm_otp_received', 'sms_received', 'silent_device_task_staff', 'lost_mode_stuck_staff', 'voice_call_missed_staff']);
+const NON_CONTRACT_EVENTS = new Set(['abm_otp_received', 'sms_received', 'silent_device_task_staff', 'lost_mode_stuck_staff', 'voice_call_missed_staff', ...SHOP_STOCK_EVENTS]);
 
 // These open an MDM page (hidden for a company without MDM).
-const MDM_EVENTS = new Set(['abm_otp_received', 'silent_device_task_staff', 'lost_mode_stuck_staff']);
+const MDM_EVENTS = new Set(['abm_otp_received', 'silent_device_task_staff', 'lost_mode_stuck_staff', ...SHOP_STOCK_EVENTS]);
 
 // True when the contract-shaped subtitle (customer · contract code) applies.
 // Events with no FE template at all, and events known not to concern a
@@ -401,7 +416,19 @@ function subtitleFallbackOf(row: NotificationRow, t: ReturnType<typeof useTransl
 // code, branch and amount — the same line the list shows under the title.
 export function approvalLineOf(row: NotificationRow): ReactNode {
   const p = row.payload;
-  const parts: ReactNode[] = [p?.po_code || p?.code, p?.branch_name].map(x => x?.trim()).filter(Boolean);
+  // A shop's stock move: which device. The shop's name is on the detail line.
+  if (SHOP_STOCK_EVENTS.has(row.event_type)) {
+    return (
+      <>
+        {p?.asset_code && <span className="entity-code text-primary-fg">{formatEntityCode(p.asset_code)}</span>}
+        {p?.asset_code && p?.product_name && ' · '}
+        {p?.product_name}
+      </>
+    );
+  }
+  const code = (p?.po_code || p?.code)?.trim();
+  const branch = p?.branch_name?.trim();
+  const parts: ReactNode[] = [code && <span className="entity-code">{code}</span>, branch].filter(Boolean);
   if (p?.amount != null) parts.push(<Baht value={Number(p.amount)} />);
   return parts.length ? parts.map((x, i) => <Fragment key={i}>{i > 0 && ' · '}{x}</Fragment>) : null;
 }
@@ -487,6 +514,14 @@ export function detailFor(row: NotificationRow, t: ReturnType<typeof useTranslat
         : null;
       return [asked, p?.requested_by_name?.trim(), p?.requested_reason?.trim()].filter(Boolean).join(' · ') || null;
     }
+    // Which shop, why, and what the fund has to do; putting back asks nothing.
+    case 'partner_asset_exit_staff': {
+      const p = row.payload;
+      const en = i18n.language !== 'th';
+      return [p?.branch_name, (en && p?.reason_text_en) || p?.reason_text, (en && p?.todo_text_en) || p?.todo_text]
+        .map(x => x?.trim()).filter(Boolean).join(' · ') || null;
+    }
+    case 'partner_asset_return_staff': return row.payload?.branch_name?.trim() || null;
     case 'negotiation_rejected_staff': return row.payload?.reason_text?.trim() || null;
     // The fund's desk: which shop, and what it typed when withdrawing.
     case 'partner_case_withdrawn_staff':
@@ -710,7 +745,7 @@ export function NotificationMenuItem({ collapsed, isMobile, unreadCount }: Props
                           {item.customerDisplay ? <span className="text-subtle truncate">{item.customerDisplay}</span> : <MissingField field="customer_full_name" />}
                           <span className="text-subtle">·</span>
                           {item.contractDisplay ? (
-                            <span className="text-primary-fg shrink-0">{item.contractDisplay}</span>
+                            <span className="entity-code text-primary-fg shrink-0">{item.contractDisplay}</span>
                           ) : (
                             <MissingField field="contract_code" />
                           )}
@@ -772,20 +807,22 @@ export function NotificationMenuItem({ collapsed, isMobile, unreadCount }: Props
                         <div className="text-xs leading-snug truncate mt-0.5 inline-flex items-center gap-1.5 min-w-0 max-w-full">
                           {customer ? <span className="text-subtle truncate">{customer}</span> : <MissingField field="customer_full_name" />}
                           <span className="text-subtle">·</span>
-                          {code ? <span className="text-primary-fg shrink-0">{code}</span> : <MissingField field="contract_code" />}
+                          {code ? <span className="entity-code text-primary-fg shrink-0">{code}</span> : <MissingField field="contract_code" />}
                           {extras}
                         </div>
+                      ) : SHOP_STOCK_EVENTS.has(row.event_type) ? (
+                        <div className="text-xs leading-snug truncate mt-0.5 text-subtle min-w-0">{approvalLineOf(row)}</div>
                       ) : cat === 'approval' ? (
                         <div className="text-xs leading-snug truncate mt-0.5 inline-flex items-center gap-1.5 min-w-0 flex-wrap">
-                          {(row.payload?.po_code || row.payload?.code) && <span className="text-primary-fg truncate">{row.payload.po_code || row.payload.code}</span>}
-                          {row.event_type.startsWith('negotiation_') && code && <span className="text-primary-fg shrink-0">{code}</span>}
+                          {(row.payload?.po_code || row.payload?.code) && <span className="entity-code text-primary-fg truncate">{row.payload.po_code || row.payload.code}</span>}
+                          {row.event_type.startsWith('negotiation_') && code && <span className="entity-code text-primary-fg shrink-0">{code}</span>}
                           {row.payload?.return_code && (
-                            <><span className="text-primary-fg shrink-0">{row.payload.return_code}</span>
-                              {code && <><span className="text-subtle">·</span><span className="text-subtle truncate">{code}</span></>}</>
+                            <><span className="entity-code text-primary-fg shrink-0">{row.payload.return_code}</span>
+                              {code && <><span className="text-subtle">·</span><span className="entity-code text-subtle truncate">{code}</span></>}</>
                           )}
                           {row.payload?.settlement_code && (
-                            <><span className="text-primary-fg shrink-0">{row.payload.settlement_code}</span>
-                              {code && <><span className="text-subtle">·</span><span className="text-subtle truncate">{code}</span></>}</>
+                            <><span className="entity-code text-primary-fg shrink-0">{row.payload.settlement_code}</span>
+                              {code && <><span className="text-subtle">·</span><span className="entity-code text-subtle truncate">{code}</span></>}</>
                           )}
                           {row.payload?.branch_name && (
                             <><span className="text-subtle">·</span><span className="text-subtle truncate">{row.payload.branch_name}</span></>

@@ -11,6 +11,8 @@
 //   - is_enforcement_paused → warning bar up top; dunning buttons self-disable.
 //   - visibility of 2–7 from the per-device may_* flags (DONE 2026-07-26), NOT
 //     role_code. sub-tab 2 is visible to everyone once enrolled.
+//   - a deal-partner shop gets sub-tab 1 and nothing else, whatever in_mdm or
+//     may_* say: about MDM a shop knows only enrolment (IMPLEMENT 2026-12-28).
 // ============================================================================
 
 import { useState, useMemo, useEffect, useRef } from 'react';
@@ -46,13 +48,14 @@ type MdmSubTab = 'enroll' | 'status' | 'dunning' | 'wallpaper' | 'appControl' | 
 /** Which sub-tabs to show, given enrollment + per-device permissions (§12). */
 function visibleSubTabs(
   status: AssetMdmStatus | null,
+  isDealPartner: boolean,
   mayRelief: boolean,
   mayFieldFind: boolean,
   danger: { reveal: boolean },
   lifeEnd: boolean,
 ): MdmSubTab[] {
+  if (!status || isDealPartner) return ['enroll'];
   // Pause (§9) is DB-only and allowed even before enrollment (§12 exception).
-  if (!status) return ['enroll'];
   // Remove / erase / unlock codes have their own sub-tab, shown on the user's
   // own permissions alone (NOTICE 1626: the unlock-code right is now given to
   // single people, any role, and most needed on a device that LEFT the MDM —
@@ -113,7 +116,7 @@ export function AssetMdmTab({ assetId, onRefresh, onAddSerial }: {
     });
   };
 
-  const { data: relief, refetch: refetchRelief } = useMdmRelief(status?.serial_number ?? null, !!status?.in_mdm);
+  const { data: relief, refetch: refetchRelief } = useMdmRelief(status?.serial_number ?? null, !!status?.in_mdm && !isDealPartner);
   // v_my_permissions (per-person grants included), never role_code.
   const { hasPermission } = useMyPermissions();
   const mayReveal = hasPermission('MDM.ACTIVATION_LOCK_REVEAL');
@@ -125,13 +128,13 @@ export function AssetMdmTab({ assetId, onRefresh, onAddSerial }: {
 
   // Read once on mount (it decides whether the sub-tab exists); polls only
   // while that sub-tab is open, at the DB's poll_hint pace.
-  const lifeEndQuery = useMdmLifeEnd(assetId, active === 'lifeEnd');
+  const lifeEndQuery = useMdmLifeEnd(assetId, active === 'lifeEnd', !isDealPartner);
   const lifeEnd = lifeEndQuery.data ?? null;
   const hasLifeEnd = lifeEnd?.direction != null;
 
   const tabs = useMemo(
-    () => visibleSubTabs(status ?? null, mayRelief, mayFieldFind, { reveal: mayReveal }, hasLifeEnd),
-    [status, mayRelief, mayFieldFind, mayReveal, hasLifeEnd],
+    () => visibleSubTabs(status ?? null, isDealPartner, mayRelief, mayFieldFind, { reveal: mayReveal }, hasLifeEnd),
+    [status, isDealPartner, mayRelief, mayFieldFind, mayReveal, hasLifeEnd],
   );
   const effectiveActive = tabs.includes(active)
     ? active
@@ -198,7 +201,9 @@ export function AssetMdmTab({ assetId, onRefresh, onAddSerial }: {
             "all" so it reads distinctly from the per-section [pull] buttons,
             which fetch fresh data from the device rather than reloading. */}
         <div className="flex-none flex items-center justify-end gap-2 -mb-1">
-          <DeviceLocationButton assetId={assetId} allowed={status.may_location} lastFixAt={status.last_location_at} />
+          {!isDealPartner && (
+            <DeviceLocationButton assetId={assetId} allowed={status.may_location} lastFixAt={status.last_location_at} />
+          )}
           <Button
             variant="ghost"
             size="sm"
@@ -215,7 +220,7 @@ export function AssetMdmTab({ assetId, onRefresh, onAddSerial }: {
         )}
 
         {/* 24-hour relief running — on every sub-tab. */}
-        <MdmReliefBar relief={relief} />
+        {!isDealPartner && <MdmReliefBar relief={relief} />}
 
         {effectiveActive === 'enroll' && (
           <SubTabEnroll

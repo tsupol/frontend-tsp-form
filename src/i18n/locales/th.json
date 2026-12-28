@@ -1209,6 +1209,15 @@
     "allBrands": "ทุกแบรนด์",
     "allFamilies": "ทุกตระกูล",
     "selectToView": "เลือกสินทรัพย์เพื่อดูรายละเอียด",
+    "place": {
+      "label": "เครื่องอยู่ที่ไหน",
+      "shop": "อยู่ที่ร้าน",
+      "customer": "อยู่กับลูกค้า",
+      "out": "ออกแล้ว",
+      "all": "ทั้งหมด",
+      "searchAll": "ค้นจากทุกเครื่อง",
+      "empty": "ไม่มีเครื่องในกลุ่มนี้"
+    },
     "outOfScope": "ไม่พบสินทรัพย์นี้ในสิทธิ์ของคุณ",
     "search": "ค้นหารหัส, serial, IMEI...",
     "searchByIdentifier": "รหัส / Serial / IMEI",
@@ -2011,14 +2020,17 @@
       "lifeEnd": {
         "direction": {
           "RELEASE_TO_CUSTOMER": "ปลดให้ลูกค้า (ผ่อนครบ)",
+          "PARTNER_STOCK_EXIT": "ปลดเครื่องที่ร้านนำออก",
           "RESELL_PREP": "เตรียมขายใหม่"
         },
         "endReason": {
           "NORMAL": "ผ่อนครบ",
+          "PARTNER_STOCK_EXIT": "ร้านนำออกจากสต๊อก",
           "EARLY_PAYOFF": "ปิดยอดก่อนกำหนด"
         },
         "contract": "สัญญา",
         "closedAt": "ปิดสัญญาเมื่อ",
+        "shopExitAt": "ร้านนำออกเมื่อ",
         "unboundAt": "ถอดเครื่องออกจากสัญญาเมื่อ",
         "serial": "เลขเครื่อง",
         "releaseId": "ใบปล่อยเครื่อง #{{id}}",
@@ -7578,6 +7590,8 @@
       "silent_device_task_staff": "เครื่องเงียบ {{days}} วัน · {{code}}",
       "lost_mode_stuck_staff": "เครื่องค้าง Lost Mode {{elapsed}} · {{code}}",
       "voice_call_missed_staff": "สายที่ไม่ได้รับ",
+      "partner_asset_exit_staff": "ร้านนำเครื่องออกจากสต๊อก",
+      "partner_asset_return_staff": "ร้านนำเครื่องกลับเข้าสต๊อก",
       "negotiation_submitted_staff": "ขออนุมัติส่วนลด",
       "negotiation_approved_staff": "อนุมัติส่วนลดแล้ว",
       "negotiation_rejected_staff": "ส่วนลดไม่ได้รับอนุมัติ",

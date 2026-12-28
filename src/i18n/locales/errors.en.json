@@ -1949,5 +1949,12 @@
   "config.state.holiday_passed": "This holiday has passed and can't be changed",
   "config.state.holiday_start_locked": "The holiday has started, the first day can't change",
   "config.not_found.holiday": "This holiday was not found, or is already cancelled",
-  "config.auth.permission_denied": "You don't have permission to do this"
+  "config.auth.permission_denied": "You don't have permission to do this",
+  "inv.state.asset_not_exitable": "The device is no longer in the shop's stock",
+  "inv.state.not_partner_exited": "Only a device the shop took out itself can be put back",
+  "inv.validation.exit_reason_invalid": "Choose a reason",
+  "inv.validation.exit_note_required": "Enter a note",
+  "inv.auth.branch_manager_required": "Only the shop manager can do this",
+  "partner.state.device_in_open_return": "This device is in return document {{return_code}}. Wait for the fund to close it.",
+  "inv.state.branch_owned_asset": "This device belongs to a branch. This only works for a deal-partner shop's device."
 }

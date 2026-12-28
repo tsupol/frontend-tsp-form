@@ -1950,5 +1950,12 @@
   "config.state.holiday_passed": "วันหยุดนี้ผ่านไปแล้ว แก้ไม่ได้",
   "config.state.holiday_start_locked": "เริ่มหยุดแล้ว เปลี่ยนวันแรกไม่ได้",
   "config.not_found.holiday": "ไม่พบวันหยุดนี้ หรือถูกยกเลิกไปแล้ว",
-  "config.auth.permission_denied": "คุณไม่มีสิทธิ์ทำรายการนี้"
+  "config.auth.permission_denied": "คุณไม่มีสิทธิ์ทำรายการนี้",
+  "inv.state.asset_not_exitable": "เครื่องไม่อยู่ในสต๊อกของร้านแล้ว",
+  "inv.state.not_partner_exited": "นำกลับได้เฉพาะเครื่องที่ร้านนำออกเอง",
+  "inv.validation.exit_reason_invalid": "กรุณาเลือกเหตุผล",
+  "inv.validation.exit_note_required": "กรุณาใส่หมายเหตุ",
+  "inv.auth.branch_manager_required": "เฉพาะผู้จัดการร้าน",
+  "partner.state.device_in_open_return": "เครื่องนี้อยู่ในใบคืนเครื่อง {{return_code}} — รอกองทุนปิดใบก่อน",
+  "inv.state.branch_owned_asset": "เครื่องนี้เป็นของสาขา ใช้ได้เฉพาะเครื่องของร้าน deal partner"
 }

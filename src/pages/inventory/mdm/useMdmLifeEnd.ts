@@ -12,12 +12,14 @@ import { fetchMdmLifeEnd, type MdmLifeEnd } from './mdmApi';
 
 const PACE: Record<string, number | false> = { HOT: 5_000, NORMAL: 30_000, STOP: false };
 
-export function useMdmLifeEnd(assetId: number, active: boolean) {
+/** `enabled` false = never asked (a deal-partner shop has no such sub-tab). */
+export function useMdmLifeEnd(assetId: number, active: boolean, enabled = true) {
   return useQuery<MdmLifeEnd | null>({
     queryKey: ['mdm-life-end', assetId],
     queryFn: () => fetchMdmLifeEnd(assetId),
     ...MDM_NO_CACHE,
     retry: false,
+    enabled,
     refetchInterval: (q) => {
       if (!active) return false;
       const hint = q.state.data?.poll_hint ?? 'NORMAL';

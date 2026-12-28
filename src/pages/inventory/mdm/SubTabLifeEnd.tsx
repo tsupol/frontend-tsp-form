@@ -69,6 +69,9 @@ export function SubTabLifeEnd({ data, loadFailed, onChanged }: {
   const serial = data.serial_number ?? null;
   const actorId = user?.user_id ?? null;
   const isRelease = data.direction === 'RELEASE_TO_CUSTOMER';
+  /** Same direction, no contract: a deal-partner shop took its own device out of
+   *  stock (mig 2096 §6.2). Only the header's words differ. */
+  const isShopExit = data.end_reason_code === 'PARTNER_STOCK_EXIT';
 
   /** The brick 409 gets the WO's own wording. No contract-bound case: a device
    *  still bound to a contract never reaches life-end (mig 1761), so that 409
@@ -163,7 +166,7 @@ export function SubTabLifeEnd({ data, loadFailed, onChanged }: {
       {/* ── Header: which direction, which contract, when ─────────────────── */}
       <div className="rounded-md border border-line bg-surface p-4 flex flex-col gap-1.5">
         <div className="flex flex-wrap items-center gap-2">
-          <h3 className="text-base font-semibold">{t(`asset.mdm.lifeEnd.direction.${data.direction}`)}</h3>
+          <h3 className="text-base font-semibold">{t(`asset.mdm.lifeEnd.direction.${isShopExit ? 'PARTNER_STOCK_EXIT' : data.direction}`)}</h3>
           {data.contract_state && (
             <Badge size="sm">{t(`contract.state_${data.contract_state}`, { defaultValue: data.contract_state })}</Badge>
           )}
@@ -174,9 +177,11 @@ export function SubTabLifeEnd({ data, loadFailed, onChanged }: {
           )}
         </div>
         <div className="text-sm text-subtle flex flex-wrap gap-x-3 gap-y-0.5">
-          <span>{t('asset.mdm.lifeEnd.contract')}: <span className="font-medium text-fg">{data.contract_code_display ?? '—'}</span></span>
+          {!isShopExit && (
+            <span>{t('asset.mdm.lifeEnd.contract')}: <span className="font-medium text-fg">{data.contract_code_display ?? '—'}</span></span>
+          )}
           <span>
-            {t(isRelease ? 'asset.mdm.lifeEnd.closedAt' : 'asset.mdm.lifeEnd.unboundAt')}:{' '}
+            {t(isShopExit ? 'asset.mdm.lifeEnd.shopExitAt' : isRelease ? 'asset.mdm.lifeEnd.closedAt' : 'asset.mdm.lifeEnd.unboundAt')}:{' '}
             <DateTime value={data.ended_at ?? null} showTime />
           </span>
           {serial && <span>{t('asset.mdm.lifeEnd.serial')}: <span className="font-mono">{serial}</span></span>}

@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useSearchParams, useParams, useNavigate, Link } from 'react-router-dom';
 import { useQuery, useQueryClient, useMutation, keepPreviousData } from '@tanstack/react-query';
 import { PageNav, PageNavPanel, MobileHeader, Badge, Select, Input, Button, Modal, TextArea, DataTable, PopOver, Tooltip, Switch, MaskedInput, InputDatePicker, LabeledCheckbox, FormErrorMessage, useSnackbarContext, IconText } from 'tsp-form';
-import { ArrowLeft, ArrowRightFromLine, Box, SlidersHorizontal, XCircle, ChevronDown, ExternalLink, Wrench, Printer, Plus, CheckCircle, Cloud, CloudOff, MoreVertical, Package, Keyboard, AlertTriangle, Lock, RefreshCw } from 'lucide-react';
+import { ArrowLeft, ArrowRightFromLine, Box, SlidersHorizontal, XCircle, ChevronDown, ExternalLink, Wrench, Printer, Plus, CheckCircle, Cloud, CloudOff, MoreVertical, Package, Keyboard, AlertTriangle, Lock, RefreshCw, PackageMinus, PackagePlus } from 'lucide-react';
 import { EditIconButton } from '../../components/EditIconButton';
 import JsBarcode from 'jsbarcode';
 import { apiClient, ApiError } from '../../lib/api';
@@ -44,6 +44,10 @@ import { SEARCH_MIN_CHARS, isSearchable, isBelowSearchMin } from '../../lib/sear
 import { SearchInput } from '../../components/SearchInput';
 import { assetSourceDetails, assetSourceLabel } from './assetSource';
 import { PanelHeaderCode } from '../../components/PanelHeaderCode';
+import { PartnerExitModal, PartnerReturnModal } from './PartnerStockModals';
+import {
+  PARTNER_EXIT, PARTNER_RETURN, PartnerExitBlock, isPartnerStockAction, partnerStockActionShown, partnerStockTxn,
+} from './partnerStock';
 
 // ============================================================================
 // Types (verified against live API 2026-03-25)
@@ -168,6 +172,25 @@ const BUCKET_VALUES = [
 ];
 
 // ============================================================================
+// Where a shop's devices are (deal-partner session only, IMPLEMENT 2026-12-28
+// partner_shop_assets_filter): four groups instead of the "Available" pill.
+// "At the shop" is written as NOT the others on purpose, so a device in a bucket
+// added later shows up rather than vanishing.
+// ============================================================================
+
+const PLACES = ['shop', 'customer', 'out', 'all'] as const;
+type Place = typeof PLACES[number];
+
+const CUSTOMER_BUCKETS = 'WITH_CUSTOMER_ACTIVE,LOANED_OUT';
+const OUT_BUCKETS = 'OWNERSHIP_TRANSFERRED,DISPOSED_SOLD_SCRAP,SOLD_B2B_EXTERNAL,SOLD_OUTRIGHT,SOLD_B2C_EXTERNAL,WRITTEN_OFF';
+const PLACE_FILTER: Record<Place, string> = {
+  shop: `&current_bucket=not.in.(${CUSTOMER_BUCKETS},${OUT_BUCKETS})`,
+  customer: `&current_bucket=in.(${CUSTOMER_BUCKETS})`,
+  out: `&current_bucket=in.(${OUT_BUCKETS})`,
+  all: '',
+};
+
+// ============================================================================
 // Backend action types & config
 // ============================================================================
 
@@ -231,6 +254,9 @@ const FOOTER_ACTION_ALLOWLIST: ReadonlySet<string> = new Set([
   // ADJUSTMENT
   'ASSET_REVALUE',
   'ASSET_IDENTIFIER_CORRECT',
+  // A deal-partner shop's own stock (mig 2096) — only a shop session gets these rows
+  PARTNER_EXIT,
+  PARTNER_RETURN,
 ]);
 
 // Actions that open their own dedicated modal instead of the generic AssetActionModal.
@@ -239,6 +265,8 @@ const DEDICATED_MODAL_ACTIONS: ReadonlySet<string> = new Set([
   'ASSET_SELL_B2B',   // partner sale → SellExternalModal
   'ASSET_SELL_OUT',   // outright sale request → SellOutRequestModal
   'ASSET_REPAIR_REQUEST', // draft repair order → RepairRequestModal (shared with the contract Device tab)
+  PARTNER_EXIT,       // นำออกจากสต๊อก → PartnerExitModal
+  PARTNER_RETURN,     // นำกลับเข้าสต๊อก → PartnerReturnModal
 ]);
 
 // Actions wireable today via the generic modal.
@@ -406,7 +434,7 @@ export function AssetsPage() {
   const { t, i18n } = useTranslation();
   const queryClient = useQueryClient();
   const { addSnackbar } = useSnackbarContext();
-  const { user } = useAuth();
+  const { user, isDealPartner } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
 
   // Source filters (deep-link from lot/PO/branch-stock detail pages)
@@ -459,6 +487,21 @@ export function AssetsPage() {
     if (id) navigate(`/admin/inventory/assets/${id}${suffix}`, { replace: true });
     else navigate(`/admin/inventory/assets${suffix}`, { replace: true });
   };
+
+  // The picked group, in the address so refresh and back keep it. A link that names
+  // a lot / PO / variant starts on "all", or whoever follows it lands on an empty list.
+  const placeParam = searchParams.get('place');
+  const place: Place = PLACES.find(p => p === placeParam)
+    ?? (sourceLotId || sourcePoId || variantId ? 'all' : 'shop');
+  const pickPlace = (next: Place) => {
+    const params = new URLSearchParams(searchParams);
+    params.set('place', next);
+    params.delete('bucket');
+    setPageIndex(0);
+    setSearchParams(params, { replace: true });
+  };
+  // A picked status speaks for itself, and typing looks through all the shop's devices.
+  const placeApplied: Place | null = isDealPartner && !filterBucket && !debouncedSearch ? place : null;
 
   // Debounce + the min-char floor both live in SearchInput now. A single
   // character matches nearly every row of the 4-column OR, so it browses the
@@ -514,7 +557,7 @@ export function AssetsPage() {
   );
 
   const { data: listData, isFetching } = useQuery({
-    queryKey: ['assets', debouncedSearch, filterBucket, filterBranchId, filterCondition, filterBrand, filterFamily, sourceLotId, sourcePoId, variantId, pageIndex, pageSize],
+    queryKey: ['assets', debouncedSearch, filterBucket, filterBranchId, filterCondition, filterBrand, filterFamily, sourceLotId, sourcePoId, variantId, placeApplied, pageIndex, pageSize],
     queryFn: () => {
       // Own-branch first, then asset_id DESC. is_my_branch (v_assets mig 579)
       // floats the caller's own-branch rows to the top for multi-branch viewers;
@@ -529,6 +572,7 @@ export function AssetsPage() {
       if (sourcePoId) url += `&source_po_id=eq.${sourcePoId}`;
       if (variantId) url += `&variant_id=eq.${variantId}`;
       if (filterBucket) url += `&current_bucket=eq.${filterBucket}`;
+      if (placeApplied) url += PLACE_FILTER[placeApplied];
       if (filterBranchId) url += `&branch_id=eq.${filterBranchId}`;
       if (filterCondition === 'USED') url += `&condition_grade=in.(USED_A,USED_B)`;
       else if (filterCondition) url += `&condition_grade=eq.${filterCondition}`;
@@ -566,8 +610,9 @@ export function AssetsPage() {
     queryFn: () => apiClient.get<AssetMdmStory[]>(
       `/v_asset_mdm_story?asset_id=in.(${visibleAssetIds.join(',')})`,
     ),
-    // Off → never read, so no row has a story and no pill is drawn.
-    enabled: mdmEnabled && visibleAssetIds.length > 0,
+    // Off → never read, so no row has a story and no pill is drawn. Off for a shop
+    // too: about MDM it knows only enrolment (IMPLEMENT 2026-12-28).
+    enabled: mdmEnabled && !isDealPartner && visibleAssetIds.length > 0,
     // Same no-cache rule as the rest of MDM: the row moves without the user.
     staleTime: 0,
     refetchOnMount: 'always',
@@ -578,7 +623,7 @@ export function AssetsPage() {
   // v_branch_sellable_stock filters is_sellable=true AND is_contractable=false
   // internally; v_branch_contractable_stock filters is_contractable=true AND
   // bucket=ON_HAND_AVAILABLE. Aggregate `qty` / `asset_count` client-side.
-  useEffect(() => { setPageIndex(0); }, [debouncedSearch, filterBucket, filterBranchId, filterCondition, filterBrand, filterFamily, sourceLotId, sourcePoId, variantId]);
+  useEffect(() => { setPageIndex(0); }, [debouncedSearch, filterBucket, filterBranchId, filterCondition, filterBrand, filterFamily, sourceLotId, sourcePoId, variantId, placeApplied]);
 
   // Sync bucket from URL on searchParams change (back/forward, dashboard
   // drill-down). URL is source of truth for this one key.
@@ -600,7 +645,14 @@ export function AssetsPage() {
     enabled: !!selectedId && !list.find(a => a.asset_id === selectedId),
   });
 
-  const selectedAsset = list.find(a => a.asset_id === selectedId) ?? detailFallback ?? null;
+  const foundAsset = list.find(a => a.asset_id === selectedId) ?? detailFallback ?? null;
+  // An action can move the open device out of the filtered list. Until the fallback
+  // answers, keep drawing the last row: dropping it would unmount the panel and,
+  // with it, the window that is showing the action's result.
+  const lastAsset = useRef<Asset | null>(null);
+  if (foundAsset) lastAsset.current = foundAsset;
+  const selectedAsset = foundAsset
+    ?? (detailFallback === undefined && lastAsset.current?.asset_id === selectedId ? lastAsset.current : null);
   // null = the view answered with no row (another company's asset, or no such id).
   // A failed request leaves it undefined, so an error never reads as "not found".
   const assetOutOfScope = !!selectedId && !selectedAsset && detailFallback === null;
@@ -693,7 +745,7 @@ export function AssetsPage() {
               <h1 className="heading-2 shrink-0 flex items-center gap-2">
                 {t('nav.assets')}
               </h1>
-              <div className="flex items-center gap-2">
+              {!isDealPartner && <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => writeBucket(filterBucket === 'ON_HAND_AVAILABLE' ? null : 'ON_HAND_AVAILABLE')}
@@ -705,7 +757,7 @@ export function AssetsPage() {
                 >
                   <span>{t('inventory.available', { defaultValue: 'Available' })}</span>
                 </button>
-              </div>
+              </div>}
               <div className="flex items-center gap-2 ml-auto">
                 <Button
                   variant="outline"
@@ -737,6 +789,31 @@ export function AssetsPage() {
           {/* ── Filter bar — full-width, spans both panels (pricebook pattern) ── */}
           {(isRoot || !isMobile) && (
             <div className="flex-none flex flex-col gap-2 p-2 border-b border-line">
+              {isDealPartner && (
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <div className="btn-group" role="group" aria-label={t('asset.place.label')} data-testid="asset-place">
+                    {PLACES.map(p => {
+                      const on = !filterBucket && place === p;
+                      return (
+                        <Button
+                          key={p}
+                          size="sm"
+                          variant={on ? 'solid' : 'outline'}
+                          color={on ? 'primary' : 'default'}
+                          aria-pressed={on}
+                          data-place={p}
+                          onClick={() => pickPlace(p)}
+                        >
+                          {t(`asset.place.${p}`)}
+                        </Button>
+                      );
+                    })}
+                  </div>
+                  {debouncedSearch && !filterBucket && place !== 'all' && (
+                    <span className="text-xs text-subtle" data-testid="asset-place-search-all">{t('asset.place.searchAll')}</span>
+                  )}
+                </div>
+              )}
               {(sourceLotId || sourcePoId || variantId) && (
                 <div className="flex items-center gap-2">
                   <Badge size="sm" color="primary">
@@ -994,7 +1071,7 @@ export function AssetsPage() {
                 rowCount={totalCount}
                 onPageChange={({ pageIndex: pi, pageSize: ps }) => { setPageIndex(pi); setPageSize(ps); }}
                 className={`flex-1 min-h-0 panel-datatable ${isFetching ? 'opacity-60 transition-opacity' : 'transition-opacity'}`}
-                noResults={<div className="p-8 text-center text-subtler">{t('common.noData')}</div>}
+                noResults={<div className="p-8 text-center text-subtler">{t(placeApplied && placeApplied !== 'all' ? 'asset.place.empty' : 'common.noData')}</div>}
               />
             </PageNavPanel>
 
@@ -1084,6 +1161,7 @@ function AssetDetailPanel({
   const [sellExternalOpen, setSellExternalOpen] = useState(false);
   const [sellOutOpen, setSellOutOpen] = useState(false);
   const [repairOpen, setRepairOpen] = useState(false);
+  const [partnerStockOpen, setPartnerStockOpen] = useState<'exit' | 'return' | null>(null);
   const navigate = useNavigate();
   const { handlePrint: printAssetSticker, portal: stickerPortal } = useAssetStickerPrint();
   // INVENTORY.VARIANT_CORRECT audience (per DELIVERY doc). Client-side visibility
@@ -1343,7 +1421,7 @@ function AssetDetailPanel({
           <div className="flex items-center gap-2 flex-wrap mt-0.5">
             <Link
               to={`/admin/contracts/search/${asset.contract_id}`}
-              className="text-sm font-medium text-primary-fg hover:underline inline-flex"
+              className="entity-code text-sm font-medium text-primary-fg hover:underline inline-flex"
             >
               <IconText endIcon={<ExternalLink />}>{asset.contract_code ?? `#${asset.contract_id}`}</IconText>
             </Link>
@@ -1458,10 +1536,13 @@ function AssetDetailPanel({
               {t('asset.recentHistory')}
             </h3>
             <div className="flex flex-col gap-2">
-              {txns.map(txn => (
+              {txns.map(txn => {
+                const own = partnerStockTxn(txn, t);
+                const note = own ? own.note : txn.reason_note;
+                return (
                 <div key={txn.txn_id} className="border border-line rounded-md px-3 py-2">
                   <div className="flex items-center justify-between">
-                    <span className="text-sm font-medium">{t(`inventory.txn${txn.txn_type}`, { defaultValue: txn.txn_type })}</span>
+                    <span className="text-sm font-medium">{own?.title ?? t(`inventory.txn${txn.txn_type}`, { defaultValue: txn.txn_type })}</span>
                     <DateTime value={txn.performed_at} className="text-xs text-subtle tabular-nums" />
                   </div>
                   {(txn.bucket_from || txn.bucket_to) && (
@@ -1481,11 +1562,12 @@ function AssetDetailPanel({
                       )}
                     </div>
                   )}
-                  {txn.reason_note && (
-                    <div className="text-xs text-fg/50 mt-1 italic">{txn.reason_note}</div>
+                  {note && (
+                    <div className="text-xs text-subtle mt-1 italic">{note}</div>
                   )}
                 </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         )}
@@ -1515,6 +1597,10 @@ function AssetDetailPanel({
           }
           if (action.action_code === 'ASSET_REPAIR_REQUEST') {
             setRepairOpen(true);
+            return;
+          }
+          if (isPartnerStockAction(action.action_code)) {
+            setPartnerStockOpen(action.action_code === PARTNER_EXIT ? 'exit' : 'return');
             return;
           }
           setActiveAction(action);
@@ -1595,6 +1681,19 @@ function AssetDetailPanel({
           current_bucket: asset.current_bucket,
         }}
         onCreated={onRefresh}
+      />
+
+      <PartnerExitModal
+        open={partnerStockOpen === 'exit'}
+        asset={asset}
+        onClose={() => setPartnerStockOpen(null)}
+        onSaved={onRefresh}
+      />
+      <PartnerReturnModal
+        open={partnerStockOpen === 'return'}
+        asset={asset}
+        onClose={() => setPartnerStockOpen(null)}
+        onSaved={onRefresh}
       />
 
       {/* Same window as the contract's Device tab (BUG 1814) — opens a draft
@@ -2224,7 +2323,7 @@ function CorrectModelModal({
                       key={c.contract_id}
                       to={`/admin/contracts/new/${c.contract_id}`}
                       onClick={(e) => { if (!e.ctrlKey && !e.metaKey) onClose(); }}
-                      className="text-sm font-medium text-primary-fg hover:underline inline-flex"
+                      className="entity-code text-sm font-medium text-primary-fg hover:underline inline-flex"
                     >
                       <IconText endIcon={<ExternalLink />}>{c.contract_code}</IconText>
                     </Link>
@@ -2876,7 +2975,7 @@ function AssetActionBar({
 }) {
   const [moreOpen, setMoreOpen] = useState(false);
   const moreTriggerRef = useRef<HTMLButtonElement>(null);
-  const { user, can } = useAuth();
+  const { user, can, isDealPartner } = useAuth();
 
   // Partner sale is BRANCH_MANAGER-only (INVENTORY.SELL_EXTERNAL). fn_asset_available_actions
   // reports bucket availability but does NOT gate on permission — the doc requires the FE to
@@ -2917,6 +3016,9 @@ function AssetActionBar({
     // Not permitted for this user (e.g. send-to-repair for a company admin,
     // mig 1814) → hidden, decided by the backend, not by role.
     .filter(a => a.is_permitted !== false)
+    // The shop's take-out / put-back pair has its own rule for when a blocked
+    // button shows (hidden for all but two reasons), and is never for staff.
+    .filter(a => !isPartnerStockAction(a.action_code) || (isDealPartner && partnerStockActionShown(a)))
     .slice()
     .sort((a, b) => a.sort_order - b.sort_order);
 
@@ -2929,7 +3031,9 @@ function AssetActionBar({
   const primaryActions = primaryCodes
     .map(c => allowedActions.find(a => a.action_code === c))
     .filter((a): a is BackendAssetAction => !!a);
-  const secondaryActions = allowedActions.filter(a => !primarySet.has(a.action_code));
+  const partnerStockActions = allowedActions.filter(a => isPartnerStockAction(a.action_code));
+  const partnerBlock = partnerStockActions.find(a => !a.is_available);
+  const secondaryActions = allowedActions.filter(a => !primarySet.has(a.action_code) && !isPartnerStockAction(a.action_code));
 
   const groupedSecondary = secondaryActions.reduce<Record<string, BackendAssetAction[]>>((acc, a) => {
     const cat = CATEGORY_OVERRIDE[a.action_code] ?? a.category;
@@ -2999,6 +3103,21 @@ function AssetActionBar({
   return (
     <div className="flex-none px-4 py-3 border-t border-line flex flex-wrap items-center gap-2">
       {primaryActions.map(a => renderActionButton(a, true))}
+      {/* Inline, in the secondary look: it can be undone. The reason a device can't
+          leave is a line, not a tooltip, so it reads on a phone and its document opens. */}
+      {partnerStockActions.map(a => (
+        <Button
+          key={a.action_code}
+          size="sm"
+          variant="outline"
+          disabled={!a.is_available}
+          startIcon={a.action_code === PARTNER_EXIT ? <PackageMinus /> : <PackagePlus />}
+          data-action={a.action_code}
+          onClick={() => onPick(a)}
+        >
+          {t(a.action_code, { ns: 'assetActions' })}
+        </Button>
+      ))}
       {secondaryActions.length > 0 && (
         <Button
           ref={moreTriggerRef}
@@ -3009,6 +3128,11 @@ function AssetActionBar({
         >
           {t('contract.moreActions', { defaultValue: 'More' })}
         </Button>
+      )}
+      {partnerBlock?.blocking_reason && (
+        <div className="basis-full text-xs text-subtle" data-testid="partner-exit-blocked">
+          <PartnerExitBlock reason={partnerBlock.blocking_reason} params={partnerBlock.blocking_params} />
+        </div>
       )}
       <PopOver
         isOpen={moreOpen}

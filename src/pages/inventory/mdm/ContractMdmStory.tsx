@@ -7,6 +7,9 @@
 //   <ChatMdmStatusButton>  the chat header (IMPLEMENT 2026-11-28 chat_mdm_status_chip_523):
 //                          a button labelled with status_th that opens the box in a window.
 //
+// None of them for a deal-partner shop, which is neither shown the story nor asks
+// for it (IMPLEMENT 2026-12-28 partner_hide_mdm_status).
+//
 // Every word is a *_th of the view, never built here. These screens send no device
 // command, so they never poll; they read again when the tab / chat is opened.
 
@@ -17,6 +20,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Badge, Button, Modal, IconText } from 'tsp-form';
 import { ExternalLink, Loader2, ShieldOff } from 'lucide-react';
 import { apiClient } from '../../../lib/api';
+import { useAuth } from '../../../contexts/AuthContext';
 import { MdmStoryBox, mdmStoryStyle } from './MdmStoryBox';
 import type { AssetMdmStory } from './mdmApi';
 
@@ -42,6 +46,7 @@ export function DeviceMdmStoryBoxes({ devices, className = '' }: {
   className?: string;
 }) {
   const { t } = useTranslation();
+  const { isDealPartner } = useAuth();
   const shown = devices.filter(d => d.assetId != null);
   const ids = shown.map(d => d.assetId as number);
   const q = useQuery({
@@ -49,13 +54,13 @@ export function DeviceMdmStoryBoxes({ devices, className = '' }: {
     queryFn: () => apiClient.get<AssetMdmStory[]>(
       ids.length === 1 ? `/v_asset_mdm_story?asset_id=eq.${ids[0]}` : `/v_asset_mdm_story?asset_id=in.(${ids.join(',')})`,
     ),
-    enabled: ids.length > 0,
+    enabled: !isDealPartner && ids.length > 0,
     ...FRESH,
   });
   // No row (not allowed to see the device) or a failed read: no box, and the tab
   // carries on — this is an extra, never a reason for the tab to break (§4).
   const rows = q.data ?? [];
-  if (rows.length === 0) return null;
+  if (isDealPartner || rows.length === 0) return null;
   return (
     <div className={`flex flex-col gap-2 ${className}`} data-testid="contract-mdm-story">
       {shown.map(d => {
@@ -84,6 +89,7 @@ type ContractMdmStory = AssetMdmStory & { contract_id: number; device_is_loaner:
 
 export function ChatMdmStatusButton({ contractId }: { contractId: number | null }) {
   const [open, setOpen] = useState(false);
+  const { isDealPartner } = useAuth();
 
   // One request for the chat that is open — never for the chat list (§4.1).
   // Keyed on the contract, so a late answer for the previous chat is never shown
@@ -92,14 +98,14 @@ export function ChatMdmStatusButton({ contractId }: { contractId: number | null 
     queryKey: ['chat-contract-mdm-story', contractId],
     queryFn: () => apiClient.get<ContractMdmStory[]>(`/v_contract_mdm_story?contract_id=eq.${contractId}`)
       .then(r => r[0] ?? null),
-    enabled: contractId != null,
+    enabled: !isDealPartner && contractId != null,
     ...FRESH,
   });
   // Opening the window reads again, so it shows the state at the moment of looking (§4).
   const openWindow = () => { setOpen(true); void q.refetch(); };
 
   const story = q.data && q.data.contract_id === contractId ? q.data : null;
-  if (!story) return null;
+  if (isDealPartner || !story) return null;
 
   // Not in MDM: a grey label that explains why nothing is locked — nothing to open (§3).
   if (story.status_code === 'NOT_IN_MDM') {
@@ -209,6 +215,7 @@ function MdmStoryWindow({ open, onClose, story, loading = false }: {
  *  per row on load (§1, §5). `contractId` null = closed; the last story stays on
  *  screen while the window animates away. */
 export function ContractMdmStoryWindow({ contractId, onClose }: { contractId: number | null; onClose: () => void }) {
+  const { isDealPartner } = useAuth();
   const lastId = useRef(contractId);
   if (contractId != null) lastId.current = contractId;
   const id = lastId.current;
@@ -216,7 +223,7 @@ export function ContractMdmStoryWindow({ contractId, onClose }: { contractId: nu
     queryKey: ['contract-mdm-story-window', id],
     queryFn: () => apiClient.get<ContractMdmStory[]>(`/v_contract_mdm_story?contract_id=eq.${id}`)
       .then(r => r[0] ?? null),
-    enabled: contractId != null,
+    enabled: !isDealPartner && contractId != null,
     ...FRESH,
   });
   // 0 rows (not allowed / no phone) or a failed read → "no device data", not an error (§4).

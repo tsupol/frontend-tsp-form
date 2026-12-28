@@ -169,7 +169,7 @@ function EventRow({ ev, lead, selfAssetId, t }: {
             <>
               <Link
                 to={`/admin/contracts/search/${ev.contract_id}`}
-                className="text-sm font-medium text-primary-fg hover:underline inline-flex whitespace-nowrap"
+                className="entity-code text-sm font-medium text-primary-fg hover:underline inline-flex whitespace-nowrap"
               >
                 <IconText endIcon={<ExternalLink />}>{ev.contract_code}</IconText>
               </Link>

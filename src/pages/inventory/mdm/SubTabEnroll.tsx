@@ -83,7 +83,7 @@ export function SubTabEnroll({
   onAddSerial?: () => void;
 }) {
   const { t } = useTranslation();
-  const { user } = useAuth();
+  const { user, isDealPartner } = useAuth();
   const actorId = user?.user_id ?? null;
   const queryClient = useQueryClient();
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -147,8 +147,9 @@ export function SubTabEnroll({
       <MdmReadinessBox status={status} />
 
       {/* Is the Apple ID menu actually greyed on the phone, what's in flight,
-          what the company's rule says (134 §3b). Nothing for a device outside MDM. */}
-      <IcloudMenuStatusBox status={status} />
+          what the company's rule says (134 §3b). Nothing for a device outside MDM.
+          Not for a shop: about MDM it knows only enrolment (IMPLEMENT 2026-12-28). */}
+      {!isDealPartner && <IcloudMenuStatusBox status={status} />}
 
       {/* Can the customer delete the NNF app (mdm 555). Nothing for a device outside MDM. */}
       <NnfAppProtectionBox status={status} />
