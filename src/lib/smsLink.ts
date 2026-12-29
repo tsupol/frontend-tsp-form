@@ -19,7 +19,8 @@ import type { TFunction } from 'i18next';
 import { apiClient, ApiError } from './api';
 import { fmtCurrency } from './format';
 
-export type SmsPaymentTable = 'sale.fund_bill_payment' | 'sale.bill_payment';
+/** 'sale.payment_submission' = a customer's slip (mig 2110) — see lib/slipMoney.ts. */
+export type SmsPaymentTable = 'sale.fund_bill_payment' | 'sale.bill_payment' | 'sale.payment_submission';
 /** EXACT = 100% · NEAR = off by a fee · '' = no match · UNREADABLE = no amount in the text. */
 export type SmsMatch = 'EXACT' | 'NEAR' | '' | 'UNREADABLE';
 /** p_hours: 24, 48, or null = all time. */
@@ -277,10 +278,10 @@ export function confirmNeeded(
 }
 
 /** The doc code of the line an SMS sits on, out of a 409 SMS_ALREADY_LINKED. */
-export function linkedToFromError(err: unknown): { doc_code: string | null } | null {
+export function linkedToFromError(err: unknown): { doc_code: string | null; payment_table?: string; payment_id?: number } | null {
   if (!(err instanceof ApiError) || err.code !== 'CORE.CONFLICT.SMS_ALREADY_LINKED') return null;
-  const ctx = err.messageParams as { linked_to?: { doc_code?: string | null } } | undefined;
-  return { doc_code: ctx?.linked_to?.doc_code ?? null };
+  const ctx = err.messageParams as { linked_to?: { doc_code?: string | null; payment_table?: string; payment_id?: number } } | undefined;
+  return { ...ctx?.linked_to, doc_code: ctx?.linked_to?.doc_code ?? null };
 }
 
 export function linkSms(p: {

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import {
   PageNav, PageNavPanel, DataTable, MobileHeader, Badge, Select, Button, useSnackbarContext,
@@ -25,6 +25,8 @@ import { isQuietDuplicate } from '../components/slipReviewHelpers';
 import type { JumpRequest } from '../hooks/useJumpFlash';
 import { useNavGuard } from '../contexts/NavGuardContext';
 import { SlipPayoffBadge } from '../components/SlipPayoff';
+import { SlipMoneyBadge } from '../components/SlipMoneySection';
+import { useSlipMoneyCheck } from '../lib/slipMoney';
 import { SearchInput } from '../components/SearchInput';
 import { FilterBar } from '../components/FilterBar';
 import { OverflowTabs } from '../components/OverflowTabs';
@@ -113,6 +115,17 @@ export function PaymentSubmissionsPage() {
   // and the rail starts at the newest 15 (ช่วยตรวจสลิป links to slips of any age, 2095).
   const [search, setSearch] = useState(() => searchParams.get('q') ?? '');
   const [debouncedSearch, setDebouncedSearch] = useState(search);
+  // A link to another slip from inside this page (the slip that holds a notice, 2110) brings
+  // its `q` while the page is already open.
+  const { key: visit } = useLocation();
+  const linkedQuery = searchParams.get('q');
+  useEffect(() => {
+    if (!linkedQuery) return;
+    setSearch(linkedQuery);
+    setDebouncedSearch(linkedQuery);
+    setBranchFilter(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visit]);
   const [pageIndex, setPageIndex] = useState(0);
   const [pageSize, setPageSize] = useState(15);
   // The มีโน้ต badge was pressed: open that slip at its staff note.
@@ -203,6 +216,8 @@ export function PaymentSubmissionsPage() {
   // The panel only shows a slip the rail holds: switching tab, page or search so
   // it drops out clears the panel, and live updates flow into it with the list.
   const selected = selectedId != null ? rows.find(r => r.id === selectedId) ?? null : null;
+  // Merchant Pro's notices for the slips on this page: one call after the list is up.
+  const money = useSlipMoneyCheck(rows.map(r => r.id));
 
   const refresh = () => {
     queryClient.invalidateQueries({ queryKey: ['payment-submissions'] });
@@ -269,6 +284,7 @@ export function PaymentSubmissionsPage() {
             {t(`paymentSubmissions.status_${row.status}`)}
           </Badge>
           <SlipPayoffBadge row={row} />
+          <SlipMoneyBadge money={money.get(row.id)} />
           {/* Money reversed even though the slip reads APPROVED — flag it so the
               list doesn't imply the payment still stands (doc: is_voided). */}
           {row.is_voided && (
@@ -534,6 +550,7 @@ export function PaymentSubmissionsPage() {
                   jumpToNote={noteJump}
                   noteGuardRef={noteGuardRef}
                   noteDirtyRef={noteDirtyRef}
+                  moneyCheck={selected ? money.get(selected.id) ?? null : null}
                   emptyState={
                     <div className="flex-1 h-full flex items-center justify-center text-subtler">
                       <div className="text-center">

@@ -23,9 +23,10 @@
      translated icon landed a pixel above the baseline on one row and a pixel below
      on another (fund-clawback "too high", repairs "too low", Ton 2026-12-16).
      A relative `top` is snapped like the text, so it lands the same on every row.
-   - 0.6px drops the empty rows under ExternalLink's ink onto the baseline: 50 of 50
-     on the line at 1.25x (12/13/14px, mono and sans, 10 sub-pixel offsets each);
-     0.5px missed 2, 0.7px 1, translate 0.4px 8. Not measured at 1x or 2x.
+   - 1px drops the empty rows under ExternalLink's ink onto the baseline: 30 of 30 on
+     the line at 1x and at 2x, 23 of 30 at 1.25x and none below it (12/13/14px, 10
+     sub-pixel offsets each, 2026-12-29). 0.6px, used before, landed 18 of 30 at each
+     and the rest a pixel high (Ton saw it on the move window).
      Not em: 0.043em fell under the baseline at 18px, because the empty rows belong to
      the 11px icon and don't grow with the text.
    Applies to every IconText whose icon is ExternalLink, so no caller sets anything. */
@@ -33,7 +34,7 @@
     --icon-text-icon-size: 11px;
     align-self: baseline;
     position: relative;
-    top: 0.6px;
+    top: 1px;
 }
 
 /* A link's hover underline stops at an inline IconText inside it (an inline-flex box

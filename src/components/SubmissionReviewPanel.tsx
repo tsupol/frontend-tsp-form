@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AppDeviceMark } from './appDevice/AppDeviceMark';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Badge, Button, IconText,
@@ -41,6 +41,9 @@ import { shortLabel, type InstallmentTarget } from '../lib/installmentTarget';
 import type { TFunction } from 'i18next';
 import { SlipSplitModal, splitPartLabel, splitPartsShort } from './SlipSplitModal';
 import { PanelHeaderCode } from './PanelHeaderCode';
+import { SlipMoneyBadge, SlipMoneySection, type SlipMoneyAction } from './SlipMoneySection';
+import { SlipMoneyModal } from './SlipMoneyModal';
+import { useSlipMoneyCheck, type SlipMoneyRow } from '../lib/slipMoney';
 
 export type SubmissionStatus = 'PENDING_REVIEW' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
 
@@ -341,6 +344,10 @@ export interface SubmissionReviewProps {
   noteGuardRef?: React.MutableRefObject<((go: () => void) => void) | null>;
   /** Filled by the panel: a typed staff note is not saved yet. */
   noteDirtyRef?: React.MutableRefObject<boolean>;
+  /** The money-in notice the system found for this slip (2110). A host that asked for its
+   *  whole list passes the slip's answer, null when there is none; left out, the panel asks
+   *  for this one slip itself. */
+  moneyCheck?: SlipMoneyRow | null;
 }
 
 /**
@@ -356,11 +363,12 @@ export interface SubmissionReviewProps {
  */
 export function useSubmissionReview({
   row: rowProp, active = true, onSuccess, onChanged, onStale, onNavigate, headerEnd, linkCode = false, jumpToNote,
-  noteGuardRef, noteDirtyRef,
+  noteGuardRef, noteDirtyRef, moneyCheck,
 }: SubmissionReviewProps): { panel: React.ReactNode; overlays: React.ReactNode; guardNote: (go: () => void) => void } {
   const { t, i18n } = useTranslation();
   const { user, isReadOnlyViewer, isDealPartner } = useAuth();
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
   const { hasPermission } = useMyPermissions();
   const [bankAccountId, setBankAccountId] = useState<string>('');
   // The "ปิดจบยังไม่ได้" line in the details opens to every reason; folds again on another slip.
@@ -488,10 +496,15 @@ export function useSubmissionReview({
   const [historyOpen, setHistoryOpen] = useState(false);
   // mig 2002: รับแบบแบ่งยอด.
   const [splitOpen, setSplitOpen] = useState(false);
+  // 2110: the notice from the shop phone. Evidence only: nothing below reads it to allow
+  // or stop a review.
+  const ownMoney = useSlipMoneyCheck(row ? [row.id] : [], active && moneyCheck === undefined);
+  const money = moneyCheck !== undefined ? moneyCheck : (row ? ownMoney.get(row.id) ?? null : null);
+  const [moneyAction, setMoneyAction] = useState<SlipMoneyAction | null>(null);
   // mig 1930: อนุมัติ on a slip that could pay the contract off opens this box first.
   const [gateOpen, setGateOpen] = useState(false);
   useEffect(() => {
-    if (!active) { setPayoffOpen(false); setWithdrawOpen(false); setReopenOpen(false); setRejectOpen(false); setAdjustOpen(false); setHistoryOpen(false); setGateOpen(false); setSplitOpen(false); }
+    if (!active) { setPayoffOpen(false); setWithdrawOpen(false); setReopenOpen(false); setRejectOpen(false); setAdjustOpen(false); setHistoryOpen(false); setGateOpen(false); setSplitOpen(false); setMoneyAction(null); }
   }, [active]);
   // Typed amount confirm before every approve whose amount the picture does not
   // back (UI 64 §5.1b) — both the plain อนุมัติ and the gate box's installment way.
@@ -649,6 +662,7 @@ export function useSubmissionReview({
       />
       <SlipAmountAdjustModal open={adjustOpen} row={row} onClose={() => setAdjustOpen(false)} />
       <SlipHistoryModal open={historyOpen} row={row} onClose={() => setHistoryOpen(false)} />
+      <SlipMoneyModal action={moneyAction} slip={row} money={money} onClose={() => setMoneyAction(null)} />
       {billDayConfirm.dialog}
       {amountConfirm.dialog}
       {staffNote.dialog}
@@ -1086,9 +1100,12 @@ export function useSubmissionReview({
                         {t('paymentSubmissions.amount')}
                         {/* Who compared the slip, once per panel: a bank's confirmation will be another
                             source, and "matches" must not read as "the money arrived" (2095). */}
-                        {row.ocr_status === 'DONE' && (row.ocr_amount_match != null || row.ocr_date_match != null) && (
-                          <Badge size="xs" color="info" data-testid="slip-checked-by">{t('slipAssist.source.NNF')}</Badge>
-                        )}
+                        <span className="inline-flex flex-wrap items-center gap-1.5">
+                          {row.ocr_status === 'DONE' && (row.ocr_amount_match != null || row.ocr_date_match != null) && (
+                            <Badge size="xs" color="info" data-testid="slip-checked-by">{t('slipAssist.source.NNF')}</Badge>
+                          )}
+                          {money?.result === 'VERIFIED' && <SlipMoneyBadge money={money} />}
+                        </span>
                       </div>
                       {/* Baseline: the mark's small text sits on the amount's line, not centred on it. */}
                       <div className="flex items-baseline gap-x-2 gap-y-1 flex-wrap">
@@ -1171,6 +1188,16 @@ export function useSubmissionReview({
                 <DetailRow label={t('paymentSubmissions.branch')} value={row.branch_name ?? '—'} />
               </div>
             </div>
+
+            {/* The other side's evidence: the money-in notice that reached the shop phone (2110). */}
+            {money && (
+              <SlipMoneySection
+                key={`money-${money.submission_id}`}
+                money={money}
+                onAction={setMoneyAction}
+                onOpenSlip={to => guardNote(() => { onNavigate?.(); navigate(to); })}
+              />
+            )}
 
             {/* Where the money goes, read before pressing อนุมัติ (work order
                 2026-12-12 §5). A REQUIRED slip cannot go in as an installment, so its
